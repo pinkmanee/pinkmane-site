@@ -66,7 +66,8 @@ export class AblyWire implements Wire {
   private renewTimer = 0;
   private lastSend = 0;
 
-  constructor(private channel: string, private me: string, private pass: Pass) {
+  // listen = false: a wire that only sends (it never downloads what everyone else says)
+  constructor(private channel: string, private me: string, private pass: Pass, private listen = true) {
     this.offPass = pass.onChange(() => this.open());
     this.open();
   }
@@ -74,6 +75,12 @@ export class AblyWire implements Wire {
   private open() {
     if (this.closed) return;
     this.es?.close();
+    if (!this.listen) {
+      clearTimeout(this.renewTimer);
+      this.renewTimer = window.setTimeout(() => this.pass.renew(), Math.max(60000, this.pass.expires - Date.now() - 600000));
+      window.setTimeout(() => this.onStatus(true), 0);
+      return;
+    }
     const q = new URLSearchParams({ v: "1.2", channels: this.channel, accessToken: this.pass.token });
     if (this.lastEvent) q.set("lastEvent", this.lastEvent);
     const es = new EventSource(`${ABLY}/sse?${q}`);

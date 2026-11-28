@@ -14,6 +14,7 @@ import { AblyWire, LocalWire, Pass, type Packet, type Wire } from "./net";
 import { cleanMusicLink, cleanRacerName } from "./links";
 import type { ItemEvent, KartGame, OnlineLink, ResultRow, Seat } from "./kart";
 import { isLook, savedLook } from "./garage";
+import { toWorld } from "./toworld";
 
 export const MAX_RACERS = 8; // karts in one race
 export const MIN_GRID = 6; // with BOTS on, empty seats are filled with bots up to this many karts
@@ -32,14 +33,7 @@ const myDriver = () => {
   }
 };
 
-// PINKMANE WORLD's stage show listens on this (tabs of the same browser): the lobby code, and each race's top 2
-function toWorld(msg: Record<string, unknown>) {
-  try {
-    const bc = new BroadcastChannel("pinkmane-show");
-    bc.postMessage({ ...msg, at: Date.now() });
-    bc.close();
-  } catch {}
-}
+
 
 export type LobbyPlayer = { id: string; name: string; host: boolean; link?: string };
 export type Winner = { name: string; link?: string; time: number | null };

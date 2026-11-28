@@ -15,6 +15,8 @@ import { Session, MAX_RACERS, type View } from "../../../game/kart/online";
 import { cleanCode, cleanMusicLink, cleanRacerName, musicSite } from "../../../game/kart/links";
 import { CAR_MODELS, FLAME_SWATCHES, PAINT_PARTS, SWATCHES, lookOf, saveCar, savePaint, savedCar, savedPaint, type Paint, type PaintKey } from "../../../game/kart/garage";
 import CarSpin from "./CarSpin";
+import { setWorldWire, toWorld } from "../../../game/kart/toworld";
+import { worldNet } from "../../../game/world/online";
 
 // menu = choose the map; racer = choose your driver + car (+ difficulty, then race); garage = paint your car
 type Screen = "menu" | "racer" | "garage" | "create" | "join" | "online" | "none";
@@ -327,18 +329,41 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
 
   // PINKMANE WORLD's stage show (open in another tab of this browser) asks which STREAM lobby you're hosting,
   // so its banner can show the code and a JOIN button to everyone in the world
+  // (and when you host it as PINKMANE, it also goes over the internet, so the world can be on another device: laptop, iPad...)
   const lobbyCode = view && view.isHost && view.stream ? view.code : "";
+  const asOwner = view?.isHost && view.stream && owner && cleanRacerName(name).replace(/[^A-Z]/g, "") === "PINKMANE" ? owner : "";
   useEffect(() => {
     if (!lobbyCode) return;
-    let bc: BroadcastChannel | null = null;
+    let bc: BroadcastChannel | null = null, stop = false;
+    const tell = () => toWorld({ kind: "kart-lobby", code: lobbyCode });
     try {
       bc = new BroadcastChannel("pinkmane-show");
-      const tell = () => bc?.postMessage({ kind: "kart-lobby", code: lobbyCode, at: Date.now() });
       bc.onmessage = (e) => e.data?.kind === "ask" && tell();
-      tell();
     } catch {}
-    return () => bc?.close();
-  }, [lobbyCode]);
+    tell();
+    if (asOwner) {
+      let room = "PUBLIC";
+      try {
+        room = localStorage.getItem("pw-show-room") || "PUBLIC";
+      } catch {}
+      worldNet(local)
+        .connect({ name: "PINKMANE", room, owner: asOwner, sendOnly: true })
+        .then((l) => {
+          if (stop) return l.wire.close();
+          setWorldWire(l.wire);
+          tell();
+        })
+        .catch(() => {});
+    }
+    // say it again every 10 s, for a world that opens later
+    const again = window.setInterval(tell, 10000);
+    return () => {
+      stop = true;
+      clearInterval(again);
+      bc?.close();
+      setWorldWire(null);
+    };
+  }, [lobbyCode, asOwner, local]);
 
   const s = sessionRef.current;
   const isHost = !!view?.isHost;

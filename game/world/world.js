@@ -7,7 +7,9 @@ export function startWorld(root, opts = {}) {
   root.innerHTML = `<style>
   .pw-root { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: monospace; color: #ffe6f7; }
   #c { position: absolute; inset: 0; margin: auto; width: 100%; height: 100%; object-fit: contain; display: block; }
-  #ui { position: absolute; left: 12px; top: 12px; font-size: 12px; line-height: 1.7; background: rgba(10, 4, 20, 0.72); padding: 10px 12px; border: 2px solid #d63cc8; max-width: 340px; }
+  #logo { position: absolute; left: 14px; top: 12px; width: 190px; pointer-events: none; filter: drop-shadow(0 0 8px rgba(255, 70, 200, 0.55)); z-index: 2; }
+  #logo svg { display: block; width: 100%; height: auto; }
+  #ui { position: absolute; left: 12px; top: 50px; font-size: 12px; line-height: 1.7; background: rgba(10, 4, 20, 0.72); padding: 10px 12px; border: 2px solid #d63cc8; max-width: 340px; }
   #ui b { color: #ffd84a; }
   #ui button { font-family: monospace; font-size: 12px; background: #2a1438; color: #fff; border: 1px solid #d63cc8; padding: 4px 8px; margin: 3px 3px 0 0; cursor: pointer; }
   #ui button.on { background: #d63cc8; color: #12041c; }
@@ -46,7 +48,30 @@ export function startWorld(root, opts = {}) {
   #cr .crb { margin-top: 12px; display: flex; flex-wrap: wrap; }
   #cr #crDone { background: #d63cc8; color: #12041c; font-weight: bold; }
   #cr .crh { opacity: 0.6; margin-top: 6px; font-size: 10px; }
+  /* ---- phone controls (they only show on touch screens) */
+  #pad { display: none; }
+  .touch #pad { display: block; }
+  #stick { position: absolute; left: 22px; bottom: 58px; width: 132px; height: 132px; border-radius: 50%; background: rgba(10, 4, 20, 0.35); border: 2px solid rgba(255, 70, 200, 0.7); touch-action: none; z-index: 3; }
+  #knob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: rgba(255, 70, 200, 0.75); border: 2px solid #fff; box-shadow: 0 0 14px rgba(255, 70, 200, 0.8); pointer-events: none; }
+  #btns { position: absolute; right: 16px; bottom: 22px; width: 172px; height: 172px; z-index: 3; }
+  #btns button, #topBtns button { position: absolute; font-family: monospace; font-weight: bold; color: #fff; background: rgba(10, 4, 20, 0.55); border: 2px solid #ff46c8; border-radius: 50%; touch-action: none; -webkit-user-select: none; user-select: none; padding: 0; }
+  #btns button.down { background: #ff46c8; color: #12041c; }
+  #pJump { right: 0; bottom: 0; width: 82px; height: 82px; font-size: 13px; }
+  #pDown { right: 92px; bottom: 0; width: 62px; height: 62px; font-size: 18px; }
+  #pRide { right: 0; bottom: 94px; width: 62px; height: 62px; font-size: 10px; }
+  #pDance { right: 80px; bottom: 76px; width: 56px; height: 56px; font-size: 20px; }
+  #pCam { right: 118px; bottom: 136px; width: 46px; height: 46px; font-size: 16px; }
+  #topBtns { position: absolute; right: 10px; top: 10px; z-index: 4; display: flex; gap: 6px; }
+  #topBtns button { position: static; width: 42px; height: 42px; font-size: 17px; border-color: #3ce8f0; }
+  .touch #ui { display: none; } .touch #ui.open { display: block; top: 60px; max-height: 60%; overflow-y: auto; }
+  .touch #logo { width: 130px; top: 16px; }
+  .touch #net { top: 60px; bottom: auto; right: 10px; max-height: calc(100% - 270px); overflow-y: auto; z-index: 5; }
+  .touch #net.shut { display: none; }
+  .touch #showBar { top: 58px; font-size: 11px; white-space: normal; text-align: center; }
+  .touch #cr { top: 60px; max-height: calc(100% - 270px); width: 300px; z-index: 5; }
+  .touch #hint { top: 46%; bottom: auto; font-size: 15px; }
 </style><canvas id="c"></canvas>
+<div id="logo"><svg viewBox="0 0 55 8" shape-rendering="crispEdges" role="img" aria-label="PINKMANE"><g fill="#d63cc8"><rect x="1" y="1" width="1.02" height="1.02"/><rect x="2" y="1" width="1.02" height="1.02"/><rect x="3" y="1" width="1.02" height="1.02"/><rect x="4" y="1" width="1.02" height="1.02"/><rect x="1" y="2" width="1.02" height="1.02"/><rect x="5" y="2" width="1.02" height="1.02"/><rect x="1" y="3" width="1.02" height="1.02"/><rect x="5" y="3" width="1.02" height="1.02"/><rect x="1" y="4" width="1.02" height="1.02"/><rect x="2" y="4" width="1.02" height="1.02"/><rect x="3" y="4" width="1.02" height="1.02"/><rect x="4" y="4" width="1.02" height="1.02"/><rect x="1" y="5" width="1.02" height="1.02"/><rect x="1" y="6" width="1.02" height="1.02"/><rect x="1" y="7" width="1.02" height="1.02"/><rect x="8" y="1" width="1.02" height="1.02"/><rect x="9" y="1" width="1.02" height="1.02"/><rect x="10" y="1" width="1.02" height="1.02"/><rect x="11" y="1" width="1.02" height="1.02"/><rect x="12" y="1" width="1.02" height="1.02"/><rect x="10" y="2" width="1.02" height="1.02"/><rect x="10" y="3" width="1.02" height="1.02"/><rect x="10" y="4" width="1.02" height="1.02"/><rect x="10" y="5" width="1.02" height="1.02"/><rect x="10" y="6" width="1.02" height="1.02"/><rect x="8" y="7" width="1.02" height="1.02"/><rect x="9" y="7" width="1.02" height="1.02"/><rect x="10" y="7" width="1.02" height="1.02"/><rect x="11" y="7" width="1.02" height="1.02"/><rect x="12" y="7" width="1.02" height="1.02"/><rect x="15" y="1" width="1.02" height="1.02"/><rect x="19" y="1" width="1.02" height="1.02"/><rect x="15" y="2" width="1.02" height="1.02"/><rect x="16" y="2" width="1.02" height="1.02"/><rect x="19" y="2" width="1.02" height="1.02"/><rect x="15" y="3" width="1.02" height="1.02"/><rect x="17" y="3" width="1.02" height="1.02"/><rect x="19" y="3" width="1.02" height="1.02"/><rect x="15" y="4" width="1.02" height="1.02"/><rect x="18" y="4" width="1.02" height="1.02"/><rect x="19" y="4" width="1.02" height="1.02"/><rect x="15" y="5" width="1.02" height="1.02"/><rect x="19" y="5" width="1.02" height="1.02"/><rect x="15" y="6" width="1.02" height="1.02"/><rect x="19" y="6" width="1.02" height="1.02"/><rect x="15" y="7" width="1.02" height="1.02"/><rect x="19" y="7" width="1.02" height="1.02"/><rect x="22" y="1" width="1.02" height="1.02"/><rect x="26" y="1" width="1.02" height="1.02"/><rect x="22" y="2" width="1.02" height="1.02"/><rect x="25" y="2" width="1.02" height="1.02"/><rect x="22" y="3" width="1.02" height="1.02"/><rect x="24" y="3" width="1.02" height="1.02"/><rect x="22" y="4" width="1.02" height="1.02"/><rect x="23" y="4" width="1.02" height="1.02"/><rect x="22" y="5" width="1.02" height="1.02"/><rect x="24" y="5" width="1.02" height="1.02"/><rect x="22" y="6" width="1.02" height="1.02"/><rect x="25" y="6" width="1.02" height="1.02"/><rect x="22" y="7" width="1.02" height="1.02"/><rect x="26" y="7" width="1.02" height="1.02"/><rect x="29" y="1" width="1.02" height="1.02"/><rect x="33" y="1" width="1.02" height="1.02"/><rect x="29" y="2" width="1.02" height="1.02"/><rect x="30" y="2" width="1.02" height="1.02"/><rect x="32" y="2" width="1.02" height="1.02"/><rect x="33" y="2" width="1.02" height="1.02"/><rect x="29" y="3" width="1.02" height="1.02"/><rect x="31" y="3" width="1.02" height="1.02"/><rect x="33" y="3" width="1.02" height="1.02"/><rect x="29" y="4" width="1.02" height="1.02"/><rect x="31" y="4" width="1.02" height="1.02"/><rect x="33" y="4" width="1.02" height="1.02"/><rect x="29" y="5" width="1.02" height="1.02"/><rect x="33" y="5" width="1.02" height="1.02"/><rect x="29" y="6" width="1.02" height="1.02"/><rect x="33" y="6" width="1.02" height="1.02"/><rect x="29" y="7" width="1.02" height="1.02"/><rect x="33" y="7" width="1.02" height="1.02"/><rect x="37" y="1" width="1.02" height="1.02"/><rect x="38" y="1" width="1.02" height="1.02"/><rect x="39" y="1" width="1.02" height="1.02"/><rect x="36" y="2" width="1.02" height="1.02"/><rect x="40" y="2" width="1.02" height="1.02"/><rect x="36" y="3" width="1.02" height="1.02"/><rect x="40" y="3" width="1.02" height="1.02"/><rect x="36" y="4" width="1.02" height="1.02"/><rect x="37" y="4" width="1.02" height="1.02"/><rect x="38" y="4" width="1.02" height="1.02"/><rect x="39" y="4" width="1.02" height="1.02"/><rect x="40" y="4" width="1.02" height="1.02"/><rect x="36" y="5" width="1.02" height="1.02"/><rect x="40" y="5" width="1.02" height="1.02"/><rect x="36" y="6" width="1.02" height="1.02"/><rect x="40" y="6" width="1.02" height="1.02"/><rect x="36" y="7" width="1.02" height="1.02"/><rect x="40" y="7" width="1.02" height="1.02"/><rect x="43" y="1" width="1.02" height="1.02"/><rect x="47" y="1" width="1.02" height="1.02"/><rect x="43" y="2" width="1.02" height="1.02"/><rect x="44" y="2" width="1.02" height="1.02"/><rect x="47" y="2" width="1.02" height="1.02"/><rect x="43" y="3" width="1.02" height="1.02"/><rect x="45" y="3" width="1.02" height="1.02"/><rect x="47" y="3" width="1.02" height="1.02"/><rect x="43" y="4" width="1.02" height="1.02"/><rect x="46" y="4" width="1.02" height="1.02"/><rect x="47" y="4" width="1.02" height="1.02"/><rect x="43" y="5" width="1.02" height="1.02"/><rect x="47" y="5" width="1.02" height="1.02"/><rect x="43" y="6" width="1.02" height="1.02"/><rect x="47" y="6" width="1.02" height="1.02"/><rect x="43" y="7" width="1.02" height="1.02"/><rect x="47" y="7" width="1.02" height="1.02"/><rect x="50" y="1" width="1.02" height="1.02"/><rect x="51" y="1" width="1.02" height="1.02"/><rect x="52" y="1" width="1.02" height="1.02"/><rect x="53" y="1" width="1.02" height="1.02"/><rect x="54" y="1" width="1.02" height="1.02"/><rect x="50" y="2" width="1.02" height="1.02"/><rect x="50" y="3" width="1.02" height="1.02"/><rect x="50" y="4" width="1.02" height="1.02"/><rect x="51" y="4" width="1.02" height="1.02"/><rect x="52" y="4" width="1.02" height="1.02"/><rect x="53" y="4" width="1.02" height="1.02"/><rect x="50" y="5" width="1.02" height="1.02"/><rect x="50" y="6" width="1.02" height="1.02"/><rect x="50" y="7" width="1.02" height="1.02"/><rect x="51" y="7" width="1.02" height="1.02"/><rect x="52" y="7" width="1.02" height="1.02"/><rect x="53" y="7" width="1.02" height="1.02"/><rect x="54" y="7" width="1.02" height="1.02"/></g><g fill="#ffffff"><rect x="0" y="0" width="1.02" height="1.02"/><rect x="1" y="0" width="1.02" height="1.02"/><rect x="2" y="0" width="1.02" height="1.02"/><rect x="3" y="0" width="1.02" height="1.02"/><rect x="0" y="1" width="1.02" height="1.02"/><rect x="4" y="1" width="1.02" height="1.02"/><rect x="0" y="2" width="1.02" height="1.02"/><rect x="4" y="2" width="1.02" height="1.02"/><rect x="0" y="3" width="1.02" height="1.02"/><rect x="1" y="3" width="1.02" height="1.02"/><rect x="2" y="3" width="1.02" height="1.02"/><rect x="3" y="3" width="1.02" height="1.02"/><rect x="0" y="4" width="1.02" height="1.02"/><rect x="0" y="5" width="1.02" height="1.02"/><rect x="0" y="6" width="1.02" height="1.02"/><rect x="7" y="0" width="1.02" height="1.02"/><rect x="8" y="0" width="1.02" height="1.02"/><rect x="9" y="0" width="1.02" height="1.02"/><rect x="10" y="0" width="1.02" height="1.02"/><rect x="11" y="0" width="1.02" height="1.02"/><rect x="9" y="1" width="1.02" height="1.02"/><rect x="9" y="2" width="1.02" height="1.02"/><rect x="9" y="3" width="1.02" height="1.02"/><rect x="9" y="4" width="1.02" height="1.02"/><rect x="9" y="5" width="1.02" height="1.02"/><rect x="7" y="6" width="1.02" height="1.02"/><rect x="8" y="6" width="1.02" height="1.02"/><rect x="9" y="6" width="1.02" height="1.02"/><rect x="10" y="6" width="1.02" height="1.02"/><rect x="11" y="6" width="1.02" height="1.02"/><rect x="14" y="0" width="1.02" height="1.02"/><rect x="18" y="0" width="1.02" height="1.02"/><rect x="14" y="1" width="1.02" height="1.02"/><rect x="15" y="1" width="1.02" height="1.02"/><rect x="18" y="1" width="1.02" height="1.02"/><rect x="14" y="2" width="1.02" height="1.02"/><rect x="16" y="2" width="1.02" height="1.02"/><rect x="18" y="2" width="1.02" height="1.02"/><rect x="14" y="3" width="1.02" height="1.02"/><rect x="17" y="3" width="1.02" height="1.02"/><rect x="18" y="3" width="1.02" height="1.02"/><rect x="14" y="4" width="1.02" height="1.02"/><rect x="18" y="4" width="1.02" height="1.02"/><rect x="14" y="5" width="1.02" height="1.02"/><rect x="18" y="5" width="1.02" height="1.02"/><rect x="14" y="6" width="1.02" height="1.02"/><rect x="18" y="6" width="1.02" height="1.02"/><rect x="21" y="0" width="1.02" height="1.02"/><rect x="25" y="0" width="1.02" height="1.02"/><rect x="21" y="1" width="1.02" height="1.02"/><rect x="24" y="1" width="1.02" height="1.02"/><rect x="21" y="2" width="1.02" height="1.02"/><rect x="23" y="2" width="1.02" height="1.02"/><rect x="21" y="3" width="1.02" height="1.02"/><rect x="22" y="3" width="1.02" height="1.02"/><rect x="21" y="4" width="1.02" height="1.02"/><rect x="23" y="4" width="1.02" height="1.02"/><rect x="21" y="5" width="1.02" height="1.02"/><rect x="24" y="5" width="1.02" height="1.02"/><rect x="21" y="6" width="1.02" height="1.02"/><rect x="25" y="6" width="1.02" height="1.02"/><rect x="28" y="0" width="1.02" height="1.02"/><rect x="32" y="0" width="1.02" height="1.02"/><rect x="28" y="1" width="1.02" height="1.02"/><rect x="29" y="1" width="1.02" height="1.02"/><rect x="31" y="1" width="1.02" height="1.02"/><rect x="32" y="1" width="1.02" height="1.02"/><rect x="28" y="2" width="1.02" height="1.02"/><rect x="30" y="2" width="1.02" height="1.02"/><rect x="32" y="2" width="1.02" height="1.02"/><rect x="28" y="3" width="1.02" height="1.02"/><rect x="30" y="3" width="1.02" height="1.02"/><rect x="32" y="3" width="1.02" height="1.02"/><rect x="28" y="4" width="1.02" height="1.02"/><rect x="32" y="4" width="1.02" height="1.02"/><rect x="28" y="5" width="1.02" height="1.02"/><rect x="32" y="5" width="1.02" height="1.02"/><rect x="28" y="6" width="1.02" height="1.02"/><rect x="32" y="6" width="1.02" height="1.02"/><rect x="36" y="0" width="1.02" height="1.02"/><rect x="37" y="0" width="1.02" height="1.02"/><rect x="38" y="0" width="1.02" height="1.02"/><rect x="35" y="1" width="1.02" height="1.02"/><rect x="39" y="1" width="1.02" height="1.02"/><rect x="35" y="2" width="1.02" height="1.02"/><rect x="39" y="2" width="1.02" height="1.02"/><rect x="35" y="3" width="1.02" height="1.02"/><rect x="36" y="3" width="1.02" height="1.02"/><rect x="37" y="3" width="1.02" height="1.02"/><rect x="38" y="3" width="1.02" height="1.02"/><rect x="39" y="3" width="1.02" height="1.02"/><rect x="35" y="4" width="1.02" height="1.02"/><rect x="39" y="4" width="1.02" height="1.02"/><rect x="35" y="5" width="1.02" height="1.02"/><rect x="39" y="5" width="1.02" height="1.02"/><rect x="35" y="6" width="1.02" height="1.02"/><rect x="39" y="6" width="1.02" height="1.02"/><rect x="42" y="0" width="1.02" height="1.02"/><rect x="46" y="0" width="1.02" height="1.02"/><rect x="42" y="1" width="1.02" height="1.02"/><rect x="43" y="1" width="1.02" height="1.02"/><rect x="46" y="1" width="1.02" height="1.02"/><rect x="42" y="2" width="1.02" height="1.02"/><rect x="44" y="2" width="1.02" height="1.02"/><rect x="46" y="2" width="1.02" height="1.02"/><rect x="42" y="3" width="1.02" height="1.02"/><rect x="45" y="3" width="1.02" height="1.02"/><rect x="46" y="3" width="1.02" height="1.02"/><rect x="42" y="4" width="1.02" height="1.02"/><rect x="46" y="4" width="1.02" height="1.02"/><rect x="42" y="5" width="1.02" height="1.02"/><rect x="46" y="5" width="1.02" height="1.02"/><rect x="42" y="6" width="1.02" height="1.02"/><rect x="46" y="6" width="1.02" height="1.02"/><rect x="49" y="0" width="1.02" height="1.02"/><rect x="50" y="0" width="1.02" height="1.02"/><rect x="51" y="0" width="1.02" height="1.02"/><rect x="52" y="0" width="1.02" height="1.02"/><rect x="53" y="0" width="1.02" height="1.02"/><rect x="49" y="1" width="1.02" height="1.02"/><rect x="49" y="2" width="1.02" height="1.02"/><rect x="49" y="3" width="1.02" height="1.02"/><rect x="50" y="3" width="1.02" height="1.02"/><rect x="51" y="3" width="1.02" height="1.02"/><rect x="52" y="3" width="1.02" height="1.02"/><rect x="49" y="4" width="1.02" height="1.02"/><rect x="49" y="5" width="1.02" height="1.02"/><rect x="49" y="6" width="1.02" height="1.02"/><rect x="50" y="6" width="1.02" height="1.02"/><rect x="51" y="6" width="1.02" height="1.02"/><rect x="52" y="6" width="1.02" height="1.02"/><rect x="53" y="6" width="1.02" height="1.02"/></g></svg></div>
 <div id="ui">
   <div style="font-size:14px"><b style="color:#ff8ce0">PINKMANE WORLD</b> · demo 2</div>
   <div><b>MOUSE</b> look around (click the picture, or hold the button and drag; the <b>scroll wheel</b> looks up / down) · <b>WASD</b> / arrows move · <b>SHIFT</b> faster · <b>SPACE</b> jump / ollie</div>
@@ -86,6 +111,17 @@ export function startWorld(root, opts = {}) {
 <div id="screen" class="hidden"></div>
 <div id="rec">● REC</div>
 <div id="hint">click the picture to start</div>
+<div id="pad">
+  <div id="stick"><div id="knob"></div></div>
+  <div id="btns">
+    <button id="pJump" data-key="Space">JUMP</button>
+    <button id="pDown" data-key="KeyC" class="hidden">▼</button>
+    <button id="pRide">WALK</button>
+    <button id="pDance">💃</button>
+    <button id="pCam" data-key="KeyV">🎥</button>
+  </div>
+  <div id="topBtns"><button id="pHelp">?</button><button id="pChar">✎</button><button id="pNet" class="hidden">🌐</button></div>
+</div>
 <input id="file" type="file" accept="audio/*" class="hidden" />`;
   const $ = (id) => root.querySelector("#" + id);
   let dead = false;
@@ -1426,10 +1462,58 @@ on(window, "mouseup", () => (dragging = false));
 let crDrag = 0;
 on(window, "mousemove", (e) => { if (crOpen && dragging) { crDrag -= e.movementX * 0.01; return; } if (!locked && !dragging) return; me.yaw -= e.movementX * 0.0022; me.pitch = Math.max(-1.1, Math.min(PMAX, me.pitch - e.movementY * 0.0022)); });
 C.addEventListener("wheel", (e) => { me.pitch = Math.max(-1.1, Math.min(PMAX, me.pitch - e.deltaY * 0.0015)); e.preventDefault(); }, { passive: false });
-let touchX = null, touchY = null, touchWalk = false;
-C.addEventListener("touchstart", (e) => { const t = e.touches[0]; touchX = t.clientX; touchY = t.clientY; touchWalk = t.clientY > innerHeight * 0.6; ensureAudio(); actx.resume(); });
-C.addEventListener("touchmove", (e) => { const t = e.touches[0]; me.yaw -= (t.clientX - touchX) * 0.005; me.pitch = Math.max(-1.1, Math.min(PMAX, me.pitch - (t.clientY - touchY) * 0.005)); touchX = t.clientX; touchY = t.clientY; e.preventDefault(); }, { passive: false });
-C.addEventListener("touchend", () => (touchWalk = false));
+let touchX = null, touchY = null;
+C.addEventListener("touchstart", (e) => { const t = e.targetTouches[0]; touchX = t.clientX; touchY = t.clientY; ensureAudio(); actx.resume(); $("hint").classList.add("hidden"); });
+C.addEventListener("touchmove", (e) => { const t = e.targetTouches[0]; if (!t) return; if (crOpen) { crDrag -= (t.clientX - touchX) * 0.012; } else { me.yaw -= (t.clientX - touchX) * 0.006; me.pitch = Math.max(-1.1, Math.min(PMAX, me.pitch - (t.clientY - touchY) * 0.005)); } touchX = t.clientX; touchY = t.clientY; e.preventDefault(); }, { passive: false });
+
+// ---------------------------------------------------------------- PHONE CONTROLS
+// Left thumb: the stick (push it all the way = faster). Right thumb: drag the picture to look around, and the buttons.
+// They show up by themselves on a touch screen (a phone or tablet, or the first time you touch a touch-screen laptop).
+const joy = { x: 0, y: 0, id: null };
+const pressKey = (code, down) => dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup", { code }));
+function goTouch() {
+  const box = $("pad").parentNode;
+  if (box.classList.contains("touch")) return;
+  box.classList.add("touch");
+  $("hint").textContent = "tap to start · left stick walks · drag to look";
+  if (!$("net").classList.contains("hidden")) $("net").classList.add("shut");
+}
+if (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches) goTouch();
+on(window, "touchstart", goTouch, { passive: true });
+{
+  const st = $("stick"), kn = $("knob");
+  const moveJoy = (e) => {
+    const r = st.getBoundingClientRect(), R = r.width / 2;
+    let dx = (e.clientX - r.left - R) / R, dy = (e.clientY - r.top - R) / R;
+    const m = Math.hypot(dx, dy); if (m > 1) { dx /= m; dy /= m; }
+    joy.x = Math.abs(dx) < 0.12 ? 0 : dx; joy.y = Math.abs(dy) < 0.12 ? 0 : dy;
+    kn.style.transform = `translate(${dx * R * 0.62}px, ${dy * R * 0.62}px)`;
+  };
+  const endJoy = (e) => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.y = 0; kn.style.transform = ""; };
+  st.addEventListener("pointerdown", (e) => { joy.id = e.pointerId; try { st.setPointerCapture(e.pointerId); } catch {} moveJoy(e); ensureAudio(); actx.resume(); $("hint").classList.add("hidden"); e.preventDefault(); });
+  st.addEventListener("pointermove", (e) => { if (e.pointerId === joy.id) moveJoy(e); });
+  st.addEventListener("pointerup", endJoy); st.addEventListener("pointercancel", endJoy);
+  // buttons you hold (jump / carpet up, carpet down, camera)
+  for (const b of document.querySelectorAll("#btns button[data-key]")) {
+    const code = b.dataset.key; let held = false;
+    const up = () => { if (!held) return; held = false; b.classList.remove("down"); pressKey(code, false); };
+    b.addEventListener("pointerdown", (e) => { held = true; b.classList.add("down"); try { b.setPointerCapture(e.pointerId); } catch {} pressKey(code, true); e.preventDefault(); });
+    b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up);
+  }
+  const tap = (id, fn) => $(id).addEventListener("click", (e) => { fn(); e.preventDefault(); });
+  tap("pRide", () => { const c = ["Digit2", "Digit3", "Digit4", "Digit1"][ride]; pressKey(c, true); pressKey(c, false); });
+  tap("pDance", () => { const c = ["Digit7", "Digit8", "Digit9", "Digit0"][emote] || "Digit0"; pressKey(c, true); pressKey(c, false); });
+  tap("pHelp", () => $("ui").classList.toggle("open"));
+  tap("pChar", () => openCreator(!crOpen));
+  tap("pNet", () => $("net").classList.toggle("shut"));
+}
+let padRide = -1;
+function padStep() {   // the ride button says what you're on, and the carpet gets an UP / DOWN pair
+  if (ride === padRide) return; padRide = ride;
+  $("pRide").textContent = ["WALK", "SKATE", "HORSE", "CARPET"][ride];
+  $("pJump").textContent = ride === 3 ? "▲ UP" : "JUMP";
+  $("pDown").classList.toggle("hidden", ride !== 3);
+}
 
 // ---------------------------------------------------------------- THE CHARACTER CREATOR (O)
 // Pick a part on the left of the panel, then an option or a colour. Your character turns on the spot while you build
@@ -1500,6 +1584,7 @@ function onPacket(p) {
   if (p.n === "bye") { dropPlayer(p.from); return; }
   if (p.n === "show" || p.n === "fin") { onShowPacket(p); return; }
   if (p.n === "vj") { if (isHostName(p.from) && p.d) applyVj(p.d); return; }
+  if (p.n === "kart") { if (isHostName(p.from) && p.d && kartFromNet) kartFromNet(p.d); return; }
   if (p.n !== "s") return;
   const d = p.d;
   if (!d || ![d.x, d.y, d.z, d.a].every((v) => typeof v === "number" && isFinite(v))) return;
@@ -1599,6 +1684,7 @@ async function netGo() {
     try { localStorage.setItem("pw-name", name); } catch {}
     online = c;
     amHost = c.name === "PINKMANE";
+    if (amHost) { try { localStorage.setItem("pw-show-room", c.room); } catch {} }
     showHostPanel();
     c.wire.onPacket = onPacket;
     c.wire.onStatus = (live) => (msg.textContent = live ? "" : "RECONNECTING...");
@@ -1610,6 +1696,8 @@ async function netGo() {
 }
 if (NETAPI) {
   $("net").classList.remove("hidden");
+  $("pNet").classList.remove("hidden");
+  if ($("pad").parentNode.classList.contains("touch")) $("net").classList.add("shut");   // (on phones it opens with the 🌐 button)
   try { $("netName").value = localStorage.getItem("pw-name") || ""; } catch {}
   const nm = $("netName");
   const ownerBox = () => $("netOwner").classList.toggle("hidden", !nm.value.toUpperCase().replace(/[^A-Z]/g, "").includes("PINKMANE"));
@@ -1809,20 +1897,23 @@ function hostStep() {
   }
   if (moved || now - showSentT > 3000) sendShow();
 }
-// your Pink Kart tab (a STREAM lobby you host, in this same browser) tells the world its code and each race's top 2
+let kartFromNet = null, lastKartAt = 0;
+// your Pink Kart tab (a STREAM lobby you host: in this same browser, or anywhere else when you host it as PINKMANE) tells the world its code and each race's top 2
 try {
   const kartBc = new BroadcastChannel("pinkmane-show");
-  kartBc.onmessage = (e) => {
-    const m = e.data || {};
+  kartBc.onmessage = (e) => onKart(e.data || {});
+  function onKart(m) {
     if (!amHost) return;
-    if (m.kind === "kart-lobby" && typeof m.code === "string") { SHOW.kart = m.code.slice(0, 4); $("hKart").value = SHOW.kart; if (SHOW.ph !== "off") sendShow(); }
-    if (m.kind === "kart-results" && Array.isArray(m.top) && SHOW.ph !== "off") {
+    if (m.kind === "kart-lobby" && typeof m.code === "string" && m.code.slice(0, 4) !== SHOW.kart) { SHOW.kart = m.code.slice(0, 4); $("hKart").value = SHOW.kart; if (SHOW.ph !== "off") sendShow(); }
+    if (m.kind === "kart-results" && Array.isArray(m.top) && SHOW.ph !== "off" && m.at !== lastKartAt) {
+      lastKartAt = m.at;   // (it can arrive twice: from this browser and over the internet)
       const top = m.top.filter((t) => t && typeof t.name === "string" && typeof t.link === "string").slice(0, 2);
       SHOW.res = top.map((t) => ({ name: t.name.slice(0, 12), ms: typeof t.time === "number" ? t.time : 0 }));
       SHOW.q = top.map((t) => ({ id: "kart:" + t.name, name: t.name.slice(0, 12), link: t.link.slice(0, 300) }));
       SHOW.song = null; SHOW.ph = "res"; SHOW.t0 = showNow(); sendShow();
     }
-  };
+  }
+  kartFromNet = onKart;
   on(window, "pagehide", () => kartBc.close());
   setTimeout(() => kartBc.postMessage({ kind: "ask" }), 800);
   $("hKart").addEventListener("input", (e) => { SHOW.kart = e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4); e.target.value = SHOW.kart; if (amHost && SHOW.ph !== "off") sendShow(); });
@@ -1953,8 +2044,9 @@ function frame(now) {
   const pulse = Math.max(0, bass - 0.45) * 1.6;
 
   // ---- moving
-  const top = [6, 13, 18, 16][ride] * (keys.ShiftLeft || keys.ShiftRight ? 1.7 : 1);
-  let fwd = (keys.KeyW || keys.ArrowUp || touchWalk ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), side = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+  padStep();
+  const top = [6, 13, 18, 16][ride] * (keys.ShiftLeft || keys.ShiftRight || Math.hypot(joy.x, joy.y) > 0.94 ? 1.7 : 1);
+  let fwd = Math.max(-1, Math.min(1, (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.y)), side = Math.max(-1, Math.min(1, (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + joy.x));
   if (keys.ArrowLeft) me.yaw += 1.8 * dt; if (keys.ArrowRight) me.yaw -= 1.8 * dt;
   if (crOpen || (racing() && SHOW.ph === "count")) { fwd = 0; side = 0; }
   if (ride > 0) { me.yaw -= side * 1.6 * dt; side = 0; }
@@ -1973,7 +2065,7 @@ function frame(now) {
   hitStep(dt);
   raceStep();
   if (Math.abs(me.speed) > 1 || ride !== 0) emote = 0;
-  me.lean += ((((keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0)) * (ride === 1 ? 0.14 : ride === 2 ? 0.05 : ride === 3 ? 0.16 : 0)) - me.lean) * dt * 4;
+  me.lean += ((((keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0) - joy.x) * (ride === 1 ? 0.14 : ride === 2 ? 0.05 : ride === 3 ? 0.16 : 0)) - me.lean) * dt * 4;
   const moving = Math.min(1, Math.abs(me.speed) / 4);
 
   // ---- the camera

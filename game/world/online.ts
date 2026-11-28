@@ -28,7 +28,7 @@ export function worldNet(local: boolean) {
   return {
     // the stage's song links: SoundCloud, YouTube or Spotify only (the same rule as PINK KART's stream mode)
     cleanLink: (raw: string) => cleanMusicLink(raw),
-    async connect(o: { name: string; room: string; owner?: string }): Promise<WorldLink> {
+    async connect(o: { name: string; room: string; owner?: string; sendOnly?: boolean }): Promise<WorldLink> {
       const id = playerId();
       if (local) {
         const name = o.name.toUpperCase().replace(/[^A-Z0-9 _.\-]/g, "").slice(0, 12) || "TESTER";
@@ -50,7 +50,7 @@ export function worldNet(local: boolean) {
         const n = await ask();
         return { token: n.token, expires: n.expires };
       });
-      return { clientId: t.clientId, name: t.name, room: t.room, wire: new AblyWire(`world:${t.room}`, t.clientId, pass) };
+      return { clientId: t.clientId, name: t.name, room: t.room, wire: new AblyWire(`world:${t.room}`, t.clientId, pass, !o.sendOnly) };
     },
   };
 }
