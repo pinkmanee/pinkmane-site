@@ -2,6 +2,7 @@
 // The ground is one big flat picture (public/kart/track1-ground.png) tilted into 3D, like old SNES racers.
 // Everything you see comes from the pictures in public/kart/ : swap a picture, the game changes.
 
+import { isLook, paintedSheet, parseLook } from "./garage";
 import { KartSound } from "./sound";
 import { cobblePixel, fieldPixel, makeIceCave, makePsyProps, makePsySky, makeTempleWall, plankPixel, psyColours, seaHeight, tilePixel, waterPixel, type PsyTheme } from "./psy"; // the psychedelic look
 import { buzz } from "../buzz"; // the phone buzz on a hit (game/buzz.ts)
@@ -172,6 +173,11 @@ const BOLD = 0.07; // how much fatter the game's letters are drawn (0 = normal)
 // the phone buttons that sit on the race picture: [x, y, width, height] in game pixels
 const PAUSE_BTN = [6, 22, 40, 24] as const;
 const RESET_BTN = [170, 104, 140, 30] as const;
+// PHONE: the right thumb's buttons. The ITEM box (it shows your item: tap it to use it), the GAS pedal and the BRAKE pedal.
+const ITEM_BTN = [480 - 66, 96, 60, 58] as const;
+const GAS_BTN = [480 - 66, 160, 60, 102] as const;
+const BRAKE_BTN = [480 - 134, 190, 62, 72] as const;
+const near = (p: { x: number; y: number }, b: readonly [number, number, number, number], pad = 6) => p.x >= b[0] - pad && p.x <= b[0] + b[2] + pad && p.y >= b[1] - pad && p.y <= b[1] + b[3] + pad;
 const inBox = (p: { x: number; y: number }, b: readonly [number, number, number, number]) => p.x >= b[0] && p.x <= b[0] + b[2] && p.y >= b[1] && p.y <= b[1] + b[3];
 const AIR_TIME = 0.9; // seconds in the air after a jump
 const FALL_TIME = 1.5; // seconds a kart falls (and tumbles) into the void...
@@ -215,6 +221,9 @@ export const DRIVERS: { id: string; name: string }[] = [
   { id: "bobo", name: "BOBO" },
 ];
 export const isDriver = (id: unknown): id is string => typeof id === "string" && DRIVERS.some((d) => d.id === id);
+// a kart's "car": a driver's own kart (CARS), or a GARAGE look (game/kart/garage.ts) = driver + car model + paint
+const validCar = (c: unknown): string => (typeof c === "string" && (CARS[c] || isLook(c)) ? c : "mane");
+const carK = (c: string) => (CARS[c] ?? CARS.mane).k;
 const KART_ANGLES = 16; // the 3D kart is drawn from this many angles all the way around
 // the slapping tentacles' rhythm (seconds): waiting, then rearing up (warning) until SLAP_DOWN, lying across the road, sliding back
 const SLAP_CYCLE = 3.4, SLAP_RISE = 1.2, SLAP_DOWN = 2.0, SLAP_BACK = 2.7;
@@ -465,6 +474,32 @@ export class KartGame {
   private touch = false;
   private pointers = new Map<number, { x: number; y: number }>();
   private tapItem = false;
+  /** your GARAGE look (driver + car + paint, see garage.ts), set by the menu; empty = your driver's own kart */
+  look = "";
+  private looksPending = new Set<string>();
+  /** paint a garage look's sheet and cut it into the 16 views (in the background; the kart shows when it's ready) */
+  ensureLook(look: string) {
+    if (this.carSkins[look] || this.looksPending.has(look) || !isLook(look)) return;
+    this.looksPending.add(look);
+    paintedSheet(look)
+      .then((sheet) => {
+        if (!sheet) return;
+        const fh = sheet.height / KART_ANGLES;
+        const set: Record<string, HTMLCanvasElement> = {};
+        for (let i = 0; i < KART_ANGLES; i++) {
+          const v = document.createElement("canvas");
+          v.width = sheet.width;
+          v.height = fh;
+          v.getContext("2d")!.drawImage(sheet, 0, i * fh, sheet.width, fh, 0, 0, sheet.width, fh);
+          set[`a${i}`] = v;
+        }
+        this.carSkins[look] = set;
+      })
+      .catch(() => {})
+      .finally(() => this.looksPending.delete(look));
+  }
+  private wasRolling = false;
+  private itemPop = -9;
   private lay = { ox: 0, oy: 0, u: 1 };
   private cleanup: (() => void)[] = [];
   /** music + sound effects (game/kart/sound.ts) */
@@ -753,7 +788,7 @@ export class KartGame {
         }
         this.pointers.delete(e.pointerId);
       } else if (this.state === "done" || (this.state === "title" && !this.overlay)) this.confirm();
-      else if (this.touch && p.x > UW / 2 && (p.y < 165 || p.x >= UW - 68)) this.tapItem = true;
+      else if (this.touch && (near(p, ITEM_BTN) || inBox(p, [UW / 2 - 24, 0, 48, 50]))) this.tapItem = true;
     };
     const pm = (e: PointerEvent) => {
       if (this.pointers.has(e.pointerId)) this.pointers.set(e.pointerId, pos(e));
@@ -842,15 +877,17 @@ export class KartGame {
     }
   }
 
-  // phone: the two arrows on the left steer; on the right, the far right edge is ITEM and the rest of the bottom is BRAKE
+  // phone: the two arrows on the left steer; on the right: the GAS pedal (far right), the BRAKE pedal next to it
+  // and the ITEM box above the gas. (You can slide your thumb from one pedal to the other.)
   private touchSteer() {
     let s = 0;
-    let brake = false;
+    let brake = false, gas = false;
     for (const p of this.pointers.values()) {
       if (p.x < 200 && p.y > 90) s += p.x < 97 ? -1 : 1;
-      if (p.x >= UW / 2 && p.x < UW - 68 && p.y >= 165) brake = true;
+      if (near(p, GAS_BTN)) gas = true;
+      else if (near(p, BRAKE_BTN)) brake = true;
     }
-    return { s: clamp(s, -1, 1), brake };
+    return { s: clamp(s, -1, 1), brake, gas };
   }
 
   // ------------------------------------------------------------ race setup
@@ -880,7 +917,7 @@ export class KartGame {
         left: false,
         buf: [],
         skin: player ? 0 : i + 1,
-        car: player ? (CARS[this.driver] ? this.driver : "mane") : special ? special.id : BOTS[i].car,
+        car: player ? (isLook(this.look) ? this.look : CARS[this.driver] ? this.driver : "mane") : special ? special.id : BOTS[i].car,
         rev: -1,
         stall: 0,
         x: cx - Math.sin(a) * side,
@@ -1155,7 +1192,7 @@ export class KartGame {
     if (this.state === "count") {
       // revving: hold the gas during the countdown. From the 2 on = ROCKET START, earlier = TOO EARLY
       const me = this.me;
-      const held = !this.menuOpen && (this.keys.has("ArrowUp") || this.keys.has("w") || (this.touch && this.pointers.size > 0));
+      const held = !this.menuOpen && (this.keys.has("ArrowUp") || this.keys.has("w") || (this.touch && this.touchSteer().gas));
       if (!held) me.rev = -1;
       else if (me.rev < 0) me.rev = this.stateT;
       // 3, 2, 1: a beep on each number
@@ -1258,7 +1295,7 @@ export class KartGame {
         if (this.keys.has("ArrowRight") || this.keys.has("d")) steer += 1;
         steer = clamp(steer + t.s, -1, 1);
         brake = this.keys.has("ArrowDown") || this.keys.has("s") || t.brake;
-        gas = this.keys.has("ArrowUp") || this.keys.has("w") || (this.touch && !brake) ? 1 : 0;
+        gas = this.keys.has("ArrowUp") || this.keys.has("w") || (t.gas && !t.brake) ? 1 : 0;
         if (this.menuOpen) {
           // online with the menu open: hands off, the kart rolls out
           steer = 0;
@@ -1750,7 +1787,7 @@ export class KartGame {
         left: false,
         buf: [],
         skin: st.skin,
-        car: st.car && CARS[st.car] ? st.car : "mane",
+        car: validCar(st.car),
         rev: -1,
         stall: 0,
         x: cx - Math.sin(a) * side,
@@ -2019,17 +2056,24 @@ export class KartGame {
       text(`/${this.karts.filter((k) => !k.left).length}`, 8 + 22 * 3.1, UH - 20, 8, "#fff");
       // online: the other players' names over their karts
       for (const tg of this.tags) text(tg.name, tg.x, tg.y, 5, `rgb(${tg.col[0]},${tg.col[1]},${tg.col[2]})`, "center");
-      // item slot
+      // item slot (on a phone it's the big ITEM box by your right thumb instead, drawn with the phone buttons)
       const bx = UW / 2 - 17, by = 6;
+      const show: ItemName | null = me.roulette > 0 ? ITEMS[Math.floor(this.clock * 14) % ITEMS.length] : me.item;
+      if (me.roulette > 0) this.wasRolling = true;
+      else if (this.wasRolling) {
+        this.wasRolling = false;
+        this.itemPop = this.clock;
+      }
+      if (!this.touch) {
       ctx.fillStyle = "rgba(18,4,28,0.75)";
       ctx.fillRect(ox + bx * u, oy + by * u, 34 * u, 34 * u);
       ctx.strokeStyle = "#ff46c8";
       ctx.lineWidth = Math.max(1, u);
       ctx.strokeRect(ox + bx * u, oy + by * u, 34 * u, 34 * u);
-      const show: ItemName | null = me.roulette > 0 ? ITEMS[Math.floor(this.clock * 14) % ITEMS.length] : me.item;
       if (show) {
         pic(this.img[`item-${show}`], bx + 1, by + 1, 32 / 48);
         if (me.item) text(ITEM_LABEL[me.item], UW / 2, by + 38, 6, "#ffe23c", "center");
+      }
       }
       // minimap
       // (on a phone it sits top right, under the clock: the bottom corners are where your thumbs are)
@@ -2061,22 +2105,58 @@ export class KartGame {
       }
       // phone buttons
       if (this.touch && this.state !== "done") {
-        // big see-through thumb buttons: you see the road through them, they light up pink while held
+        // the steering arrows: very see-through, so the road shows nicely through them (they light up pink while held)
         const btn = (label: string, x: number, y: number, bw: number, bh: number, on: boolean) => {
-          ctx.fillStyle = on ? "rgba(255,70,200,0.5)" : "rgba(18,4,28,0.22)";
+          ctx.fillStyle = on ? "rgba(255,70,200,0.35)" : "rgba(18,4,28,0.1)";
           ctx.fillRect(ox + x * u, oy + y * u, bw * u, bh * u);
-          ctx.strokeStyle = on ? "#ffffff" : "rgba(236,230,255,0.7)";
+          ctx.strokeStyle = on ? "rgba(255,255,255,0.9)" : "rgba(236,230,255,0.38)";
           ctx.lineWidth = Math.max(1, 2 * u);
           ctx.strokeRect(ox + x * u, oy + y * u, bw * u, bh * u);
           ctx.lineWidth = Math.max(1, u);
-          text(label, x + bw / 2, y + bh / 2 - 6, 12, on ? "#fff" : "rgba(255,255,255,0.85)", "center");
+          text(label, x + bw / 2, y + bh / 2 - 6, 12, on ? "#fff" : "rgba(255,255,255,0.5)", "center");
         };
         const t = this.touchSteer();
         btn("<", 6, UH - 112, 88, 70, t.s < 0);
         btn(">", 100, UH - 112, 88, 70, t.s > 0);
-        // BRAKE and ITEM sit right at the right edge, under your right thumb
-        btn("BRAKE", UW - 146, UH - 78, 76, 52, t.brake);
-        btn("ITEM", UW - 64, UH - 146, 58, 58, false);
+        // THE PEDALS: GAS (tall, far right) and BRAKE, with grip ridges, pressed down a little while you hold them
+        const pedal = (label: string, b: readonly [number, number, number, number], on: boolean, lit: string) => {
+          const [x, y0, bw, bh] = b, y = y0 + (on ? 3 : 0), h = bh - (on ? 3 : 0);
+          ctx.fillStyle = on ? lit : "rgba(18,4,28,0.28)";
+          ctx.fillRect(ox + x * u, oy + y * u, bw * u, h * u);
+          ctx.fillStyle = on ? "rgba(255,255,255,0.35)" : "rgba(236,230,255,0.22)";
+          for (let k = y + 10; k < y + h - 16; k += 8) ctx.fillRect(ox + (x + 8) * u, oy + k * u, (bw - 16) * u, 2 * u);
+          ctx.strokeStyle = on ? "#ffffff" : "rgba(236,230,255,0.6)";
+          ctx.lineWidth = Math.max(1, 2 * u);
+          ctx.strokeRect(ox + x * u, oy + y * u, bw * u, h * u);
+          ctx.lineWidth = Math.max(1, u);
+          text(label, x + bw / 2, y + h - 13, 7, on ? "#fff" : "rgba(255,255,255,0.8)", "center");
+        };
+        pedal("GAS", GAS_BTN, t.gas, "rgba(60,232,240,0.55)");
+        pedal("BRAKE", BRAKE_BTN, t.brake, "rgba(255,70,90,0.55)");
+        // THE ITEM BOX: the item shows right in it. While the roulette spins, the pictures spin round;
+        // when you get your item it pops in and the box glows, so you know to tap it.
+        {
+          const [x, y, bw, bh] = ITEM_BTN, cx = x + bw / 2, cy = y + bh / 2 - 2;
+          const has = !!me.item && me.roulette <= 0;
+          const glow = has ? 0.55 + 0.45 * Math.sin(this.clock * 7) : 0;
+          ctx.fillStyle = has ? `rgba(255,70,200,${0.25 + glow * 0.25})` : "rgba(18,4,28,0.35)";
+          ctx.fillRect(ox + x * u, oy + y * u, bw * u, bh * u);
+          ctx.strokeStyle = has ? (glow > 0.5 ? "#ffe23c" : "#ffffff") : "rgba(236,230,255,0.6)";
+          ctx.lineWidth = Math.max(1, (has ? 3 : 2) * u);
+          ctx.strokeRect(ox + x * u, oy + y * u, bw * u, bh * u);
+          ctx.lineWidth = Math.max(1, u);
+          if (show) {
+            const im = this.img[`item-${show}`], pt = this.clock - this.itemPop;
+            const pop = has && pt < 0.35 ? 1 + Math.sin((pt / 0.35) * Math.PI) * 0.45 : 1;
+            const size = 42 * pop;
+            ctx.save();
+            ctx.translate(ox + cx * u, oy + cy * u);
+            if (me.roulette > 0) ctx.rotate(this.clock * 12);
+            ctx.drawImage(im, (-size / 2) * u, (-size / 2) * u, size * u, size * u);
+            ctx.restore();
+            if (has) text("TAP", cx, y + bh - 9, 5, "#ffe23c", "center");
+          } else text("ITEM", cx, cy - 3, 7, "rgba(255,255,255,0.45)", "center");
+        }
       }
     }
     if (this.state === "count") {
@@ -2091,7 +2171,7 @@ export class KartGame {
         ctx.fillStyle = me.rev < REV_FROM ? "#ff3b3b" : "#ffe23c";
         ctx.fillRect(ox + bx2 * u, oy + by2 * u, bw * fill * u, 8 * u);
       }
-      text(this.touch ? "HOLD THE SCREEN ON 2" : "HOLD W / UP ON 2", UW / 2, by2 + 14, 6, "#fff", "center");
+      text(this.touch ? "HOLD GAS ON 2" : "HOLD W / UP ON 2", UW / 2, by2 + 14, 6, "#fff", "center");
     }
     if (this.flashT > 0 && this.state === "race") text(this.flash, UW / 2, 74, 22, "#ffe23c", "center");
     if (this.state === "race" && me.lost > 1) {
@@ -2702,7 +2782,7 @@ export class KartGame {
         if (z > 30 && z < 420) {
           const sc = FOCAL / z;
           const px = BW / 2 + (ex * rx + ey * ry) * sc;
-          const top = hz + (camZ - gh(k.x, k.y)) * sc - (78 * CARS[k.car].k + k.alt) * sc;
+          const top = hz + (camZ - gh(k.x, k.y)) * sc - (78 * carK(k.car) + k.alt) * sc;
           // drawn on the menu grid (480 x 270), which matches the race screen here
           this.tags.push({ x: (px * UW) / BW, y: ((top - 8) * UH) / BH, name: k.name, col: skinColor(k.skin) });
         }
@@ -2713,7 +2793,9 @@ export class KartGame {
       // which of the 16 views of the 3D kart: 0 = from behind, 4 / 12 = from the sides, 8 = from the front
       const STEP = (Math.PI * 2) / KART_ANGLES;
       const angle = (((Math.round(rel / STEP) * KART_DIR) % KART_ANGLES) + KART_ANGLES) % KART_ANGLES;
-      const im = (this.carSkins[k.car] ?? this.kartSkins[k.skin])[`a${angle}`];
+      // (a garage look that's still being painted shows the driver's own kart meanwhile)
+      if (!this.carSkins[k.car] && isLook(k.car)) this.ensureLook(k.car);
+      const im = (this.carSkins[k.car] ?? this.carSkins[parseLook(k.car)?.driver ?? ""] ?? this.kartSkins[k.skin])[`a${angle}`];
       const fw = im.width / 9;
       // flames only while boosting, or while revving on the start line
       const fire = k.boost > 0 || (this.state === "count" && k.rev >= 0);
@@ -2744,7 +2826,7 @@ export class KartGame {
         list.push({ img: wg, sx: 0, sw: wg.width, sh: wg.height, x: k.x, y: k.y, k: 0.3 * open, lift: k.alt + 7, flip: false, shadow: false, kart: true, rot: k.tilt });
       }
       const shake = k.stall > 0 || (this.state === "count" && k.rev >= 0) ? (Math.floor(now / 40) % 2) * 0.5 : 0;
-      list.push({ img: im, sx: frame * fw, sw: fw, sh: im.height, x: k.x, y: k.y, k: CARS[k.car].k * (1 - 0.65 * drop), lift: hop + shake + jumpZ + k.alt - drop * drop * FALL_DEPTH, flip: false, shadow: k.fall <= 0 && k.air <= 0 && k.alt <= 6, squash: squash * tumble, kart: true, rot: k.tilt });
+      list.push({ img: im, sx: frame * fw, sw: fw, sh: im.height, x: k.x, y: k.y, k: carK(k.car) * (1 - 0.65 * drop), lift: hop + shake + jumpZ + k.alt - drop * drop * FALL_DEPTH, flip: false, shadow: k.fall <= 0 && k.air <= 0 && k.alt <= 6, squash: squash * tumble, kart: true, rot: k.tilt });
     }
     for (const bx of this.boxes)
       if (bx.back <= 0) {

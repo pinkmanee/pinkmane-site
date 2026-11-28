@@ -13,8 +13,11 @@ import { DRIVERS, KartGame, TRACKS, isDriver, type Difficulty } from "../../../g
 import GamepadBridge from "../../components/GamepadBridge"; // game controllers: A = gas, B = brake, X = item, START = pause
 import { Session, MAX_RACERS, type View } from "../../../game/kart/online";
 import { cleanCode, cleanMusicLink, cleanRacerName, musicSite } from "../../../game/kart/links";
+import { CAR_MODELS, FLAME_SWATCHES, PAINT_PARTS, SWATCHES, lookOf, saveCar, savePaint, savedCar, savedPaint, type Paint, type PaintKey } from "../../../game/kart/garage";
+import CarSpin from "./CarSpin";
 
-type Screen = "menu" | "create" | "join" | "online" | "none";
+// menu = choose the map; racer = choose your driver + car (+ difficulty, then race); garage = paint your car
+type Screen = "menu" | "racer" | "garage" | "create" | "join" | "online" | "none";
 
 const PINK = "#ff46c8";
 const INK = "#12041c";
@@ -56,10 +59,11 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
       if (k === "Backspace" && (!typing || !(cur as HTMLInputElement).value)) {
         e.preventDefault();
         const sc = screenRef.current;
-        if (sc === "create" || sc === "join") {
+        if (sc === "create" || sc === "join" || sc === "garage") {
           setError("");
-          setScreen("menu");
-        } else if (sc === "menu") document.querySelector<HTMLElement>("[data-kart-back]")?.click();
+          setScreen("racer");
+        } else if (sc === "racer") setScreen("menu");
+        else if (sc === "menu") document.querySelector<HTMLElement>("[data-kart-back]")?.click();
         return;
       }
       if (!dir) return;
@@ -258,6 +262,31 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
       localStorage.setItem("pinkkart-driver", d);
     } catch {}
   };
+  // YOUR CAR AND ITS PAINT (the garage): remembered on this device, the paint separately for each car
+  const [car, setCar] = useState("kart");
+  const [paint, setPaint] = useState<Paint>({});
+  const [part, setPart] = useState<PaintKey>("body");
+  useEffect(() => {
+    const c = savedCar();
+    setCar(c);
+    setPaint(savedPaint(c));
+  }, []);
+  const pickCar = (c: string) => {
+    setCar(c);
+    saveCar(c);
+    setPaint(savedPaint(c));
+  };
+  const paintPart = (k: PaintKey, hex: string | null) => {
+    const next = { ...paint };
+    if (hex) next[k] = hex;
+    else delete next[k];
+    setPaint(next);
+    savePaint(car, next);
+  };
+  const look = lookOf(driver, car, paint);
+  useEffect(() => {
+    if (gameRef.current) gameRef.current.look = look;
+  }, [look]);
   // each driver's little portrait: the front view of their kart, cut out of its 3D sheet (16 views x 9 pictures)
   const PORTRAIT: Record<string, { file: string; w: number; h: number }> = {
     mane: { file: "/kart/kart3d-mane.png", w: 864, h: 1344 },
@@ -285,7 +314,10 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
     );
   };
   const solo = () => {
-    if (gameRef.current) gameRef.current.driver = driver;
+    if (gameRef.current) {
+      gameRef.current.driver = driver;
+      gameRef.current.look = look;
+    }
     gameRef.current?.startSolo(track, diff);
     setScreen("none");
   };
@@ -439,7 +471,7 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
     </div>
   );
   // CHOOSE THE MAP: one little screen per map with a moving preview (public/kart/preview-trackN.webp)
-  const maps = (picked: number, onPick?: (i: number) => void) => (
+  const maps = (picked: number, onPick?: (i: number) => void, onGo?: (i: number) => void) => (
     <div style={{ marginBottom: 14 }}>
       <div style={{ fontSize: 9, textAlign: "center", marginBottom: 8, color: PALE }}>{onPick ? "CHOOSE THE MAP" : "THE MAP"}</div>
       <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(3, TRACKS.length)}, 1fr)`, gap: 8 }}>
@@ -447,7 +479,7 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
           <button
             key={t.id}
             data-map
-            onClick={onPick ? () => onPick(i) : undefined}
+            onClick={onPick ? () => (onGo ?? onPick)(i) : undefined}
             // moving the keyboard highlight onto a map picks it straight away (no need to press Enter)
             onFocus={onPick ? () => i !== picked && onPick(i) : undefined}
             disabled={!onPick}
@@ -485,9 +517,27 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
     overlay = panel(
       <>
         {title("PINK KART", local ? "LOCAL TEST MODE" : undefined)}
-        {maps(track, pickTrack)}
-        {/* who you drive as */}
-        <div style={{ display: "grid", gridTemplateColumns: `repeat(${DRIVERS.length}, 1fr)`, gap: 6, marginBottom: 8 }} aria-label="Driver">
+        {maps(track, pickTrack, (i) => {
+          pickTrack(i);
+          setScreen("racer");
+        })}
+        {btn("NEXT: YOUR RACER →", () => setScreen("racer"), { big: true })}
+      </>,
+      true,
+    );
+
+  if (screen === "racer")
+    overlay = panel(
+      <>
+        {title("YOUR RACER", `MAP: ${TRACKS[track]?.name ?? ""}`)}
+        <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap", justifyContent: "center", marginBottom: 10 }}>
+          <div style={{ flex: "none" }}>
+            <CarSpin look={look} scale={2.1} />
+            <div style={{ fontSize: 6, textAlign: "center", opacity: 0.6, marginTop: 4 }}>DRAG TO SPIN</div>
+          </div>
+          <div style={{ flex: "1 1 220px", minWidth: 200, display: "grid", gap: 8 }}>
+            <div style={{ fontSize: 8, opacity: 0.8 }}>DRIVER</div>
+        <div style={{ display: "grid", gridTemplateColumns: `repeat(${DRIVERS.length}, 1fr)`, gap: 6 }} aria-label="Driver">
           {DRIVERS.map((d) => (
             <button
               key={d.id}
@@ -514,6 +564,17 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
             </button>
           ))}
         </div>
+            <div style={{ fontSize: 8, opacity: 0.8 }}>CAR</div>
+            <div style={{ display: "grid", gridTemplateColumns: `repeat(${CAR_MODELS.length}, 1fr)`, gap: 6 }} aria-label="Car">
+              {CAR_MODELS.map((m) => (
+                <span key={m.id} style={{ display: "grid" }}>
+                  {btn(m.name, () => pickCar(m.id), { dim: car !== m.id })}
+                </span>
+              ))}
+            </div>
+            {btn("GARAGE: PAINT YOUR CAR", () => setScreen("garage"), { big: true })}
+          </div>
+        </div>
         {/* how good the computer racers are (solo races) */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginBottom: 10 }} aria-label="Difficulty">
           {(["EASY", "MEDIUM", "HARD"] as Difficulty[]).map((d) => (
@@ -530,10 +591,52 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
           {group("MULTIPLAYER")}
           {btn("CREATE LOBBY", () => (setError(""), setScreen("create")), { big: true, icon: "create" })}
           {btn("JOIN LOBBY", () => (setError(""), setScreen("join")), { big: true, icon: "join" })}
+          {btn("← BACK TO MAPS", () => setScreen("menu"), { dim: true })}
         </div>
       </>,
       true,
     );
+
+  // THE GARAGE: pick a part, pick a colour; the car turns on the turntable (drag it to look round)
+  if (screen === "garage") {
+    const own = !paint[part];
+    const list = part === "flame" ? FLAME_SWATCHES : SWATCHES;
+    overlay = panel(
+      <>
+        {title("GARAGE", `${CAR_MODELS.find((m) => m.id === car)?.name ?? ""} · ${DRIVERS.find((d) => d.id === driver)?.name ?? ""}`)}
+        <CarSpin look={look} scale={2.4} flames={part === "flame"} />
+        <div style={{ fontSize: 6, textAlign: "center", opacity: 0.6, margin: "4px 0 10px" }}>DRAG TO SPIN</div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6, marginBottom: 10 }} aria-label="Part">
+          {PAINT_PARTS.map((pp) => (
+            <span key={pp.key} style={{ display: "grid" }}>
+              {btn(pp.label, () => setPart(pp.key), { dim: part !== pp.key })}
+            </span>
+          ))}
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(30px, 1fr))", gap: 6 }} aria-label="Colour">
+          <button
+            onClick={() => paintPart(part, null)}
+            title="THE DRIVER'S OWN COLOUR"
+            style={{ height: 30, fontFamily: font, fontSize: 6, color: PALE, background: "repeating-linear-gradient(45deg, #2a1838, #2a1838 4px, #3a2850 4px, #3a2850 8px)", border: `3px solid ${own ? "#ffffff" : "rgba(236,230,255,0.3)"}`, cursor: "pointer" }}
+          >
+            OWN
+          </button>
+          {list.map((h) => (
+            <button
+              key={h}
+              onClick={() => paintPart(part, h)}
+              aria-label={`#${h}`}
+              style={{ height: 30, background: `#${h}`, border: `3px solid ${paint[part] === h ? "#ffffff" : "rgba(18,4,28,0.9)"}`, boxShadow: paint[part] === h ? `0 0 0 2px ${PINK}` : "none", cursor: "pointer" }}
+            />
+          ))}
+        </div>
+        <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
+          {btn("DONE", () => setScreen("racer"), { big: true })}
+          {btn("RESET ALL", () => (setPaint({}), savePaint(car, {})), { dim: true })}
+        </div>
+      </>,
+    );
+  }
 
   if (screen === "create")
     overlay = panel(
@@ -549,7 +652,7 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
         {errorLine}
         <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
           {btn(busy ? "..." : "CREATE", () => openSession("create"), { big: true, off: busy })}
-          {btn("BACK", () => setScreen("menu"), { dim: true })}
+          {btn("BACK", () => setScreen("racer"), { dim: true })}
         </div>
       </>,
     );
@@ -565,7 +668,7 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
         {errorLine}
         <div style={{ display: "flex", gap: 10, marginTop: 16 }}>
           {btn(busy ? "..." : "JOIN", () => openSession("join"), { big: true, off: busy })}
-          {btn("BACK", () => setScreen("menu"), { dim: true })}
+          {btn("BACK", () => setScreen("racer"), { dim: true })}
         </div>
       </>,
     );
