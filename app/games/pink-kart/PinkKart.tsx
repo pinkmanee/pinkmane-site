@@ -155,6 +155,9 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
     if (j) {
       setCode(j);
       setScreen("join");
+      try {
+        if (localStorage.getItem("pinkkart-link")) setNeedLink(true);
+      } catch {}
     }
     return () => {
       sessionRef.current?.leave();
@@ -321,6 +324,21 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
     gameRef.current?.startSolo(track, diff);
     setScreen("none");
   };
+
+  // PINKMANE WORLD's stage show (open in another tab of this browser) asks which STREAM lobby you're hosting,
+  // so its banner can show the code and a JOIN button to everyone in the world
+  const lobbyCode = view && view.isHost && view.stream ? view.code : "";
+  useEffect(() => {
+    if (!lobbyCode) return;
+    let bc: BroadcastChannel | null = null;
+    try {
+      bc = new BroadcastChannel("pinkmane-show");
+      const tell = () => bc?.postMessage({ kind: "kart-lobby", code: lobbyCode, at: Date.now() });
+      bc.onmessage = (e) => e.data?.kind === "ask" && tell();
+      tell();
+    } catch {}
+    return () => bc?.close();
+  }, [lobbyCode]);
 
   const s = sessionRef.current;
   const isHost = !!view?.isHost;

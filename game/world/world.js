@@ -25,6 +25,8 @@ export function startWorld(root, opts = {}) {
   #netSongMsg { color: #9fe8ff; font-size: 10px; min-height: 12px; }
   #showHost button { background: #ff46c8; margin-right: 4px; }
   #showHost button.on { background: #ffd84a; }
+  #net .vj label { display: flex; align-items: center; justify-content: space-between; font-size: 10px; gap: 6px; }
+  #net .vj input[type=range] { display: inline-block; width: 150px; margin: 2px 0; padding: 0; border: none; background: none; accent-color: #ff46c8; }
   #hStage { background: #2a1438 !important; color: #fff !important; border: 1px solid #3ce8f0 !important; }
   #showBar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); background: rgba(10, 4, 20, 0.85); border: 2px solid #ff46c8; padding: 8px 14px; font-size: 13px; color: #fff; white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis; }
   #showBar b { color: #ffd84a; } #showBar span { opacity: 0.8; margin-left: 6px; } #showBar a { color: #3ce8f0; }
@@ -73,7 +75,10 @@ export function startWorld(root, opts = {}) {
   <div class="nsl">YOUR SONG FOR THE STAGE (ONLY YOUR OWN MUSIC)</div>
   <input id="netSong" maxlength="300" placeholder="SOUNDCLOUD / YOUTUBE / SPOTIFY LINK" autocomplete="off">
   <div id="netSongMsg"></div>
-  <div id="showHost" class="hidden"><div class="nsl">THE SHOW (YOU'RE THE HOST)</div><button id="hStart">START SHOW</button><button id="hRace">RACE NOW</button><button id="hSkip">SKIP SONG</button><button id="hCap">90 s SONGS</button><button id="hEnd">END SHOW</button></div>
+  <div id="showHost" class="hidden"><div class="nsl">THE SHOW (YOU'RE THE HOST)</div><input id="hKart" maxlength="4" placeholder="PINK KART LOBBY CODE (FILLS IN BY ITSELF)" autocomplete="off"><button id="hStart">START SHOW</button><button id="hRace">PLAY ONE OF MINE</button><button id="hSkip">SKIP SONG</button><button id="hCap">90 s SONGS</button><button id="hEnd">END SHOW</button>
+    <div class="nsl">VJ · EVERYONE SEES THIS</div>
+    <div class="vj"><label>TRIP<input type="range" id="vjTrip" min="0" max="1" step="0.01" value="0"></label><label>COLOUR<input type="range" id="vjHue" min="0" max="1" step="0.01" value="0"></label><label>MELT<input type="range" id="vjWarp" min="0" max="1" step="0.01" value="0"></label><label>LIGHTS<input type="range" id="vjLights" min="0" max="1" step="0.01" value="0.5"></label></div>
+    <button id="vjFlash">⚡ FLASH</button><button id="vjReset">RESET VJ</button></div>
   <button id="hStage">GO TO THE STAGE</button>
   <div id="netMsg"></div>
 </div>
@@ -144,7 +149,7 @@ void main(){
 }`;
 const FS = `precision highp float;
 varying vec3 vCol; varying vec3 vN; varying vec3 vW; varying vec2 vUv; varying vec2 vTile; varying float vEm; varying vec4 vWt; varying float vD;
-uniform sampler2D uAtlas; uniform vec3 uSun, uSunCol, uSkyCol, uGndCol, uFog, uCamPos; uniform float uFogN, uFogF, uTerrain, uWater, uTime, uPulse, uFlat, uTrip, uSolid;
+uniform sampler2D uAtlas; uniform vec3 uSun, uSunCol, uSkyCol, uGndCol, uFog, uCamPos; uniform float uFogN, uFogF, uTerrain, uWater, uTime, uPulse, uFlat, uTrip, uSolid, uLightK, uLightT;
 vec3 hueRot(vec3 c, float a){ const vec3 k = vec3(0.57735); float ca = cos(a); return c * ca + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - ca); }
 vec4 tile(vec2 t, vec2 uv){ return texture2D(uAtlas, (t + 0.02 + fract(uv) * 0.96) / 4.0); }
 vec3 palF(float t){ return 0.5 + 0.5 * cos(6.2832 * (t + vec3(0.0, 0.33, 0.67))); }
@@ -205,10 +210,10 @@ void main(){
   // MOVING LIGHTS: three coloured spotlights sweeping slowly round the island
   for (int i = 0; i < 3; i++) {
     float fi = float(i), sp = 0.07 + fi * 0.025, rad = 35.0 + fi * 25.0;
-    vec2 lp = vec2(cos(uTime * sp + fi * 2.1), sin(uTime * sp * 1.3 + fi * 2.1)) * rad;
+    vec2 lp = vec2(cos(uLightT * sp + fi * 2.1), sin(uLightT * sp * 1.3 + fi * 2.1)) * rad;
     float d2 = dot(vW.xz - lp, vW.xz - lp);
     vec3 lc = i == 0 ? vec3(1.0, 0.25, 0.85) : i == 1 ? vec3(0.2, 0.9, 1.0) : vec3(1.0, 0.85, 0.2);
-    c += base * lc * exp(-d2 / 600.0) * 0.42 * (1.0 + uPulse * 0.6);
+    c += base * lc * exp(-d2 / 600.0) * 0.42 * uLightK * (1.0 + uPulse * 0.6);
   }
   if (uTrip > 0.001) c = mix(c, hueRot(c, uTime * 0.8 + (vW.x + vW.z) * 0.04 + sin(vW.y * 0.3 + uTime) * 1.5), uTrip * 0.75);   // TRIP: colour waves wash over everything
   float f = smoothstep(uFogN, uFogF, vD);
@@ -311,11 +316,11 @@ void main(){ vec3 c = texture2D(uTex, vUv).rgb * 0.227;
   c += (texture2D(uTex, vUv + uDir * 1.38).rgb + texture2D(uTex, vUv - uDir * 1.38).rgb) * 0.316;
   c += (texture2D(uTex, vUv + uDir * 3.23).rgb + texture2D(uTex, vUv - uDir * 3.23).rgb) * 0.07;
   gl_FragColor = vec4(c, 1.0); }`;
-const COMP_FS = `precision mediump float; varying vec2 vUv; uniform sampler2D uTex, uBloom; uniform float uBloomK, uTime, uShake, uTrip;
+const COMP_FS = `precision mediump float; varying vec2 vUv; uniform sampler2D uTex, uBloom; uniform float uBloomK, uTime, uShake, uTrip, uHue, uFlash, uWarp;
 vec3 hueRot(vec3 c, float a){ const vec3 k = vec3(0.57735); float ca = cos(a); return c * ca + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - ca); }
 void main(){
   vec2 uv = vUv + vec2(uShake * 0.003, 0.0);
-  uv += vec2(sin(uv.y * 18.0 + uTime * 2.0), cos(uv.x * 14.0 + uTime * 1.6)) * 0.003 * uTrip;   // TRIP: the picture breathes
+  uv += vec2(sin(uv.y * 18.0 + uTime * 2.0), cos(uv.x * 14.0 + uTime * 1.6)) * (0.003 * uTrip + 0.009 * uWarp);   // TRIP: the picture breathes (VJ WARP: a lot)
   float ab = 0.0012 * (1.0 + uTrip * 2.5);
   vec3 c = vec3(texture2D(uTex, uv + vec2(ab, 0.0)).r, texture2D(uTex, uv).g, texture2D(uTex, uv - vec2(ab, 0.0)).b);
   if (uTrip > 0.01) {
@@ -325,6 +330,8 @@ void main(){
     c = mix(c, hueRot(c, band * 1.3 + uTime * 0.6), uTrip * 0.4);
   }
   c += texture2D(uBloom, uv).rgb * uBloomK;
+  if (uHue > 0.001) c = hueRot(c, uHue * 6.2832);                       // VJ: shift every colour
+  c = mix(c, vec3(1.0, 0.72, 0.95), uFlash * 0.65);                    // VJ: FLASH
   c = c / (1.0 + c * 0.18);                                   // soft highlights
   c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.18);      // a touch more colour
   float v = smoothstep(1.15, 0.35, length(vUv - 0.5) * 1.4);  // the vignette
@@ -1492,6 +1499,7 @@ const playerName = (from) => { const i = from.indexOf("~"); return (i >= 0 ? fro
 function onPacket(p) {
   if (p.n === "bye") { dropPlayer(p.from); return; }
   if (p.n === "show" || p.n === "fin") { onShowPacket(p); return; }
+  if (p.n === "vj") { if (isHostName(p.from) && p.d) applyVj(p.d); return; }
   if (p.n !== "s") return;
   const d = p.d;
   if (!d || ![d.x, d.y, d.z, d.a].every((v) => typeof v === "number" && isFinite(v))) return;
@@ -1620,7 +1628,25 @@ if (NETAPI) {
 //   -> the TOP 2's songs play in order on the stage (everyone is put on the dance floor, the winner on stage) -> next race.
 // The host's screen decides everything and tells everyone else ("show"); racers report their finish ("fin").
 // Everyone's clock is matched to the host's, so the songs play at the same spot for everyone.
-const SHOW = { ph: "off", t0: 0, song: null, q: [], res: [], cap: false };
+// ---- VJ: PINKMANE plays with everyone's picture live (the host's sliders, or TouchDesigner sending "vj" messages)
+//   trip 0..1 (everyone trips), hue 0..1 (shift all colours), warp 0..1 (the picture melts), lights 0..1 (spotlights
+//   brighter and faster), flash (a pink-white flash), beat 0..1 (the music's level from TouchDesigner: everything pulses to it)
+const VJ = { trip: 0, hue: 0, warp: 0, lights: 0.5, flash: 0, beat: 0, beatT: 0, on: false };
+const VJS = { trip: 0, hue: 0, warp: 0, lights: 0.5 };   // smoothed, so changes glide
+let lightT = 0;
+function applyVj(d) {
+  const n = (v) => (typeof v === "number" && isFinite(v) ? Math.max(0, Math.min(1, v)) : null);
+  for (const k of ["trip", "hue", "warp", "lights"]) { const v = n(d[k]); if (v !== null) VJ[k] = v; }
+  if (d.flash) VJ.flash = 1;
+  const b = n(d.beat); if (b !== null) { VJ.beat = b; VJ.beatT = performance.now(); }
+  VJ.on = true;
+}
+function vjStep(dt) {
+  for (const k of ["trip", "hue", "warp", "lights"]) VJS[k] += (VJ[k] - VJS[k]) * Math.min(1, dt * 4);
+  VJ.flash = Math.max(0, VJ.flash - dt * 2.2);
+  lightT += dt * (0.4 + VJS.lights * 2.6);
+}
+const SHOW = { ph: "off", t0: 0, song: null, q: [], res: [], cap: false, kart: "" };
 let showOff = 0;                       // how far my clock is from the host's (ms)
 const showNow = () => Date.now() + showOff;
 let amHost = false, showSentT = 0, songEnded = false, fins = new Map(), ringIdx = 0, raceDone = false, raceMs = 0, lastPh = "off", lastSongKey = "";
@@ -1730,8 +1756,8 @@ function enterPhase() {
   lastPh = ph; lastSongKey = songKey;
   if (ph === "song" && SHOW.song) {
     startMedia(SHOW.song, (showNow() - SHOW.t0) / 1000);
-    if (SHOW.song.id === myId()) placeMe(STG.perform[0], STG.perform[1], -Math.PI / 2, 0); else if (!amHost) placeCrowd();
-    if (SHOW.song.id === myId()) emote = 1;
+    const mine = SHOW.song.id === myId() || (online && SHOW.song.name.toUpperCase() === online.name.toUpperCase());
+    if (mine) { placeMe(STG.perform[0], STG.perform[1], -Math.PI / 2, 0); emote = 1; } else if (!amHost) placeCrowd();
   } else stopMedia();
   if (ph === "count") { ringIdx = 0; raceDone = false; raceMs = 0; if (!amHost) placeGrid(); }
   if (ph === "off") $("showBar").classList.add("hidden");
@@ -1762,7 +1788,9 @@ function drawStageBits(t, pulse) {
 }
 
 // ---- the host's side: runs the show and tells everyone
+let vjBeatSent = 0;
 function hostStep() {
+  if (amHost && VJ.on && online && performance.now() - vjBeatSent > 4000) { vjBeatSent = performance.now(); online.wire.send("vj", { trip: VJ.trip, hue: VJ.hue, warp: VJ.warp, lights: VJ.lights }); }   // (so people who just arrived get it too)
   if (!amHost || SHOW.ph === "off") return;
   const now = showNow(), el = (now - SHOW.t0) / 1000;
   let moved = false;
@@ -1770,29 +1798,38 @@ function hostStep() {
   if (SHOW.ph === "song") {
     if (songEnded || (SHOW.cap && el > 90) || el > 480) {
       songEnded = false;
-      if (SHOW.q.length) { SHOW.song = SHOW.q.shift(); SHOW.t0 = now; moved = true; } else { SHOW.song = null; go("count"); }
-    }
-  } else if (SHOW.ph === "count") { if (el > 10) { fins = new Map(); go("race"); } }
-  else if (SHOW.ph === "race") {
-    const racers = [...players.keys()].filter((id) => !isHostName(id)).length;
-    if (el > 100 || (racers > 0 && fins.size >= racers)) {
-      const order = [...fins.entries()].sort((a, b) => a[1] - b[1]);
-      SHOW.res = order.slice(0, 3).map(([id, ms]) => ({ name: playerName(id), ms }));
-      SHOW.q = order.map(([id]) => ({ id, name: playerName(id), link: (players.get(id) || {}).link || "" })).filter((s) => s.link).slice(0, 2);
-      go("res");
+      if (SHOW.q.length) { SHOW.song = SHOW.q.shift(); SHOW.t0 = now; moved = true; } else { SHOW.song = null; go("kart"); }
     }
   } else if (SHOW.ph === "res") {
     if (el > 7) {
       if (SHOW.q.length) { SHOW.song = SHOW.q.shift(); go("song"); }
       else if (SONGS.length) { const s = SONGS[Math.floor(Math.random() * SONGS.length)]; SHOW.song = { id: myId(), name: "PINKMANE", link: s.file, title: s.title }; go("song"); }
-      else go("count");
+      else go("kart");
     }
   }
   if (moved || now - showSentT > 3000) sendShow();
 }
+// your Pink Kart tab (a STREAM lobby you host, in this same browser) tells the world its code and each race's top 2
+try {
+  const kartBc = new BroadcastChannel("pinkmane-show");
+  kartBc.onmessage = (e) => {
+    const m = e.data || {};
+    if (!amHost) return;
+    if (m.kind === "kart-lobby" && typeof m.code === "string") { SHOW.kart = m.code.slice(0, 4); $("hKart").value = SHOW.kart; if (SHOW.ph !== "off") sendShow(); }
+    if (m.kind === "kart-results" && Array.isArray(m.top) && SHOW.ph !== "off") {
+      const top = m.top.filter((t) => t && typeof t.name === "string" && typeof t.link === "string").slice(0, 2);
+      SHOW.res = top.map((t) => ({ name: t.name.slice(0, 12), ms: typeof t.time === "number" ? t.time : 0 }));
+      SHOW.q = top.map((t) => ({ id: "kart:" + t.name, name: t.name.slice(0, 12), link: t.link.slice(0, 300) }));
+      SHOW.song = null; SHOW.ph = "res"; SHOW.t0 = showNow(); sendShow();
+    }
+  };
+  on(window, "pagehide", () => kartBc.close());
+  setTimeout(() => kartBc.postMessage({ kind: "ask" }), 800);
+  $("hKart").addEventListener("input", (e) => { SHOW.kart = e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4); e.target.value = SHOW.kart; if (amHost && SHOW.ph !== "off") sendShow(); });
+} catch {}
 function sendShow() {
   showSentT = showNow();
-  online.wire.send("show", { ph: SHOW.ph, t0: SHOW.t0, now: showNow(), song: SHOW.song, q: SHOW.q, res: SHOW.res, cap: SHOW.cap }, { latest: true });
+  online.wire.send("show", { ph: SHOW.ph, t0: SHOW.t0, now: showNow(), song: SHOW.song, q: SHOW.q, res: SHOW.res, cap: SHOW.cap, kart: SHOW.kart }, { latest: true });
   enterPhase();
 }
 function onShowPacket(p) {
@@ -1802,7 +1839,8 @@ function onShowPacket(p) {
   if (!d || typeof d.ph !== "string" || typeof d.t0 !== "number") return;
   if (typeof d.now === "number") { const o = d.now - Date.now(); showOff = Math.abs(o - showOff) > 1500 || !showOff ? o : showOff * 0.8 + o * 0.2; }
   const clean = (s) => s && typeof s.link === "string" && typeof s.name === "string" ? { id: String(s.id || ""), name: s.name.slice(0, 12), link: s.link.slice(0, 300), title: typeof s.title === "string" ? s.title.slice(0, 60) : "" } : null;
-  SHOW.ph = ["off", "count", "race", "res", "song"].includes(d.ph) ? d.ph : "off";
+  SHOW.ph = ["off", "kart", "res", "song"].includes(d.ph) ? d.ph : "off";
+  SHOW.kart = typeof d.kart === "string" ? d.kart.replace(/[^A-Z]/g, "").slice(0, 4) : "";
   SHOW.t0 = d.t0; SHOW.song = clean(d.song); SHOW.q = Array.isArray(d.q) ? d.q.map(clean).filter(Boolean).slice(0, 3) : []; SHOW.res = Array.isArray(d.res) ? d.res.slice(0, 3) : []; SHOW.cap = !!d.cap;
   enterPhase();
 }
@@ -1815,19 +1853,35 @@ function showHud() {
   const site = (l) => (/youtu/.test(l) ? "YOUTUBE" : /spotify/.test(l) ? "SPOTIFY" : /soundcloud/.test(l) ? "SOUNDCLOUD" : "");
   let h = "";
   if (SHOW.ph === "song" && SHOW.song) h = `<b>♪ NOW PLAYING</b> ${SHOW.song.name}${site(SHOW.song.link) ? ` <a href="${SHOW.song.link}" target="_blank" rel="noopener noreferrer">${site(SHOW.song.link)} ↗</a>` : ""}${SHOW.q.length ? `<span> · UP NEXT: ${SHOW.q[0].name}</span>` : `<span> · THEN: THE NEXT RACE</span>`}`;
-  else if (SHOW.ph === "count") h = `<b>RACE IN ${Math.max(1, Math.ceil(10 - el))}</b> <span>· FLY THROUGH THE 10 RINGS · TOP 2 GET THEIR SONG PLAYED</span>`;
-  else if (SHOW.ph === "race") h = raceDone ? `<b>FINISHED · ${(raceMs / 1000).toFixed(2)} s</b> <span>· WAITING FOR THE OTHERS</span>` : amHost ? `<b>RACE ON</b> <span>· ${fins.size} FINISHED · ${Math.max(0, Math.ceil(100 - el))} s LEFT</span>` : `<b>RING ${ringIdx + 1} / ${RINGS.length}</b> <span>· ${el.toFixed(1)} s · FOLLOW THE BLUE BEAM</span>`;
-  else if (SHOW.ph === "res") h = SHOW.res.length ? `<b>RESULTS</b> ${SHOW.res.map((r, i) => `<span>${i + 1}. ${r.name} (${(r.ms / 1000).toFixed(1)} s)</span>`).join(" ")}` : `<b>NOBODY FINISHED</b> <span>· PINKMANE PLAYS ONE</span>`;
-  bar.innerHTML = h;
+  else if (SHOW.ph === "kart") h = SHOW.kart ? `<b>🏁 RACE IN PINK KART</b> <span>· LOBBY ${SHOW.kart} · TOP 2 GET PLAYED ON STAGE</span> <a href="/games/pink-kart?join=${SHOW.kart}" target="_blank" rel="noopener" id="joinKart">JOIN THE RACE ↗</a>` : `<b>🏁 NEXT: A PINK KART RACE</b> <span>· WAITING FOR PINKMANE'S LOBBY</span>`;
+  else if (SHOW.ph === "res") h = SHOW.res.length ? `<b>RESULTS</b> ${SHOW.res.map((r, i) => `<span>${i + 1}. ${r.name}${r.ms ? ` (${(r.ms > 1000 ? r.ms / 1000 : r.ms).toFixed(1)} s)` : ""}</span>`).join(" ")}` : `<b>NOBODY FINISHED</b> <span>· PINKMANE PLAYS ONE</span>`;
+  if (bar.dataset.h !== h) { bar.innerHTML = h; bar.dataset.h = h; }
 }
+on(root.ownerDocument || document, "click", (e) => {
+  if (!e.target || !e.target.closest || !e.target.closest("#joinKart")) return;
+  try { if (online) localStorage.setItem("pinkkart-name", online.name); if (mySong) localStorage.setItem("pinkkart-link", mySong); } catch {}
+});
 // ---- the host's buttons (only for PINKMANE)
 function showHostPanel() { $("showHost").classList.toggle("hidden", !amHost); $("hCap").classList.toggle("on", SHOW.cap); }
-$("hStart").onclick = () => { if (!amHost) return; SHOW.q = []; SHOW.song = null; SHOW.ph = "count"; SHOW.t0 = showNow(); sendShow(); };
-$("hRace").onclick = () => { if (!amHost) return; SHOW.ph = "count"; SHOW.t0 = showNow(); SHOW.song = null; sendShow(); };
+$("hStart").onclick = () => { if (!amHost) return; SHOW.q = []; SHOW.song = null; SHOW.ph = "kart"; SHOW.t0 = showNow(); sendShow(); };
+$("hRace").onclick = () => { if (!amHost || !SONGS.length) return; const s = SONGS[Math.floor(Math.random() * SONGS.length)]; SHOW.song = { id: myId(), name: "PINKMANE", link: s.file, title: s.title }; SHOW.ph = "song"; SHOW.t0 = showNow(); sendShow(); };
 $("hSkip").onclick = () => { if (amHost && SHOW.ph === "song") songEnded = true; };
 $("hCap").onclick = () => { if (!amHost) return; SHOW.cap = !SHOW.cap; showHostPanel(); sendShow(); };
 $("hEnd").onclick = () => { if (!amHost) return; SHOW.ph = "off"; SHOW.song = null; SHOW.q = []; sendShow(); };
 $("hStage").onclick = () => placeCrowd();
+// VJ sliders (host only): changes apply here straight away and go out to everyone, at most ~8 times a second
+let vjSendT = 0, vjQueued = null;
+function vjSend(d) {
+  applyVj(d);
+  if (!online || !amHost) return;
+  vjQueued = { ...(vjQueued || {}), ...d };
+  const now = performance.now();
+  if (now - vjSendT > 120) { online.wire.send("vj", vjQueued); vjQueued = null; vjSendT = now; }
+  else setTimeout(() => { if (vjQueued && online) { online.wire.send("vj", vjQueued); vjQueued = null; vjSendT = performance.now(); } }, 130);
+}
+for (const [id, k] of [["vjTrip", "trip"], ["vjHue", "hue"], ["vjWarp", "warp"], ["vjLights", "lights"]]) $(id).addEventListener("input", (e) => vjSend({ [k]: Number(e.target.value) }));
+$("vjFlash").onclick = () => vjSend({ flash: 1 });
+$("vjReset").onclick = () => { for (const [id, v] of [["vjTrip", 0], ["vjHue", 0], ["vjWarp", 0], ["vjLights", 0.5]]) $(id).value = v; vjSend({ trip: 0, hue: 0, warp: 0, lights: 0.5 }); };
 
 // ---------------------------------------------------------------- DRAWING A CHARACTER (you, and everyone else online)
 // P = { av (the built look), x, y, z, yaw, walk, moving 0..1, speed, ride, item, hitK, lean, emote, armL, armR, exhale, hidden }
@@ -1893,7 +1947,8 @@ function frame(now) {
   const t = now / 1000;
   if (analyser) { analyser.getByteFrequencyData(spec); analyser.getByteTimeDomainData(wave); }
   const showBeat = media && media.kind !== "none" && !(audioEl && !audioEl.paused);   // (the stage's songs come from players we can't listen to: a beat instead)
-  const b = showBeat ? 0.42 + 0.4 * Math.max(0, Math.sin(t * 12.566)) : analyser ? (spec[1] + spec[2] + spec[3]) / 765 : 0.3 + 0.1 * Math.sin(t * 2);
+  const vjBeat = performance.now() - VJ.beatT < 1500;
+  const b = vjBeat ? VJ.beat : showBeat ? 0.42 + 0.4 * Math.max(0, Math.sin(t * 12.566)) : analyser ? (spec[1] + spec[2] + spec[3]) / 765 : 0.3 + 0.1 * Math.sin(t * 2);
   bass += (b - bass) * 0.3;
   const pulse = Math.max(0, bass - 0.45) * 1.6;
 
@@ -1953,7 +2008,8 @@ function frame(now) {
     const dx = me.x - cx, dy = ty - cy, dz = me.z - cz; yaw = Math.atan2(dx, dz); pitch = Math.atan2(dy, Math.hypot(dx, dz));
   }
   const fp = cam === 1 && cine === 0 && !crOpen;
-  trip += ((tripOn ? 1 : 0) - trip) * Math.min(1, dt * 0.8);
+  vjStep(dt);
+  trip += (Math.max(tripOn ? 1 : 0, VJS.trip) - trip) * Math.min(1, dt * (VJ.on ? 3 : 0.8));
   const fov = portrait ? 1.2 : 1.0;
   VIEW = chain(M4.rz(-me.lean * (fp ? 1 : cine ? 0 : 0.4)), M4.rx(-pitch), M4.ry(Math.PI - yaw), M4.tr(-cx, -cy, -cz));
   PROJ = M4.persp(fov, RW / RH, 0.08, 600);
@@ -1971,7 +2027,7 @@ function frame(now) {
   gl.enable(gl.DEPTH_TEST); gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.useProgram(P.p);
   gl.uniformMatrix4fv(P.u.uP, false, PROJ); gl.uniformMatrix4fv(P.u.uV, false, VIEW);
-  gl.uniform1f(P.u.uTrip, trip); gl.uniform1f(P.u.uTime, t); gl.uniform1f(P.u.uPulse, pulse); gl.uniform1f(P.u.uFogN, SET.fogNear); gl.uniform1f(P.u.uFogF, SET.fogFar);
+  gl.uniform1f(P.u.uTrip, trip); gl.uniform1f(P.u.uLightK, 0.5 + VJS.lights * 1.6); gl.uniform1f(P.u.uLightT, lightT); gl.uniform1f(P.u.uTime, t); gl.uniform1f(P.u.uPulse, pulse); gl.uniform1f(P.u.uFogN, SET.fogNear); gl.uniform1f(P.u.uFogF, SET.fogFar);
   gl.uniform3fv(P.u.uFog, fog); gl.uniform3fv(P.u.uSun, sunDir); gl.uniform3fv(P.u.uSunCol, [1.15, 0.62, 0.38]);
   gl.uniform3fv(P.u.uSkyCol, [0.55, 0.42, 0.75]); gl.uniform3fv(P.u.uGndCol, [0.3, 0.2, 0.22]); gl.uniform3fv(P.u.uCamPos, [cx, cy, cz]);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlasTex); gl.uniform1i(P.u.uAtlas, 0);
@@ -2004,7 +2060,7 @@ function frame(now) {
     draw(BM.m, chain(T(bx, terrainH(bx, bz) - (1 - bmp.peek) * 0.35, bz, bmp.yaw), M4.rz(Math.sin(t * 2) * 0.03 * bmp.peek)));
   }
 
-  drawStageBits(t, pulse); drawRace(t);
+  drawStageBits(t, pulse);
   // ---- YOU (your character, what you ride) and the deck
   const base = T(me.x, me.y, me.z, me.yaw);
   drawAvatar({ av: AV, x: me.x, y: me.y, z: me.z, yaw: me.yaw, walk: me.walk, moving, speed: me.speed, ride, item, hitK, lean: me.lean, emote, armL, armR, exhale: exhaleNow, hidden: fp }, t, dt, pulse);
@@ -2082,7 +2138,7 @@ function frame(now) {
   gl.useProgram(COMP.p);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, scene.tex); gl.uniform1i(COMP.u.uTex, 0);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, bloomA.tex); gl.uniform1i(COMP.u.uBloom, 1);
-  gl.uniform1f(COMP.u.uTrip, trip); gl.uniform1f(COMP.u.uBloomK, SET.bloom * (1 + pulse + trip * 0.2)); gl.uniform1f(COMP.u.uTime, t); gl.uniform1f(COMP.u.uShake, pulse > 0.25 ? Math.sin(t * 90) * pulse : 0);
+  gl.uniform1f(COMP.u.uTrip, trip); gl.uniform1f(COMP.u.uHue, VJS.hue); gl.uniform1f(COMP.u.uFlash, VJ.flash); gl.uniform1f(COMP.u.uWarp, VJS.warp); gl.uniform1f(COMP.u.uBloomK, SET.bloom * (1 + pulse + trip * 0.2 + VJ.flash * 2)); gl.uniform1f(COMP.u.uTime, t); gl.uniform1f(COMP.u.uShake, pulse > 0.25 ? Math.sin(t * 90) * pulse : 0);
   fullscreen(COMP);
   gl.activeTexture(gl.TEXTURE0);
   netStep(dt); hostStep(); showHud(); placeScreen(); if (online) updateLabels();

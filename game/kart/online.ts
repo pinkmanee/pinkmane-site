@@ -32,6 +32,15 @@ const myDriver = () => {
   }
 };
 
+// PINKMANE WORLD's stage show listens on this (tabs of the same browser): the lobby code, and each race's top 2
+function toWorld(msg: Record<string, unknown>) {
+  try {
+    const bc = new BroadcastChannel("pinkmane-show");
+    bc.postMessage({ ...msg, at: Date.now() });
+    bc.close();
+  } catch {}
+}
+
 export type LobbyPlayer = { id: string; name: string; host: boolean; link?: string };
 export type Winner = { name: string; link?: string; time: number | null };
 export type View = {
@@ -278,6 +287,11 @@ export class Session {
     }
     this.lobbyWire.send("r", { r: rows, w: winner });
     this.showResults(rows, winner);
+    // PINKMANE WORLD's stage show: tell the world (open in another tab on this computer) who the top 2 are, with their songs
+    if (this.view.stream) {
+      const top = rows.filter((r) => !r.bot && r.time !== null && this.info.get(r.id)?.link).slice(0, 2).map((r) => ({ name: r.name, link: this.info.get(r.id)!.link!, time: r.time }));
+      toWorld({ kind: "kart-results", code: this.view.code, top });
+    }
     // stream mode: everybody who just raced goes to the back of the line (the host stays at the front)
     if (this.view.stream) {
       const raced = new Set(this.view.racing);
