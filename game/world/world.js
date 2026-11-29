@@ -172,6 +172,7 @@ export function startWorld(root, opts = {}) {
   <div class="msec deckonly">PINKMANE<span class="bossonly"> ONLY</span><span class="modonly"> + MODS</span></div>
   <div class="mgrid">
     <button data-k="KeyQ" data-on="deck" class="deckonly"><i>🎧</i><span>DJ DECK</span><kbd>Q</kbd></button>
+    <button data-k="KeyB" class="boss"><i>⏭</i><span>NEXT SONG</span><kbd>B</kbd></button>
     <button data-k="KeyK" data-on="cine" class="boss"><i>🎬</i><span>CINEMATIC</span><kbd>K</kbd></button>
     <button data-k="KeyP" data-on="port" class="boss"><i>📱</i><span>PHONE 9:16</span><kbd>P</kbd></button>
     <button data-k="KeyT" class="boss"><i>🌀</i><span>TELEPORT</span><kbd>T</kbd></button>
@@ -1660,7 +1661,8 @@ function ensureAudio() {
   recDest = actx.createMediaStreamDestination();
   analyser.connect(actx.destination); analyser.connect(recDest);
 }
-// BACKGROUND MUSIC: PINKMANE's own songs play for everyone in the world, one after another in a mixed-up order.
+const stageSong = () => { const L = SONGS.filter((x) => !x.beat); const P = L.length ? L : SONGS; return P[Math.floor(Math.random() * P.length)]; };   // (the stage plays songs, not the beats)
+// BACKGROUND MUSIC: PINKMANE's own songs and beats play for everyone in the world, one after another in a mixed-up order.
 // (It's the only music players hear, apart from the stage show. N or the MUSIC tile turns it off for you.)
 const BG = { el: null, order: [], i: 0, on: true, started: false, routed: false };
 try { BG.on = localStorage.getItem("pw-bg") !== "0"; } catch {}
@@ -1682,6 +1684,7 @@ function bgStep() {   // quiet while the stage plays a song, while PINKMANE play
 const bgKick = () => { if (BG.started || !SONGS.length) return; BG.started = true; if (BG.on) bgNext(); };   // (browsers only allow sound after your first click or key)
 on(window, "pointerdown", bgKick);
 on(window, "keydown", bgKick);
+function bgSkip() { if (!isBoss() || !SONGS.length) return; if (!BG.on) { bgToggle(); return; } BG.started = true; bgNext(); }   // PINKMANE only: next track
 function bgToggle() { BG.on = !BG.on; try { localStorage.setItem("pw-bg", BG.on ? "1" : "0"); } catch {} if (BG.on && BG.el && !BG.el.src) bgNext(); if (BG.on && !BG.el) { BG.started = true; bgNext(); } status(BG.on ? "music on" : "music off"); }
 $("bMusic").onclick = () => { if (isBoss()) $("file").click(); };
 $("file").onchange = (e) => {
@@ -1733,6 +1736,7 @@ on(window, "keydown", (e) => {
   if (e.code === "Enter" && online && !crOpen) { e.preventDefault(); if (document.pointerLockElement) document.exitPointerLock(); $("chat").classList.remove("shut"); $("chatIn").focus(); return; }
   if (e.code === "KeyH") toggleMenu();
   if (e.code === "KeyN") bgToggle();
+  if (e.code === "KeyB") bgSkip();
   if (e.code === "KeyR") toggleRec();
   if (e.code === "KeyT") { const l = Object.values(SPOTS), s = l[(l.indexOf(lastSpot) + 1) % l.length]; lastSpot = s; me.x = s[0] + 6; me.z = s[1] + 16; me.yaw = Math.atan2(s[0] - me.x, s[1] - me.z); me.y = groundH(me.x, me.z); }
   if (e.code === "Space" && ride !== 3 && me.y <= groundH(me.x, me.z) + 0.01) me.vy = ride === 1 ? 6.5 : 5.5;
@@ -2431,7 +2435,7 @@ function hostStep() {
   } else if (SHOW.ph === "res") {
     if (el > 7) {
       if (SHOW.q.length) go("ok");
-      else if (SONGS.length) { const s = SONGS[Math.floor(Math.random() * SONGS.length)]; SHOW.song = { id: myId(), name: "PINKMANE", link: s.file, title: s.title }; go("song"); }
+      else if (SONGS.length) { const s = stageSong(); SHOW.song = { id: myId(), name: "PINKMANE", link: s.file, title: s.title }; go("song"); }
       else go("kart");
     }
   }
@@ -2503,7 +2507,7 @@ on(root.ownerDocument || document, "click", (e) => {
 // ---- the host's buttons (only for PINKMANE)
 function showHostPanel() { $("showHost").classList.toggle("hidden", !amHost); $("hCap").classList.toggle("on", SHOW.cap); }
 $("hStart").onclick = () => { if (!amHost) return; SHOW.q = []; SHOW.song = null; SHOW.ph = "kart"; SHOW.t0 = showNow(); sendShow(); };
-$("hRace").onclick = () => { if (!amHost || !SONGS.length) return; const s = SONGS[Math.floor(Math.random() * SONGS.length)]; SHOW.song = { id: myId(), name: "PINKMANE", link: s.file, title: s.title }; SHOW.ph = "song"; SHOW.t0 = showNow(); sendShow(); };
+$("hRace").onclick = () => { if (!amHost || !SONGS.length) return; const s = stageSong(); SHOW.song = { id: myId(), name: "PINKMANE", link: s.file, title: s.title }; SHOW.ph = "song"; SHOW.t0 = showNow(); sendShow(); };
 $("hSkip").onclick = () => { if (amHost && SHOW.ph === "song") songEnded = true; };
 $("hCap").onclick = () => { if (!amHost) return; SHOW.cap = !SHOW.cap; showHostPanel(); sendShow(); };
 $("hOk").onclick = () => { if (!amHost || SHOW.ph !== "ok" || !SHOW.q.length) return; SHOW.song = SHOW.q.shift(); SHOW.ph = "song"; SHOW.t0 = showNow(); sendShow(); };
