@@ -366,6 +366,14 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
     };
   }, [lobbyCode, asOwner, local]);
 
+  // came here from PINKMANE WORLD's JOIN THE RACE button
+  const [fromWorld, setFromWorld] = useState(false);
+  useEffect(() => {
+    try {
+      setFromWorld(localStorage.getItem("pw-kart-from") === "1");
+    } catch {}
+  }, []);
+
   const s = sessionRef.current;
   const isHost = !!view?.isHost;
   const inRace = !!view && view.phase === "race" && view.racing.includes(view.me);
@@ -837,7 +845,22 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
             {isHost ? (
               btn(view.stream ? "NEXT HEAT" : "BACK TO LOBBY", () => s.next(), { big: !w })
             ) : (
-              <div style={{ fontSize: 8, padding: 10, background: "rgba(14,4,26,0.85)" }}>WAITING FOR THE HOST...</div>
+              <div style={{ display: "grid", gap: 6, justifyItems: "center" }}>
+                {(view.stream || fromWorld) &&
+                  btn(
+                    "◀ BACK TO PINKMANE WORLD",
+                    () => {
+                      // back to the world: you land in front of the stage, where the winners' songs play
+                      try {
+                        localStorage.setItem("pw-spawn", "stage");
+                        localStorage.removeItem("pw-kart-from");
+                      } catch {}
+                      window.location.href = "/games/pink-world";
+                    },
+                    { big: true },
+                  )}
+                <div style={{ fontSize: 8, padding: 10, background: "rgba(14,4,26,0.85)" }}>{view.stream || fromWorld ? "THE TOP 2 GET PLAYED ON THE WORLD'S STAGE" : "WAITING FOR THE HOST..."}</div>
+              </div>
             )}
           </div>
         </div>

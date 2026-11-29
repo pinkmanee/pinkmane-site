@@ -1970,6 +1970,8 @@ const NETAPI = opts.net || null;   // only on pinkmane.site
 const players = new Map();
 let online = null, netT = 0, netCountT = 0;
 let mySong = "";   // my song link for the stage (SoundCloud / YouTube / Spotify), set in the online box
+let spawnStage = false;   // came back from a Pink Kart race: you land on the dance floor in front of the stage
+try { spawnStage = localStorage.getItem("pw-spawn") === "stage"; localStorage.removeItem("pw-spawn"); } catch {}
 const WORLD_MAX = 15;      // people in one world (PINKMANE always gets in)
 const MAX_PLAYERS = 20;
 let joining = false, wasBusy = false;
@@ -2177,6 +2179,7 @@ async function netGo() {
       if (!online) return;
       if (players.size >= WORLD_MAX) { netLeave(); msg.textContent = `THE WORLD IS FULL (${WORLD_MAX}/${WORLD_MAX}) · SORRY! TRY AGAIN IN A BIT`; return; }
       try { sessionStorage.setItem("pw-in", "1"); } catch {}
+      if (spawnStage) { spawnStage = false; placeCrowd(); toast("🎤 BACK AT THE STAGE"); }
     }
     msg.textContent = "";
     $("netForm").classList.add("hidden");
@@ -2385,6 +2388,10 @@ function enterPhase() {
   if (!changed) return;
   lastPh = ph; lastSongKey = songKey;
   if (ph === "res" && SHOW.res.length) { burst("win"); toast(`🏆 ${SHOW.res[0].name} WON THE RACE`); }
+  if ((ph === "res" || ph === "ok") && SHOW.q.length && online && !amHost) {   // the next one up waits on the stage, everyone else in front of it
+    if (SHOW.q[0].name.toUpperCase() === online.name.toUpperCase()) { placeMe(STG.perform[0], STG.perform[1], -Math.PI / 2, 0); toast("🎤 YOU'RE UP NEXT · YOU'RE ON STAGE"); }
+    else if (ph === "ok" && Math.hypot(me.x - 130, me.z - 15) > 40) placeCrowd();
+  }
   if (ph === "song" && SHOW.song && SHOW.song.name !== "PINKMANE") { burst("win"); toast(`🎤 ${SHOW.song.name} ON STAGE`); }
   if (ph === "song" && SHOW.song) {
     startMedia(SHOW.song, (showNow() - SHOW.t0) / 1000);
@@ -2490,7 +2497,7 @@ function showHud() {
   const site = (l) => (/youtu/.test(l) ? "YOUTUBE" : /spotify/.test(l) ? "SPOTIFY" : /soundcloud/.test(l) ? "SOUNDCLOUD" : "");
   let h = "";
   if (SHOW.ph === "song" && SHOW.song) h = `<b>♪ NOW PLAYING</b> ${SHOW.song.name}${site(SHOW.song.link) ? ` <a href="${SHOW.song.link}" target="_blank" rel="noopener noreferrer">${site(SHOW.song.link)} ↗</a>` : ""}${SHOW.q.length ? `<span> · UP NEXT: ${SHOW.q[0].name}</span>` : `<span> · THEN: THE NEXT RACE</span>`}`;
-  else if (SHOW.ph === "kart") h = SHOW.kart ? `<b>🏁 RACE IN PINK KART</b> <span>· LOBBY ${SHOW.kart} · TOP 2 GET PLAYED ON STAGE</span> <a href="/games/pink-kart?join=${SHOW.kart}" target="_blank" rel="noopener" id="joinKart">JOIN THE RACE ↗</a>` : `<b>🏁 NEXT: A PINK KART RACE</b> <span>· WAITING FOR PINKMANE'S LOBBY</span>`;
+  else if (SHOW.ph === "kart") h = SHOW.kart ? `<b>🏁 RACE IN PINK KART</b> <span>· LOBBY ${SHOW.kart} · TOP 2 GET PLAYED ON STAGE</span> <a href="/games/pink-kart?join=${SHOW.kart}" id="joinKart">JOIN THE RACE ▶</a>` : `<b>🏁 NEXT: A PINK KART RACE</b> <span>· WAITING FOR PINKMANE'S LOBBY</span>`;
   else if (SHOW.ph === "res") h = SHOW.res.length ? `<b>RESULTS</b> ${SHOW.res.map((r, i) => `<span>${i + 1}. ${r.name}${r.ms ? ` (${(r.ms > 1000 ? r.ms / 1000 : r.ms).toFixed(1)} s)` : ""}</span>`).join(" ")}` : `<b>NOBODY FINISHED</b> <span>· PINKMANE PLAYS ONE</span>`;
   else if (SHOW.ph === "ok") h = SHOW.q.length ? `<b>🎤 UP NEXT: ${SHOW.q[0].name}</b> <span>· ${amHost ? "CHECK THE SONG IN YOUR PANEL: APPROVE OR SKIP" : "PINKMANE IS CHECKING THE SONG"}</span>` : "";
   if (bar.dataset.h !== h) { bar.innerHTML = h; bar.dataset.h = h; }
@@ -2502,7 +2509,7 @@ function showHud() {
 }
 on(root.ownerDocument || document, "click", (e) => {
   if (!e.target || !e.target.closest || !e.target.closest("#joinKart")) return;
-  try { if (online) localStorage.setItem("pinkkart-name", online.name); if (mySong) localStorage.setItem("pinkkart-link", mySong); } catch {}
+  try { if (online) localStorage.setItem("pinkkart-name", online.name); if (mySong) localStorage.setItem("pinkkart-link", mySong); localStorage.setItem("pw-kart-from", "1"); } catch {}   // (Pink Kart shows "BACK TO PINKMANE WORLD" after the race)
 });
 // ---- the host's buttons (only for PINKMANE)
 function showHostPanel() { $("showHost").classList.toggle("hidden", !amHost); $("hCap").classList.toggle("on", SHOW.cap); }
