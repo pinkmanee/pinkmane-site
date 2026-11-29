@@ -10,33 +10,39 @@ export function startWorld(root, opts = {}) {
   #c { position: absolute; inset: 0; margin: auto; width: 100%; height: 100%; object-fit: contain; display: block; }
   #logo { position: absolute; left: 14px; top: 12px; width: 190px; pointer-events: none; filter: drop-shadow(0 0 8px rgba(255, 70, 200, 0.55)); z-index: 2; }
   #logo svg { display: block; width: 100%; height: auto; }
-  /* ---- the menu (H) */
-  #bMenu { position: absolute; left: 14px; top: 48px; z-index: 3; font-family: var(--pw-font, monospace); font-weight: bold; font-size: 12px; letter-spacing: 1px; color: #fff; background: rgba(10, 4, 20, 0.75); border: 2px solid #ff46c8; padding: 6px 10px; cursor: pointer; box-shadow: 0 0 10px rgba(255, 70, 200, 0.45); }
+  /* ---- the HOTBAR (always there, bottom middle) and the MENU (H) */
+  #bMenu { position: absolute; left: 14px; top: 48px; z-index: 3; font-family: var(--pw-font, monospace); font-weight: bold; font-size: 15px; letter-spacing: 1px; color: #fff; background: rgba(10, 4, 20, 0.85); border: 2px solid #ff46c8; padding: 8px 12px; cursor: pointer; box-shadow: 0 0 10px rgba(255, 70, 200, 0.45); }
   #bMenu.nudge { animation: nudge 1.2s ease-in-out 3; }
   @keyframes nudge { 50% { transform: scale(1.12); box-shadow: 0 0 22px rgba(255, 70, 200, 0.95); } }
-  #bMenu kbd, #ui kbd { font-family: var(--pw-font, monospace); font-size: 9px; color: #ffd84a; border: 1px solid rgba(255, 216, 74, 0.6); padding: 0 3px; margin-left: 4px; }
-  #ui { position: absolute; left: 12px; top: 88px; z-index: 3; width: 312px; max-height: calc(100% - 110px); overflow-y: auto; font-size: 11px; background: linear-gradient(160deg, rgba(42, 8, 52, 0.9), rgba(10, 4, 20, 0.9)); border: 2px solid #ff46c8; box-shadow: 0 0 24px rgba(255, 70, 200, 0.4), inset 0 0 30px rgba(255, 70, 200, 0.08); padding: 10px 12px 12px; animation: menuIn 0.22s ease-out; scrollbar-width: thin; }
+  #bMenu kbd, #ui .mh kbd { font-family: var(--pw-font, monospace); font-size: 12px; color: #12041c; background: #ffd84a; border-radius: 3px; padding: 0 5px; margin-left: 5px; }
+  #hot { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 3; display: flex; gap: 6px; padding: 6px; background: rgba(10, 4, 20, 0.72); border: 2px solid rgba(255, 70, 200, 0.6); border-radius: 12px; }
+  #hot button, #ui .mgrid button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-family: var(--pw-font, monospace); font-weight: bold; color: #fff; background: rgba(255, 255, 255, 0.07); border: 2px solid rgba(255, 70, 200, 0.5); border-radius: 9px; cursor: pointer; transition: background 0.15s, transform 0.1s, box-shadow 0.15s; text-shadow: 0 1px 0 #000; }
+  #hot button { width: 76px; height: 68px; font-size: 12px; }
+  #hot button i, #ui .mgrid button i { font-style: normal; font-size: 26px; line-height: 1.1; }
+  #hot button kbd, #ui .mgrid button kbd { position: absolute; right: -5px; top: -7px; min-width: 16px; font-family: var(--pw-font, monospace); font-size: 13px; font-weight: bold; color: #12041c; background: #ffd84a; border-radius: 4px; padding: 0 4px; box-shadow: 0 1px 0 #000; }
+  #hot button:hover, #ui .mgrid button:hover { background: rgba(255, 70, 200, 0.28); transform: translateY(-2px); box-shadow: 0 0 12px rgba(255, 70, 200, 0.6); }
+  #hot button.on, #ui .mgrid button.on { background: #ff46c8; color: #12041c; text-shadow: none; box-shadow: 0 0 14px rgba(255, 70, 200, 0.85); border-color: #fff; }
+  .touch #hot { display: none; }
+  @media (max-width: 1080px) { #hot button { width: 58px; height: 56px; font-size: 0; } #hot button i { font-size: 24px; } }
+  #ui { position: absolute; left: 12px; top: 92px; z-index: 4; width: 372px; max-height: calc(100% - 190px); overflow-y: auto; font-size: 13px; background: linear-gradient(160deg, rgba(42, 8, 52, 0.95), rgba(10, 4, 20, 0.95)); border: 2px solid #ff46c8; box-shadow: 0 0 24px rgba(255, 70, 200, 0.4); padding: 12px 14px 12px; animation: menuIn 0.22s ease-out; scrollbar-width: thin; }
   @keyframes menuIn { from { opacity: 0; transform: translateX(-14px) scale(0.97); } to { opacity: 1; transform: none; } }
-  #ui .mh { display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: bold; letter-spacing: 2px; color: #ff8ce0; text-shadow: 0 0 8px rgba(255, 70, 200, 0.8); margin-bottom: 4px; }
-  #ui .mh button { background: rgba(255, 70, 200, 0.2); border: 1px solid #ff46c8; color: #fff; font-family: var(--pw-font, monospace); font-size: 11px; font-weight: bold; letter-spacing: 1px; cursor: pointer; padding: 3px 7px; }
+  #ui .mh { display: flex; justify-content: space-between; align-items: center; font-size: 17px; font-weight: bold; letter-spacing: 2px; color: #ff8ce0; text-shadow: 0 0 8px rgba(255, 70, 200, 0.8); margin-bottom: 8px; }
+  #ui .mh button { background: rgba(255, 70, 200, 0.2); border: 1px solid #ff46c8; color: #fff; font-family: var(--pw-font, monospace); font-size: 13px; font-weight: bold; letter-spacing: 1px; cursor: pointer; padding: 5px 8px; }
   #ui .mh button:hover { background: #ff46c8; color: #12041c; }
-  #ui .mfoot { margin-top: 8px; text-align: center; font-size: 10px; letter-spacing: 1px; color: rgba(255, 230, 247, 0.65); } #ui .mfoot b { color: #ffd84a; }
-  #ui .mmove { color: rgba(255, 230, 247, 0.8); line-height: 1.6; } #ui .mmove b { color: #ffd84a; }
-  #ui .msec { margin: 9px 0 4px; font-size: 10px; letter-spacing: 2px; color: #3ce8f0; border-bottom: 1px solid rgba(60, 232, 240, 0.25); padding-bottom: 2px; }
-  #ui .mgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
-  #ui .mgrid button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; font-family: var(--pw-font, monospace); font-size: 9px; font-weight: bold; letter-spacing: 0.5px; color: #fff; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 70, 200, 0.45); padding: 6px 2px 5px; cursor: pointer; transition: background 0.15s, transform 0.1s, box-shadow 0.15s; }
-  #ui .mgrid button:hover { background: rgba(255, 70, 200, 0.22); transform: translateY(-1px); box-shadow: 0 0 10px rgba(255, 70, 200, 0.5); }
-  #ui .mgrid button.on { background: #ff46c8; color: #12041c; box-shadow: 0 0 12px rgba(255, 70, 200, 0.8); }
-  #ui .mgrid button i { font-style: normal; font-size: 18px; line-height: 1.2; }
-  #ui .mgrid button kbd { position: absolute; right: 2px; top: 2px; margin: 0; font-size: 8px; padding: 0 2px; border: none; color: rgba(255, 216, 74, 0.85); }
-  #ui .mgrid button.on kbd { color: #12041c; }
-  #ui .boss, #ui .deckonly, #ui .bossonly, #ui .modonly, #ui .mgrid button.boss, #ui .mgrid button.deckonly { display: none; }
-  #ui.isBoss .mgrid button.boss, #ui.isBoss .mgrid button.deckonly, #ui.isMod .mgrid button.deckonly { display: flex; } #ui.isBoss .msec.deckonly, #ui.isMod .msec.deckonly { display: block; }
-  #ui .msec.boss { display: none; } #ui.isBoss .msec.boss { display: block; }
-  #ui.isBoss .bossonly { display: inline; } #ui.isMod:not(.isBoss) .modonly { display: inline; }
-  #status { color: #9fe8ff; margin-top: 6px; min-height: 12px; }
+  #ui .mtabs { display: none; gap: 6px; margin-bottom: 10px; } #ui.isBoss .mtabs, #ui.isMod .mtabs { display: flex; }
+  #ui .mtabs button { flex: 1; font-family: var(--pw-font, monospace); font-size: 13px; font-weight: bold; letter-spacing: 1px; padding: 8px 4px; color: #fff; background: rgba(255, 255, 255, 0.06); border: 2px solid rgba(60, 232, 240, 0.5); border-radius: 8px; cursor: pointer; }
+  #ui .mtabs button.on { background: #3ce8f0; color: #12041c; border-color: #fff; }
+  #ui .mpage { display: none; } #ui[data-tab="a"] .mpage[data-page="a"], #ui[data-tab="b"] .mpage[data-page="b"] { display: block; }
+  #ui .mmove { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; color: #ffe6f7; line-height: 1.5; margin-bottom: 12px; padding: 8px 10px; background: rgba(0, 0, 0, 0.3); border-radius: 8px; } #ui .mmove b, #ui .mnote b, #ui .mfoot b { color: #12041c; background: #ffd84a; border-radius: 3px; padding: 0 4px; }
+  #ui .mgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 10px; padding-top: 4px; }
+  #ui .mgrid button { height: 74px; font-size: 13px; letter-spacing: 0.5px; }
+  #ui .mnote { margin-top: 12px; text-align: center; color: #ffe6f7; }
+  #ui .boss, #ui .deckonly, #ui .mgrid button.boss, #ui .mgrid button.deckonly { display: none; }
+  #ui.isBoss .mgrid button.boss, #ui.isBoss .mgrid button.deckonly, #ui.isMod .mgrid button.deckonly { display: flex; }
+  #ui .mfoot { margin-top: 10px; text-align: center; font-size: 12px; color: rgba(255, 230, 247, 0.75); }
+  #status { color: #9fe8ff; margin-top: 8px; min-height: 14px; font-size: 13px; }
   #rec { position: absolute; right: 14px; top: 12px; font-size: 14px; color: #ff4060; display: none; }
-  #hint { position: absolute; bottom: 12px; width: 100%; text-align: center; font-size: 12px; color: rgba(255,230,247,0.7); pointer-events: none; }
+  #hint { position: absolute; bottom: 96px; width: 100%; text-align: center; font-size: 12px; color: rgba(255,230,247,0.7); pointer-events: none; }
   .hidden { display: none !important; }
   #labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
   .gplabel { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: stretch; font-size: 14px; font-weight: bold; color: #fff; background: rgba(10, 4, 20, 0.82); border: 2px solid #ff46c8; border-radius: 10px; padding: 5px; white-space: nowrap; letter-spacing: 1px; transform-origin: 50% 100%; text-shadow: 0 0 8px rgba(255, 70, 200, 0.8); box-shadow: 0 0 18px rgba(255, 70, 200, 0.35); }
@@ -59,6 +65,13 @@ export function startWorld(root, opts = {}) {
   #welcome #wGo { margin-top: 12px; font-family: var(--pw-font, monospace); font-size: 18px; font-weight: bold; letter-spacing: 2px; padding: 12px; color: #12041c; background: #ff46c8; border: none; cursor: pointer; box-shadow: 0 0 18px rgba(255, 70, 200, 0.7); }
   #welcome #wGo:hover { background: #ff8ce0; }
   #welcome #wMsg { min-height: 14px; text-align: center; font-size: 12px; color: #ffd84a; }
+  #wAcc { margin-top: 10px; padding-top: 12px; border-top: 1px solid rgba(255, 70, 200, 0.3); display: flex; flex-direction: column; gap: 6px; align-items: center; font-size: 11px; }
+  #wLogin { display: block; width: 100%; box-sizing: border-box; text-align: center; font-size: 14px; font-weight: bold; letter-spacing: 1px; padding: 10px; color: #fff; background: #5865f2; text-decoration: none; }
+  #wLogin:hover { background: #6f7bff; }
+  #wAccNote { color: rgba(255, 230, 247, 0.7); text-align: center; }
+  #wAccIn { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; color: #7dff6a; font-size: 12px; }
+  #wAccIn button { font-family: var(--pw-font, monospace); font-size: 10px; padding: 4px 7px; background: none; color: #ffe6f7; border: 1px solid rgba(255, 230, 247, 0.5); cursor: pointer; }
+  #wPriv { color: rgba(255, 230, 247, 0.55); font-size: 10px; }
   #welcome #wSolo { background: none; border: none; color: rgba(255, 230, 247, 0.6); font-family: var(--pw-font, monospace); font-size: 11px; text-decoration: underline; cursor: pointer; }
   #net { position: absolute; right: 12px; bottom: 12px; width: 250px; background: rgba(10, 4, 20, 0.8); border: 2px solid #3ce8f0; padding: 10px; font-size: 12px; }
   #net .nt { color: #3ce8f0; margin-bottom: 6px; letter-spacing: 1px; }
@@ -76,6 +89,17 @@ export function startWorld(root, opts = {}) {
   #showBar b { color: #ffd84a; } #showBar span { opacity: 0.8; margin-left: 6px; } #showBar a { color: #3ce8f0; }
   #toast { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); font-size: 15px; font-weight: bold; color: #fff; text-shadow: 0 0 10px #ff46c8, 0 2px 0 #4a1447; pointer-events: none; white-space: nowrap; opacity: 0; transition: opacity 0.3s; z-index: 4; }
   #toast.on { opacity: 1; }
+  /* ---- the arcade machine by the dance floor: play the games without leaving the world (the stage's song keeps playing) */
+  #arcade { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; background: rgba(8, 2, 16, 0.92); }
+  #arcade .arBar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 2px solid #ff46c8; font-size: 14px; }
+  #arcade .arBar b { color: #ff8ce0; font-size: 17px; letter-spacing: 2px; } #arcade .arBar span { flex: 1; color: #c9a8ff; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #arcade .arBar button { font-family: var(--pw-font, monospace); font-size: 13px; font-weight: bold; padding: 8px 12px; cursor: pointer; border: none; background: #ff46c8; color: #12041c; } #arBack { background: #3ce8f0 !important; }
+  #arPick { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; padding: 18px; align-content: start; }
+  #arPick button { font-family: var(--pw-font, monospace); color: #fff; background: rgba(255, 255, 255, 0.06); border: 2px solid rgba(255, 70, 200, 0.55); border-radius: 12px; padding: 8px; cursor: pointer; display: flex; flex-direction: column; gap: 8px; font-size: 15px; font-weight: bold; letter-spacing: 1px; transition: transform 0.1s, box-shadow 0.15s; }
+  #arPick button:hover { transform: translateY(-3px); box-shadow: 0 0 18px rgba(255, 70, 200, 0.7); border-color: #fff; }
+  #arPick img { width: 100%; aspect-ratio: 32 / 15; object-fit: cover; border-radius: 8px; background: #000; }
+  #arFrame { flex: 1; width: 100%; border: 0; background: #000; }
+  .arlabel { position: absolute; left: 0; top: 0; pointer-events: auto; cursor: pointer; font-size: 14px; font-weight: bold; color: #12041c; background: #ffd84a; border: 2px solid #fff; border-radius: 10px; padding: 6px 12px; white-space: nowrap; box-shadow: 0 0 16px rgba(255, 216, 74, 0.8); }
   /* ---- the chat (bottom left; on phones it opens with the 💬 button) */
   #chat { position: absolute; left: 12px; bottom: 54px; width: 300px; z-index: 3; font-size: 12px; }
   #chatLog { max-height: 150px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; margin-bottom: 4px; text-shadow: 0 1px 0 #000, 0 0 6px #000; }
@@ -128,7 +152,7 @@ export function startWorld(root, opts = {}) {
   #pCam { right: 118px; bottom: 136px; width: 46px; height: 46px; font-size: 16px; }
   #topBtns { position: absolute; right: 10px; top: 10px; z-index: 4; display: flex; gap: 6px; }
   #topBtns button { position: static; width: 42px; height: 42px; font-size: 17px; border-color: #3ce8f0; }
-  .touch #bMenu { display: none; } .touch #ui { display: none; } .touch #ui.open { display: block; top: 60px; max-height: calc(100% - 250px); }
+  .touch #bMenu { display: none; } .touch #ui { display: none; } .touch #ui.open { display: block; top: 60px; max-height: calc(100% - 250px); width: min(372px, calc(100% - 24px)); box-sizing: border-box; }
   .touch #logo { width: 130px; top: 16px; }
   .touch #net { top: 60px; bottom: auto; right: 10px; max-height: calc(100% - 270px); overflow-y: auto; z-index: 5; }
   .touch #net.shut { display: none; }
@@ -138,44 +162,47 @@ export function startWorld(root, opts = {}) {
 </style><canvas id="c"></canvas>
 <div id="logo"><svg viewBox="0 0 55 8" shape-rendering="crispEdges" role="img" aria-label="PINKMANE"><g fill="#d63cc8"><rect x="1" y="1" width="1.02" height="1.02"/><rect x="2" y="1" width="1.02" height="1.02"/><rect x="3" y="1" width="1.02" height="1.02"/><rect x="4" y="1" width="1.02" height="1.02"/><rect x="1" y="2" width="1.02" height="1.02"/><rect x="5" y="2" width="1.02" height="1.02"/><rect x="1" y="3" width="1.02" height="1.02"/><rect x="5" y="3" width="1.02" height="1.02"/><rect x="1" y="4" width="1.02" height="1.02"/><rect x="2" y="4" width="1.02" height="1.02"/><rect x="3" y="4" width="1.02" height="1.02"/><rect x="4" y="4" width="1.02" height="1.02"/><rect x="1" y="5" width="1.02" height="1.02"/><rect x="1" y="6" width="1.02" height="1.02"/><rect x="1" y="7" width="1.02" height="1.02"/><rect x="8" y="1" width="1.02" height="1.02"/><rect x="9" y="1" width="1.02" height="1.02"/><rect x="10" y="1" width="1.02" height="1.02"/><rect x="11" y="1" width="1.02" height="1.02"/><rect x="12" y="1" width="1.02" height="1.02"/><rect x="10" y="2" width="1.02" height="1.02"/><rect x="10" y="3" width="1.02" height="1.02"/><rect x="10" y="4" width="1.02" height="1.02"/><rect x="10" y="5" width="1.02" height="1.02"/><rect x="10" y="6" width="1.02" height="1.02"/><rect x="8" y="7" width="1.02" height="1.02"/><rect x="9" y="7" width="1.02" height="1.02"/><rect x="10" y="7" width="1.02" height="1.02"/><rect x="11" y="7" width="1.02" height="1.02"/><rect x="12" y="7" width="1.02" height="1.02"/><rect x="15" y="1" width="1.02" height="1.02"/><rect x="19" y="1" width="1.02" height="1.02"/><rect x="15" y="2" width="1.02" height="1.02"/><rect x="16" y="2" width="1.02" height="1.02"/><rect x="19" y="2" width="1.02" height="1.02"/><rect x="15" y="3" width="1.02" height="1.02"/><rect x="17" y="3" width="1.02" height="1.02"/><rect x="19" y="3" width="1.02" height="1.02"/><rect x="15" y="4" width="1.02" height="1.02"/><rect x="18" y="4" width="1.02" height="1.02"/><rect x="19" y="4" width="1.02" height="1.02"/><rect x="15" y="5" width="1.02" height="1.02"/><rect x="19" y="5" width="1.02" height="1.02"/><rect x="15" y="6" width="1.02" height="1.02"/><rect x="19" y="6" width="1.02" height="1.02"/><rect x="15" y="7" width="1.02" height="1.02"/><rect x="19" y="7" width="1.02" height="1.02"/><rect x="22" y="1" width="1.02" height="1.02"/><rect x="26" y="1" width="1.02" height="1.02"/><rect x="22" y="2" width="1.02" height="1.02"/><rect x="25" y="2" width="1.02" height="1.02"/><rect x="22" y="3" width="1.02" height="1.02"/><rect x="24" y="3" width="1.02" height="1.02"/><rect x="22" y="4" width="1.02" height="1.02"/><rect x="23" y="4" width="1.02" height="1.02"/><rect x="22" y="5" width="1.02" height="1.02"/><rect x="24" y="5" width="1.02" height="1.02"/><rect x="22" y="6" width="1.02" height="1.02"/><rect x="25" y="6" width="1.02" height="1.02"/><rect x="22" y="7" width="1.02" height="1.02"/><rect x="26" y="7" width="1.02" height="1.02"/><rect x="29" y="1" width="1.02" height="1.02"/><rect x="33" y="1" width="1.02" height="1.02"/><rect x="29" y="2" width="1.02" height="1.02"/><rect x="30" y="2" width="1.02" height="1.02"/><rect x="32" y="2" width="1.02" height="1.02"/><rect x="33" y="2" width="1.02" height="1.02"/><rect x="29" y="3" width="1.02" height="1.02"/><rect x="31" y="3" width="1.02" height="1.02"/><rect x="33" y="3" width="1.02" height="1.02"/><rect x="29" y="4" width="1.02" height="1.02"/><rect x="31" y="4" width="1.02" height="1.02"/><rect x="33" y="4" width="1.02" height="1.02"/><rect x="29" y="5" width="1.02" height="1.02"/><rect x="33" y="5" width="1.02" height="1.02"/><rect x="29" y="6" width="1.02" height="1.02"/><rect x="33" y="6" width="1.02" height="1.02"/><rect x="29" y="7" width="1.02" height="1.02"/><rect x="33" y="7" width="1.02" height="1.02"/><rect x="37" y="1" width="1.02" height="1.02"/><rect x="38" y="1" width="1.02" height="1.02"/><rect x="39" y="1" width="1.02" height="1.02"/><rect x="36" y="2" width="1.02" height="1.02"/><rect x="40" y="2" width="1.02" height="1.02"/><rect x="36" y="3" width="1.02" height="1.02"/><rect x="40" y="3" width="1.02" height="1.02"/><rect x="36" y="4" width="1.02" height="1.02"/><rect x="37" y="4" width="1.02" height="1.02"/><rect x="38" y="4" width="1.02" height="1.02"/><rect x="39" y="4" width="1.02" height="1.02"/><rect x="40" y="4" width="1.02" height="1.02"/><rect x="36" y="5" width="1.02" height="1.02"/><rect x="40" y="5" width="1.02" height="1.02"/><rect x="36" y="6" width="1.02" height="1.02"/><rect x="40" y="6" width="1.02" height="1.02"/><rect x="36" y="7" width="1.02" height="1.02"/><rect x="40" y="7" width="1.02" height="1.02"/><rect x="43" y="1" width="1.02" height="1.02"/><rect x="47" y="1" width="1.02" height="1.02"/><rect x="43" y="2" width="1.02" height="1.02"/><rect x="44" y="2" width="1.02" height="1.02"/><rect x="47" y="2" width="1.02" height="1.02"/><rect x="43" y="3" width="1.02" height="1.02"/><rect x="45" y="3" width="1.02" height="1.02"/><rect x="47" y="3" width="1.02" height="1.02"/><rect x="43" y="4" width="1.02" height="1.02"/><rect x="46" y="4" width="1.02" height="1.02"/><rect x="47" y="4" width="1.02" height="1.02"/><rect x="43" y="5" width="1.02" height="1.02"/><rect x="47" y="5" width="1.02" height="1.02"/><rect x="43" y="6" width="1.02" height="1.02"/><rect x="47" y="6" width="1.02" height="1.02"/><rect x="43" y="7" width="1.02" height="1.02"/><rect x="47" y="7" width="1.02" height="1.02"/><rect x="50" y="1" width="1.02" height="1.02"/><rect x="51" y="1" width="1.02" height="1.02"/><rect x="52" y="1" width="1.02" height="1.02"/><rect x="53" y="1" width="1.02" height="1.02"/><rect x="54" y="1" width="1.02" height="1.02"/><rect x="50" y="2" width="1.02" height="1.02"/><rect x="50" y="3" width="1.02" height="1.02"/><rect x="50" y="4" width="1.02" height="1.02"/><rect x="51" y="4" width="1.02" height="1.02"/><rect x="52" y="4" width="1.02" height="1.02"/><rect x="53" y="4" width="1.02" height="1.02"/><rect x="50" y="5" width="1.02" height="1.02"/><rect x="50" y="6" width="1.02" height="1.02"/><rect x="50" y="7" width="1.02" height="1.02"/><rect x="51" y="7" width="1.02" height="1.02"/><rect x="52" y="7" width="1.02" height="1.02"/><rect x="53" y="7" width="1.02" height="1.02"/><rect x="54" y="7" width="1.02" height="1.02"/></g><g fill="#ffffff"><rect x="0" y="0" width="1.02" height="1.02"/><rect x="1" y="0" width="1.02" height="1.02"/><rect x="2" y="0" width="1.02" height="1.02"/><rect x="3" y="0" width="1.02" height="1.02"/><rect x="0" y="1" width="1.02" height="1.02"/><rect x="4" y="1" width="1.02" height="1.02"/><rect x="0" y="2" width="1.02" height="1.02"/><rect x="4" y="2" width="1.02" height="1.02"/><rect x="0" y="3" width="1.02" height="1.02"/><rect x="1" y="3" width="1.02" height="1.02"/><rect x="2" y="3" width="1.02" height="1.02"/><rect x="3" y="3" width="1.02" height="1.02"/><rect x="0" y="4" width="1.02" height="1.02"/><rect x="0" y="5" width="1.02" height="1.02"/><rect x="0" y="6" width="1.02" height="1.02"/><rect x="7" y="0" width="1.02" height="1.02"/><rect x="8" y="0" width="1.02" height="1.02"/><rect x="9" y="0" width="1.02" height="1.02"/><rect x="10" y="0" width="1.02" height="1.02"/><rect x="11" y="0" width="1.02" height="1.02"/><rect x="9" y="1" width="1.02" height="1.02"/><rect x="9" y="2" width="1.02" height="1.02"/><rect x="9" y="3" width="1.02" height="1.02"/><rect x="9" y="4" width="1.02" height="1.02"/><rect x="9" y="5" width="1.02" height="1.02"/><rect x="7" y="6" width="1.02" height="1.02"/><rect x="8" y="6" width="1.02" height="1.02"/><rect x="9" y="6" width="1.02" height="1.02"/><rect x="10" y="6" width="1.02" height="1.02"/><rect x="11" y="6" width="1.02" height="1.02"/><rect x="14" y="0" width="1.02" height="1.02"/><rect x="18" y="0" width="1.02" height="1.02"/><rect x="14" y="1" width="1.02" height="1.02"/><rect x="15" y="1" width="1.02" height="1.02"/><rect x="18" y="1" width="1.02" height="1.02"/><rect x="14" y="2" width="1.02" height="1.02"/><rect x="16" y="2" width="1.02" height="1.02"/><rect x="18" y="2" width="1.02" height="1.02"/><rect x="14" y="3" width="1.02" height="1.02"/><rect x="17" y="3" width="1.02" height="1.02"/><rect x="18" y="3" width="1.02" height="1.02"/><rect x="14" y="4" width="1.02" height="1.02"/><rect x="18" y="4" width="1.02" height="1.02"/><rect x="14" y="5" width="1.02" height="1.02"/><rect x="18" y="5" width="1.02" height="1.02"/><rect x="14" y="6" width="1.02" height="1.02"/><rect x="18" y="6" width="1.02" height="1.02"/><rect x="21" y="0" width="1.02" height="1.02"/><rect x="25" y="0" width="1.02" height="1.02"/><rect x="21" y="1" width="1.02" height="1.02"/><rect x="24" y="1" width="1.02" height="1.02"/><rect x="21" y="2" width="1.02" height="1.02"/><rect x="23" y="2" width="1.02" height="1.02"/><rect x="21" y="3" width="1.02" height="1.02"/><rect x="22" y="3" width="1.02" height="1.02"/><rect x="21" y="4" width="1.02" height="1.02"/><rect x="23" y="4" width="1.02" height="1.02"/><rect x="21" y="5" width="1.02" height="1.02"/><rect x="24" y="5" width="1.02" height="1.02"/><rect x="21" y="6" width="1.02" height="1.02"/><rect x="25" y="6" width="1.02" height="1.02"/><rect x="28" y="0" width="1.02" height="1.02"/><rect x="32" y="0" width="1.02" height="1.02"/><rect x="28" y="1" width="1.02" height="1.02"/><rect x="29" y="1" width="1.02" height="1.02"/><rect x="31" y="1" width="1.02" height="1.02"/><rect x="32" y="1" width="1.02" height="1.02"/><rect x="28" y="2" width="1.02" height="1.02"/><rect x="30" y="2" width="1.02" height="1.02"/><rect x="32" y="2" width="1.02" height="1.02"/><rect x="28" y="3" width="1.02" height="1.02"/><rect x="30" y="3" width="1.02" height="1.02"/><rect x="32" y="3" width="1.02" height="1.02"/><rect x="28" y="4" width="1.02" height="1.02"/><rect x="32" y="4" width="1.02" height="1.02"/><rect x="28" y="5" width="1.02" height="1.02"/><rect x="32" y="5" width="1.02" height="1.02"/><rect x="28" y="6" width="1.02" height="1.02"/><rect x="32" y="6" width="1.02" height="1.02"/><rect x="36" y="0" width="1.02" height="1.02"/><rect x="37" y="0" width="1.02" height="1.02"/><rect x="38" y="0" width="1.02" height="1.02"/><rect x="35" y="1" width="1.02" height="1.02"/><rect x="39" y="1" width="1.02" height="1.02"/><rect x="35" y="2" width="1.02" height="1.02"/><rect x="39" y="2" width="1.02" height="1.02"/><rect x="35" y="3" width="1.02" height="1.02"/><rect x="36" y="3" width="1.02" height="1.02"/><rect x="37" y="3" width="1.02" height="1.02"/><rect x="38" y="3" width="1.02" height="1.02"/><rect x="39" y="3" width="1.02" height="1.02"/><rect x="35" y="4" width="1.02" height="1.02"/><rect x="39" y="4" width="1.02" height="1.02"/><rect x="35" y="5" width="1.02" height="1.02"/><rect x="39" y="5" width="1.02" height="1.02"/><rect x="35" y="6" width="1.02" height="1.02"/><rect x="39" y="6" width="1.02" height="1.02"/><rect x="42" y="0" width="1.02" height="1.02"/><rect x="46" y="0" width="1.02" height="1.02"/><rect x="42" y="1" width="1.02" height="1.02"/><rect x="43" y="1" width="1.02" height="1.02"/><rect x="46" y="1" width="1.02" height="1.02"/><rect x="42" y="2" width="1.02" height="1.02"/><rect x="44" y="2" width="1.02" height="1.02"/><rect x="46" y="2" width="1.02" height="1.02"/><rect x="42" y="3" width="1.02" height="1.02"/><rect x="45" y="3" width="1.02" height="1.02"/><rect x="46" y="3" width="1.02" height="1.02"/><rect x="42" y="4" width="1.02" height="1.02"/><rect x="46" y="4" width="1.02" height="1.02"/><rect x="42" y="5" width="1.02" height="1.02"/><rect x="46" y="5" width="1.02" height="1.02"/><rect x="42" y="6" width="1.02" height="1.02"/><rect x="46" y="6" width="1.02" height="1.02"/><rect x="49" y="0" width="1.02" height="1.02"/><rect x="50" y="0" width="1.02" height="1.02"/><rect x="51" y="0" width="1.02" height="1.02"/><rect x="52" y="0" width="1.02" height="1.02"/><rect x="53" y="0" width="1.02" height="1.02"/><rect x="49" y="1" width="1.02" height="1.02"/><rect x="49" y="2" width="1.02" height="1.02"/><rect x="49" y="3" width="1.02" height="1.02"/><rect x="50" y="3" width="1.02" height="1.02"/><rect x="51" y="3" width="1.02" height="1.02"/><rect x="52" y="3" width="1.02" height="1.02"/><rect x="49" y="4" width="1.02" height="1.02"/><rect x="49" y="5" width="1.02" height="1.02"/><rect x="49" y="6" width="1.02" height="1.02"/><rect x="50" y="6" width="1.02" height="1.02"/><rect x="51" y="6" width="1.02" height="1.02"/><rect x="52" y="6" width="1.02" height="1.02"/><rect x="53" y="6" width="1.02" height="1.02"/></g></svg></div>
 <button id="bMenu">☰ MENU <kbd>H</kbd></button>
-<div id="ui">
+<div id="hot">
+  <button id="hRide" data-on="r3"><i>🧞</i><span>CARPET</span><kbd>4</kbd></button>
+  <button data-k="Digit7" data-on="e1"><i>💃</i><span>DANCE</span><kbd>7</kbd></button>
+  <button data-k="Digit8" data-on="e2"><i>👋</i><span>WAVE</span><kbd>8</kbd></button>
+  <button data-k="Digit9" data-on="e3"><i>🪑</i><span>SIT</span><kbd>9</kbd></button>
+  <button data-k="KeyO" data-on="cr"><i>🎨</i><span>LOOK</span><kbd>O</kbd></button>
+  <button data-k="KeyV"><i>🎥</i><span>CAMERA</span><kbd>V</kbd></button>
+</div>
+<div id="ui" class="hidden" data-tab="a">
   <div class="mh"><span>PINKMANE WORLD</span><button id="mClose" aria-label="hide the menu">HIDE <kbd>H</kbd> ✕</button></div>
-  <div class="mmove"><b>MOUSE</b> look · <b>WASD</b> move (<b>A</b>/<b>D</b> steer while you move) · <b>SHIFT</b> run · <b>SPACE</b> jump</div>
-  <div class="msec">RIDE</div>
-  <div class="mgrid">
-    <button data-k="Digit1" data-on="r0"><i>🚶</i><span>WALK</span><kbd>1</kbd></button>
-    <button data-k="Digit4" data-on="r3"><i>🧞</i><span>CARPET</span><kbd>4</kbd></button>
-    <button data-k="Digit2" data-on="r1" class="boss"><i>🛹</i><span>SKATE</span><kbd>2</kbd></button>
-    <button data-k="Digit3" data-on="r2" class="boss"><i>🐴</i><span>HORSE</span><kbd>3</kbd></button>
+  <div class="mtabs"><button data-tab="a" class="on">CONTROLS</button><button data-tab="b" id="mTabB">★ PINKMANE</button></div>
+  <div class="mpage" data-page="a">
+    <div class="mmove"><div><b>MOUSE</b> look around</div><div><b>W A S D</b> move</div><div><b>SHIFT</b> run · <b>SPACE</b> jump</div><div><b>ENTER</b> chat</div></div>
+    <div class="mgrid">
+      <button data-k="Digit1" data-on="r0"><i>🚶</i><span>WALK</span><kbd>1</kbd></button>
+      <button data-k="Digit4" data-on="r3"><i>🧞</i><span>CARPET</span><kbd>4</kbd></button>
+      <button id="bChar" data-on="cr"><i>🎨</i><span>YOUR LOOK</span><kbd>O</kbd></button>
+      <button data-k="Digit7" data-on="e1"><i>💃</i><span>DANCE</span><kbd>7</kbd></button>
+      <button data-k="Digit8" data-on="e2"><i>👋</i><span>WAVE</span><kbd>8</kbd></button>
+      <button data-k="Digit9" data-on="e3"><i>🪑</i><span>SIT</span><kbd>9</kbd></button>
+      <button data-k="KeyE"><i>🌿</i><span>HOLD</span><kbd>E</kbd></button>
+      <button data-k="KeyV"><i>🎥</i><span id="mCam">BEHIND</span><kbd>V</kbd></button>
+      <button data-k="KeyN" data-on="bg"><i>🎵</i><span>MUSIC</span><kbd>N</kbd></button>
+      <button data-k="KeyG"><i>✨</i><span id="mQual">AUTO</span><kbd>G</kbd></button>
+    </div>
+    <div class="mnote">ON THE CARPET: <b>SPACE</b> up · <b>C</b> down</div>
   </div>
-  <div class="msec">YOU</div>
-  <div class="mgrid">
-    <button id="bChar" data-on="cr"><i>🎨</i><span>LOOK</span><kbd>O</kbd></button>
-    <button data-k="KeyE"><i>🌿</i><span>HOLD</span><kbd>E</kbd></button>
-    <button data-k="Digit7" data-on="e1"><i>💃</i><span>DANCE</span><kbd>7</kbd></button>
-    <button data-k="Digit8" data-on="e2"><i>👋</i><span>WAVE</span><kbd>8</kbd></button>
-    <button data-k="Digit9" data-on="e3"><i>🪑</i><span>SIT</span><kbd>9</kbd></button>
-  </div>
-  <div class="msec">VIEW</div>
-  <div class="mgrid">
-    <button data-k="KeyV"><i>🎥</i><span id="mCam">BEHIND</span><kbd>V</kbd></button>
-    <button data-k="KeyM" data-on="trip" class="boss"><i>🍄</i><span>TRIP</span><kbd>M</kbd></button>
-    <button data-k="KeyN" data-on="bg"><i>🎵</i><span>MUSIC</span><kbd>N</kbd></button>
-    <button data-k="KeyG"><i>✨</i><span id="mQual">AUTO</span><kbd>G</kbd></button>
-    <button id="bRec" class="boss"><i>⏺</i><span>RECORD</span><kbd>R</kbd></button>
-  </div>
-  <div class="msec boss">YOUR OWN FILE (PINKMANE ONLY)</div>
-  <div class="mgrid">
-    <button id="bMusic" class="boss"><i>📂</i><span>LOAD SONG</span></button>
-    <button id="bPlay" class="boss"><i>⏯</i><span>PLAY</span></button>
-  </div>
-  <div class="msec deckonly">PINKMANE<span class="bossonly"> ONLY</span><span class="modonly"> + MODS</span></div>
-  <div class="mgrid">
-    <button data-k="KeyQ" data-on="deck" class="deckonly"><i>🎧</i><span>DJ DECK</span><kbd>Q</kbd></button>
-    <button data-k="KeyB" class="boss"><i>⏭</i><span>NEXT SONG</span><kbd>B</kbd></button>
-    <button data-k="KeyK" data-on="cine" class="boss"><i>🎬</i><span>CINEMATIC</span><kbd>K</kbd></button>
-    <button data-k="KeyP" data-on="port" class="boss"><i>📱</i><span>PHONE 9:16</span><kbd>P</kbd></button>
-    <button data-k="KeyT" class="boss"><i>🌀</i><span>TELEPORT</span><kbd>T</kbd></button>
+  <div class="mpage" data-page="b">
+    <div class="mgrid">
+      <button data-k="KeyQ" data-on="deck" class="deckonly"><i>🎧</i><span>DJ DECK</span><kbd>Q</kbd></button>
+      <button data-k="Digit2" data-on="r1" class="boss"><i>🛹</i><span>SKATE</span><kbd>2</kbd></button>
+      <button data-k="Digit3" data-on="r2" class="boss"><i>🐴</i><span>HORSE</span><kbd>3</kbd></button>
+      <button data-k="KeyM" data-on="trip" class="boss"><i>🍄</i><span>TRIP</span><kbd>M</kbd></button>
+      <button data-k="KeyB" class="boss"><i>⏭</i><span>NEXT SONG</span><kbd>B</kbd></button>
+      <button data-k="KeyK" data-on="cine" class="boss"><i>🎬</i><span>CINEMATIC</span><kbd>K</kbd></button>
+      <button data-k="KeyP" data-on="port" class="boss"><i>📱</i><span>PHONE 9:16</span><kbd>P</kbd></button>
+      <button data-k="KeyT" class="boss"><i>🌀</i><span>TELEPORT</span><kbd>T</kbd></button>
+      <button id="bRec" class="boss"><i>⏺</i><span>RECORD</span><kbd>R</kbd></button>
+      <button id="bMusic" class="boss"><i>📂</i><span>LOAD SONG</span></button>
+      <button id="bPlay" class="boss"><i>⏯</i><span>PLAY FILE</span></button>
+    </div>
   </div>
   <div id="status"></div>
   <div class="mfoot">press <b>H</b> to hide / show this menu</div>
@@ -198,6 +225,12 @@ export function startWorld(root, opts = {}) {
     <button id="wGo">ENTER THE WORLD ▶</button>
     <div id="wMsg"></div>
     <button id="wSolo">or look around on your own</button>
+    <div id="wAcc" class="hidden">
+      <a id="wLogin" href="/api/auth/discord?next=/games/pink-world">LOG IN WITH DISCORD</a>
+      <div id="wAccNote">optional · keeps your character, nickname and orb on every device</div>
+      <div id="wAccIn" class="hidden"><span id="wAccName"></span><button id="wLogout">LOG OUT</button><button id="wDelete">DELETE MY ACCOUNT</button></div>
+      <a id="wPriv" href="/privacy" target="_blank" rel="noopener">what's saved about you</a>
+    </div>
   </div>
 </div>
 <div id="net" class="hidden">
@@ -221,6 +254,11 @@ export function startWorld(root, opts = {}) {
 </div>
 <div id="showBar" class="hidden"></div>
 <div id="toast"></div>
+<div id="arcade" class="hidden">
+  <div class="arBar"><b>🕹 THE ARCADE</b><span id="arNow">PICK A GAME · THE SHOW KEEPS PLAYING</span><button id="arBack" class="hidden">◀ GAMES</button><button id="arClose">✕ BACK TO THE WORLD</button></div>
+  <div id="arPick"></div>
+  <iframe id="arFrame" class="hidden" title="arcade game" allow="autoplay; fullscreen; gamepad"></iframe>
+</div>
 <div id="chat" class="hidden"><div id="chatLog"></div><div id="chatRow"><input id="chatIn" maxlength="80" placeholder="ENTER = CHAT" autocomplete="off" spellcheck="false"><button id="chatGo">▶</button></div></div>
 <button id="chatBtn" class="hidden">💬</button>
 <div id="screen" class="hidden"></div>
@@ -1555,6 +1593,7 @@ function earnOrb() {
   if (myOrb) return;
   myOrb = Date.now() < ORB_END_DAY_ONE ? 2 : 1;
   try { localStorage.setItem("pw-orb", String(myOrb)); } catch {}
+  accSave();
   setTimeout(() => toast(myOrb === 2 ? "🎁 NEW: THE DAY ONE ORB · ONLY FOR THE FIRST WEEK" : "🎁 NEW: YOUR PINK ORB · THANKS FOR COMING"), 900);
 }
 function drawOrb(type, x, y, z, t, ph) {
@@ -1670,18 +1709,32 @@ function bgNext() {
   if (!SONGS.length) return;
   if (!BG.order.length) { BG.order = SONGS.map((_, i) => i).sort(() => Math.random() - 0.5); BG.i = 0; }
   const s = SONGS[BG.order[BG.i++ % BG.order.length]];
-  if (!BG.el) { BG.el = new Audio(); BG.el.volume = 0.55; BG.el.addEventListener("ended", bgNext); BG.el.addEventListener("error", () => setTimeout(bgNext, 3000)); }
+  if (BG.dead) return;
+  if (!BG.el) {
+    // only ever ONE background player on the page: if an earlier visit to the world left one running, it's stopped first
+    try { if (window.__pwBgStop) window.__pwBgStop(); } catch {}
+    BG.el = new Audio(); BG.el.volume = 0.55; BG.el.addEventListener("ended", bgNext); BG.el.addEventListener("error", () => { clearTimeout(BG.errT); BG.errT = setTimeout(bgNext, 3000); });
+    window.__pwBgStop = bgStop;
+  }
   BG.el.src = s.file; BG.title = s.title;
   // (the background music is only sound: it doesn't shake the picture or change its colours. Only PINKMANE's own file and the VJ do that.)
   BG.el.play().then(() => toast(`♪ ${s.title} · PINKMANE`)).catch(() => {});
 }
+function bgStop() {   // leaving the world: the music stops for good
+  BG.dead = true; clearTimeout(BG.errT);
+  if (BG.el) { try { BG.el.pause(); BG.el.removeAttribute("src"); BG.el.load(); } catch {} }
+  if (window.__pwBgStop === bgStop) window.__pwBgStop = null;
+}
 function bgStep() {   // quiet while the stage plays a song, while PINKMANE plays his own file, or when you turned it off
   if (!BG.started) return;
-  const want = BG.on && !(media && media.kind !== "none") && !(audioEl && !audioEl.paused);
+  if (BG.dead) return;
+  const want = BG.on && !document.hidden && !(media && media.kind !== "none") && !(audioEl && !audioEl.paused);   // (also quiet while the tab is in the background)
   if (want && BG.el && BG.el.paused && BG.el.src) { if (actx) actx.resume(); BG.el.play().catch(() => {}); }
   if (!want && BG.el && !BG.el.paused) BG.el.pause();
 }
 const bgKick = () => { if (BG.started || !SONGS.length) return; BG.started = true; if (BG.on) bgNext(); };   // (browsers only allow sound after your first click or key)
+on(window, "pagehide", bgStop);
+on(window, "visibilitychange", () => { if (document.hidden && BG.el && !BG.el.paused) BG.el.pause(); });   // (phones: the frame loop stops in the background, so pause here)
 on(window, "pointerdown", bgKick);
 on(window, "keydown", bgKick);
 function bgSkip() { if (!isBoss() || !SONGS.length) return; if (!BG.on) { bgToggle(); return; } BG.started = true; bgNext(); }   // PINKMANE only: next track
@@ -1720,6 +1773,7 @@ const keys = {};
 let locked = false, lastSpot = SPOTS.stones;
 on(window, "keydown", (e) => {
   if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+  if (ARC.open && e.code !== "Escape") return;   // (playing the arcade: the world's keys rest)
   keys[e.code] = true;
   const wantRide = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 }[e.code];
   if (wantRide !== undefined) { if (canRide(wantRide)) ride = wantRide; else toast("🛹🐴 THE SKATE AND THE HORSE ARE PINKMANE'S · YOU'VE GOT THE CARPET (4)"); }
@@ -1734,6 +1788,9 @@ on(window, "keydown", (e) => {
   if (e.code === "KeyP") { portrait = !portrait; makeTargets(); }
   if (e.code === "KeyG") { qi = qi === QUALITY.length - 1 ? -1 : qi + 1; makeTargets(); status(qi === -1 ? "quality: AUTO (picks itself)" : "quality: " + ["normal", "softer, more retro", "sharp"][qi]); }
   if (e.code === "Enter" && online && !crOpen) { e.preventDefault(); if (document.pointerLockElement) document.exitPointerLock(); $("chat").classList.remove("shut"); $("chatIn").focus(); return; }
+  if (e.code === "KeyF" && ARC.near) { arcadeOpen(true); return; }
+  if (e.code === "Escape" && ARC.open) { arcadeOpen(false); return; }
+  if (ARC.open) return;
   if (e.code === "KeyH") toggleMenu();
   if (e.code === "KeyN") bgToggle();
   if (e.code === "KeyB") bgSkip();
@@ -1765,22 +1822,30 @@ function toggleMenu(open) {
   if (show && document.pointerLockElement) document.exitPointerLock();   // (the mouse comes back so you can click the tiles)
   try { localStorage.setItem("pw-menu", show ? "1" : "0"); } catch {}
 }
-try { if (localStorage.getItem("pw-menu") === "0") $("ui").classList.add("hidden"); } catch {}
+try { if (localStorage.getItem("pw-menu") === "1") $("ui").classList.remove("hidden"); } catch {}   // (it starts closed: the hotbar has the everyday buttons)
+for (const tb of document.querySelectorAll("#ui .mtabs button")) tb.addEventListener("click", () => { $("ui").dataset.tab = tb.dataset.tab; menuT = 9; });
+$("hRide").addEventListener("click", () => { const c = ride === 3 ? "Digit1" : "Digit4"; pressKey(c, true); pressKey(c, false); });
 $("bMenu").addEventListener("click", () => toggleMenu());
 $("mClose").addEventListener("click", () => toggleMenu(false));
-for (const b of document.querySelectorAll("#ui .mgrid button")) {
+for (const b of document.querySelectorAll("#ui .mgrid button, #hot button")) {
   b.addEventListener("mousedown", (e) => e.preventDefault());   // (keeps the keyboard on the world: SPACE won't press the tile again)
   if (b.dataset.k) b.addEventListener("click", () => { pressKey(b.dataset.k, true); pressKey(b.dataset.k, false); });
 }
 let menuT = 0;
-function menuStep(dt) {   // lights up what's on, and shows PINKMANE's / the mods' tiles to them only
+function menuStep(dt) {   // lights up what's on (hotbar and menu), and shows PINKMANE's / the mods' tab to them only
   menuT += dt; if (menuT < 0.2) return; menuT = 0;
-  const ui = $("ui"); if (ui.classList.contains("hidden")) return;
-  ui.classList.toggle("isBoss", isBoss()); ui.classList.toggle("isMod", canDeck());
   const on = { r0: ride === 0, r1: ride === 1, r2: ride === 2, r3: ride === 3, cr: crOpen, e1: emote === 1, e2: emote === 2, e3: emote === 3, trip: tripOn, bg: BG.on, deck: deckOn, cine: cine > 0, port: portrait };
+  for (const b of $("hot").querySelectorAll("[data-on]")) b.classList.toggle("on", !!on[b.dataset.on]);
+  { const hr = $("hRide"), fly = ride === 3; hr.querySelector("span").textContent = fly ? "WALK" : "CARPET"; hr.querySelector("i").textContent = fly ? "🚶" : "🧞"; hr.querySelector("kbd").textContent = fly ? "1" : "4"; hr.classList.remove("on"); }
+  const ui = $("ui"); if (ui.classList.contains("hidden")) return;
+  const boss = isBoss(), mod = canDeck();
+  ui.classList.toggle("isBoss", boss); ui.classList.toggle("isMod", mod);
+  if (!boss && !mod && ui.dataset.tab !== "a") ui.dataset.tab = "a";
+  $("mTabB").textContent = boss ? "★ PINKMANE" : "★ MOD";
+  for (const tb of ui.querySelectorAll(".mtabs button")) tb.classList.toggle("on", tb.dataset.tab === ui.dataset.tab);
   for (const b of ui.querySelectorAll("[data-on]")) b.classList.toggle("on", !!on[b.dataset.on]);
-  $("mQual").textContent = qi === -1 ? "AUTO" : ["NORMAL", "RETRO", "SHARP"][qi];
-  $("mCam").textContent = ["BEHIND", "1ST PERSON", "FRONT"][cam];
+  $("mQual").textContent = qi === -1 ? "QUALITY: AUTO" : "QUALITY: " + ["NORMAL", "RETRO", "SHARP"][qi];
+  $("mCam").textContent = "CAMERA";
 }
 
 // ---------------------------------------------------------------- THE GAME PORTALS: names over them, and walking in
@@ -1836,7 +1901,58 @@ try {
   const g = b !== null ? GAME_PORTALS[+b] : null;
   if (g) { me.x = g.B[0] - g.dx * 2; me.z = g.B[1] - g.dz * 2; me.yaw = g.ry; me.y = groundH(me.x, me.z); bobo.x = me.x + 1; bobo.z = me.z; }
 } catch {}
-on(window, "pageshow", (e) => { if (e.persisted) portalGo = null; });   // (back button from the game: walk again)
+on(window, "pageshow", (e) => { if (e.persisted) { portalGo = null; BG.dead = false; if (BG.on && BG.started) bgNext(); } });   // (back button from the game: walk again)
+
+// ---------------------------------------------------------------- THE ARCADE MACHINE (on the corner of the dance floor)
+// Walk up to it and press F (or tap its sign): the games open on top of the world, in the site's own PSP player, so you
+// never leave. You stay online, and the song on the stage keeps playing while you play.
+const ARC = { x: 123.2, z: 25.4, mesh: null, glow: null, open: false, label: null };
+function arcadeBuild() {
+  const m = new Mesh(), gm = new Mesh(), PUR = [0.32, 0.1, 0.5], DK = [0.07, 0.03, 0.12];
+  m.box(T(0, 1.15, 0), 1.3, 2.3, 1.5, PUR, TILE.none, 0, 1);                       // the cabinet (two screens, back to back)
+  m.box(T(0, 2.45, 0), 1.4, 0.3, 1.6, DK);
+  m.box(T(0, 0.08, 0), 1.5, 0.16, 1.7, DK);
+  for (const s of [-1, 1]) {
+    m.box(T(0, 1.05, s * 0.9, 0, s * 0.35), 1.2, 0.12, 0.5, DK);                 // control panel
+    m.cyl(T(-0.3, 1.16, s * 0.92), 0.03, 0.03, 0.22, 6, [0.8, 0.8, 0.85]); gm.sphere(T(-0.3, 1.3, s * 0.92), 0.08, 0.08, 0.08, 8, 6, [1, 0.2, 0.2], TILE.none, 1.2);
+    for (const [bx, c] of [[0.1, [1, 0.85, 0.2]], [0.3, [0.24, 0.9, 0.95]], [0.5, [0.3, 0.95, 0.4]]]) gm.cyl(T(bx - 0.1, 1.13, s * 0.94), 0.06, 0.06, 0.05, 8, c, TILE.none, 1.6);
+    gm.box(T(0, 1.75, s * 0.76), 1.0, 0.8, 0.04, [0.24, 0.9, 0.95], TILE.none, 2.2);   // the screen
+    gm.box(T(0, 2.45, s * 0.81), 1.2, 0.2, 0.03, [1, 0.27, 0.78], TILE.none, 2.6);     // the lit sign on top
+    gm.box(T(-0.25, 1.85, s * 0.785), 0.22, 0.22, 0.03, [1, 0.27, 0.78], TILE.none, 2.4); gm.box(T(0.2, 1.6, s * 0.785), 0.3, 0.14, 0.03, [1, 0.85, 0.2], TILE.none, 2.4);   // little shapes on the screen
+  }
+  for (const s of [-1, 1]) gm.box(T(s * 0.66, 1.15, 0), 0.03, 2.0, 0.12, [1, 0.27, 0.78], TILE.none, 2);   // side stripes
+  ARC.mesh = m.upload(); ARC.glow = gm.upload(); ARC.y = groundH(ARC.x, ARC.z);
+  const el = document.createElement("div"); el.className = "arlabel"; el.style.display = "none"; el.textContent = "🕹 ARCADE · PRESS F";
+  el.addEventListener("click", () => arcadeOpen(true)); el.addEventListener("pointerdown", (e) => e.stopPropagation());
+  $("labels").appendChild(el); ARC.label = el;
+  // the game picker
+  $("arPick").innerHTML = GAME_PORTALS.map((g, i) => `<button data-g="${i}"><img alt="" loading="lazy" src="${SITE}/previews/${g.pv}.webp"><span>${g.name}</span></button>`).join("");
+  $("arPick").addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-g]"); if (b) arcadePlay(GAME_PORTALS[+b.dataset.g]); });
+  $("arClose").addEventListener("click", () => arcadeOpen(false));
+  $("arBack").addEventListener("click", () => arcadePlay(null));
+}
+function arcadePlay(g) {
+  const f = $("arFrame");
+  $("arPick").classList.toggle("hidden", !!g); f.classList.toggle("hidden", !g); $("arBack").classList.toggle("hidden", !g);
+  $("arNow").textContent = g ? g.name + " · THE SHOW KEEPS PLAYING" : "PICK A GAME · THE SHOW KEEPS PLAYING";
+  if (g) { f.src = SITE + g.url + (g.url.includes("?") ? "&" : "?") + "arcade=1"; setTimeout(() => { try { f.focus(); } catch {} }, 300); } else f.removeAttribute("src");
+}
+function arcadeOpen(open) {
+  if (open === ARC.open) return;
+  ARC.open = open; $("arcade").classList.toggle("hidden", !open);
+  for (const k in keys) keys[k] = false;
+  if (open) { if (document.pointerLockElement) document.exitPointerLock(); arcadePlay(null); me.speed = 0; }
+  else { $("arFrame").removeAttribute("src"); }
+}
+function drawArcade(t) {
+  if (!ARC.mesh) arcadeBuild();
+  const d = Math.hypot(ARC.x - me.x, ARC.z - me.z);
+  if (d < 170) { const M = T(ARC.x, ARC.y, ARC.z, 0.5); draw(ARC.mesh, M); draw(ARC.glow, M, { flat: true }); }
+  const near = d < 4.2 && !ARC.open && !crOpen, s = near ? project([ARC.x, ARC.y + 3.2, ARC.z]) : null;
+  ARC.near = near;
+  ARC.label.style.display = s ? "block" : "none";
+  if (s) { ARC.label.style.transform = `translate(${s[0]}px, ${s[1]}px) translate(-50%, -100%)`; ARC.label.textContent = $("pad").parentNode.classList.contains("touch") ? "🕹 TAP TO PLAY THE ARCADE" : "🕹 ARCADE · PRESS F"; }
+}
 
 // ---------------------------------------------------------------- PHONE CONTROLS
 // Left thumb: the stick (push it all the way = faster). Right thumb: drag the picture to look around, and the buttons.
@@ -1886,7 +2002,7 @@ on(window, "pointerdown", goMouse);
   const tap = (id, fn) => $(id).addEventListener("click", (e) => { fn(); e.preventDefault(); });
   tap("pRide", () => { const c = isBoss() ? ["Digit2", "Digit3", "Digit4", "Digit1"][ride] : ride === 3 ? "Digit1" : "Digit4"; pressKey(c, true); pressKey(c, false); });
   tap("pDance", () => { const c = ["Digit7", "Digit8", "Digit9", "Digit0"][emote] || "Digit0"; pressKey(c, true); pressKey(c, false); });
-  tap("pHelp", () => $("ui").classList.toggle("open"));
+  tap("pHelp", () => { const u = $("ui"); u.classList.remove("hidden"); u.classList.toggle("open"); menuT = 9; });
   tap("pChar", () => openCreator(!crOpen));
   tap("pNet", () => $("net").classList.toggle("shut"));
 }
@@ -1911,7 +2027,7 @@ const CR_TABS = [
   { id: "PET", rows: [["YOUR PET", "pet"]] },
 ];
 let crOpen = false, crTab = "BODY", crAng = 0;
-function saveLook() { try { localStorage.setItem("pw-look", lookCode(myLook)); } catch {} }
+function saveLook(fromAccount) { try { localStorage.setItem("pw-look", lookCode(myLook)); } catch {} if (!fromAccount && typeof accSave === "function") accSave(); }
 function setLook(field, value) {
   myLook = { ...myLook, [field]: value };
   AV = buildAvatar(myLook, AV);
@@ -2062,6 +2178,41 @@ function updateLabels() {
     pl.label.style.transform = `translate(${s[0]}px, ${s[1]}px) translate(-50%, -100%)`;
   }
 }
+// ---- ACCOUNTS (on the site): LOG IN WITH DISCORD keeps your character, nickname and orb on your account, so they're
+// the same on every device. It's optional: guests keep everything on their own device like before.
+var ACC = { enabled: false, user: null, t: 0 };   // ("var": other parts may ask about it before this line has run)
+function accSave() {   // (a moment after the last change, so a burst of clicks in the creator is one save)
+  if (!ACC || !ACC.user) return;
+  clearTimeout(ACC.t);
+  ACC.t = setTimeout(() => {
+    let nick = ""; try { nick = localStorage.getItem("pw-name") || ""; } catch {}
+    fetch("/api/account", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: { look: lookCode(myLook), nick: nick === "PINKMANE" ? "" : nick, orb: myOrb } }) }).catch(() => {});
+  }, 1500);
+}
+function accShow() {
+  const box = $("wAcc"); box.classList.toggle("hidden", !ACC.enabled);
+  $("wLogin").classList.toggle("hidden", !!ACC.user); $("wAccNote").classList.toggle("hidden", !!ACC.user); $("wAccIn").classList.toggle("hidden", !ACC.user);
+  if (ACC.user) $("wAccName").textContent = "✔ LOGGED IN: " + ACC.user.name;
+}
+if (NETAPI && location.protocol !== "file:") {
+  fetch("/api/account").then((r) => r.json()).then((j) => {
+    ACC.enabled = !!j.enabled; ACC.user = j.user || null; accShow();
+    if (!ACC.user) return;
+    const d = j.data;
+    if (d && (d.look || d.nick || d.orb)) {   // what's on your account comes onto this device
+      const L = typeof d.look === "string" ? parseLook(d.look) : null;
+      if (L) { myLook = L; saveLook(true); if (crOpen) renderCreator(); }
+      if (d.orb === 1 || d.orb === 2) { myOrb = Math.max(myOrb, d.orb); try { localStorage.setItem("pw-orb", String(myOrb)); } catch {} }
+      if (typeof d.nick === "string" && d.nick && !online) { try { localStorage.setItem("pw-name", d.nick); } catch {} if (!$("wName").value) $("wName").value = d.nick; if (!$("netName").value) $("netName").value = d.nick; }
+    } else accSave();   // a new account: it gets what this device has
+    try { const u = new URL(location.href); if (u.searchParams.get("login")) { if (u.searchParams.get("login") === "ok") toast("✔ LOGGED IN · YOUR CHARACTER IS SAVED TO YOUR ACCOUNT"); u.searchParams.delete("login"); history.replaceState(null, "", u.pathname + (u.search || "")); } } catch {}
+  }).catch(() => {});
+  $("wLogout").onclick = () => { fetch("/api/account", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ act: "logout" }) }).then(() => { ACC.user = null; accShow(); }).catch(() => {}); };
+  $("wDelete").onclick = () => {
+    if ($("wDelete").dataset.sure !== "1") { $("wDelete").dataset.sure = "1"; $("wDelete").textContent = "SURE? PRESS AGAIN TO DELETE"; setTimeout(() => { $("wDelete").dataset.sure = ""; $("wDelete").textContent = "DELETE MY ACCOUNT"; }, 5000); return; }
+    fetch("/api/account", { method: "DELETE" }).then((r) => { if (r.ok) { ACC.user = null; accShow(); $("wMsg").textContent = "ACCOUNT DELETED"; } else $("wMsg").textContent = "COULDN'T DELETE RIGHT NOW, TRY AGAIN"; }).catch(() => {});
+  };
+}
 // ---- CHAT: short messages between everyone online in this world. ENTER opens it.
 // Safe for a stream: plain text only, no links, one message every 2 seconds, and PINKMANE can mute a person (click their
 // name in the chat) or switch the whole chat off (CHAT: ON/OFF in his panel).
@@ -2164,6 +2315,7 @@ async function netGo() {
   try {
     const c = await NETAPI.connect({ name, room, owner });
     try { localStorage.setItem("pw-name", name); } catch {}
+    accSave();
     online = c;
     amHost = c.name === "PINKMANE";
     earnOrb();
@@ -2745,6 +2897,7 @@ function frame(now) {
   const base = T(me.x, me.y, me.z, me.yaw);
   drawAvatar({ av: AV, x: me.x, y: me.y, z: me.z, yaw: me.yaw, walk: me.walk, moving, speed: me.speed, ride, item, hitK, lean: me.lean, emote, armL, armR, exhale: exhaleNow, hidden: fp }, t, dt, pulse);
   drawPlayers(t, dt, pulse);   // everyone else online
+  drawArcade(t);
   { // the DJ deck: yours, and the deck of anyone else who's DJing (PINKMANE, his mods)
     const decks = [];
     if (deckOn && !fp) decks.push(chain(base, M4.tr(0, seat + (ride === 2 ? 0.55 : 1.15) + bob * 0.6, ride === 2 ? 0.75 : 0.62), M4.rx(-0.3)));
@@ -2864,6 +3017,8 @@ requestAnimationFrame(frame);
       dead = true;
       try { netLeave(); } catch {}
       offs.forEach((f) => f());
+      try { bgStop(); } catch {}
+      try { stopMedia(); } catch {}
       try { if (audioEl) audioEl.pause(); if (actx) actx.close(); } catch {}
       if (document.pointerLockElement) document.exitPointerLock();
       root.innerHTML = "";

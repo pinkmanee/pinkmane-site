@@ -366,6 +366,29 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
     };
   }, [lobbyCode, asOwner, local]);
 
+  // the lobby chat (a small box bottom left: open on a wide screen, a 💬 button on a phone)
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatText, setChatText] = useState("");
+  const [chatNote, setChatNote] = useState("");
+  const [chatRead, setChatRead] = useState(0);
+  const chatLogRef = useRef<HTMLDivElement>(null);
+  const lastChatN = view && view.chat.length ? view.chat[view.chat.length - 1].n : 0;
+  const chatUnread = view ? view.chat.filter((c) => c.n > chatRead && !c.me).length : 0;
+  useEffect(() => {
+    setChatOpen(window.innerWidth >= 1180);
+  }, []);
+  useEffect(() => {
+    if (chatOpen) setChatRead(lastChatN);
+    if (chatLogRef.current) chatLogRef.current.scrollTop = chatLogRef.current.scrollHeight;
+  }, [lastChatN, chatOpen]);
+  const sendChat = () => {
+    const ses = sessionRef.current;
+    if (!ses || !chatText.trim()) return;
+    const why = ses.say(chatText);
+    setChatNote(why);
+    if (!why) setChatText("");
+  };
+
   // came here from PINKMANE WORLD's JOIN THE RACE button
   const [fromWorld, setFromWorld] = useState(false);
   useEffect(() => {
@@ -906,6 +929,61 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
 @media (hover: none) and (pointer: coarse) { .pk-keys { display: none; } .pk-thumbs { display: block; } }
 @media (prefers-reduced-motion: reduce) { .pk-smoke, .pk-ember { animation: none; } }`}</style>
       <div ref={navRef} className="pk-nav" style={{ touchAction: "auto", userSelect: "text" }}>{overlay}</div>
+      {/* the lobby chat: in the lobby, on the results, and while you wait in line (not while you race) */}
+      {view && s && (view.phase === "lobby" || view.phase === "results" || (view.phase === "race" && !inRace)) && (
+        <div style={{ position: "fixed", left: 10, bottom: view.phase === "results" ? 92 : 10, zIndex: 30, fontFamily: font, color: PALE, touchAction: "auto", userSelect: "text" }}>
+          {chatOpen ? (
+            <div style={{ width: "min(280px, 78vw)", background: "rgba(14,4,26,0.94)", border: `2px solid ${PINK}`, boxShadow: `0 4px 0 ${INK}`, padding: 8 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 8, marginBottom: 6 }}>
+                <span style={{ color: PINK }}>LOBBY CHAT</span>
+                <button onClick={() => setChatOpen(false)} style={{ fontFamily: font, fontSize: 8, background: "none", border: "none", color: PALE, cursor: "pointer", padding: 4 }}>
+                  HIDE ✕
+                </button>
+              </div>
+              <div ref={chatLogRef} style={{ height: 120, overflowY: "auto", display: "grid", alignContent: "end", gap: 5, fontSize: 8, lineHeight: 1.5, overflowWrap: "anywhere" }}>
+                {view.chat.length === 0 && <div style={{ opacity: 0.5 }}>SAY HI...</div>}
+                {view.chat.map((c) => (
+                  <div key={c.n}>
+                    <span style={{ color: c.host ? PINK : c.me ? "#ffe23c" : "#3ce8f0" }}>
+                      {c.name}
+                      {c.host ? " ★" : ""}:
+                    </span>{" "}
+                    {c.text}
+                  </div>
+                ))}
+              </div>
+              {chatNote && <div style={{ fontSize: 7, color: "#ffe23c", marginTop: 4 }}>{chatNote}</div>}
+              <div style={{ display: "flex", gap: 4, marginTop: 6 }}>
+                <input
+                  value={chatText}
+                  maxLength={80}
+                  placeholder="TYPE + ENTER"
+                  onChange={(e) => setChatText(e.target.value)}
+                  onKeyDown={(e) => {
+                    e.stopPropagation();
+                    if (e.key === "Enter") sendChat();
+                  }}
+                  onKeyUp={(e) => e.stopPropagation()}
+                  style={{ flex: 1, minWidth: 0, fontFamily: font, fontSize: 8, padding: 8, background: "rgba(0,0,0,0.5)", color: PALE, border: `2px solid rgba(236,230,255,0.4)`, outline: "none" }}
+                />
+                <button onClick={sendChat} style={{ fontFamily: font, fontSize: 9, background: PINK, color: INK, border: "none", padding: "0 10px", cursor: "pointer" }}>
+                  ▶
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              onClick={() => {
+                setChatOpen(true);
+                setChatRead(view.chat.length ? view.chat[view.chat.length - 1].n : 0);
+              }}
+              style={{ fontFamily: font, fontSize: 9, padding: "9px 11px", background: "rgba(14,4,26,0.94)", color: PALE, border: `2px solid ${chatUnread ? "#ffe23c" : PINK}`, boxShadow: `0 4px 0 ${INK}`, cursor: "pointer" }}
+            >
+              💬 CHAT{chatUnread ? ` (${chatUnread})` : ""}
+            </button>
+          )}
+        </div>
+      )}
       {/* back to the main site, straight into its game list (hidden while racing: it would cover the lap counter) */}
       {!racing && (
       <Link

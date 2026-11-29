@@ -906,12 +906,14 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
   const [nowPlaying, setNowPlaying] = useState("");
   const [shareMsg, setShareMsg] = useState("");
   // TODAY'S BOARD + THE GHOST SUBS (other divers of the day, from app/api/dive)
-  const [board, setBoard] = useState<{ top: { name: string; score: number }[]; ghosts: { name: string | null; depths: number[] }[] } | null>(null);
+  const [board, setBoard] = useState<{ top: { name: string; score: number; note?: string }[]; ghosts: { name: string | null; depths: number[] }[] } | null>(null);
   const [ghostsOn, setGhostsOn] = useState(false); // this dive has today's real prompts, so the ghosts fit
   const [myName, setMyName] = useState("");
   const [named, setNamed] = useState<{ name: string; rank: number | null } | null>(null);
   const [nameMsg, setNameMsg] = useState("");
   const [saving, setSaving] = useState(false);
+  const [myNote, setMyNote] = useState(""); // a few words next to your name on the board
+  const [noteMsg, setNoteMsg] = useState("");
   const [dive, setDive] = useState(1);
   const [practice, setPractice] = useState(false);
   const [prompts, setPrompts] = useState<Prompt[]>([]);
@@ -1377,6 +1379,32 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
       }
     } catch {
       setNameMsg("THE BOARD IS OFFLINE RIGHT NOW");
+    }
+    setSaving(false);
+  };
+
+  // a note next to your name ("hahaha", "too easy"...): you need your name on the board first
+  const saveNote = async () => {
+    if (saving || !result || !named) return;
+    setSaving(true);
+    setNoteMsg("");
+    try {
+      const r = await fetch("/api/dive", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ act: "note", dive: result.dive, device: deviceId(), text: myNote }),
+      });
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j || !Array.isArray(j.top)) {
+        setNoteMsg(({ "pick other words": "PICK OTHER WORDS", "slow down": "WAIT A FEW SECONDS", "name first": "ADD YOUR NAME FIRST", offline: "THE BOARD IS OFFLINE RIGHT NOW" } as Record<string, string>)[j?.error] ?? "COULDN'T SAVE, TRY AGAIN");
+      } else {
+        setBoard((b) => ({ top: j.top, ghosts: b?.ghosts ?? [] }));
+        setMyNote(typeof j.note === "string" ? j.note : "");
+        setNoteMsg(j.note ? "POSTED!" : "NOTE REMOVED");
+        beep(880, 880, 0.08, "square", 0.07, 0);
+      }
+    } catch {
+      setNoteMsg("THE BOARD IS OFFLINE RIGHT NOW");
     }
     setSaving(false);
   };
@@ -2136,7 +2164,10 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
                     <span className="pd-board-rank" style={{ color: i < 3 ? ["#ffd84a", "#d8dce8", "#e0a060"][i] : undefined }}>
                       {i + 1}.
                     </span>
-                    <span className="pd-board-name">{e.name}</span>
+                    <span className="pd-board-name">
+                      {e.name}
+                      {e.note && <span className="pd-board-note">&ldquo;{e.note}&rdquo;</span>}
+                    </span>
                     <span>{metres(e.score)}</span>
                   </div>
                 ))
@@ -2177,6 +2208,33 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
                 </button>
               </form>
               {nameMsg && <div className="pd-note pd-bad">{nameMsg}</div>}
+              {named && (
+                <form
+                  className="pd-form pd-board-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void saveNote();
+                  }}
+                >
+                  <input
+                    className="pd-input"
+                    value={myNote}
+                    onChange={(e) => {
+                      setMyNote(e.target.value.slice(0, 40));
+                      setNoteMsg("");
+                    }}
+                    placeholder="LEAVE A NOTE (HAHAHA...)"
+                    maxLength={40}
+                    autoComplete="off"
+                    spellCheck={false}
+                    aria-label="A short note next to your name on today's board"
+                  />
+                  <button className="pd-btn" type="submit" disabled={saving}>
+                    {saving ? "..." : "POST"}
+                  </button>
+                </form>
+              )}
+              {noteMsg && <div className={`pd-note ${noteMsg === "POSTED!" || noteMsg === "NOTE REMOVED" ? "" : "pd-bad"}`}>{noteMsg}</div>}
               {board && board.ghosts.length > 0 && <div className="pd-board-ghosts">the little ghosts in the sea are today&apos;s other divers, on the line where their dive ended</div>}
             </div>
           )}
@@ -2403,6 +2461,7 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
         .pd-board-name { flex: 1; }
         .pd-board-me { color: #ffd84a; }
         .pd-board-empty { font-size: 7px; color: rgba(255, 255, 255, 0.6); padding: 4px 0; }
+        .pd-board-note { display: block; margin-top: 3px; font-size: 7px; color: #9fe8ff; text-transform: none; overflow-wrap: anywhere; }
         .pd-board-you { margin-top: 8px; font-size: 8px; color: #ffd84a; }
         .pd-board-form { margin-top: 10px; }
         .pd-board-form .pd-input { font-size: 13px; padding: 8px; }

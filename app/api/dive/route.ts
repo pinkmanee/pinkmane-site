@@ -18,6 +18,10 @@ import { RULES, wikidataLookup } from "../../../game/dive/lookup";
 //        Puts your name on TODAY'S BOARD (the deepest divers of the day) with the depth you already dove. Only someone who
 //        dove today can, one name per device per day (sending another name just renames you). The same name rules as
 //        the scoreboards: no slurs, PINKMANE is yours only, and a name belongs to the device that used it first.
+//   POST /api/dive  { act: "note", dive, device, text } -> { top }
+//        Leaves a short note (40 letters, like "hahaha" or "too easy") next to your name on TODAY'S BOARD. You need a name
+//        on the board first. Plain text only: links are taken out and the scoreboards' word filter applies. Sending an
+//        empty note takes yours away.
 //   GET  /api/dive?dive=12&board=1&me=<device> -> { players, hist, top, ghosts }
 //        top = today's board (top 10 names), ghosts = up to 10 other divers' 7 depths (named ones show their name),
 //        drawn as GHOST SUBS sinking next to yours.
@@ -41,11 +45,26 @@ type Ghost = { k: string; d: number[]; t: number }; // k = the first 12 letters 
 
 const short = (device: string) => hash(device).slice(0, 12);
 
+// a note next to a name on the board: plain text, no links, 40 letters
+const NOTE_MAX = 40;
+function cleanNote(raw: unknown): string {
+  return String(raw ?? "")
+    .replace(/[\u0000-\u001f<>]/g, " ")
+    .replace(/(https?:\/\/|www\.)\S+|\S+\.(com|net|org|gg|io|ru|xyz|site|tv|me|co)\b\S*/gi, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, NOTE_MAX);
+}
+
 // today's board: the 10 deepest named divers
 async function board(redis: NonNullable<ReturnType<typeof getRedis>>, dive: number) {
   const raw = (await redis.zrange(`dive:${dive}:top`, 0, 9, { rev: true, withScores: true })) as (string | number)[];
-  const top: { name: string; score: number }[] = [];
+  const top: { name: string; score: number; note?: string }[] = [];
   for (let i = 0; i < raw.length; i += 2) top.push({ name: String(raw[i]), score: Number(raw[i + 1]) });
+  if (top.length) {
+    const notes = await redis.hgetall<Record<string, string>>(`dive:${dive}:note`);
+    if (notes) for (const t of top) if (typeof notes[t.name] === "string" && notes[t.name]) t.note = String(notes[t.name]).slice(0, NOTE_MAX);
+  }
   return top;
 }
 
@@ -148,6 +167,7 @@ export async function POST(req: Request) {
   if (!Number.isInteger(dive) || dive < today - 1 || dive > today) return fail("that dive is over");
   if (device.length < 8 || device.length > 100) return fail("bad request");
   if (body.act === "name") return putName(redis, dive, device, body.name, body.owner);
+  if (body.act === "note") return putNote(redis, dive, device, body.text);
   if (!Array.isArray(body.answers) || body.answers.length !== PER_DAY) return fail("bad request");
 
   // only answers that are really on the list count (the server checks them again)
@@ -220,7 +240,12 @@ async function putName(redis: NonNullable<ReturnType<typeof getRedis>>, dive: nu
     }
     const k = short(device);
     const before = await redis.hget<string>(`dive:${dive}:nm`, k);
-    if (before && before !== clean) await redis.zrem(`dive:${dive}:top`, before);
+    if (before && before !== clean) {
+      await redis.zrem(`dive:${dive}:top`, before);
+      // your note follows you to the new name
+      const note = await redis.hget<string>(`dive:${dive}:note`, before);
+      if (note) await Promise.all([redis.hdel(`dive:${dive}:note`, before), redis.hset(`dive:${dive}:note`, { [clean]: note })]);
+    }
     await Promise.all([
       redis.zadd(`dive:${dive}:top`, { score: mine.total, member: clean }),
       redis.hset(`dive:${dive}:nm`, { [k]: clean }),
@@ -228,6 +253,24 @@ async function putName(redis: NonNullable<ReturnType<typeof getRedis>>, dive: nu
     await Promise.all([redis.expire(`dive:${dive}:top`, KEEP), redis.expire(`dive:${dive}:nm`, KEEP)]);
     const deeper = await redis.zcount(`dive:${dive}:top`, `(${mine.total}`, "+inf"); // names deeper than you
     return NextResponse.json({ top: await board(redis, dive), rank: Number(deeper) + 1, name: clean });
+  } catch {
+    return fail("offline", 503);
+  }
+}
+
+// ---- A NOTE NEXT TO YOUR NAME on today's board ("hahaha", "too easy"...)
+async function putNote(redis: NonNullable<ReturnType<typeof getRedis>>, dive: number, device: string, text: unknown) {
+  if (typeof text !== "string") return fail("bad request");
+  const note = cleanNote(text);
+  if (note && BLOCKED.some((w) => lettersOnly(note.toUpperCase()).includes(w))) return fail("pick other words");
+  try {
+    const allowed = await redis.set(`dive:limit:${short(device)}`, 1, { nx: true, ex: 4 });
+    if (!allowed) return fail("slow down", 429);
+    const name = await redis.hget<string>(`dive:${dive}:nm`, short(device));
+    if (!name) return fail("name first");
+    if (note) await Promise.all([redis.hset(`dive:${dive}:note`, { [name]: note }), redis.expire(`dive:${dive}:note`, KEEP)]);
+    else await redis.hdel(`dive:${dive}:note`, name);
+    return NextResponse.json({ top: await board(redis, dive), note });
   } catch {
     return fail("offline", 503);
   }

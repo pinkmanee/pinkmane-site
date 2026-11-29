@@ -36,6 +36,7 @@ const myDriver = () => {
 
 
 export type LobbyPlayer = { id: string; name: string; host: boolean; link?: string };
+export type ChatLine = { n: number; name: string; text: string; host: boolean; me: boolean };
 export type Winner = { name: string; link?: string; time: number | null };
 export type View = {
   phase: "lobby" | "race" | "results" | "kicked" | "full" | "gone";
@@ -50,7 +51,18 @@ export type View = {
   racing: string[]; // who is in the current (or last) race
   results: ResultRow[] | null;
   winner: Winner | null; // stream mode: the fastest player (and their link, the song to play)
+  chat: ChatLine[]; // the lobby chat (the last 30 lines)
 };
+
+// Lobby chat: plain text, 80 letters at most, and links are taken out.
+export function cleanChat(raw: unknown): string {
+  return String(raw ?? "")
+    .replace(/[\u0000-\u001f<>]/g, " ")
+    .replace(/(https?:\/\/|www\.)\S+|\S+\.(com|net|org|gg|io|ru|xyz|site|tv|me|co)\b\S*/gi, "[link]")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
+}
 
 type Info = { name: string; link?: string; seen: number; car?: string };
 
@@ -136,7 +148,7 @@ export class Session {
   ) {
     this.pass = pass;
     this.hostId = hostId;
-    this.view = { phase: "lobby", code, me: myId, isHost, stream, bots: isHost ? bots && !stream : false, track: 0, live: false, players: [], racing: [], results: null, winner: null };
+    this.view = { phase: "lobby", code, me: myId, isHost, stream, bots: isHost ? bots && !stream : false, track: 0, live: false, players: [], racing: [], results: null, winner: null, chat: [] };
     this.lobbyWire = this.wire(`kart:${code}`);
     this.lobbyWire.onPacket = (p) => this.packet(p);
     this.lobbyWire.onStatus = (live) => this.set({ live });
@@ -315,8 +327,38 @@ export class Session {
   }
 
   // ---------------------------------------------------------------- messages in the lobby
+  // ---------------------------------------------------------------- the lobby chat
+  private chatN = 0;
+  private chatSent = 0;
+  private chatSeen = new Map<string, number>();
+  private chatAdd(id: string, text: string) {
+    const who = this.view.players.find((x) => x.id === id);
+    if (!who) return; // not in this lobby (or kicked): nothing shows
+    const line: ChatLine = { n: ++this.chatN, name: who.name, text, host: who.host, me: id === this.myId };
+    this.set({ chat: [...this.view.chat, line].slice(-30) });
+  }
+  // say something to the lobby. Answers "" when it went out, or why it didn't.
+  say(raw: string): string {
+    const text = cleanChat(raw);
+    if (!text) return "";
+    if (Date.now() - this.chatSent < 2000) return "SLOW DOWN A SECOND";
+    this.chatSent = Date.now();
+    this.lobbyWire.send("c", { t: text });
+    this.chatAdd(this.myId, text);
+    return "";
+  }
+
   private packet(p: Packet) {
     const d = p.d ?? {};
+    if (p.n === "c") {
+      // a chat line from anyone in the lobby (one per second per person at most)
+      if (p.from === this.myId || typeof d.t !== "string" || this.kicked.has(p.from)) return;
+      if (Date.now() - (this.chatSeen.get(p.from) ?? 0) < 1000) return;
+      this.chatSeen.set(p.from, Date.now());
+      const text = cleanChat(d.t);
+      if (text) this.chatAdd(p.from, text);
+      return;
+    }
     // test mode only: the first lobby list that comes in tells us who the host is
     if (!this.hostId && this.local && p.n === "L") this.hostId = p.from;
     const fromHost = p.from === this.hostId;
