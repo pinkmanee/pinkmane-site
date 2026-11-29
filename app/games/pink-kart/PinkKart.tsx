@@ -374,6 +374,29 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
     } catch {}
   }, []);
 
+  // ...and when the race is over, you're taken back to the world's stage by yourself after a few seconds
+  const backToWorld = () => {
+    try {
+      localStorage.setItem("pw-spawn", "stage");
+      localStorage.removeItem("pw-kart-from");
+    } catch {}
+    window.location.href = "/games/pink-world";
+  };
+  const [backIn, setBackIn] = useState(-1); // seconds left (-1 = not counting, -2 = you chose to stay)
+  const resultsUp = !!view && view.phase === "results" && !view.isHost && fromWorld;
+  useEffect(() => {
+    if (!resultsUp) {
+      setBackIn(-1);
+      return;
+    }
+    setBackIn(7);
+    const t = window.setInterval(() => setBackIn((n) => (n > 0 ? n - 1 : n)), 1000);
+    return () => clearInterval(t);
+  }, [resultsUp]);
+  useEffect(() => {
+    if (backIn === 0) backToWorld();
+  }, [backIn]);
+
   const s = sessionRef.current;
   const isHost = !!view?.isHost;
   const inRace = !!view && view.phase === "race" && view.racing.includes(view.me);
@@ -846,19 +869,8 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
               btn(view.stream ? "NEXT HEAT" : "BACK TO LOBBY", () => s.next(), { big: !w })
             ) : (
               <div style={{ display: "grid", gap: 6, justifyItems: "center" }}>
-                {(view.stream || fromWorld) &&
-                  btn(
-                    "◀ BACK TO PINKMANE WORLD",
-                    () => {
-                      // back to the world: you land in front of the stage, where the winners' songs play
-                      try {
-                        localStorage.setItem("pw-spawn", "stage");
-                        localStorage.removeItem("pw-kart-from");
-                      } catch {}
-                      window.location.href = "/games/pink-world";
-                    },
-                    { big: true },
-                  )}
+                {(view.stream || fromWorld) && btn(backIn > 0 ? `◀ BACK TO THE STAGE IN ${backIn}` : "◀ BACK TO PINKMANE WORLD", backToWorld, { big: true })}
+                {backIn > 0 && btn("STAY HERE", () => setBackIn(-2), { dim: true })}
                 <div style={{ fontSize: 8, padding: 10, background: "rgba(14,4,26,0.85)" }}>{view.stream || fromWorld ? "THE TOP 2 GET PLAYED ON THE WORLD'S STAGE" : "WAITING FOR THE HOST..."}</div>
               </div>
             )}

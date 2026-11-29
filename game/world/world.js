@@ -2291,6 +2291,7 @@ const scripts = {};
 function loadScript(src) { if (!scripts[src]) scripts[src] = new Promise((ok, bad) => { const s = document.createElement("script"); s.src = src; s.async = true; s.onload = ok; s.onerror = bad; document.head.appendChild(s); }); return scripts[src]; }
 let media = null;   // { kind, stop() }
 function mediaKind(link) {
+  if (typeof link === "string" && (link.startsWith("/music/") || link.startsWith("https://pinkmane.site/music/"))) return { kind: "mp3" };   // PINKMANE's own songs (checked first: they aren't full web addresses)
   try {
     const u = new URL(link), h = u.hostname.replace(/^www\.|^m\.|^music\./, "");
     if (h === "youtube.com" || h === "youtu.be") {
@@ -2299,7 +2300,6 @@ function mediaKind(link) {
     }
     if (h === "soundcloud.com" || h === "on.soundcloud.com") return { kind: "sc" };
     if (h === "open.spotify.com") { const m = u.pathname.match(/\/(?:intl-[a-z]+\/)?(track|episode)\/([A-Za-z0-9]+)/); return m ? { kind: "sp", type: m[1], id: m[2] } : null; }
-    if (link.startsWith("/music/")) return { kind: "mp3" };
   } catch {}
   return null;
 }
@@ -2363,7 +2363,15 @@ function placeScreen() {
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   if (x1 - x0 < 40) { box.style.opacity = "0"; return; }
   box.style.opacity = "1"; box.style.pointerEvents = "auto";
-  box.style.left = x0 + "px"; box.style.top = y0 + "px"; box.style.width = x1 - x0 + "px"; box.style.height = y1 - y0 + "px";
+  // The player inside always stays the same size (640 x 353) and never re-arranges itself: the whole box is only moved
+  // and scaled to sit on the 3D screen, kept straight (no stretching), and glides so it doesn't jitter when you look around.
+  const SW = 640, SH = 353, k = Math.min((x1 - x0) / SW, (y1 - y0) / SH);
+  const tx = (x0 + x1) / 2 - (SW * k) / 2, ty = (y0 + y1) / 2 - (SH * k) / 2;
+  const P = placeScreen.p || (placeScreen.p = { x: tx, y: ty, k });
+  const jump = Math.abs(tx - P.x) > 200 || Math.abs(ty - P.y) > 200, e = jump ? 1 : 0.4;
+  P.x += (tx - P.x) * e; P.y += (ty - P.y) * e; P.k += (k - P.k) * e;
+  box.style.left = "0"; box.style.top = "0"; box.style.width = SW + "px"; box.style.height = SH + "px";
+  box.style.transformOrigin = "0 0"; box.style.transform = `translate(${P.x.toFixed(1)}px, ${P.y.toFixed(1)}px) scale(${P.k.toFixed(4)})`;
 }
 
 // ---- where everyone goes
