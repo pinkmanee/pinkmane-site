@@ -1653,7 +1653,7 @@ function bgNext() {
   const s = SONGS[BG.order[BG.i++ % BG.order.length]];
   if (!BG.el) { BG.el = new Audio(); BG.el.volume = 0.55; BG.el.addEventListener("ended", bgNext); BG.el.addEventListener("error", () => setTimeout(bgNext, 3000)); }
   BG.el.src = s.file; BG.title = s.title;
-  if (!BG.routed && s.file.startsWith("/")) { try { ensureAudio(); actx.createMediaElementSource(BG.el).connect(analyser); } catch {} BG.routed = true; }   // (so the world moves to the beat)
+  // (the background music is only sound: it doesn't shake the picture or change its colours. Only PINKMANE's own file and the VJ do that.)
   BG.el.play().then(() => toast(`♪ ${s.title} · PINKMANE`)).catch(() => {});
 }
 function bgStep() {   // quiet while the stage plays a song, while PINKMANE plays his own file, or when you turned it off
@@ -2121,7 +2121,10 @@ if (NETAPI) {
       const name = wn.value.trim().toUpperCase();
       if (!name) { wm.textContent = "TYPE A NICKNAME FIRST"; wn.focus(); return; }
       $("netName").value = name; $("netName").dispatchEvent(new Event("input", { bubbles: true }));
-      if (name === "PINKMANE") { W.classList.add("hidden"); $("net").classList.remove("shut"); $("netOwner").focus(); return; }
+      if (name === "PINKMANE") {   // PINKMANE: the owner code goes in the ONLINE box, then GO ONLINE (that unlocks the skate, horse, DJ deck, trip, host panel...)
+        W.classList.add("hidden"); $("net").classList.remove("shut"); $("netOwner").focus();
+        $("netMsg").textContent = "PINKMANE: TYPE YOUR OWNER CODE HERE, THEN GO ONLINE. THAT UNLOCKS ALL YOUR CONTROLS."; return;
+      }
       wm.textContent = "ENTERING..."; $("wGo").disabled = true;
       await netGo();
       $("wGo").disabled = false;
