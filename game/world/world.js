@@ -121,6 +121,10 @@ export function startWorld(root, opts = {}) {
   #hNext { margin-top: 6px; padding: 8px; border: 2px solid #ffd84a; background: rgba(255, 216, 74, 0.08); } #hNextWho { font-size: 14px; font-weight: bold; color: #fff; }
   #hNextLink { display: inline-block; margin: 4px 0; color: #3ce8f0; font-size: 12px; } #hOk { background: #3cdc5a !important; } #hNo { background: #ff5a6e !important; color: #fff !important; }
   #screen.novid::after { content: "♪ SOUND ONLY"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: bold; letter-spacing: 3px; color: #fff; text-shadow: 0 0 12px #ff46c8; background: radial-gradient(circle at 50% 40%, #6a1470, #12041c); }
+  #vscreen { position: absolute; background: #000; border: 2px solid #ff46c8; box-shadow: 0 0 30px rgba(255, 70, 200, 0.5); overflow: hidden; pointer-events: none; }
+  #vscreen canvas, #vscreen video { width: 100%; height: 100%; display: block; object-fit: cover; image-rendering: pixelated; }
+  #screen video { width: 100%; height: 100%; display: block; object-fit: contain; background: #000; }
+  #hVidRow, #hVisRow { display: flex; gap: 4px; margin: 4px 0; } #hVidRow select, #hVisRow select { flex: 1; min-width: 0; font: inherit; font-size: 10px; background: #12041c; color: #fff; border: 1px solid #ff46c8; }
   #screen { position: absolute; background: #000; border: 2px solid #3ce8f0; box-shadow: 0 0 30px rgba(60, 232, 240, 0.5); overflow: hidden; }
   #screen .scrin, #screen iframe, #screen .scrin > div, #screen .scrin iframe { width: 100%; height: 100%; border: 0; display: block; }
   #screen .scrmsg { color: #fff; font-size: 18px; text-align: center; padding-top: 18%; } #screen .scrmsg span { color: #ff8ce0; font-size: 13px; }
@@ -243,6 +247,10 @@ export function startWorld(root, opts = {}) {
   <div id="netSongMsg"></div>
   </div>
   <div id="showHost" class="hidden"><div class="nsl">THE SHOW (YOU'RE THE HOST)</div><input id="hKart" maxlength="4" placeholder="PINK KART LOBBY CODE (FILLS IN BY ITSELF)" autocomplete="off"><button id="hStart">START SHOW</button><button id="hRace">PLAY ONE OF MINE</button><button id="hSkip">SKIP SONG</button><button id="hCap">90 s SONGS</button><button id="hVid">VIDEO: ON</button><button id="hChat">CHAT: ON</button><button id="hEnd">END SHOW</button>
+    <div class="nsl">🎬 BIG SCREEN · YOUR VIDEOS (WITH SOUND)</div>
+    <div id="hVidRow"><select id="hVidPick"></select><button id="hVidPlay">▶ PLAY</button></div>
+    <div class="nsl">✨ TOP SCREEN · VISUALS</div>
+    <div id="hVisRow"><select id="hVisPick"></select></div>
     <div id="hNext" class="hidden"><div class="nsl">🎤 NEXT SONG · CHECK IT FIRST</div><div id="hNextWho"></div><a id="hNextLink" target="_blank" rel="noopener noreferrer">LISTEN TO IT ↗</a><div><button id="hOk">✔ APPROVE · PLAY</button><button id="hNo">✕ SKIP IT</button></div></div>
     <div class="nsl">MODS (THEY GET THE DJ DECK · Q)</div>
     <div id="hMods" style="display:flex;flex-wrap:wrap;gap:4px;font-size:10px"></div>
@@ -262,6 +270,7 @@ export function startWorld(root, opts = {}) {
 <div id="chat" class="hidden"><div id="chatLog"></div><div id="chatRow"><input id="chatIn" maxlength="80" placeholder="ENTER = CHAT" autocomplete="off" spellcheck="false"><button id="chatGo">▶</button></div></div>
 <button id="chatBtn" class="hidden">💬</button>
 <div id="screen" class="hidden"></div>
+<div id="vscreen" class="hidden"><canvas id="vsCanvas" width="256" height="120"></canvas></div>
 <div id="rec">● REC</div>
 <div id="hint">click the picture to start</div>
 <div id="pad">
@@ -282,7 +291,9 @@ export function startWorld(root, opts = {}) {
   const on = (t, ev, fn, o) => { t.addEventListener(ev, fn, o); offs.push(() => t.removeEventListener(ev, fn, o)); };
 
 
-const SONGS = opts.songs || [];   // PINKMANE's own songs (on the site)
+const SONGS = opts.songs || [];
+const VIDEOS = opts.videos || [];    // PINKMANE's mp4 clips for the big screen (public/videos)
+const VISUALS = opts.visuals || [];  // looping mp4 visuals for the top screen (public/visuals)   // PINKMANE's own songs (on the site)
 // =====================================================================================================================
 // PINKMANE WORLD 2: a small PS2-style 3D engine (no libraries) and a psychedelic island.
 // The PS2 look: a sharp-ish picture (854 x 480), smooth rounded shapes with soft lighting from the eye-sun, painted
@@ -1051,7 +1062,7 @@ for (const g of GAME_PORTALS) {
 }
 // ---- THE STAGE: floating on the water off the end of the pier. A dance floor for the crowd, the stage with the DJ booth,
 // speaker stacks, a light truss and the big screen (the winner's video plays on it).
-const STG = { booth: [146.5, 15], perform: [148, 15], top: 2.2, screen: { x: 151.6, y0: 9.2, y1: 17.8, z0: 7.2, z1: 22.8 } };
+const STG = { booth: [146.5, 15], perform: [148, 15], top: 2.2, screen: { x: 151.6, y0: 9.2, y1: 17.8, z0: 7.2, z1: 22.8 }, vscreen: { x: 151.6, y0: 19.2, y1: 24.8, z0: 8.7, z1: 21.3 } };
 {
   world.box(T(129, 0.78, 15), 16, 0.24, 24, [0.55, 0.48, 0.6], TILE.wood, 0, 2);                                   // dance floor
   for (const x of [122, 136]) for (const z of [4, 15, 26]) world.cyl(T(x, -3.2, z), 0.32, 0.32, 4, 8, [1, 1, 1], TILE.bark, 0, 1.5);
@@ -1063,8 +1074,10 @@ const STG = { booth: [146.5, 15], perform: [148, 15], top: 2.2, screen: { x: 151
   world.box(T(137.2, 1.25, 15), 1.6, 0.7, 4, [0.36, 0.3, 0.42], TILE.brick, 0, 1);                                   // a step up
   world.box(T(146.5, 2.75, 15), 1.2, 1.1, 4, [0.12, 0.12, 0.15]);                                                    // DJ booth
   glass.box(T(145.88, 2.75, 15), 0.02, 0.9, 3.8, [0.3, 0.9, 1], TILE.none, 0.9);
-  for (const z of [6, 24]) world.cyl(T(149.5, 2.2, z), 0.25, 0.25, 18.2, 8, [0.75, 0.75, 0.8]);                       // truss
-  world.box(T(149.5, 20.4, 15), 0.5, 0.5, 18.6, [0.75, 0.75, 0.8]);
+  for (const z of [6, 24]) world.cyl(T(149.5, 2.2, z), 0.25, 0.25, 24, 8, [0.75, 0.75, 0.8]);                         // truss
+  world.box(T(149.5, 26.2, 15), 0.5, 0.5, 18.6, [0.75, 0.75, 0.8]);
+  world.box(T(152, 22, 15), 0.4, 6.2, 13.2, [0.06, 0.05, 0.08]);                                                     // top screen frame (visuals)
+  glass.box(T(151.76, 22, 15), 0.05, 5.6, 12.6, [0.35, 0.12, 0.3], TILE.none, 0.35);
   world.box(T(152, 13.5, 15), 0.4, 9.8, 16.6, [0.06, 0.05, 0.08]);                                                   // screen frame
   glass.box(T(151.76, 13.5, 15), 0.05, 9.2, 16, [0.12, 0.22, 0.35], TILE.none, 0.35);
   for (const s of [-1, 1]) world.box(T(142.5, 4.2, 15 + s * 7.5), 2.2, 4, 2.2, [0.08, 0.07, 0.1]);                   // speaker stacks
@@ -2423,6 +2436,7 @@ function applyVj(d) {
   for (const k of ["trip", "hue", "warp", "lights"]) { const v = n(d[k]); if (v !== null) VJ[k] = v; }
   if (d.flash) VJ.flash = 1;
   const b = n(d.beat); if (b !== null) { VJ.beat = b; VJ.beatT = performance.now(); }
+  if (typeof d.vis === "number") setVis(d.vis);
   VJ.on = true;
 }
 function vjStep(dt) {
@@ -2443,7 +2457,8 @@ const scripts = {};
 function loadScript(src) { if (!scripts[src]) scripts[src] = new Promise((ok, bad) => { const s = document.createElement("script"); s.src = src; s.async = true; s.onload = ok; s.onerror = bad; document.head.appendChild(s); }); return scripts[src]; }
 let media = null;   // { kind, stop() }
 function mediaKind(link) {
-  if (typeof link === "string" && (link.startsWith("/music/") || link.startsWith("https://pinkmane.site/music/"))) return { kind: "mp3" };   // PINKMANE's own songs (checked first: they aren't full web addresses)
+  if (typeof link === "string" && (link.startsWith("/music/") || link.startsWith("https://pinkmane.site/music/"))) return { kind: "mp3" };
+  if (typeof link === "string" && (link.startsWith("/videos/") || link.startsWith("https://pinkmane.site/videos/")) && /\.(mp4|webm|mov)$/i.test(link)) return { kind: "mp4" };   // PINKMANE's own video clips   // PINKMANE's own songs (checked first: they aren't full web addresses)
   try {
     const u = new URL(link), h = u.hostname.replace(/^www\.|^m\.|^music\./, "");
     if (h === "youtube.com" || h === "youtu.be") {
@@ -2468,6 +2483,16 @@ function startMedia(song, offsetSec) {
     const a = new Audio(song.link); a.currentTime = off; a.play().catch(() => {}); a.onended = end;
     box.innerHTML = `<div class="scrmsg">♪ ${song.title || "PINKMANE"}<br><span>PINKMANE</span></div>`;
     media = { kind: "mp3", stop() { a.pause(); } };
+    return;
+  }
+  if (k.kind === "mp4") {
+    const v = document.createElement("video");
+    v.src = song.link; v.playsInline = true; v.autoplay = true; v.preload = "auto";
+    v.onloadedmetadata = () => { if (off > 0 && off < v.duration) v.currentTime = off; };
+    v.onended = end; v.onerror = () => { box.innerHTML = `<div class="scrmsg">CAN'T PLAY THIS VIDEO</div>`; if (amHost) setTimeout(end, 4000); };
+    box.appendChild(v);
+    v.play().catch(() => { v.muted = true; v.play().catch(() => {}); toast("🔇 CLICK ANYWHERE FOR THE VIDEO'S SOUND"); const un = () => { v.muted = false; root.removeEventListener("pointerdown", un); }; root.addEventListener("pointerdown", un); });
+    media = { kind: "mp4", stop() { v.pause(); v.removeAttribute("src"); v.load(); } };
     return;
   }
   const holder = document.createElement("div"); holder.className = "scrin"; box.appendChild(holder);
@@ -2506,24 +2531,58 @@ function startMedia(song, offsetSec) {
   }
 }
 // keep the screen glued over the stage's big screen (it's a real player window on top of the picture)
-function placeScreen() {
-  const box = $("screen");
+function placeScreen() { placeBox($("screen"), STG.screen, 640, 353, placeScreen); placeBox($("vscreen"), STG.vscreen, 640, 286, placeVScreen); }
+function placeVScreen() {}
+function placeBox(box, S, SW, SH, memo) {
   if (box.classList.contains("hidden")) return;
-  const S = STG.screen, c = [[S.x, S.y0, S.z0], [S.x, S.y1, S.z0], [S.x, S.y0, S.z1], [S.x, S.y1, S.z1]].map(project);
+  const c = [[S.x, S.y0, S.z0], [S.x, S.y1, S.z0], [S.x, S.y0, S.z1], [S.x, S.y1, S.z1]].map(project);
   if (c.some((p) => !p)) { box.style.opacity = "0"; box.style.pointerEvents = "none"; return; }
   const xs = c.map((p) => p[0]), ys = c.map((p) => p[1]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   if (x1 - x0 < 40) { box.style.opacity = "0"; return; }
-  box.style.opacity = "1"; box.style.pointerEvents = "auto";
-  // The player inside always stays the same size (640 x 353) and never re-arranges itself: the whole box is only moved
+  box.style.opacity = "1"; if (box.id === "screen") box.style.pointerEvents = "auto";
+  // The player inside always stays the same size and never re-arranges itself: the whole box is only moved
   // and scaled to sit on the 3D screen, kept straight (no stretching), and glides so it doesn't jitter when you look around.
-  const SW = 640, SH = 353, k = Math.min((x1 - x0) / SW, (y1 - y0) / SH);
+  const k = Math.min((x1 - x0) / SW, (y1 - y0) / SH);
   const tx = (x0 + x1) / 2 - (SW * k) / 2, ty = (y0 + y1) / 2 - (SH * k) / 2;
-  const P = placeScreen.p || (placeScreen.p = { x: tx, y: ty, k });
+  const P = memo.p || (memo.p = { x: tx, y: ty, k });
   const jump = Math.abs(tx - P.x) > 200 || Math.abs(ty - P.y) > 200, e = jump ? 1 : 0.4;
   P.x += (tx - P.x) * e; P.y += (ty - P.y) * e; P.k += (k - P.k) * e;
   box.style.left = "0"; box.style.top = "0"; box.style.width = SW + "px"; box.style.height = SH + "px";
   box.style.transformOrigin = "0 0"; box.style.transform = `translate(${P.x.toFixed(1)}px, ${P.y.toFixed(1)}px) scale(${P.k.toFixed(4)})`;
+}
+
+// ---- THE TOP SCREEN: visuals. -1 = drawn live (pink tunnel that moves with the music and the VJ), 0.. = one of VISUALS (looping mp4)
+let VIS = -1, visShown = -2, visPulse = 0;
+function setVis(i) { VIS = Number.isInteger(i) && i >= 0 && i < VISUALS.length ? i : -1; }
+function visStep(t) {
+  const box = $("vscreen");
+  // only when you're anywhere near the stage (it costs nothing the rest of the time)
+  const near = Math.hypot(me.x - 140, me.z - 15) < 170;
+  box.classList.toggle("hidden", !near);
+  if (!near) { if (visShown >= 0) { box.innerHTML = '<canvas id="vsCanvas" width="256" height="120"></canvas>'; visShown = -2; } return; }
+  if (VIS !== visShown) {
+    visShown = VIS;
+    if (VIS >= 0) box.innerHTML = `<video src="${String(VISUALS[VIS].file).replace(/["<>]/g, "")}" autoplay muted loop playsinline></video>`;
+    else box.innerHTML = '<canvas id="vsCanvas" width="256" height="120"></canvas>';
+    const v = box.querySelector("video"); if (v) v.play().catch(() => {});
+  }
+  if (VIS >= 0) return;
+  const cv = $("vsCanvas"); if (!cv || box.style.opacity === "0") return;
+  const g = cv.getContext("2d"), W = cv.width, H = cv.height, hue = (300 + VJS.hue * 360 + BURST.hue * 360) % 360;
+  g.fillStyle = `rgba(10, 2, 18, ${0.35 - VJS.trip * 0.2})`; g.fillRect(0, 0, W, H);   // (a little trail)
+  const beat = visPulse, warp = VJS.warp + BURST.warp;
+  g.save(); g.translate(W / 2, H / 2);
+  for (let i = 0; i < 14; i++) {   // a tunnel of rings rushing at you
+    const z = ((i / 14 + t * (0.18 + VJS.lights * 0.5)) % 1), r = 4 + z * z * 190 * (1 + beat * 0.25);
+    const sides = 6 + Math.round(VJS.trip * 4);
+    g.beginPath();
+    for (let k = 0; k <= sides; k++) { const a = (k / sides) * Math.PI * 2 + t * 0.4 * (i % 2 ? 1 : -1) + Math.sin(t + i) * warp; const rr = r * (1 + Math.sin(a * 3 + t * 2) * 0.08 * (1 + warp * 3)); g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr * 0.62); }
+    g.strokeStyle = `hsla(${(hue + i * 22) % 360}, 100%, ${55 + beat * 25}%, ${z})`; g.lineWidth = 1 + z * 4; g.stroke();
+  }
+  g.restore();
+  if (VJ.flash > 0.05) { g.fillStyle = `rgba(255,255,255,${VJ.flash * 0.6})`; g.fillRect(0, 0, W, H); }
+  g.fillStyle = "#fff"; g.font = "bold 11px monospace"; g.globalAlpha = 0.55 + beat * 0.4; g.textAlign = "center"; g.fillText("P I N K M A N E", W / 2, H / 2 + 4); g.globalAlpha = 1;
 }
 
 // ---- where everyone goes
@@ -2583,13 +2642,13 @@ function drawRace(t) {
 function drawStageBits(t, pulse) {
   const k = 1 + pulse * 0.35;
   for (const s of [-1, 1]) for (const y of [3.2, 5.2]) draw(SPK_CONE, chain(T(141.36, y, 15 + s * 7.5), M4.sc(1, k, k)), { vis: true });
-  for (let i = 0; i < 6; i++) draw(LAMP, T(149.5 + Math.sin(t * 1.5 + i) * 0.3, 19.7, 7 + i * 3.2), { vis: true });
+  for (let i = 0; i < 6; i++) draw(LAMP, T(149.5 + Math.sin(t * 1.5 + i) * 0.3, 25.5, 7 + i * 3.2), { vis: true });
 }
 
 // ---- the host's side: runs the show and tells everyone
 let vjBeatSent = 0;
 function hostStep() {
-  if (amHost && VJ.on && online && performance.now() - vjBeatSent > 4000) { vjBeatSent = performance.now(); online.wire.send("vj", { trip: VJ.trip, hue: VJ.hue, warp: VJ.warp, lights: VJ.lights }); }   // (so people who just arrived get it too)
+  if (amHost && (VJ.on || VIS >= 0) && online && performance.now() - vjBeatSent > 4000) { vjBeatSent = performance.now(); online.wire.send("vj", { trip: VJ.trip, hue: VJ.hue, warp: VJ.warp, lights: VJ.lights, vis: VIS }); }   // (so people who just arrived get it too)
   if (!amHost || SHOW.ph === "off") return;
   const now = showNow(), el = (now - SHOW.t0) / 1000;
   let moved = false;
@@ -2680,6 +2739,13 @@ $("hCap").onclick = () => { if (!amHost) return; SHOW.cap = !SHOW.cap; showHostP
 $("hOk").onclick = () => { if (!amHost || SHOW.ph !== "ok" || !SHOW.q.length) return; SHOW.song = SHOW.q.shift(); SHOW.ph = "song"; SHOW.t0 = showNow(); sendShow(); };
 $("hNo").onclick = () => { if (!amHost || SHOW.ph !== "ok") return; SHOW.q.shift(); if (!SHOW.q.length) { SHOW.ph = "kart"; SHOW.t0 = showNow(); } sendShow(); };
 $("hVid").onclick = () => { if (!amHost) return; SHOW.vid = !SHOW.vid; $("hVid").textContent = SHOW.vid ? "VIDEO: ON" : "VIDEO: OFF (SOUND ONLY)"; if (SHOW.ph !== "off") sendShow(); };
+{   // the video + visuals pickers (filled from the lists in PinkWorld.tsx)
+  const vp = $("hVidPick"), sp = $("hVisPick");
+  vp.innerHTML = VIDEOS.length ? VIDEOS.map((v, i) => `<option value="${i}">${String(v.title || v.file).replace(/</g, "")}</option>`).join("") : "<option>(NO VIDEOS YET · PUT MP4s IN public/videos)</option>";
+  sp.innerHTML = `<option value="-1">LIVE PINK TUNNEL (MOVES WITH THE MUSIC)</option>` + VISUALS.map((v, i) => `<option value="${i}">${String(v.title || v.file).replace(/</g, "")}</option>`).join("");
+  $("hVidPlay").onclick = () => { const v = VIDEOS[Number(vp.value)]; if (!amHost || !v) return; SHOW.song = { id: myId(), name: "PINKMANE", link: v.file, title: v.title || "VIDEO" }; SHOW.ph = "song"; SHOW.t0 = showNow(); sendShow(); };
+  sp.onchange = () => { if (!amHost) return; vjSend({ vis: Number(sp.value) }); };
+}
 $("hEnd").onclick = () => { if (!amHost) return; SHOW.ph = "off"; SHOW.song = null; SHOW.q = []; sendShow(); };
 $("hStage").onclick = () => placeCrowd();
 // VJ sliders (host only): changes apply here straight away and go out to everyone, at most ~8 times a second
@@ -2892,7 +2958,7 @@ function frame(now) {
     draw(BM.m, chain(T(bx, terrainH(bx, bz) - (1 - bmp.peek) * 0.35, bz, bmp.yaw), M4.rz(Math.sin(t * 2) * 0.03 * bmp.peek)));
   }
 
-  drawStageBits(t, pulse);
+  drawStageBits(t, pulse); visPulse = pulse; visStep(t);
   // ---- YOU (your character, what you ride) and the deck
   const base = T(me.x, me.y, me.z, me.yaw);
   drawAvatar({ av: AV, x: me.x, y: me.y, z: me.z, yaw: me.yaw, walk: me.walk, moving, speed: me.speed, ride, item, hitK, lean: me.lean, emote, armL, armR, exhale: exhaleNow, hidden: fp }, t, dt, pulse);
