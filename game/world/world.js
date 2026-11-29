@@ -2186,7 +2186,7 @@ function accSave() {   // (a moment after the last change, so a burst of clicks 
   clearTimeout(ACC.t);
   ACC.t = setTimeout(() => {
     let nick = ""; try { nick = localStorage.getItem("pw-name") || ""; } catch {}
-    fetch("/api/account", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: { look: lookCode(myLook), nick: nick === "PINKMANE" ? "" : nick, orb: myOrb } }) }).catch(() => {});
+    fetch("/api/account", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: { look: lookCode(myLook), nick: nick === "PINKMANE" && !ACC.user.owner ? "" : nick, orb: myOrb } }) }).catch(() => {});
   }, 1500);
 }
 function accShow() {
@@ -2358,7 +2358,7 @@ if (NETAPI) {
       const name = wn.value.trim().toUpperCase();
       if (!name) { wm.textContent = "TYPE A NICKNAME FIRST"; wn.focus(); return; }
       $("netName").value = name; $("netName").dispatchEvent(new Event("input", { bubbles: true }));
-      if (name === "PINKMANE") {   // PINKMANE: the owner code goes in the ONLINE box, then GO ONLINE (that unlocks the skate, horse, DJ deck, trip, host panel...)
+      if (name === "PINKMANE" && !(ACC && ACC.user && ACC.user.owner)) {   // (logged in with PINKMANE's Discord: no code needed) PINKMANE: the owner code goes in the ONLINE box, then GO ONLINE (that unlocks the skate, horse, DJ deck, trip, host panel...)
         W.classList.add("hidden"); $("net").classList.remove("shut"); $("netOwner").focus();
         $("netMsg").textContent = "PINKMANE: TYPE YOUR OWNER CODE HERE, THEN GO ONLINE. THAT UNLOCKS ALL YOUR CONTROLS."; return;
       }

@@ -8,6 +8,7 @@
 import { NextResponse } from "next/server";
 import { createHash } from "crypto";
 import { BLOCKED, getRedis, isOwner, isReserved, lettersOnly } from "../../scores/shared";
+import { isOwnerAccount } from "../../auth/shared";
 import { cleanCode, cleanRacerName, isCode } from "../../../../game/kart/links";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +33,8 @@ export async function POST(req: Request) {
   if (!key.includes(":")) return fail(503, "ABLY KEY LOOKS WRONG (COPY THE WHOLE KEY)");
 
   // a limit per visitor, so nobody can fill the world with fake players from a script (PINKMANE's owner code skips it)
-  if (!isOwner(body.owner)) {
+  const ownerOk = isOwner(body.owner) || isOwnerAccount(req); // the owner code, or logged in with PINKMANE's Discord
+  if (!ownerOk) {
     try {
       const redis = getRedis();
       if (redis) {
@@ -51,7 +53,7 @@ export async function POST(req: Request) {
   if (!name) return fail(400, "TYPE A NAME");
   const letters = lettersOnly(name);
   if (BLOCKED.some((w) => letters.includes(w))) return fail(400, "PICK ANOTHER NAME");
-  if (isReserved(name) && !isOwner(body.owner)) return fail(400, body.owner ? "WRONG OWNER CODE (IT'S THE ONE YOU USE IN PINK KART)" : "THAT NAME IS PINKMANE'S · TYPE YOUR OWNER CODE");
+  if (isReserved(name) && !ownerOk) return fail(400, body.owner ? "WRONG OWNER CODE (IT'S THE ONE YOU USE IN PINK KART)" : "THAT NAME IS PINKMANE'S · TYPE YOUR OWNER CODE");
 
   let room = "PUBLIC";
   if (typeof body.room === "string" && body.room.trim()) {

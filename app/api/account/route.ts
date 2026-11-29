@@ -8,7 +8,7 @@
 import { NextResponse } from "next/server";
 import { BLOCKED, getRedis, isReserved, lettersOnly } from "../scores/shared";
 import { cleanRacerName } from "../../../game/kart/links";
-import { SESSION_COOKIE, authSettings, whoIs } from "../auth/shared";
+import { SESSION_COOKIE, authSettings, isOwnerAccount, whoIs } from "../auth/shared";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +21,7 @@ export async function GET(req: Request) {
   if (!me) return NextResponse.json({ enabled, user: null, data: null });
   const redis = getRedis();
   const data = redis ? ((await redis.get<Saved>(`acct:${me.id}:data`)) ?? null) : null;
-  return NextResponse.json({ enabled, user: { name: me.name, avatar: me.avatar ?? null }, data });
+  return NextResponse.json({ enabled, user: { name: me.name, avatar: me.avatar ?? null, owner: isOwnerAccount(req) }, data });
 }
 
 export async function POST(req: Request) {
@@ -53,7 +53,7 @@ export async function POST(req: Request) {
     if (typeof d.look === "string" && /^1(-[0-9a-f]{1,6}){13,20}$/.test(d.look) && d.look.length <= 120) next.look = d.look;
     if (typeof d.nick === "string") {
       const nick = cleanRacerName(d.nick);
-      if (nick && !isReserved(nick) && !BLOCKED.some((w) => lettersOnly(nick).includes(w))) next.nick = nick;
+      if (nick && (!isReserved(nick) || isOwnerAccount(req)) && !BLOCKED.some((w) => lettersOnly(nick).includes(w))) next.nick = nick;
     }
     if (d.orb === 1 || d.orb === 2) next.orb = Math.max(old.orb ?? 0, d.orb); // (an orb is never lost)
     await redis.set(key, next);

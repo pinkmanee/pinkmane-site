@@ -12,6 +12,7 @@
 
 import { NextResponse } from "next/server";
 import { BLOCKED, getRedis, isOwner, isReserved, lettersOnly } from "../../scores/shared";
+import { isOwnerAccount } from "../../auth/shared";
 import { CODE_LETTERS, cleanCode, cleanMusicLink, cleanRacerName, isCode } from "../../../../game/kart/links";
 
 export const dynamic = "force-dynamic";
@@ -24,11 +25,11 @@ type Lobby = { host: string; stream: boolean };
 
 const fail = (status: number, error: string) => NextResponse.json({ error }, { status });
 
-function nameProblem(name: string, owner: unknown): string | null {
+function nameProblem(name: string, owner: unknown, ownerAccount = false): string | null {
   if (!name) return "TYPE A NAME";
   const letters = lettersOnly(name);
   if (BLOCKED.some((w) => letters.includes(w))) return "PICK ANOTHER NAME";
-  if (isReserved(name) && !isOwner(owner)) return "THAT NAME IS PINKMANE'S";
+  if (isReserved(name) && !isOwner(owner) && !ownerAccount) return "THAT NAME IS PINKMANE'S";
   return null;
 }
 
@@ -54,7 +55,7 @@ export async function POST(req: Request) {
   let lobby: Lobby | null = null;
 
   if (action === "create") {
-    const problem = nameProblem(name, body.owner);
+    const problem = nameProblem(name, body.owner, isOwnerAccount(req));
     if (problem) return fail(400, problem);
     const stream = body.stream === true;
     // a fresh 4-letter code nobody is using
@@ -75,7 +76,7 @@ export async function POST(req: Request) {
     if (!raw) return fail(404, "NO LOBBY WITH THAT CODE");
     lobby = (typeof raw === "string" ? JSON.parse(raw) : raw) as Lobby;
     if (action === "join" && id !== lobby.host) {
-      const problem = nameProblem(name, body.owner);
+      const problem = nameProblem(name, body.owner, isOwnerAccount(req));
       if (problem) return fail(400, problem);
       if (lobby.stream && !cleanMusicLink(body.link)) return fail(400, "PASTE A SOUNDCLOUD, YOUTUBE OR SPOTIFY LINK");
     }

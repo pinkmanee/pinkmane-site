@@ -73,6 +73,15 @@ export function whoIs(req: Request): Account | null {
   return s ? readPass(cookie(req, SESSION_COOKIE), s.secret) : null;
 }
 
+// PINKMANE's own Discord account: logged in with it, you count as PINKMANE (the same as typing the owner code).
+// Set in Vercel: PINKMANE_DISCORD_ID = your Discord user ID (a long number, not secret).
+export function isOwnerAccount(req: Request): boolean {
+  const owner = process.env.PINKMANE_DISCORD_ID?.trim();
+  if (!owner) return false;
+  const me = whoIs(req);
+  return !!me && me.id === `d:${owner}`;
+}
+
 export const randomState = () => randomBytes(18).toString("base64url");
 
 // only ever send people back to a page on this site

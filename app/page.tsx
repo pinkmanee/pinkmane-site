@@ -326,9 +326,18 @@ const GAME_DATA = {
 // (public/previews/<file>.gif, a few seconds recorded from the real game) with what it is and how to play.
 // The order here = the order on the PSP. Rename / reorder freely; "name" must match ITEM_ICONS for the icon.
 // link = the game has its own page: picking it opens that page (PINK KART: pinkmane.site/games/pink-kart)
-type GameId = "pinkrun" | "vortex" | "snake" | "bird" | "hex" | "maze" | "super" | "jungle" | "hell" | "jet" | "ninja" | "kong" | "bomber" | "rush" | "kart" | "dive" | "treasure";
+type GameId = "world" | "pinkrun" | "vortex" | "snake" | "bird" | "hex" | "maze" | "super" | "jungle" | "hell" | "jet" | "ninja" | "kong" | "bomber" | "rush" | "kart" | "dive" | "treasure";
 // mini: true = the game lives one step deeper, in MINI GAMES (the last row of the game list)
 const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; how: string; psp: boolean; link?: string; mini?: boolean }[] = [
+  {
+    name: "Pinkmane World",
+    id: "world",
+    preview: "/previews/pinkworld.webp",
+    blurb: "NEW · ONLINE. PINKMANE's own 3D world. Make your character, walk or fly a carpet around the pink island, hang out and chat with whoever is there, and take the roads to the portals into every game.",
+    how: "W A S D = move · mouse = look · enter = chat · on a phone: the stick and buttons",
+    psp: true,
+    link: "/games/pink-world",
+  },
   {
     name: "Pinkmane Void",
     id: "super",
@@ -570,7 +579,7 @@ function GamePicker({
         {rows.map((name, i) => (
           <button
             key={name}
-            className={`gp-row ${i === selected ? "gp-on" : ""}`}
+            className={`gp-row ${i === selected ? "gp-on" : ""} ${name === "Pinkmane World" ? "gp-world" : ""}`}
             onClick={() => {
               if (drag.current.moved) return; // that was a swipe, not a tap
               if (i === selected) onOpen(i);
@@ -4354,6 +4363,36 @@ activeGame === "rush" ? (
           color: #fff;
           text-shadow: 0.5cqh 0.5cqh 0 #4a1447;
           transform: translateX(1.5cqh);
+        }
+        /* PINKMANE WORLD row: a blue dotted line running around it */
+        .gp-row.gp-world {
+          --ants: #4fd8ff;
+          border-color: transparent;
+          background-color: rgba(10, 16, 40, 0.9);
+          background-image: linear-gradient(90deg, var(--ants) 50%, transparent 50%), linear-gradient(90deg, var(--ants) 50%, transparent 50%),
+            linear-gradient(0deg, var(--ants) 50%, transparent 50%), linear-gradient(0deg, var(--ants) 50%, transparent 50%);
+          background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+          background-size: 3cqh 0.7cqh, 3cqh 0.7cqh, 0.7cqh 3cqh, 0.7cqh 3cqh;
+          background-position: 0 0, 0 100%, 0 0, 100% 0;
+          background-origin: border-box;
+          color: #bdf0ff;
+          animation: gpAnts 0.7s linear infinite;
+        }
+        .gp-row.gp-world.gp-on {
+          --ants: #fff;
+          background-color: #2a7fd6;
+          color: #fff;
+          text-shadow: 0.5cqh 0.5cqh 0 #0a2a55;
+        }
+        @keyframes gpAnts {
+          to {
+            background-position: 3cqh 0, -3cqh 100%, 0 -3cqh, 100% 3cqh;
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .gp-row.gp-world {
+            animation: none;
+          }
         }
         .gp-icon {
           height: 8.5cqh;
