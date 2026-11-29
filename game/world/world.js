@@ -82,6 +82,17 @@ export function startWorld(root, opts = {}) {
   #showBar b { color: #ffd84a; } #showBar span { opacity: 0.8; margin-left: 6px; } #showBar a { color: #3ce8f0; }
   #toast { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); font-size: 15px; font-weight: bold; color: #fff; text-shadow: 0 0 10px #ff46c8, 0 2px 0 #4a1447; pointer-events: none; white-space: nowrap; opacity: 0; transition: opacity 0.3s; z-index: 4; }
   #toast.on { opacity: 1; }
+  /* ---- the arcade machine by the dance floor: play the games without leaving the world (the stage's song keeps playing) */
+  #arcade { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; background: rgba(8, 2, 16, 0.92); }
+  #arcade .arBar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 2px solid #ff46c8; font-size: 14px; }
+  #arcade .arBar b { color: #ff8ce0; font-size: 17px; letter-spacing: 2px; } #arcade .arBar span { flex: 1; color: #c9a8ff; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #arcade .arBar button { font-family: var(--pw-font, monospace); font-size: 13px; font-weight: bold; padding: 8px 12px; cursor: pointer; border: none; background: #ff46c8; color: #12041c; } #arBack { background: #3ce8f0 !important; }
+  #arPick { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; padding: 18px; align-content: start; }
+  #arPick button { font-family: var(--pw-font, monospace); color: #fff; background: rgba(255, 255, 255, 0.06); border: 2px solid rgba(255, 70, 200, 0.55); border-radius: 12px; padding: 8px; cursor: pointer; display: flex; flex-direction: column; gap: 8px; font-size: 15px; font-weight: bold; letter-spacing: 1px; transition: transform 0.1s, box-shadow 0.15s; }
+  #arPick button:hover { transform: translateY(-3px); box-shadow: 0 0 18px rgba(255, 70, 200, 0.7); border-color: #fff; }
+  #arPick img { width: 100%; aspect-ratio: 32 / 15; object-fit: cover; border-radius: 8px; background: #000; }
+  #arFrame { flex: 1; width: 100%; border: 0; background: #000; }
+  .arlabel { position: absolute; left: 0; top: 0; pointer-events: auto; cursor: pointer; font-size: 14px; font-weight: bold; color: #12041c; background: #ffd84a; border: 2px solid #fff; border-radius: 10px; padding: 6px 12px; white-space: nowrap; box-shadow: 0 0 16px rgba(255, 216, 74, 0.8); }
   /* ---- the chat (bottom left; on phones it opens with the 💬 button) */
   #chat { position: absolute; left: 12px; bottom: 54px; width: 300px; z-index: 3; font-size: 12px; }
   #chatLog { max-height: 150px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; margin-bottom: 4px; text-shadow: 0 1px 0 #000, 0 0 6px #000; }
@@ -230,6 +241,11 @@ export function startWorld(root, opts = {}) {
 </div>
 <div id="showBar" class="hidden"></div>
 <div id="toast"></div>
+<div id="arcade" class="hidden">
+  <div class="arBar"><b>🕹 THE ARCADE</b><span id="arNow">PICK A GAME · THE SHOW KEEPS PLAYING</span><button id="arBack" class="hidden">◀ GAMES</button><button id="arClose">✕ BACK TO THE WORLD</button></div>
+  <div id="arPick"></div>
+  <iframe id="arFrame" class="hidden" title="arcade game" allow="autoplay; fullscreen; gamepad"></iframe>
+</div>
 <div id="chat" class="hidden"><div id="chatLog"></div><div id="chatRow"><input id="chatIn" maxlength="80" placeholder="ENTER = CHAT" autocomplete="off" spellcheck="false"><button id="chatGo">▶</button></div></div>
 <button id="chatBtn" class="hidden">💬</button>
 <div id="screen" class="hidden"></div>
@@ -1743,6 +1759,7 @@ const keys = {};
 let locked = false, lastSpot = SPOTS.stones;
 on(window, "keydown", (e) => {
   if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+  if (ARC.open && e.code !== "Escape") return;   // (playing the arcade: the world's keys rest)
   keys[e.code] = true;
   const wantRide = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 }[e.code];
   if (wantRide !== undefined) { if (canRide(wantRide)) ride = wantRide; else toast("🛹🐴 THE SKATE AND THE HORSE ARE PINKMANE'S · YOU'VE GOT THE CARPET (4)"); }
@@ -1757,6 +1774,9 @@ on(window, "keydown", (e) => {
   if (e.code === "KeyP") { portrait = !portrait; makeTargets(); }
   if (e.code === "KeyG") { qi = qi === QUALITY.length - 1 ? -1 : qi + 1; makeTargets(); status(qi === -1 ? "quality: AUTO (picks itself)" : "quality: " + ["normal", "softer, more retro", "sharp"][qi]); }
   if (e.code === "Enter" && online && !crOpen) { e.preventDefault(); if (document.pointerLockElement) document.exitPointerLock(); $("chat").classList.remove("shut"); $("chatIn").focus(); return; }
+  if (e.code === "KeyF" && ARC.near) { arcadeOpen(true); return; }
+  if (e.code === "Escape" && ARC.open) { arcadeOpen(false); return; }
+  if (ARC.open) return;
   if (e.code === "KeyH") toggleMenu();
   if (e.code === "KeyN") bgToggle();
   if (e.code === "KeyB") bgSkip();
@@ -1868,6 +1888,57 @@ try {
   if (g) { me.x = g.B[0] - g.dx * 2; me.z = g.B[1] - g.dz * 2; me.yaw = g.ry; me.y = groundH(me.x, me.z); bobo.x = me.x + 1; bobo.z = me.z; }
 } catch {}
 on(window, "pageshow", (e) => { if (e.persisted) { portalGo = null; BG.dead = false; if (BG.on && BG.started) bgNext(); } });   // (back button from the game: walk again)
+
+// ---------------------------------------------------------------- THE ARCADE MACHINE (on the corner of the dance floor)
+// Walk up to it and press F (or tap its sign): the games open on top of the world, in the site's own PSP player, so you
+// never leave. You stay online, and the song on the stage keeps playing while you play.
+const ARC = { x: 123.2, z: 25.4, mesh: null, glow: null, open: false, label: null };
+function arcadeBuild() {
+  const m = new Mesh(), gm = new Mesh(), PUR = [0.32, 0.1, 0.5], DK = [0.07, 0.03, 0.12];
+  m.box(T(0, 1.15, 0), 1.3, 2.3, 1.5, PUR, TILE.none, 0, 1);                       // the cabinet (two screens, back to back)
+  m.box(T(0, 2.45, 0), 1.4, 0.3, 1.6, DK);
+  m.box(T(0, 0.08, 0), 1.5, 0.16, 1.7, DK);
+  for (const s of [-1, 1]) {
+    m.box(T(0, 1.05, s * 0.9, 0, s * 0.35), 1.2, 0.12, 0.5, DK);                 // control panel
+    m.cyl(T(-0.3, 1.16, s * 0.92), 0.03, 0.03, 0.22, 6, [0.8, 0.8, 0.85]); gm.sphere(T(-0.3, 1.3, s * 0.92), 0.08, 0.08, 0.08, 8, 6, [1, 0.2, 0.2], TILE.none, 1.2);
+    for (const [bx, c] of [[0.1, [1, 0.85, 0.2]], [0.3, [0.24, 0.9, 0.95]], [0.5, [0.3, 0.95, 0.4]]]) gm.cyl(T(bx - 0.1, 1.13, s * 0.94), 0.06, 0.06, 0.05, 8, c, TILE.none, 1.6);
+    gm.box(T(0, 1.75, s * 0.76), 1.0, 0.8, 0.04, [0.24, 0.9, 0.95], TILE.none, 2.2);   // the screen
+    gm.box(T(0, 2.45, s * 0.81), 1.2, 0.2, 0.03, [1, 0.27, 0.78], TILE.none, 2.6);     // the lit sign on top
+    gm.box(T(-0.25, 1.85, s * 0.785), 0.22, 0.22, 0.03, [1, 0.27, 0.78], TILE.none, 2.4); gm.box(T(0.2, 1.6, s * 0.785), 0.3, 0.14, 0.03, [1, 0.85, 0.2], TILE.none, 2.4);   // little shapes on the screen
+  }
+  for (const s of [-1, 1]) gm.box(T(s * 0.66, 1.15, 0), 0.03, 2.0, 0.12, [1, 0.27, 0.78], TILE.none, 2);   // side stripes
+  ARC.mesh = m.upload(); ARC.glow = gm.upload(); ARC.y = groundH(ARC.x, ARC.z);
+  const el = document.createElement("div"); el.className = "arlabel"; el.style.display = "none"; el.textContent = "🕹 ARCADE · PRESS F";
+  el.addEventListener("click", () => arcadeOpen(true)); el.addEventListener("pointerdown", (e) => e.stopPropagation());
+  $("labels").appendChild(el); ARC.label = el;
+  // the game picker
+  $("arPick").innerHTML = GAME_PORTALS.map((g, i) => `<button data-g="${i}"><img alt="" loading="lazy" src="${SITE}/previews/${g.pv}.webp"><span>${g.name}</span></button>`).join("");
+  $("arPick").addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-g]"); if (b) arcadePlay(GAME_PORTALS[+b.dataset.g]); });
+  $("arClose").addEventListener("click", () => arcadeOpen(false));
+  $("arBack").addEventListener("click", () => arcadePlay(null));
+}
+function arcadePlay(g) {
+  const f = $("arFrame");
+  $("arPick").classList.toggle("hidden", !!g); f.classList.toggle("hidden", !g); $("arBack").classList.toggle("hidden", !g);
+  $("arNow").textContent = g ? g.name + " · THE SHOW KEEPS PLAYING" : "PICK A GAME · THE SHOW KEEPS PLAYING";
+  if (g) { f.src = SITE + g.url + (g.url.includes("?") ? "&" : "?") + "arcade=1"; setTimeout(() => { try { f.focus(); } catch {} }, 300); } else f.removeAttribute("src");
+}
+function arcadeOpen(open) {
+  if (open === ARC.open) return;
+  ARC.open = open; $("arcade").classList.toggle("hidden", !open);
+  for (const k in keys) keys[k] = false;
+  if (open) { if (document.pointerLockElement) document.exitPointerLock(); arcadePlay(null); me.speed = 0; }
+  else { $("arFrame").removeAttribute("src"); }
+}
+function drawArcade(t) {
+  if (!ARC.mesh) arcadeBuild();
+  const d = Math.hypot(ARC.x - me.x, ARC.z - me.z);
+  if (d < 170) { const M = T(ARC.x, ARC.y, ARC.z, 0.5); draw(ARC.mesh, M); draw(ARC.glow, M, { flat: true }); }
+  const near = d < 4.2 && !ARC.open && !crOpen, s = near ? project([ARC.x, ARC.y + 3.2, ARC.z]) : null;
+  ARC.near = near;
+  ARC.label.style.display = s ? "block" : "none";
+  if (s) { ARC.label.style.transform = `translate(${s[0]}px, ${s[1]}px) translate(-50%, -100%)`; ARC.label.textContent = $("pad").parentNode.classList.contains("touch") ? "🕹 TAP TO PLAY THE ARCADE" : "🕹 ARCADE · PRESS F"; }
+}
 
 // ---------------------------------------------------------------- PHONE CONTROLS
 // Left thumb: the stick (push it all the way = faster). Right thumb: drag the picture to look around, and the buttons.
@@ -2776,6 +2847,7 @@ function frame(now) {
   const base = T(me.x, me.y, me.z, me.yaw);
   drawAvatar({ av: AV, x: me.x, y: me.y, z: me.z, yaw: me.yaw, walk: me.walk, moving, speed: me.speed, ride, item, hitK, lean: me.lean, emote, armL, armR, exhale: exhaleNow, hidden: fp }, t, dt, pulse);
   drawPlayers(t, dt, pulse);   // everyone else online
+  drawArcade(t);
   { // the DJ deck: yours, and the deck of anyone else who's DJing (PINKMANE, his mods)
     const decks = [];
     if (deckOn && !fp) decks.push(chain(base, M4.tr(0, seat + (ride === 2 ? 0.55 : 1.15) + bob * 0.6, ride === 2 ? 0.75 : 0.62), M4.rx(-0.3)));
