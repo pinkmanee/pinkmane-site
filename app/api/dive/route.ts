@@ -154,7 +154,7 @@ export async function POST(req: Request) {
   if (off()) return fail("not found", 404);
   const redis = getRedis();
   if (!redis) return fail("offline", 503);
-  let body: { dive?: unknown; device?: unknown; answers?: unknown; act?: unknown; name?: unknown; owner?: unknown };
+  let body: { dive?: unknown; device?: unknown; answers?: unknown; act?: unknown; name?: unknown; owner?: unknown; text?: unknown };
   try {
     body = await req.json();
   } catch {
