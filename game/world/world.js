@@ -76,6 +76,21 @@ export function startWorld(root, opts = {}) {
   #showBar b { color: #ffd84a; } #showBar span { opacity: 0.8; margin-left: 6px; } #showBar a { color: #3ce8f0; }
   #toast { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); font-size: 15px; font-weight: bold; color: #fff; text-shadow: 0 0 10px #ff46c8, 0 2px 0 #4a1447; pointer-events: none; white-space: nowrap; opacity: 0; transition: opacity 0.3s; z-index: 4; }
   #toast.on { opacity: 1; }
+  /* ---- the chat (bottom left; on phones it opens with the 💬 button) */
+  #chat { position: absolute; left: 12px; bottom: 54px; width: 300px; z-index: 3; font-size: 12px; }
+  #chatLog { max-height: 150px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; margin-bottom: 4px; text-shadow: 0 1px 0 #000, 0 0 6px #000; }
+  #chatLog div { background: rgba(10, 4, 20, 0.55); padding: 2px 6px; width: fit-content; max-width: 100%; overflow-wrap: anywhere; transition: opacity 1s; }
+  #chatLog div.old { opacity: 0.25; } #chat:focus-within #chatLog div.old, #chat:hover #chatLog div.old { opacity: 1; }
+  #chatLog b { color: #3ce8f0; cursor: default; } #chatLog b.host { color: #ff46c8; } #chatLog b.mod { color: #ffd84a; } #chatLog i { color: #c9a8ff; font-style: normal; }
+  #chat.canMute #chatLog b { cursor: pointer; } #chat.canMute #chatLog b:hover { text-decoration: line-through; }
+  #chatRow { display: flex; gap: 4px; }
+  #chatIn { flex: 1; min-width: 0; font-family: var(--pw-font, monospace); font-size: 12px; background: rgba(10, 4, 20, 0.7); color: #fff; border: 1px solid rgba(255, 70, 200, 0.6); padding: 6px 8px; outline: none; }
+  #chatIn:focus { border-color: #ff46c8; box-shadow: 0 0 10px rgba(255, 70, 200, 0.5); }
+  #chatGo { font-family: var(--pw-font, monospace); background: #ff46c8; color: #12041c; border: none; padding: 0 10px; cursor: pointer; }
+  #chatBtn { display: none; }
+  .touch #chat { left: 10px; right: 10px; width: auto; top: 108px; bottom: auto; z-index: 5; } .touch #chat.shut { display: none; }
+  .touch #chatBtn { display: block; position: absolute; left: 10px; top: 60px; z-index: 4; width: 42px; height: 42px; border-radius: 50%; font-size: 17px; background: rgba(10, 4, 20, 0.55); border: 2px solid #3ce8f0; padding: 0; }
+  .touch #chatBtn.new { border-color: #ffd84a; box-shadow: 0 0 12px #ffd84a; }
   #hMods button { padding: 3px 6px; font-size: 10px; } #hMods button.mod { background: #3ce8f0; color: #12041c; } #hMods i { opacity: 0.6; }
   .touch #toast { top: 104px; font-size: 13px; }
   #hTw { display: flex; gap: 4px; align-items: center; } #hTw input { flex: 1; } #hTwGo.on { background: #9146ff !important; color: #fff; }
@@ -193,7 +208,7 @@ export function startWorld(root, opts = {}) {
   <input id="netSong" maxlength="300" placeholder="SOUNDCLOUD / YOUTUBE / SPOTIFY LINK" autocomplete="off">
   <div id="netSongMsg"></div>
   </div>
-  <div id="showHost" class="hidden"><div class="nsl">THE SHOW (YOU'RE THE HOST)</div><input id="hKart" maxlength="4" placeholder="PINK KART LOBBY CODE (FILLS IN BY ITSELF)" autocomplete="off"><button id="hStart">START SHOW</button><button id="hRace">PLAY ONE OF MINE</button><button id="hSkip">SKIP SONG</button><button id="hCap">90 s SONGS</button><button id="hVid">VIDEO: ON</button><button id="hEnd">END SHOW</button>
+  <div id="showHost" class="hidden"><div class="nsl">THE SHOW (YOU'RE THE HOST)</div><input id="hKart" maxlength="4" placeholder="PINK KART LOBBY CODE (FILLS IN BY ITSELF)" autocomplete="off"><button id="hStart">START SHOW</button><button id="hRace">PLAY ONE OF MINE</button><button id="hSkip">SKIP SONG</button><button id="hCap">90 s SONGS</button><button id="hVid">VIDEO: ON</button><button id="hChat">CHAT: ON</button><button id="hEnd">END SHOW</button>
     <div id="hNext" class="hidden"><div class="nsl">🎤 NEXT SONG · CHECK IT FIRST</div><div id="hNextWho"></div><a id="hNextLink" target="_blank" rel="noopener noreferrer">LISTEN TO IT ↗</a><div><button id="hOk">✔ APPROVE · PLAY</button><button id="hNo">✕ SKIP IT</button></div></div>
     <div class="nsl">MODS (THEY GET THE DJ DECK · Q)</div>
     <div id="hMods" style="display:flex;flex-wrap:wrap;gap:4px;font-size:10px"></div>
@@ -205,6 +220,8 @@ export function startWorld(root, opts = {}) {
 </div>
 <div id="showBar" class="hidden"></div>
 <div id="toast"></div>
+<div id="chat" class="hidden"><div id="chatLog"></div><div id="chatRow"><input id="chatIn" maxlength="80" placeholder="ENTER = CHAT" autocomplete="off" spellcheck="false"><button id="chatGo">▶</button></div></div>
+<button id="chatBtn" class="hidden">💬</button>
 <div id="screen" class="hidden"></div>
 <div id="rec">● REC</div>
 <div id="hint">click the picture to start</div>
@@ -1713,6 +1730,7 @@ on(window, "keydown", (e) => {
   if (e.code === "KeyM") { tripOn = !tripOn; status(tripOn ? "TRIP MODE ON" : "trip mode off"); }
   if (e.code === "KeyP") { portrait = !portrait; makeTargets(); }
   if (e.code === "KeyG") { qi = qi === QUALITY.length - 1 ? -1 : qi + 1; makeTargets(); status(qi === -1 ? "quality: AUTO (picks itself)" : "quality: " + ["normal", "softer, more retro", "sharp"][qi]); }
+  if (e.code === "Enter" && online && !crOpen) { e.preventDefault(); if (document.pointerLockElement) document.exitPointerLock(); $("chat").classList.remove("shut"); $("chatIn").focus(); return; }
   if (e.code === "KeyH") toggleMenu();
   if (e.code === "KeyN") bgToggle();
   if (e.code === "KeyR") toggleRec();
@@ -1827,6 +1845,7 @@ function goTouch() {
   box.classList.add("touch");
   $("hint").textContent = "tap to start · left stick walks · drag to look";
   if (!$("net").classList.contains("hidden")) $("net").classList.add("shut");
+  $("chat").classList.add("shut");
 }
 if (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches) goTouch();
 on(window, "touchstart", goTouch, { passive: true });
@@ -1835,7 +1854,7 @@ function goMouse(e) {
   if (e.pointerType !== "mouse") return;
   const box = $("pad").parentNode;
   if (!box.classList.contains("touch")) return;
-  box.classList.remove("touch"); $("net").classList.remove("shut"); joy.x = joy.y = 0;
+  box.classList.remove("touch"); $("net").classList.remove("shut"); $("chat").classList.remove("shut"); joy.x = joy.y = 0;
   $("hint").textContent = "click the picture to start";
 }
 on(window, "pointermove", goMouse);
@@ -1956,7 +1975,8 @@ function onPacket(p) {
   if (p.n === "bye") { dropPlayer(p.from); return; }
   if (p.n === "show" || p.n === "fin") { onShowPacket(p); return; }
   if (p.n === "vj") { if (isHostName(p.from) && p.d) applyVj(p.d); return; }
-  if (p.n === "mods") { if (isHostName(p.from) && p.d && Array.isArray(p.d.ids)) { MODS.clear(); for (const id of p.d.ids.slice(0, 50)) if (typeof id === "string") MODS.add(id.slice(0, 60)); } return; }
+  if (p.n === "mods") { if (isHostName(p.from) && p.d && Array.isArray(p.d.ids)) { MODS.clear(); for (const id of p.d.ids.slice(0, 50)) if (typeof id === "string") MODS.add(id.slice(0, 60)); if (!amHost) { CHAT.muted = new Set(Array.isArray(p.d.muted) ? p.d.muted.slice(0, 50).map(String) : []); CHAT.on = p.d.chat !== false; } } return; }
+  if (p.n === "c") { chatIn(p); return; }
   if (p.n === "kart") { if (isHostName(p.from) && p.d && kartFromNet) kartFromNet(p.d); return; }
   if (p.n !== "s") return;
   const d = p.d;
@@ -2036,6 +2056,54 @@ function updateLabels() {
     pl.label.style.transform = `translate(${s[0]}px, ${s[1]}px) translate(-50%, -100%)`;
   }
 }
+// ---- CHAT: short messages between everyone online in this world. ENTER opens it.
+// Safe for a stream: plain text only, no links, one message every 2 seconds, and PINKMANE can mute a person (click their
+// name in the chat) or switch the whole chat off (CHAT: ON/OFF in his panel).
+const CHAT = { on: true, muted: new Set(), lastSent: 0, seen: new Map(), dirty: false };
+const chatClean = (t) => String(t ?? "").replace(/[\u0000-\u001f<>]/g, " ").replace(/(https?:\/\/|www\.)\S+|\S+\.(com|net|org|gg|io|ru|xyz|site|tv|me|co)\b\S*/gi, "[link]").replace(/\s+/g, " ").trim().slice(0, 80);
+function chatLine(from, name, text, sys) {
+  const log = $("chatLog"), row = document.createElement("div");
+  if (sys) { const i = document.createElement("i"); i.textContent = text; row.appendChild(i); }
+  else {
+    const b = document.createElement("b"); b.textContent = (isHostName(from) ? "★ " : "") + name; b.className = isHostName(from) ? "host" : MODS.has(from) ? "mod" : ""; b.dataset.from = from; b.dataset.name = name;
+    row.appendChild(b); row.appendChild(document.createTextNode(": " + text));
+  }
+  log.appendChild(row); while (log.children.length > 30) log.firstChild.remove();
+  setTimeout(() => row.classList.add("old"), 14000);
+  if ($("chat").classList.contains("shut")) $("chatBtn").classList.add("new");
+}
+function chatIn(p) {
+  if (!online || !CHAT.on || !p.d || typeof p.d.t !== "string" || p.from === online.clientId) return;
+  if (CHAT.muted.has(p.from) && !isHostName(p.from)) return;
+  const now = performance.now(); if (now - (CHAT.seen.get(p.from) || -1e9) < 1200) return; CHAT.seen.set(p.from, now);   // (nobody can flood it)
+  const text = chatClean(p.d.t); if (!text) return;
+  chatLine(p.from, playerNameOf(p.from), text);
+}
+const playerNameOf = (from) => String(from).split("~")[1] || "?";
+function chatSend() {
+  const box = $("chatIn"), text = chatClean(box.value);
+  if (!online || !text) { box.value = ""; return; }
+  if (!CHAT.on && !amHost) { chatLine("", "", "PINKMANE TURNED THE CHAT OFF", true); box.value = ""; return; }
+  if (CHAT.muted.has(online.clientId)) { chatLine("", "", "YOU'RE MUTED", true); box.value = ""; return; }
+  const now = performance.now(); if (now - CHAT.lastSent < 2000) { chatLine("", "", "SLOW DOWN A SECOND", true); return; }
+  CHAT.lastSent = now; box.value = "";
+  online.wire.send("c", { t: text }); chatLine(online.clientId, online.name, text);
+}
+$("chatIn").onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") { if ($("chatIn").value.trim()) chatSend(); else $("chatIn").blur(); } if (e.key === "Escape") $("chatIn").blur(); };
+$("chatIn").onkeyup = (e) => e.stopPropagation();
+$("chatGo").onclick = chatSend;
+$("chatBtn").onclick = () => { $("chat").classList.toggle("shut"); $("chatBtn").classList.remove("new"); if (!$("chat").classList.contains("shut")) $("chatIn").focus(); };
+$("chatLog").addEventListener("click", (e) => {   // PINKMANE: click a name to mute / unmute that person for everyone
+  const b = e.target; if (!amHost || !b || b.tagName !== "B" || !b.dataset.from || isHostName(b.dataset.from)) return;
+  const id = b.dataset.from; if (CHAT.muted.has(id)) CHAT.muted.delete(id); else CHAT.muted.add(id);
+  CHAT.dirty = true; chatLine("", "", (CHAT.muted.has(id) ? "MUTED " : "UNMUTED ") + b.dataset.name, true);
+});
+$("hChat").onclick = () => { if (!amHost) return; CHAT.on = !CHAT.on; CHAT.dirty = true; $("hChat").textContent = CHAT.on ? "CHAT: ON" : "CHAT: OFF"; chatLine("", "", CHAT.on ? "CHAT IS ON" : "CHAT IS OFF FOR EVERYONE", true); };
+function chatStep() {   // the chat shows only while you're online
+  const show = !!online && !joining; $("chat").classList.toggle("hidden", !show); $("chatBtn").classList.toggle("hidden", !show);
+  $("chat").classList.toggle("canMute", amHost);
+  $("chatIn").placeholder = CHAT.on || amHost ? "ENTER = CHAT" : "CHAT IS OFF";
+}
 // PINKMANE's mods: he taps a name in his host panel. His device remembers mod names for next time; while they're online
 // their (unfakeable) online id is what counts, and he tells everyone every few seconds.
 let MOD_NAMES = new Set(), modsT = 0, modsKey = "";
@@ -2046,7 +2114,7 @@ function modsStep(dt) {
   for (const [id, pl] of players) if (MOD_NAMES.has(pl.name)) MODS.add(id);
   const key = [...MODS].sort().join(","), names = [...players.values()].map((p) => p.name).sort().join(",");
   modsT += dt;
-  if (key !== modsKey || modsT > 5) { modsT = 0; online.wire.send("mods", { ids: [...MODS] }, { latest: true }); }
+  if (key !== modsKey || modsT > 5 || CHAT.dirty) { CHAT.dirty = false; modsT = 0; online.wire.send("mods", { ids: [...MODS], muted: [...CHAT.muted], chat: CHAT.on }, { latest: true }); }
   if (key + names !== $("hMods").dataset.k) {   // redraw the list
     $("hMods").dataset.k = key + names;
     const list = [...players.values()].map((p) => p.name).filter((n, i, a) => n !== "PINKMANE" && a.indexOf(n) === i);
@@ -2762,7 +2830,7 @@ function frame(now) {
   fullscreen(COMP);
   gl.activeTexture(gl.TEXTURE0);
   menuStep(dt);   // (these run even before you click in)
-  bgStep();
+  bgStep(); chatStep();
   $("songBox").classList.toggle("hidden", !online || amHost || SHOW.ph === "off");   // (the song box: only while a show is on)
   { const want = guardLook(myLook, isBoss()); if (lookCode(want) !== AV.code) AV = buildAvatar(want, AV); }
   $("crMine").classList.toggle("hidden", isBoss() || !isPinkmaneLook(myLook));
