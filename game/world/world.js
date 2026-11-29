@@ -68,6 +68,11 @@ export function startWorld(root, opts = {}) {
   #wAcc { margin-top: 10px; padding-top: 12px; border-top: 1px solid rgba(255, 70, 200, 0.3); display: flex; flex-direction: column; gap: 6px; align-items: center; font-size: 11px; }
   #wLogin { display: block; width: 100%; box-sizing: border-box; text-align: center; font-size: 14px; font-weight: bold; letter-spacing: 1px; padding: 10px; color: #fff; background: #5865f2; text-decoration: none; }
   #wLogin:hover { background: #6f7bff; }
+  #wLoginSc, #wScConnect { display: block; width: 100%; box-sizing: border-box; text-align: center; font-size: 14px; font-weight: bold; letter-spacing: 1px; padding: 10px; color: #fff; background: #ff5500; text-decoration: none; }
+  #wLoginSc:hover, #wScConnect:hover { background: #ff7a33; } #wScConnect { font-size: 11px; padding: 7px; }
+  #likeBox { position: absolute; left: 14px; bottom: 74px; z-index: 3; display: flex; align-items: center; gap: 6px; max-width: 46vw; font-size: 11px; color: #ffe6f7; background: rgba(18, 4, 28, 0.75); border: 1px solid rgba(255, 70, 200, 0.5); padding: 4px 6px; }
+  #likeBox.hidden { display: none; } #likeBox span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #likeBox button { font-family: var(--pw-font, monospace); font-size: 11px; padding: 3px 7px; cursor: pointer; background: #ff5500; color: #fff; border: 0; white-space: nowrap; } #likeBox button.done { background: #3a1c4c; color: #ff8ce0; }
   #wAccNote { color: rgba(255, 230, 247, 0.7); text-align: center; }
   #wAccIn { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; color: #7dff6a; font-size: 12px; }
   #wAccIn button { font-family: var(--pw-font, monospace); font-size: 10px; padding: 4px 7px; background: none; color: #ffe6f7; border: 1px solid rgba(255, 230, 247, 0.5); cursor: pointer; }
@@ -235,8 +240,11 @@ export function startWorld(root, opts = {}) {
     <button id="wSolo">or look around on your own</button>
     <div id="wAcc" class="hidden">
       <a id="wLogin" href="/api/auth/discord?next=/games/pink-world">LOG IN WITH DISCORD</a>
+      <a id="wLoginSc" class="hidden" href="/api/auth/soundcloud?next=/games/pink-world">LOG IN WITH SOUNDCLOUD</a>
       <div id="wAccNote">optional · keeps your character, nickname and orb on every device</div>
       <div id="wAccIn" class="hidden"><span id="wAccName"></span><button id="wLogout">LOG OUT</button><button id="wDelete">DELETE MY ACCOUNT</button></div>
+      <a id="wScConnect" class="hidden" href="/api/auth/soundcloud?next=/games/pink-world">🎧 CONNECT SOUNDCLOUD · UNLOCKS THE HEADPHONES</a>
+      <div id="wScIn" class="hidden" style="font-size:11px;color:#ffb27a">🎧 SOUNDCLOUD: <span id="wScName"></span> <button id="wScOff" style="font:inherit;font-size:9px;background:none;color:#ffe6f7;border:1px solid rgba(255,230,247,.5);cursor:pointer">DISCONNECT</button></div>
       <a id="wPriv" href="/privacy" target="_blank" rel="noopener">what's saved about you</a>
     </div>
   </div>
@@ -274,6 +282,7 @@ export function startWorld(root, opts = {}) {
 <div id="chat" class="hidden"><div id="chatLog"></div><div id="chatRow"><input id="chatIn" maxlength="80" placeholder="ENTER = CHAT" autocomplete="off" spellcheck="false"><button id="chatGo">▶</button></div></div>
 <button id="chatBtn" class="hidden">💬</button>
 <div id="screen" class="hidden"></div>
+<div id="likeBox" class="hidden"><span id="likeTitle"></span><button id="likeBtn">♥ LIKE</button></div>
 <div id="drop" class="hidden"><div id="dropBig">🎬 BIG SCREEN<span>DROP HERE · PLAYS WITH SOUND</span></div><div id="dropTop">✨ TOP SCREEN<span>DROP HERE · LOOPS, NO SOUND</span></div></div>
 <div id="vscreen" class="hidden"><canvas id="vsCanvas" width="256" height="120"></canvas></div>
 <div id="rec">● REC</div>
@@ -1110,14 +1119,14 @@ const LOOK_OPTS = {
   hair: ["HEDGEHOG", "MOHAWK", "LONG SPIKES", "CURLY", "BEANIE", "BALD"],
   print: ["SKULL", "PLAIN", "HEART", "STAR"],
   pants: ["BAGGY", "SHORTS"],
-  acc: ["NONE", "SHADES", "GOGGLES", "CHAIN", "HALO", "HORNS", "WINGS"],
+  acc: ["NONE", "SHADES", "GOGGLES", "CHAIN", "HALO", "HORNS", "WINGS", "🎧 HEADPHONES"],   // (HEADPHONES: for connecting SoundCloud)
   pet: ["BOBO", "GHOST", "CAT", "NO PET"],
 };
 const LOOK_FIELDS = ["skin", "head", "eyes", "pupil", "hair", "hairCol", "shirt", "print", "pantsCol", "pants", "shoes", "acc", "pet", "mouth"];   // (new choices go on the end, so older saved looks still work)
 const COLOR_FIELDS = new Set(["skin", "pupil", "hairCol", "shirt", "pantsCol", "shoes"]);
 const DEFAULT_LOOK = { skin: "ffc700", head: 0, eyes: 0, pupil: "0f0f12", hair: 0, hairCol: "db3dd1", shirt: "0f0f12", print: 0, pantsCol: "7c7c80", pants: 0, shoes: "0f0f12", acc: 0, pet: 0, mouth: 0 };
 // what a locked option costs, in orbs (the pink orbs floating round the island)
-const PRICES = { "head:1": 5, "head:2": 5, "eyes:2": 8, "eyes:3": 12, "hair:1": 6, "hair:2": 12, "hair:3": 8, "hair:4": 10, "print:2": 5, "print:3": 5, "pants:1": 5, "acc:1": 6, "acc:2": 10, "acc:3": 8, "acc:4": 15, "acc:5": 15, "acc:6": 25, "pet:1": 15, "pet:2": 10 };
+const PRICES = { "head:1": 5, "head:2": 5, "eyes:2": 8, "eyes:3": 12, "hair:1": 6, "hair:2": 12, "hair:3": 8, "hair:4": 10, "print:2": 5, "print:3": 5, "pants:1": 5, "acc:1": 6, "acc:2": 10, "acc:3": 8, "acc:4": 15, "acc:5": 15, "acc:6": 25, "acc:7": 999, "pet:1": 15, "pet:2": 10 };
 const SWATCH = ["ffc700", "ffe08a", "f2c29b", "c68a5e", "7a4a2a", "3b2416", "ff46c8", "db3dd1", "9a4cff", "3a5fa8", "3ce8f0", "3cdc5a", "b4f03c", "ff8a3c", "ff2a2a", "f2eefc", "a0a0a8", "4a4a52", "0f0f12", "d4a83c"];
 // PINKMANE's own look (the pink hedgehog hair, in any pink or purple) is his: on anyone else the hair turns cyan.
 // (It's checked when anyone's character is drawn, so nobody can show up as him.)
@@ -1270,6 +1279,11 @@ function buildHead(L) {
     const HY = [1.12, 1.02, 1.18, 0.6, 0.7, 0.6][L.hair];
     const pts = []; for (let i = 0; i <= 40; i++) { const a = (i / 40) * Math.PI * 2; pts.push(apply(S, Math.cos(a) * 0.22, HY, Math.sin(a) * 0.22)); }
     h.tube(pts, 0.03, 6, [1, 0.85, 0.3], TILE.none, 1.5);
+  } else if (L.acc === 7) {   // headphones (unlocked by connecting SoundCloud)
+    const OR = [1, 0.36, 0.05], HY = [0.5, 0.56, 0.5, 0.44, 0.44, 0.4][L.hair];
+    const band = []; for (let i = 0; i <= 24; i++) { const a = (i / 24) * Math.PI; band.push(apply(S, Math.cos(a) * 0.385, 0.06 + Math.sin(a) * HY, -0.02)); }
+    h.tube(band, 0.035, 6, [0.12, 0.12, 0.14]);
+    for (const sd of [-1, 1]) { h.cyl(at(sd * 0.37, 0.04, -0.02, 0, 0, Math.PI / 2), 0.13, 0.13, 0.1, 16, OR, TILE.none, 0.25); h.cyl(at(sd * 0.43, 0.04, -0.02, 0, 0, Math.PI / 2), 0.09, 0.09, 0.03, 14, [0.12, 0.12, 0.14]); }
   } else if (L.acc === 5) {   // horns
     for (const s of [-1, 1]) h.tube([[s * 0.17, 0.26, 0.05], [s * 0.25, 0.4, 0.03], [s * 0.27, 0.53, -0.04]].map((p) => apply(S, ...p)), 0.055, 8, [0.85, 0.1, 0.12], TILE.none, 0.1, 0.006);
   }
@@ -1734,7 +1748,7 @@ function bgNext() {
     BG.el = new Audio(); BG.el.volume = 0.55; BG.el.addEventListener("ended", bgNext); BG.el.addEventListener("error", () => { clearTimeout(BG.errT); BG.errT = setTimeout(bgNext, 3000); });
     window.__pwBgStop = bgStop;
   }
-  BG.el.src = s.file; BG.title = s.title;
+  BG.el.src = s.file; BG.title = s.title; BG.sc = s.sc || "";
   // (the background music is only sound: it doesn't shake the picture or change its colours. Only PINKMANE's own file and the VJ do that.)
   BG.el.play().then(() => toast(`♪ ${s.title} · PINKMANE`)).catch(() => {});
 }
@@ -2047,6 +2061,7 @@ const CR_TABS = [
 let crOpen = false, crTab = "BODY", crAng = 0;
 function saveLook(fromAccount) { try { localStorage.setItem("pw-look", lookCode(myLook)); } catch {} if (!fromAccount && typeof accSave === "function") accSave(); }
 function setLook(field, value) {
+  if (field === "acc" && value === 7 && !(ACC && ACC.user && ACC.user.sc)) { toast(ACC && ACC.enabled ? "🎧 CONNECT SOUNDCLOUD ON THE START SCREEN TO UNLOCK THE HEADPHONES" : "🎧 THE HEADPHONES COME WITH SOUNDCLOUD LOGIN (SOON)"); return; }
   myLook = { ...myLook, [field]: value };
   AV = buildAvatar(myLook, AV);
   saveLook();
@@ -2079,6 +2094,7 @@ $("cr").addEventListener("click", (e) => {
   else if (b.id === "crRandom") {
     const L = {};
     for (const f of LOOK_FIELDS) L[f] = COLOR_FIELDS.has(f) ? SWATCH[Math.floor(Math.random() * SWATCH.length)] : Math.floor(Math.random() * LOOK_OPTS[f].length);
+    if (L.acc === 7) L.acc = 0;
     myLook = L; AV = buildAvatar(myLook, AV); saveLook(); renderCreator();
   }
 });
@@ -2198,7 +2214,7 @@ function updateLabels() {
 }
 // ---- ACCOUNTS (on the site): LOG IN WITH DISCORD keeps your character, nickname and orb on your account, so they're
 // the same on every device. It's optional: guests keep everything on their own device like before.
-var ACC = { enabled: false, user: null, t: 0 };   // ("var": other parts may ask about it before this line has run)
+var ACC = { enabled: false, discord: false, soundcloud: false, user: null, t: 0 };   // ("var": other parts may ask about it before this line has run)
 function accSave() {   // (a moment after the last change, so a burst of clicks in the creator is one save)
   if (!ACC || !ACC.user) return;
   clearTimeout(ACC.t);
@@ -2209,12 +2225,15 @@ function accSave() {   // (a moment after the last change, so a burst of clicks 
 }
 function accShow() {
   const box = $("wAcc"); box.classList.toggle("hidden", !ACC.enabled);
-  $("wLogin").classList.toggle("hidden", !!ACC.user); $("wAccNote").classList.toggle("hidden", !!ACC.user); $("wAccIn").classList.toggle("hidden", !ACC.user);
+  $("wLogin").classList.toggle("hidden", !!ACC.user || !ACC.discord); $("wLoginSc").classList.toggle("hidden", !!ACC.user || !ACC.soundcloud);
+  $("wAccNote").classList.toggle("hidden", !!ACC.user); $("wAccIn").classList.toggle("hidden", !ACC.user);
   if (ACC.user) $("wAccName").textContent = "✔ LOGGED IN: " + ACC.user.name;
+  $("wScConnect").classList.toggle("hidden", !ACC.user || !!ACC.user.sc || !ACC.soundcloud);
+  $("wScIn").classList.toggle("hidden", !ACC.user || !ACC.user.sc); if (ACC.user && ACC.user.sc) $("wScName").textContent = ACC.user.sc;
 }
 if (NETAPI && location.protocol !== "file:") {
   fetch("/api/account").then((r) => r.json()).then((j) => {
-    ACC.enabled = !!j.enabled; ACC.user = j.user || null; accShow();
+    ACC.enabled = !!j.enabled; ACC.discord = j.discord === undefined ? !!j.enabled : !!j.discord; ACC.soundcloud = !!j.soundcloud; ACC.user = j.user || null; accShow();
     if (!ACC.user) return;
     const d = j.data;
     if (d && (d.look || d.nick || d.orb)) {   // what's on your account comes onto this device
@@ -2225,6 +2244,8 @@ if (NETAPI && location.protocol !== "file:") {
     } else accSave();   // a new account: it gets what this device has
     try { const u = new URL(location.href); if (u.searchParams.get("login")) { if (u.searchParams.get("login") === "ok") toast("✔ LOGGED IN · YOUR CHARACTER IS SAVED TO YOUR ACCOUNT"); u.searchParams.delete("login"); history.replaceState(null, "", u.pathname + (u.search || "")); } } catch {}
   }).catch(() => {});
+  $("wScOff").onclick = () => { fetch("/api/account/soundcloud", { method: "DELETE" }).then(() => { if (ACC.user) ACC.user.sc = null; if (myLook.acc === 7) setLook("acc", 0); accShow(); }).catch(() => {}); };
+  try { const lg = new URLSearchParams(location.search).get("login"); if (lg === "sc-connected") setTimeout(() => toast("🎧 SOUNDCLOUD CONNECTED · HEADPHONES UNLOCKED (YOUR LOOK > EXTRA)"), 0); } catch {}
   $("wLogout").onclick = () => { fetch("/api/account", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ act: "logout" }) }).then(() => { ACC.user = null; accShow(); }).catch(() => {}); };
   $("wDelete").onclick = () => {
     if ($("wDelete").dataset.sure !== "1") { $("wDelete").dataset.sure = "1"; $("wDelete").textContent = "SURE? PRESS AGAIN TO DELETE"; setTimeout(() => { $("wDelete").dataset.sure = ""; $("wDelete").textContent = "DELETE MY ACCOUNT"; }, 5000); return; }
@@ -2737,8 +2758,39 @@ function onShowPacket(p) {
   SHOW.t0 = d.t0; SHOW.song = clean(d.song); SHOW.q = Array.isArray(d.q) ? d.q.map(clean).filter(Boolean).slice(0, 3) : []; SHOW.res = Array.isArray(d.res) ? d.res.slice(0, 3).map((r) => ({ name: txt(r && r.name, 12), ms: r && typeof r.ms === "number" ? r.ms : 0 })) : []; SHOW.cap = !!d.cap;
   enterPhase();
 }
+// ---- ♥ LIKE: the song playing right now (when it's one of PINKMANE's on SoundCloud), liked on YOUR SoundCloud when you press it.
+// Nothing is given for liking: it's just a quick way to like a song you're hearing.
+const LIKED = new Set(); try { for (const l of JSON.parse(localStorage.getItem("pw-liked") || "[]")) LIKED.add(l); } catch {}
+let likeNow = "";
+function likeStep() {
+  let link = "", title = "";
+  if (SHOW.ph === "song" && SHOW.song && /^https:\/\/(www\.|m\.)?soundcloud\.com\/pinkmanee\/[^/]+/i.test(SHOW.song.link)) { link = SHOW.song.link; title = SHOW.song.title || SHOW.song.name; }
+  else if (BG.el && !BG.el.paused && BG.sc) { link = BG.sc; title = BG.title; }
+  const key = link + "|" + title;
+  if (key === likeNow) return;
+  likeNow = key;
+  $("likeBox").classList.toggle("hidden", !link);
+  if (!link) return;
+  $("likeTitle").textContent = "♪ " + title;
+  const b = $("likeBtn"); b.dataset.link = link; b.classList.toggle("done", LIKED.has(link)); b.textContent = LIKED.has(link) ? "♥ LIKED" : "♥ LIKE";
+}
+$("likeBtn").onclick = () => {
+  const b = $("likeBtn"), link = b.dataset.link; if (!link || LIKED.has(link)) return;
+  if (!(ACC && ACC.user && ACC.user.sc)) {   // not connected: connect SoundCloud (if it's set up), otherwise just open the song
+    if (ACC && ACC.soundcloud) { if (confirm("Connect your SoundCloud to like songs from here? (You'll come straight back.)")) location.href = "/api/auth/soundcloud?next=/games/pink-world"; }
+    else window.open(link, "_blank", "noopener");
+    return;
+  }
+  b.textContent = "...";
+  fetch("/api/account/soundcloud", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ like: link }) }).then((r) => r.json().then((j) => [r.ok, j])).then(([ok, j]) => {
+    if (ok) { LIKED.add(link); try { localStorage.setItem("pw-liked", JSON.stringify([...LIKED].slice(-200))); } catch {} b.textContent = "♥ LIKED"; b.classList.add("done"); toast("♥ LIKED ON YOUR SOUNDCLOUD"); }
+    else { b.textContent = "♥ LIKE"; toast(j && j.error ? j.error : "COULDN'T LIKE IT RIGHT NOW"); }
+  }).catch(() => { b.textContent = "♥ LIKE"; });
+};
+
 // ---- the banner at the top
 function showHud() {
+  likeStep();
   const bar = $("showBar");
   if (!online || SHOW.ph === "off") { bar.classList.add("hidden"); return; }
   bar.classList.remove("hidden");

@@ -23,6 +23,21 @@ export const SESSION_DAYS = 30;
 
 export type Account = { id: string; name: string; avatar?: string };
 
+// the secret that signs everyone's login pass (Vercel: AUTH_SECRET, 16+ characters). Both logins use it.
+export function sessionSecret(): string | null {
+  const secret = process.env.AUTH_SECRET?.trim();
+  return secret && secret.length >= 16 ? secret : null;
+}
+
+// SoundCloud login (Vercel: SOUNDCLOUD_CLIENT_ID + SOUNDCLOUD_CLIENT_SECRET, from your app on SoundCloud). null = switched off.
+export function scSettings() {
+  const clientId = process.env.SOUNDCLOUD_CLIENT_ID?.trim();
+  const clientSecret = process.env.SOUNDCLOUD_CLIENT_SECRET?.trim();
+  const secret = sessionSecret();
+  if (!clientId || !clientSecret || !secret) return null;
+  return { clientId, clientSecret, secret };
+}
+
 export function authSettings() {
   const clientId = process.env.DISCORD_CLIENT_ID?.trim();
   const clientSecret = process.env.DISCORD_CLIENT_SECRET?.trim();
@@ -69,8 +84,8 @@ export function cookie(req: Request, name: string): string | undefined {
 
 // who is logged in on this request (null = a guest)
 export function whoIs(req: Request): Account | null {
-  const s = authSettings();
-  return s ? readPass(cookie(req, SESSION_COOKIE), s.secret) : null;
+  const secret = sessionSecret();
+  return secret ? readPass(cookie(req, SESSION_COOKIE), secret) : null;
 }
 
 // PINKMANE's own Discord account: logged in with it, you count as PINKMANE (the same as typing the owner code).

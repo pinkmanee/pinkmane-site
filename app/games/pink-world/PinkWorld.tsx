@@ -10,15 +10,16 @@ import { worldNet } from "../../../game/world/online";
 // PINKMANE's own songs and beats: the world plays them in the background for everyone, in a mixed-up order.
 // (beat: true = a beat. The stage only picks the songs when nobody finished the race.)
 // To add one: put the mp3 in public/music/ and add a line here.
+// sc: the song's SoundCloud page (players logged in with SoundCloud get a ♥ LIKE button while it plays).
 const SONGS = [
   { title: "ender pearls", file: "/music/ender-pearls.mp3" },
-  { title: "wet socks (w/ o1m4de)", file: "/music/06.mp3" },
-  { title: "hurricane of blades", file: "/music/07.mp3" },
-  { title: "cat piss kenny", file: "/music/10.mp3" },
-  { title: "gaf (ft. TOMBFELL)", file: "/music/05.mp3" },
+  { title: "wet socks (w/ o1m4de)", file: "/music/06.mp3", sc: "https://soundcloud.com/pinkmanee/wet-socks" },
+  { title: "hurricane of blades", file: "/music/07.mp3", sc: "https://soundcloud.com/pinkmanee/hurricane-of-blades" },
+  { title: "cat piss kenny", file: "/music/10.mp3", sc: "https://soundcloud.com/pinkmanee/cat-piss-kenny" },
+  { title: "gaf (ft. TOMBFELL)", file: "/music/05.mp3", sc: "https://soundcloud.com/pinkmanee/gaf" },
   { title: "small pretty titties", file: "/music/01.mp3" },
-  { title: "vomit trap", file: "/music/08.mp3" },
-  { title: "gods psp (ft. TOMBFELL)", file: "/music/09.mp3" },
+  { title: "vomit trap", file: "/music/08.mp3", sc: "https://soundcloud.com/pinkmanee/vomit-trap" },
+  { title: "gods psp (ft. TOMBFELL)", file: "/music/09.mp3", sc: "https://soundcloud.com/pinkmanee/gods-psp" },
   { title: "pinkmane's random ass beat 2", file: "/music/beat-2.mp3", beat: true },
   { title: "pinkmane's random ass beat 3", file: "/music/beat-3.mp3", beat: true },
   { title: "pinkmane's random ass beat 4", file: "/music/beat-4.mp3", beat: true },
