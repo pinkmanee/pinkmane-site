@@ -201,6 +201,7 @@ const ITEM_ICONS: Record<string, string> = {
   "Pink Rush": "/icons/pinkrush.webp",
   "Pink Kart": "/icons/pinkkart.webp",
   "Pink Dive": "/icons/pinkdive.webp",
+  "Pink Treasure": "/icons/pinktreasure.webp",
   Back: "/icons/arrow.webp",
 };
 
@@ -325,7 +326,7 @@ const GAME_DATA = {
 // (public/previews/<file>.gif, a few seconds recorded from the real game) with what it is and how to play.
 // The order here = the order on the PSP. Rename / reorder freely; "name" must match ITEM_ICONS for the icon.
 // link = the game has its own page: picking it opens that page (PINK KART: pinkmane.site/games/pink-kart)
-type GameId = "pinkrun" | "vortex" | "snake" | "bird" | "hex" | "maze" | "super" | "jungle" | "hell" | "jet" | "ninja" | "kong" | "bomber" | "rush" | "kart" | "dive";
+type GameId = "pinkrun" | "vortex" | "snake" | "bird" | "hex" | "maze" | "super" | "jungle" | "hell" | "jet" | "ninja" | "kong" | "bomber" | "rush" | "kart" | "dive" | "treasure";
 // mini: true = the game lives one step deeper, in MINI GAMES (the last row of the game list)
 const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; how: string; psp: boolean; link?: string; mini?: boolean }[] = [
   {

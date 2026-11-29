@@ -79,10 +79,13 @@ export function startWorld(root, opts = {}) {
   #hMods button { padding: 3px 6px; font-size: 10px; } #hMods button.mod { background: #3ce8f0; color: #12041c; } #hMods i { opacity: 0.6; }
   .touch #toast { top: 104px; font-size: 13px; }
   #hTw { display: flex; gap: 4px; align-items: center; } #hTw input { flex: 1; } #hTwGo.on { background: #9146ff !important; color: #fff; }
+  #hNext { margin-top: 6px; padding: 8px; border: 2px solid #ffd84a; background: rgba(255, 216, 74, 0.08); } #hNextWho { font-size: 14px; font-weight: bold; color: #fff; }
+  #hNextLink { display: inline-block; margin: 4px 0; color: #3ce8f0; font-size: 12px; } #hOk { background: #3cdc5a !important; } #hNo { background: #ff5a6e !important; color: #fff !important; }
+  #screen.novid::after { content: "♪ SOUND ONLY"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: bold; letter-spacing: 3px; color: #fff; text-shadow: 0 0 12px #ff46c8; background: radial-gradient(circle at 50% 40%, #6a1470, #12041c); }
   #screen { position: absolute; background: #000; border: 2px solid #3ce8f0; box-shadow: 0 0 30px rgba(60, 232, 240, 0.5); overflow: hidden; }
   #screen .scrin, #screen iframe, #screen .scrin > div, #screen .scrin iframe { width: 100%; height: 100%; border: 0; display: block; }
   #screen .scrmsg { color: #fff; font-size: 18px; text-align: center; padding-top: 18%; } #screen .scrmsg span { color: #ff8ce0; font-size: 13px; }
-  #cr { position: absolute; right: 12px; top: 12px; width: 330px; max-height: calc(100% - 24px); overflow-y: auto; background: rgba(10, 4, 20, 0.86); border: 2px solid #d63cc8; padding: 12px; font-size: 12px; box-sizing: border-box; }
+  #cr { z-index: 6; position: absolute; right: 12px; top: 12px; width: 330px; max-height: calc(100% - 24px); overflow-y: auto; background: rgba(10, 4, 20, 0.86); border: 2px solid #d63cc8; padding: 12px; font-size: 12px; box-sizing: border-box; }
   #cr .crt { font-size: 15px; color: #ff8ce0; margin-bottom: 8px; letter-spacing: 1px; }
   #cr button { font-family: var(--pw-font, monospace); font-size: 11px; background: #2a1438; color: #fff; border: 1px solid #d63cc8; padding: 5px 7px; margin: 2px; cursor: pointer; }
   #cr button.on { background: #d63cc8; color: #12041c; }
@@ -141,11 +144,12 @@ export function startWorld(root, opts = {}) {
   <div class="msec">VIEW</div>
   <div class="mgrid">
     <button data-k="KeyV"><i>🎥</i><span id="mCam">BEHIND</span><kbd>V</kbd></button>
-    <button data-k="KeyM" data-on="trip"><i>🍄</i><span>TRIP</span><kbd>M</kbd></button>
-    <button data-k="KeyG"><i>✨</i><span>QUALITY</span><kbd>G</kbd></button>
+    <button data-k="KeyM" data-on="trip" class="boss"><i>🍄</i><span>TRIP</span><kbd>M</kbd></button>
+    <button data-k="KeyN" data-on="bg"><i>🎵</i><span>MUSIC</span><kbd>N</kbd></button>
+    <button data-k="KeyG"><i>✨</i><span id="mQual">AUTO</span><kbd>G</kbd></button>
     <button id="bRec" class="boss"><i>⏺</i><span>RECORD</span><kbd>R</kbd></button>
   </div>
-  <div class="msec boss">MUSIC</div>
+  <div class="msec boss">YOUR OWN FILE (PINKMANE ONLY)</div>
   <div class="mgrid">
     <button id="bMusic" class="boss"><i>📂</i><span>LOAD SONG</span></button>
     <button id="bPlay" class="boss"><i>⏯</i><span>PLAY</span></button>
@@ -166,7 +170,7 @@ export function startWorld(root, opts = {}) {
   <div id="crBody"></div>
   <div class="crb"><button id="crRandom">🎲 RANDOM</button><button id="crReset">PINKMANE</button><button id="crDone">DONE</button></div>
   <div class="crh">drag the picture to spin round · saved on this device</div>
-  <div class="crh" id="crMine" style="color:#ffd84a">PINK HEDGEHOG HAIR ON A YELLOW HEAD IS PINKMANE'S LOOK · YOURS GOES CYAN</div>
+  <div class="crh" id="crMine" style="color:#ffd84a">PINK HEDGEHOG HAIR IS PINKMANE'S · YOURS SHOWS CYAN (PICK ANOTHER COLOUR OR HAIR)</div>
 </div>
 <div id="labels"></div>
 <div id="welcome" class="hidden">
@@ -189,12 +193,10 @@ export function startWorld(root, opts = {}) {
   <input id="netSong" maxlength="300" placeholder="SOUNDCLOUD / YOUTUBE / SPOTIFY LINK" autocomplete="off">
   <div id="netSongMsg"></div>
   </div>
-  <div id="showHost" class="hidden"><div class="nsl">THE SHOW (YOU'RE THE HOST)</div><input id="hKart" maxlength="4" placeholder="PINK KART LOBBY CODE (FILLS IN BY ITSELF)" autocomplete="off"><button id="hStart">START SHOW</button><button id="hRace">PLAY ONE OF MINE</button><button id="hSkip">SKIP SONG</button><button id="hCap">90 s SONGS</button><button id="hEnd">END SHOW</button>
+  <div id="showHost" class="hidden"><div class="nsl">THE SHOW (YOU'RE THE HOST)</div><input id="hKart" maxlength="4" placeholder="PINK KART LOBBY CODE (FILLS IN BY ITSELF)" autocomplete="off"><button id="hStart">START SHOW</button><button id="hRace">PLAY ONE OF MINE</button><button id="hSkip">SKIP SONG</button><button id="hCap">90 s SONGS</button><button id="hVid">VIDEO: ON</button><button id="hEnd">END SHOW</button>
+    <div id="hNext" class="hidden"><div class="nsl">🎤 NEXT SONG · CHECK IT FIRST</div><div id="hNextWho"></div><a id="hNextLink" target="_blank" rel="noopener noreferrer">LISTEN TO IT ↗</a><div><button id="hOk">✔ APPROVE · PLAY</button><button id="hNo">✕ SKIP IT</button></div></div>
     <div class="nsl">MODS (THEY GET THE DJ DECK · Q)</div>
     <div id="hMods" style="display:flex;flex-wrap:wrap;gap:4px;font-size:10px"></div>
-    <div class="nsl">TWITCH CHAT CONTROLS (!trip !flash !melt !color)</div>
-    <div id="hTw"><input id="hTwName" maxlength="25" placeholder="YOUR TWITCH NAME" autocomplete="off"><button id="hTwGo">OFF</button></div>
-    <div id="hTwMsg" style="font-size:10px;color:#c9a8ff"></div>
     <div class="nsl">VJ · EVERYONE SEES THIS</div>
     <div class="vj"><label>TRIP<input type="range" id="vjTrip" min="0" max="1" step="0.01" value="0"></label><label>COLOUR<input type="range" id="vjHue" min="0" max="1" step="0.01" value="0"></label><label>MELT<input type="range" id="vjWarp" min="0" max="1" step="0.01" value="0"></label><label>LIGHTS<input type="range" id="vjLights" min="0" max="1" step="0.01" value="0.5"></label></div>
     <button id="vjFlash">⚡ FLASH</button><button id="vjReset">RESET VJ</button></div>
@@ -234,9 +236,22 @@ const C = $("c");
 const gl = C.getContext("webgl", { antialias: false, preserveDrawingBuffer: true, alpha: false });
 
 // ---------------------------------------------------------------- settings you might want to change
-const QUALITY = [[854, 480], [640, 360], [1280, 720]]; // G switches: normal / softer (more retro) / sharp
-let qi = 0;
-const SET = { outW: 1280, outH: 720, fogNear: 30, fogFar: 230, bloom: 0.9 };
+const QUALITY = [[854, 480], [640, 360], [1280, 720]]; // G switches: AUTO / normal / softer (more retro) / sharp
+let qi = -1;   // -1 = AUTO: the world watches how fast it runs and picks the sharpness itself
+// AUTO's steps, sharpest first. It starts in the middle, steps down when the picture gets choppy, and back up when there's room.
+const AUTO_Q = [[1280, 720], [1067, 600], [854, 480], [704, 396], [576, 324], [448, 252]];
+const AQ = { i: 2, cap: 0, t: 0, n: 0, slow: 0, fast: 0, last: 0 };
+function autoQuality(now) {
+  const d = now - AQ.last; AQ.last = now;
+  if (qi !== -1 || d > 250 || d <= 0 || document.hidden) return;   // (not while you picked a quality yourself, or the tab was away)
+  AQ.t += d; AQ.n++;
+  if (AQ.t < 2000) return;
+  const fps = (AQ.n * 1000) / AQ.t; AQ.t = 0; AQ.n = 0;
+  AQ.slow = fps < 40 ? AQ.slow + 1 : 0; AQ.fast = fps > 56 ? AQ.fast + 1 : 0;
+  if (AQ.slow >= 2 && AQ.i < AUTO_Q.length - 1) { AQ.i++; AQ.cap = AQ.i; AQ.slow = 0; makeTargets(); }             // choppy for 4 s: one step softer (and don't go back above it)
+  else if (AQ.fast >= 5 && AQ.i > AQ.cap) { AQ.i--; AQ.fast = 0; makeTargets(); }                                   // smooth for 10 s: one step sharper
+}
+const SET = { outW: 1280, outH: 720, fogNear: 30, fogFar: 215, bloom: 1.08 };
 let emote = 0;   // 7 dance, 8 wave, 9 sit, 0 stop (walking stops it too)
 let cine = 0 /* 0 off, 1 orbit, 2 push-in, 3 drone, 4 low side */, cineT0 = 0, cineInit = false, tripOn = false, trip = 0;
 const cs = [0, 0, 0];
@@ -348,6 +363,7 @@ void main(){
   }
   if (uTrip > 0.001) c = mix(c, hueRot(c, uTime * 0.8 + (vW.x + vW.z) * 0.04 + sin(vW.y * 0.3 + uTime) * 1.5), uTrip * 0.75);   // TRIP: colour waves wash over everything
   float f = smoothstep(uFogN, uFogF, vD);
+  f = max(f, smoothstep(9.0, -1.5, vW.y) * smoothstep(45.0, 170.0, vD) * 0.55);   // a low mist over the sea and the shore, far away (hides the edge of the world)
   c = mix(c, uFog, f * 0.92);
   gl_FragColor = vec4(c, 1.0);
 }`;
@@ -1015,29 +1031,37 @@ const YEL = [1, 0.78, 0.0], PNK = [0.84, 0.22, 0.82], BLK = [0.06, 0.06, 0.07], 
 // players get sent online, so everyone's character can be built from it.
 const LOOK_OPTS = {
   head: ["ROUND", "TALL", "WIDE"],
-  eyes: ["GOOGLY", "SLEEPY", "ANGRY", "ALIEN"],
+  eyes: ["GOOGLY", "SLEEPY", "ANGRY", "ALIEN", "STONED", "TRIPPY", "CIRCLES", "HAPPY SHUT"],
+  mouth: ["LINE", "SMIRK", "SMILE", "FROWN", "OPEN", "GRIN", "TONGUE"],
   hair: ["HEDGEHOG", "MOHAWK", "LONG SPIKES", "CURLY", "BEANIE", "BALD"],
   print: ["SKULL", "PLAIN", "HEART", "STAR"],
   pants: ["BAGGY", "SHORTS"],
   acc: ["NONE", "SHADES", "GOGGLES", "CHAIN", "HALO", "HORNS", "WINGS"],
   pet: ["POODLE", "GHOST", "CAT", "NO PET"],
 };
-const LOOK_FIELDS = ["skin", "head", "eyes", "pupil", "hair", "hairCol", "shirt", "print", "pantsCol", "pants", "shoes", "acc", "pet"];
+const LOOK_FIELDS = ["skin", "head", "eyes", "pupil", "hair", "hairCol", "shirt", "print", "pantsCol", "pants", "shoes", "acc", "pet", "mouth"];   // (new choices go on the end, so older saved looks still work)
 const COLOR_FIELDS = new Set(["skin", "pupil", "hairCol", "shirt", "pantsCol", "shoes"]);
-const DEFAULT_LOOK = { skin: "ffc700", head: 0, eyes: 0, pupil: "0f0f12", hair: 0, hairCol: "db3dd1", shirt: "0f0f12", print: 0, pantsCol: "7c7c80", pants: 0, shoes: "0f0f12", acc: 0, pet: 0 };
+const DEFAULT_LOOK = { skin: "ffc700", head: 0, eyes: 0, pupil: "0f0f12", hair: 0, hairCol: "db3dd1", shirt: "0f0f12", print: 0, pantsCol: "7c7c80", pants: 0, shoes: "0f0f12", acc: 0, pet: 0, mouth: 0 };
 // what a locked option costs, in orbs (the pink orbs floating round the island)
 const PRICES = { "head:1": 5, "head:2": 5, "eyes:2": 8, "eyes:3": 12, "hair:1": 6, "hair:2": 12, "hair:3": 8, "hair:4": 10, "print:2": 5, "print:3": 5, "pants:1": 5, "acc:1": 6, "acc:2": 10, "acc:3": 8, "acc:4": 15, "acc:5": 15, "acc:6": 25, "pet:1": 15, "pet:2": 10 };
 const SWATCH = ["ffc700", "ffe08a", "f2c29b", "c68a5e", "7a4a2a", "3b2416", "ff46c8", "db3dd1", "9a4cff", "3a5fa8", "3ce8f0", "3cdc5a", "b4f03c", "ff8a3c", "ff2a2a", "f2eefc", "a0a0a8", "4a4a52", "0f0f12", "d4a83c"];
-// PINKMANE's own look (the pink hedgehog hair on a yellow head) is his: on anyone else the hair turns cyan.
+// PINKMANE's own look (the pink hedgehog hair, in any pink or purple) is his: on anyone else the hair turns cyan.
 // (It's checked when anyone's character is drawn, so nobody can show up as him.)
-const PINK_HAIR = new Set(["db3dd1", "ff46c8", "9a4cff"]), YELLOW_SKIN = new Set(["ffc700", "ffe08a", "d4a83c"]);
-const isPinkmaneLook = (L) => L && L.hair === 0 && PINK_HAIR.has(L.hairCol) && YELLOW_SKIN.has(L.skin);
+function isPinkish(hex) {   // any pink / magenta / purple that isn't nearly grey, black or white
+  const r = parseInt(hex.slice(0, 2), 16) / 255, g = parseInt(hex.slice(2, 4), 16) / 255, b = parseInt(hex.slice(4, 6), 16) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+  if (!(d > 0.18) || mx < 0.3) return false;
+  let h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h = (h * 60 + 360) % 360;
+  return h >= 255 && h <= 350;
+}
+const isPinkmaneLook = (L) => !!L && L.hair === 0 && typeof L.hairCol === "string" && isPinkish(L.hairCol);
 const guardLook = (L, boss) => (!boss && isPinkmaneLook(L) ? { ...L, hairCol: "3ce8f0" } : L);
-function lookCode(L) { return "1-" + LOOK_FIELDS.map((f) => L[f]).join("-"); }
+function lookCode(L) { return "1-" + LOOK_FIELDS.map((f) => L[f] ?? 0).join("-"); }
 function parseLook(code) {
   if (typeof code !== "string" || code.length > 120) return null;
   const p = code.split("-");
-  if (p[0] !== "1" || p.length !== LOOK_FIELDS.length + 1) return null;
+  if (p[0] !== "1" || p.length < 14 || p.length > LOOK_FIELDS.length + 1) return null;
+  while (p.length < LOOK_FIELDS.length + 1) p.push("0");   // (a look saved before mouths existed)
   const L = {};
   for (let i = 0; i < LOOK_FIELDS.length; i++) {
     const f = LOOK_FIELDS[i], v = p[i + 1];
@@ -1070,8 +1094,19 @@ function buildHead(L) {
   } : null);
   for (const s of [-1, 1]) h.sphere(at(s * 0.34, 0.0, -0.02), 0.06, 0.09, 0.05, 10, 8, SK);   // ears
   h.sphere(at(0.06, -0.02, 0.34), 0.1, 0.08, 0.12, 14, 10, SK);                                 // nose
-  h.sphere(at(0, -0.17, 0.2), 0.2, 0.1, 0.14, 14, 8, SKD);                                      // chin
-  h.sphere(at(0.04, -0.13, 0.31), 0.06, 0.025, 0.02, 8, 4, [0.35, 0.15, 0.05]);                 // mouth
+  // ---- mouth: thin drawn lines that follow the face (or an open mouth, a grin, a tongue)
+  {
+    const MO = L.mouth | 0, INK = [0.07, 0.04, 0.05], cx = 0.04, my = -0.135;
+    const zAt = (x) => 0.313 - x * x * 1.1;   // (the face curves away to the sides)
+    const line = (fy, w = 0.085, r = 0.0075) => { const pts = []; for (let i = 0; i <= 10; i++) { const u = i / 5 - 1, x = u * w; pts.push([(cx + x) * sh[0], (my + fy(u)) * sh[1], zAt(x) * sh[2]]); } h.tube(pts, r, 5, INK); };
+    if (MO === 0) line((u) => Math.sin(u * 2.4) * 0.004);                         // a flat, unbothered line
+    else if (MO === 1) line((u) => (u > 0 ? u * u * 0.03 : 0) - 0.004);             // smirk: one corner up
+    else if (MO === 2) line((u) => u * u * 0.032 - 0.016, 0.1);                     // smile
+    else if (MO === 3) line((u) => -u * u * 0.028 + 0.01, 0.09);                    // frown
+    else if (MO === 4) { h.sphere(at(cx, my - 0.005, 0.296), 0.05, 0.042, 0.022, 12, 8, INK); h.sphere(at(cx, my - 0.022, 0.304), 0.03, 0.016, 0.014, 8, 5, [0.85, 0.3, 0.4]); }   // open (a bit of tongue inside)
+    else if (MO === 5) { h.sphere(at(cx, my, 0.288), 0.1, 0.036, 0.028, 14, 6, INK); h.sphere(at(cx, my, 0.298), 0.088, 0.024, 0.022, 14, 6, [0.97, 0.97, 0.92]); line(() => 0, 0.08, 0.004); }   // grin: a row of teeth
+    else { line((u) => u * u * 0.02 - 0.008, 0.09); h.sphere(at(cx + 0.012, my - 0.04, 0.3), 0.034, 0.045, 0.018, 10, 8, [0.95, 0.36, 0.5]); }   // tongue out
+  }
   // ---- eyes
   for (const s of [-1, 1]) {
     if (L.eyes === 3) {   // alien: big black glossy eyes with a little glint in your colour
@@ -1079,7 +1114,33 @@ function buildHead(L) {
       h.sphere(at(s * 0.14 + 0.03, 0.15, 0.33), 0.025, 0.03, 0.012, 8, 6, PU.map((v) => Math.max(v, 0.6)), TILE.none, 0.8);
       continue;
     }
-    h.sphere(at(s * 0.13 + 0.03, 0.12, 0.25), 0.13, 0.15, 0.1, 16, 12, WH);
+    const ex = s * 0.13 + 0.03;
+    // a round patch on the front of the eyeball (k = how big, e = how far it sticks out): pupils and rings are made of these
+    const cap = (k, e, col, em = 0, dx = 0, dy = 0) => h.sphere(at(ex + dx, 0.12 + dy, 0.25 + (1 + e - k) * 0.1), 0.13 * k, 0.15 * k, 0.1 * k, 14, 10, col, TILE.none, em);
+    if (L.eyes === 4) {   // stoned: pink, heavy lids from above and below, pupils drifting
+      h.sphere(at(ex, 0.12, 0.25), 0.13, 0.15, 0.1, 16, 12, [1, 0.8, 0.82]);
+      cap(0.5, 0.06, PU, 0, 0.012, -0.03); cap(0.14, 0.14, WH, 0.5, 0.03, -0.02);
+      h.dome(at(ex, 0.115, 0.255, 0, -0.5), 0.14, 0.162, 0.112, 16, 6, SKD);                  // upper lid, hanging low
+      h.sphere(at(ex, -0.005, 0.285), 0.125, 0.075, 0.07, 14, 8, SKD);                         // lower lid, pushed up
+      continue;
+    }
+    if (L.eyes === 5) {   // trippy: huge pupils inside a glowing ring
+      h.sphere(at(ex, 0.12, 0.25), 0.13, 0.15, 0.1, 16, 12, WH);
+      cap(0.9, 0.05, PU.map((v) => Math.max(v, 0.25) + 0.3), 0.7); cap(0.72, 0.1, [0.02, 0.02, 0.03]); cap(0.15, 0.2, WH, 0.8, 0.035, 0.04);
+      continue;
+    }
+    if (L.eyes === 6) {   // circles: hypno rings
+      h.sphere(at(ex, 0.12, 0.25), 0.13, 0.15, 0.1, 16, 12, WH);
+      [[0.9, 0.05, 0], [0.78, 0.1, 1], [0.64, 0.15, 0], [0.5, 0.2, 1], [0.36, 0.25, 0], [0.2, 0.3, 1]].forEach(([k, e, w]) => cap(k, e, w ? WH : PU));
+      continue;
+    }
+    if (L.eyes === 7) {   // happy shut: closed lids with a curved lash line
+      h.sphere(at(ex, 0.12, 0.25), 0.13, 0.15, 0.1, 16, 12, SKD);
+      const pts = []; for (let i = 0; i <= 8; i++) { const u = i / 4 - 1, x = u * 0.095; pts.push([(ex + x) * sh[0], (0.1 + (1 - u * u) * 0.035) * sh[1], (0.25 + 0.103 * Math.sqrt(Math.max(0, 1 - (x / 0.13) ** 2 - 0.02))) * sh[2]]); }
+      h.tube(pts, 0.008, 5, [0.07, 0.04, 0.05]);
+      continue;
+    }
+    h.sphere(at(ex, 0.12, 0.25), 0.13, 0.15, 0.1, 16, 12, WH);
     h.sphere(at(s * 0.13 + 0.07, 0.1, 0.34), 0.05, 0.06, 0.03, 10, 8, PU);
     if (L.eyes === 1) h.dome(at(s * 0.13 + 0.03, 0.115, 0.255, 0, -0.2), 0.138, 0.16, 0.11, 16, 6, SK);   // sleepy lids
     if (L.eyes === 2) h.box(at(s * 0.13 + 0.03, 0.29, 0.3, 0, 0, s * 0.42), 0.17, 0.035, 0.05, DARK);    // angry brows
@@ -1221,6 +1282,7 @@ const ARM_UP_L = [[0, 0, 0], [-0.14, 0.08, 0.02], [-0.24, 0.2, 0.04], [-0.3, 0.3
 const ARM_UP_R = ARM_UP_L.map(([x, y, z]) => [-x, y, z]);
 const armL = { buf: gl.createBuffer(), n: 0 }, armR = { buf: gl.createBuffer(), n: 0 };
 function wiggleArm(out, base, t, ph, pinned, amp, hold = false, av = AV) {
+  if (out.skip && out.n) return out;   // (other players' arms: rebuilt a few times a second, not every frame)
   const SLV = av.sleeve, SKN = av.skin;
   const m = new Mesh(), N = base.length - 1;
   const pts = base.map((p, i) => {
@@ -1305,6 +1367,8 @@ function carpetCol(i, j, NI, NJ) {
   return (i + j) % 2 ? [0.36, 0.08, 0.55] : [0.3, 0.06, 0.48];
 }
 function buildCarpet(t, speed) {
+  if (carpet.t === t && carpet.n) return carpet;   // (one carpet shape per frame, shared by everyone flying)
+  carpet.t = t;
   const m = new Mesh(), NI = 12, NJ = 18, W = 1.6, L = 2.5, sp = Math.min(1, Math.abs(speed) / 10);
   const P = (i, j) => [-W / 2 + (i / NI) * W, 0.1 + Math.sin(t * 5 - j * 0.55) * 0.05 * (0.4 + sp) + Math.sin(t * 2.3 + i * 0.8) * 0.02 + (j / NJ - 0.5) * 0.0, -L / 2 + (j / NJ) * L];
   for (let j = 0; j < NJ; j++) for (let i = 0; i < NI; i++) {
@@ -1464,6 +1528,7 @@ function stepPet(pet, type, own, t, dt) {
 const bobo = { x: 3, z: 20, y: 0, yaw: 0, walk: 0, sp: 0 }, tomb = { yaw: 0 }, bmp = { peek: 0, yaw: 0 };
 // REWARD ORBS: the first time you go online you get an orb that circles you, and everyone online sees it.
 //   1 = PINK ORB (everyone who joins), 2 = DAY ONE ORB (gold: you came in the first stream week, until 7 December 2026)
+const SHADOW = (() => { const m = new Mesh(); m.cyl(T(0, 0, 0), 1, 1, 0.01, 20, [0.04, 0.0, 0.07], TILE.none, 0, 1, true); return m.upload(); })();
 const ORB_END_DAY_ONE = Date.UTC(2026, 11, 7);
 const ORBS = [null, [1, 0.35, 0.85], [1, 0.8, 0.25]].map((c) => { if (!c) return null; const m = new Mesh(); m.sphere(T(0, 0, 0), 0.13, 0.13, 0.13, 12, 8, c, TILE.none, 2.2); const k = new Mesh(); k.sphere(T(0, 0, 0), 0.045, 0.045, 0.045, 6, 4, [1, 1, 1], TILE.none, 2.5); return { big: m.upload(), spark: k.upload() }; });
 let myOrb = 0;
@@ -1555,11 +1620,13 @@ function target(w, h, depth) {
   const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
   if (depth) { const rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb); }
-  return { fb, tex, w, h };
+  return { fb, tex, w, h, rb: depth ? gl.getFramebufferAttachmentParameter(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.FRAMEBUFFER_ATTACHMENT_OBJECT_NAME) : null };
 }
+function freeTarget(x) { if (!x) return; gl.deleteFramebuffer(x.fb); gl.deleteTexture(x.tex); if (x.rb) gl.deleteRenderbuffer(x.rb); }
 let RW, RH, scene, bloomA, bloomB;
 function makeTargets() {
-  [RW, RH] = QUALITY[qi]; if (portrait) [RW, RH] = [Math.round(RH * 0.9), Math.round(RW * 0.9)];
+  freeTarget(scene); freeTarget(bloomA); freeTarget(bloomB);
+  [RW, RH] = qi === -1 ? AUTO_Q[AQ.i] : QUALITY[qi]; if (portrait) [RW, RH] = [Math.round(RH * 0.9), Math.round(RW * 0.9)];
   C.width = portrait ? SET.outH : SET.outW; C.height = portrait ? SET.outW : SET.outH;
   scene = target(RW, RH, true);
   bloomA = target(Math.round(RW / 4), Math.round(RH / 4), false); bloomB = target(Math.round(RW / 4), Math.round(RH / 4), false);
@@ -1576,6 +1643,29 @@ function ensureAudio() {
   recDest = actx.createMediaStreamDestination();
   analyser.connect(actx.destination); analyser.connect(recDest);
 }
+// BACKGROUND MUSIC: PINKMANE's own songs play for everyone in the world, one after another in a mixed-up order.
+// (It's the only music players hear, apart from the stage show. N or the MUSIC tile turns it off for you.)
+const BG = { el: null, order: [], i: 0, on: true, started: false, routed: false };
+try { BG.on = localStorage.getItem("pw-bg") !== "0"; } catch {}
+function bgNext() {
+  if (!SONGS.length) return;
+  if (!BG.order.length) { BG.order = SONGS.map((_, i) => i).sort(() => Math.random() - 0.5); BG.i = 0; }
+  const s = SONGS[BG.order[BG.i++ % BG.order.length]];
+  if (!BG.el) { BG.el = new Audio(); BG.el.volume = 0.55; BG.el.addEventListener("ended", bgNext); BG.el.addEventListener("error", () => setTimeout(bgNext, 3000)); }
+  BG.el.src = s.file; BG.title = s.title;
+  if (!BG.routed && s.file.startsWith("/")) { try { ensureAudio(); actx.createMediaElementSource(BG.el).connect(analyser); } catch {} BG.routed = true; }   // (so the world moves to the beat)
+  BG.el.play().then(() => toast(`♪ ${s.title} · PINKMANE`)).catch(() => {});
+}
+function bgStep() {   // quiet while the stage plays a song, while PINKMANE plays his own file, or when you turned it off
+  if (!BG.started) return;
+  const want = BG.on && !(media && media.kind !== "none") && !(audioEl && !audioEl.paused);
+  if (want && BG.el && BG.el.paused && BG.el.src) { if (actx) actx.resume(); BG.el.play().catch(() => {}); }
+  if (!want && BG.el && !BG.el.paused) BG.el.pause();
+}
+const bgKick = () => { if (BG.started || !SONGS.length) return; BG.started = true; if (BG.on) bgNext(); };   // (browsers only allow sound after your first click or key)
+on(window, "pointerdown", bgKick);
+on(window, "keydown", bgKick);
+function bgToggle() { BG.on = !BG.on; try { localStorage.setItem("pw-bg", BG.on ? "1" : "0"); } catch {} if (BG.on && BG.el && !BG.el.src) bgNext(); if (BG.on && !BG.el) { BG.started = true; bgNext(); } status(BG.on ? "music on" : "music off"); }
 $("bMusic").onclick = () => { if (isBoss()) $("file").click(); };
 $("file").onchange = (e) => {
   const f = e.target.files[0]; if (!f) return;
@@ -1618,12 +1708,13 @@ on(window, "keydown", (e) => {
   if (e.code === "KeyV") cam = (cam + 1) % 3;
   if (e.code === "KeyO") openCreator(!crOpen);
   if (e.code === "Digit7") emote = emote === 1 ? 0 : 1; if (e.code === "Digit8") emote = emote === 2 ? 0 : 2; if (e.code === "Digit9") emote = emote === 3 ? 0 : 3; if (e.code === "Digit0") emote = 0;
-  if ((e.code === "KeyK" || e.code === "KeyP" || e.code === "KeyT" || e.code === "KeyR") && !isBoss()) return;   // (PINKMANE's: cinematic camera, phone format, teleport, recording)
+  if ((e.code === "KeyK" || e.code === "KeyP" || e.code === "KeyT" || e.code === "KeyR" || e.code === "KeyM") && !isBoss()) return;   // (PINKMANE's: cinematic camera, phone format, teleport, recording)
   if (e.code === "KeyK") { cine = (cine + 1) % 5; cineT0 = performance.now() / 1000; cineInit = false; status(["camera: normal", "cinematic: orbit around him", "cinematic: slow push-in to his face", "cinematic: drone shot", "cinematic: low side tracking"][cine]); }
   if (e.code === "KeyM") { tripOn = !tripOn; status(tripOn ? "TRIP MODE ON" : "trip mode off"); }
   if (e.code === "KeyP") { portrait = !portrait; makeTargets(); }
-  if (e.code === "KeyG") { qi = (qi + 1) % QUALITY.length; makeTargets(); status(["normal picture", "softer, more retro", "sharp"][qi]); }
+  if (e.code === "KeyG") { qi = qi === QUALITY.length - 1 ? -1 : qi + 1; makeTargets(); status(qi === -1 ? "quality: AUTO (picks itself)" : "quality: " + ["normal", "softer, more retro", "sharp"][qi]); }
   if (e.code === "KeyH") toggleMenu();
+  if (e.code === "KeyN") bgToggle();
   if (e.code === "KeyR") toggleRec();
   if (e.code === "KeyT") { const l = Object.values(SPOTS), s = l[(l.indexOf(lastSpot) + 1) % l.length]; lastSpot = s; me.x = s[0] + 6; me.z = s[1] + 16; me.yaw = Math.atan2(s[0] - me.x, s[1] - me.z); me.y = groundH(me.x, me.z); }
   if (e.code === "Space" && ride !== 3 && me.y <= groundH(me.x, me.z) + 0.01) me.vy = ride === 1 ? 6.5 : 5.5;
@@ -1664,8 +1755,9 @@ function menuStep(dt) {   // lights up what's on, and shows PINKMANE's / the mod
   menuT += dt; if (menuT < 0.2) return; menuT = 0;
   const ui = $("ui"); if (ui.classList.contains("hidden")) return;
   ui.classList.toggle("isBoss", isBoss()); ui.classList.toggle("isMod", canDeck());
-  const on = { r0: ride === 0, r1: ride === 1, r2: ride === 2, r3: ride === 3, cr: crOpen, e1: emote === 1, e2: emote === 2, e3: emote === 3, trip: tripOn, deck: deckOn, cine: cine > 0, port: portrait };
+  const on = { r0: ride === 0, r1: ride === 1, r2: ride === 2, r3: ride === 3, cr: crOpen, e1: emote === 1, e2: emote === 2, e3: emote === 3, trip: tripOn, bg: BG.on, deck: deckOn, cine: cine > 0, port: portrait };
   for (const b of ui.querySelectorAll("[data-on]")) b.classList.toggle("on", !!on[b.dataset.on]);
+  $("mQual").textContent = qi === -1 ? "AUTO" : ["NORMAL", "RETRO", "SHARP"][qi];
   $("mCam").textContent = ["BEHIND", "1ST PERSON", "FRONT"][cam];
 }
 
@@ -1778,7 +1870,7 @@ function padStep() {   // the ride button says what you're on, and the carpet ge
 // it (drag to spin), and it's saved on this device.
 const CR_TABS = [
   { id: "BODY", rows: [["HEAD SHAPE", "head"], ["SKIN", "#skin"]] },
-  { id: "FACE", rows: [["EYES", "eyes"], ["PUPILS", "#pupil"]] },
+  { id: "FACE", rows: [["EYES", "eyes"], ["MOUTH", "mouth"], ["PUPILS", "#pupil"]] },
   { id: "HAIR", rows: [["STYLE", "hair"], ["COLOUR", "#hairCol"]] },
   { id: "TOP", rows: [["PRINT", "print"], ["SHIRT", "#shirt"]] },
   { id: "BOTTOM", rows: [["PANTS", "pants"], ["PANTS COLOUR", "#pantsCol"], ["SHOES", "#shoes"]] },
@@ -1845,7 +1937,9 @@ const NETAPI = opts.net || null;   // only on pinkmane.site
 const players = new Map();
 let online = null, netT = 0, netCountT = 0;
 let mySong = "";   // my song link for the stage (SoundCloud / YouTube / Spotify), set in the online box
-const MAX_PLAYERS = 40;
+const WORLD_MAX = 15;      // people in one world (PINKMANE always gets in)
+const MAX_PLAYERS = 20;
+let joining = false, wasBusy = false;
 const r2 = (v) => Math.round(v * 100) / 100;
 const playerName = (from) => { const i = from.indexOf("~"); return (i >= 0 ? from.slice(i + 1) : "?").slice(0, 12); };
 function onPacket(p) {
@@ -1861,7 +1955,7 @@ function onPacket(p) {
   if (!pl) {
     if (players.size >= MAX_PLAYERS) return;
     pl = { name: playerName(p.from), x: d.x, y: d.y, z: d.z, yaw: d.a, walk: 0, moving: 0, speed: 0, ride: 0, item: 2, hitK: 0, thitK: 0, lean: 0, emote: 0,
-      armL: { buf: gl.createBuffer(), n: 0 }, armR: { buf: gl.createBuffer(), n: 0 }, pet: { x: d.x, z: d.z, y: 0, yaw: 0, walk: 0, sp: 0 }, code: "", av: null, look: null, label: null };
+      armL: { buf: gl.createBuffer(), n: 0 }, armR: { buf: gl.createBuffer(), n: 0 }, pet: { x: d.x, z: d.z, y: 0, yaw: 0, walk: 0, sp: 0 }, code: "", av: null, look: null, label: null, slot: players.size };
     players.set(p.from, pl);
   }
   const cl = (v, a) => Math.max(-a, Math.min(a, v));
@@ -1886,21 +1980,25 @@ function dropPlayer(id) {
   if (pl.label) pl.label.remove();
   players.delete(id);
 }
+let frameNo = 0;
 function drawPlayers(t, dt, pulse) {
-  const now = performance.now();
+  const now = performance.now(); frameNo++;
   for (const [id, pl] of players) {
     if (now - pl.last > 15000) { dropPlayer(id); continue; }   // gone quiet: they left
     if (!pl.av) continue;
     const k = Math.min(1, dt * 8);
     if (Math.hypot(pl.tx - pl.x, pl.tz - pl.z) > 30) { pl.x = pl.tx; pl.y = pl.ty; pl.z = pl.tz; }   // they teleported
+    if (now - pl.last < 900) { pl.tx += Math.sin(pl.ta) * pl.speed * dt; pl.tz += Math.cos(pl.ta) * pl.speed * dt; }   // (they keep gliding the way they were going between updates)
     pl.x += (pl.tx - pl.x) * k; pl.y += (pl.ty - pl.y) * k; pl.z += (pl.tz - pl.z) * k; pl.yaw = angLerp(pl.yaw, pl.ta, k);
     pl.walk += Math.abs(pl.speed) * dt;
     pl.moving = Math.min(1, Math.abs(pl.speed) / 4);
     pl.hitK += (pl.thitK - pl.hitK) * Math.min(1, dt * 10);
     pl.exhale = false;
     if (pl.thitK > 0.5) pl.wasHit = true; else if (pl.wasHit && pl.thitK < 0.05) { pl.wasHit = false; pl.exhale = true; }
-    pl.far = Math.hypot(pl.x - me.x, pl.z - me.z) > 160;
+    const dist = Math.hypot(pl.x - me.x, pl.z - me.z);
+    pl.far = dist > 160;
     if (pl.far) continue;
+    { const every = dist < 20 ? 2 : dist < 55 ? 4 : 10; pl.armL.skip = pl.armR.skip = (frameNo + pl.slot) % every !== 0; }
     drawAvatar(pl, t, dt, pulse);
     stepPet(pl.pet, pl.look.pet, { x: pl.x, y: pl.y, z: pl.z, yaw: pl.yaw, ride: pl.ride, lean: pl.lean }, t, dt);
     if (pl.orb) drawOrb(pl.orb, pl.x, pl.y, pl.z, t, pl.x * 0.37);
@@ -1956,9 +2054,11 @@ function netStep(dt) {
   if (!online) return;
   modsStep(dt);
   netT += dt; netCountT += dt;
-  const busy = Math.abs(me.speed) > 0.3 || Math.abs(me.vy) > 0.01 || emote || hitK > 0.01 || ride === 3;
-  if (netT >= (busy ? 0.2 : 2.5)) {
-    netT = 0;
+  if (joining) return;
+  // ~2 updates a second while you move (everyone glides smoothly in between), one every 3 s while you stand still
+  const busy = Math.abs(me.speed) > 0.3 || Math.abs(me.vy) > 0.01 || hitK > 0.01 || (ride === 3 && (keys.Space || keys.KeyC));
+  if (netT >= (busy ? 0.6 : 3) || (wasBusy && !busy && netT > 0.15)) {
+    netT = 0; wasBusy = busy;
     online.wire.send("s", { x: r2(me.x), y: r2(me.y), z: r2(me.z), a: r2(me.yaw), s: r2(me.speed), r: ride, i: item, e: emote, h: r2(hitK), w: r2(me.lean), l: AV.code, k: mySong, o: myOrb, q: deckOn ? 1 : 0 }, { latest: true });
   }
   if (netCountT > 1) { netCountT = 0; $("netWho").textContent = `● ${online.room === "PUBLIC" ? "PUBLIC WORLD" : "ROOM " + online.room} · ${players.size + 1} HERE`; }
@@ -1968,7 +2068,6 @@ function netLeave() {
   try { online.wire.send("bye", {}); } catch {}
   const w = online.wire; setTimeout(() => w.close(), 300);
   online = null; amHost = false; SHOW.ph = "off"; enterPhase(); showHostPanel();
-  if (TW.on) { TW.on = false; twConnect(); $("hTwGo").textContent = "OFF"; $("hTwGo").classList.remove("on"); }
   for (const id of [...players.keys()]) dropPlayer(id);
   $("netForm").classList.remove("hidden");
   $("netLive").classList.add("hidden");
@@ -1989,6 +2088,14 @@ async function netGo() {
     c.wire.onPacket = onPacket;
     c.wire.onStatus = (live) => (msg.textContent = live ? "" : "RECONNECTING...");
     netT = 99; netCountT = 99;
+    if (!amHost) {   // is there room? listen for a moment and count who's here
+      joining = true; msg.textContent = "FINDING YOU A SPOT...";
+      await new Promise((ok) => setTimeout(ok, 3400));
+      joining = false;
+      if (!online) return;
+      if (players.size >= WORLD_MAX) { netLeave(); msg.textContent = `THE WORLD IS FULL (${WORLD_MAX}/${WORLD_MAX}) · SORRY! TRY AGAIN IN A BIT`; return; }
+      try { sessionStorage.setItem("pw-in", "1"); } catch {}
+    }
     msg.textContent = "";
     $("netForm").classList.add("hidden");
     $("netLive").classList.remove("hidden");
@@ -2000,8 +2107,16 @@ if (NETAPI) {
   {
     const W = $("welcome"), wn = $("wName"), wm = $("wMsg");
     try { wn.value = localStorage.getItem("pw-name") || ""; } catch {}
-    W.classList.remove("hidden");
-    setTimeout(() => { if (!crOpen) wn.focus(); }, 400);
+    let back = false;
+    try { back = sessionStorage.getItem("pw-in") === "1" && !!wn.value && wn.value !== "PINKMANE"; } catch {}
+    if (back) {   // you were in a moment ago (a game portal, a refresh): straight back in under the same nickname
+      $("netName").value = wn.value;
+      setTimeout(() => {   // (once the whole world has started up)
+        toast(`WELCOME BACK, ${wn.value}`);
+        netGo().then(() => { if (!online) { W.classList.remove("hidden"); wm.textContent = $("netMsg").textContent || "COULDN'T CONNECT · TRY AGAIN"; } });
+      }, 0);
+    } else W.classList.remove("hidden");
+    setTimeout(() => { if (!crOpen && !back) wn.focus(); }, 400);
     const go = async () => {
       const name = wn.value.trim().toUpperCase();
       if (!name) { wm.textContent = "TYPE A NICKNAME FIRST"; wn.focus(); return; }
@@ -2024,7 +2139,7 @@ if (NETAPI) {
   const ownerBox = () => $("netOwner").classList.toggle("hidden", !nm.value.toUpperCase().replace(/[^A-Z]/g, "").includes("PINKMANE"));
   nm.addEventListener("input", ownerBox); ownerBox();
   $("netGo").onclick = netGo;
-  $("netLeave").onclick = netLeave;
+  $("netLeave").onclick = () => { try { sessionStorage.removeItem("pw-in"); } catch {} netLeave(); };
   const songBox = $("netSong"), setSong = () => { const c = songBox.value.trim() ? (NETAPI.cleanLink ? NETAPI.cleanLink(songBox.value) : songBox.value.trim()) : ""; mySong = c || ""; $("netSongMsg").textContent = songBox.value.trim() && !c ? "THAT ISN'T A SOUNDCLOUD, YOUTUBE OR SPOTIFY LINK" : mySong ? "✓ YOUR SONG IS IN" : ""; try { localStorage.setItem("pw-song", songBox.value.trim()); } catch {} };
   try { songBox.value = localStorage.getItem("pw-song") || ""; } catch {}
   songBox.addEventListener("input", setSong); setSong();
@@ -2053,7 +2168,7 @@ function burst(fx, by) {
   else if (fx === "melt") BURST.warp = 1;
   else if (fx === "color") BURST.hueGo += 0.33;
   else if (fx === "flash") VJ.flash = 1;
-  else if (fx === "win") { VJ.flash = 1; BURST.trip = Math.max(BURST.trip, 0.7); BURST.hueGo += 0.2; }
+  else if (fx === "win") { VJ.flash = Math.max(VJ.flash, 0.35); BURST.trip = Math.max(BURST.trip, 0.6); BURST.hueGo += 0.2; }   // (a soft glow, not a hard flash)
   else return;
   if (who) toast({ trip: `🍄 ${who} TRIPPED THE WORLD`, melt: `🫠 ${who} MELTED EVERYTHING`, color: `🌈 ${who} FLIPPED THE COLOURS`, flash: `⚡ ${who} FLASHED`, win: "" }[fx] || "");
 }
@@ -2076,7 +2191,7 @@ function vjStep(dt) {
   VJ.flash = Math.max(0, VJ.flash - dt * 2.2);
   lightT += dt * (0.4 + VJS.lights * 2.6);
 }
-const SHOW = { ph: "off", t0: 0, song: null, q: [], res: [], cap: false, kart: "" };
+const SHOW = { ph: "off", t0: 0, song: null, q: [], res: [], cap: false, kart: "", vid: true };   // ph "ok" = a winner's song waits for PINKMANE's APPROVE
 let showOff = 0;                       // how far my clock is from the host's (ms)
 const showNow = () => Date.now() + showOff;
 let amHost = false, showSentT = 0, songEnded = false, fins = new Map(), ringIdx = 0, raceDone = false, raceMs = 0, lastPh = "off", lastSongKey = "";
@@ -2230,11 +2345,11 @@ function hostStep() {
   if (SHOW.ph === "song") {
     if (songEnded || (SHOW.cap && el > 90) || el > 480) {
       songEnded = false;
-      if (SHOW.q.length) { SHOW.song = SHOW.q.shift(); SHOW.t0 = now; moved = true; } else { SHOW.song = null; go("kart"); }
+      SHOW.song = null; go(SHOW.q.length ? "ok" : "kart");
     }
   } else if (SHOW.ph === "res") {
     if (el > 7) {
-      if (SHOW.q.length) { SHOW.song = SHOW.q.shift(); go("song"); }
+      if (SHOW.q.length) go("ok");
       else if (SONGS.length) { const s = SONGS[Math.floor(Math.random() * SONGS.length)]; SHOW.song = { id: myId(), name: "PINKMANE", link: s.file, title: s.title }; go("song"); }
       else go("kart");
     }
@@ -2264,7 +2379,7 @@ try {
 } catch {}
 function sendShow() {
   showSentT = showNow();
-  online.wire.send("show", { ph: SHOW.ph, t0: SHOW.t0, now: showNow(), song: SHOW.song, q: SHOW.q, res: SHOW.res, cap: SHOW.cap, kart: SHOW.kart }, { latest: true });
+  online.wire.send("show", { ph: SHOW.ph, t0: SHOW.t0, now: showNow(), song: SHOW.song, q: SHOW.q, res: SHOW.res, cap: SHOW.cap, kart: SHOW.kart, vid: SHOW.vid }, { latest: true });
   enterPhase();
 }
 function onShowPacket(p) {
@@ -2273,10 +2388,12 @@ function onShowPacket(p) {
   const d = p.d;
   if (!d || typeof d.ph !== "string" || typeof d.t0 !== "number") return;
   if (typeof d.now === "number") { const o = d.now - Date.now(); showOff = Math.abs(o - showOff) > 1500 || !showOff ? o : showOff * 0.8 + o * 0.2; }
-  const clean = (s) => s && typeof s.link === "string" && typeof s.name === "string" ? { id: String(s.id || ""), name: s.name.slice(0, 12), link: s.link.slice(0, 300), title: typeof s.title === "string" ? s.title.slice(0, 60) : "" } : null;
-  SHOW.ph = ["off", "kart", "res", "song"].includes(d.ph) ? d.ph : "off";
+  const txt = (v, n) => String(v ?? "").replace(/[^A-Za-z0-9 _.\-()/&',!]/g, "").slice(0, n);   // (plain text only, whatever arrives)
+  const clean = (s) => s && typeof s.link === "string" && typeof s.name === "string" ? { id: String(s.id || "").slice(0, 60), name: txt(s.name, 12), link: s.link.replace(/["'<>\s]/g, "").slice(0, 300), title: txt(s.title, 60) } : null;
+  SHOW.ph = ["off", "kart", "res", "ok", "song"].includes(d.ph) ? d.ph : "off";
+  SHOW.vid = d.vid !== false;
   SHOW.kart = typeof d.kart === "string" ? d.kart.replace(/[^A-Z]/g, "").slice(0, 4) : "";
-  SHOW.t0 = d.t0; SHOW.song = clean(d.song); SHOW.q = Array.isArray(d.q) ? d.q.map(clean).filter(Boolean).slice(0, 3) : []; SHOW.res = Array.isArray(d.res) ? d.res.slice(0, 3) : []; SHOW.cap = !!d.cap;
+  SHOW.t0 = d.t0; SHOW.song = clean(d.song); SHOW.q = Array.isArray(d.q) ? d.q.map(clean).filter(Boolean).slice(0, 3) : []; SHOW.res = Array.isArray(d.res) ? d.res.slice(0, 3).map((r) => ({ name: txt(r && r.name, 12), ms: r && typeof r.ms === "number" ? r.ms : 0 })) : []; SHOW.cap = !!d.cap;
   enterPhase();
 }
 // ---- the banner at the top
@@ -2290,61 +2407,27 @@ function showHud() {
   if (SHOW.ph === "song" && SHOW.song) h = `<b>♪ NOW PLAYING</b> ${SHOW.song.name}${site(SHOW.song.link) ? ` <a href="${SHOW.song.link}" target="_blank" rel="noopener noreferrer">${site(SHOW.song.link)} ↗</a>` : ""}${SHOW.q.length ? `<span> · UP NEXT: ${SHOW.q[0].name}</span>` : `<span> · THEN: THE NEXT RACE</span>`}`;
   else if (SHOW.ph === "kart") h = SHOW.kart ? `<b>🏁 RACE IN PINK KART</b> <span>· LOBBY ${SHOW.kart} · TOP 2 GET PLAYED ON STAGE</span> <a href="/games/pink-kart?join=${SHOW.kart}" target="_blank" rel="noopener" id="joinKart">JOIN THE RACE ↗</a>` : `<b>🏁 NEXT: A PINK KART RACE</b> <span>· WAITING FOR PINKMANE'S LOBBY</span>`;
   else if (SHOW.ph === "res") h = SHOW.res.length ? `<b>RESULTS</b> ${SHOW.res.map((r, i) => `<span>${i + 1}. ${r.name}${r.ms ? ` (${(r.ms > 1000 ? r.ms / 1000 : r.ms).toFixed(1)} s)` : ""}</span>`).join(" ")}` : `<b>NOBODY FINISHED</b> <span>· PINKMANE PLAYS ONE</span>`;
+  else if (SHOW.ph === "ok") h = SHOW.q.length ? `<b>🎤 UP NEXT: ${SHOW.q[0].name}</b> <span>· ${amHost ? "CHECK THE SONG IN YOUR PANEL: APPROVE OR SKIP" : "PINKMANE IS CHECKING THE SONG"}</span>` : "";
   if (bar.dataset.h !== h) { bar.innerHTML = h; bar.dataset.h = h; }
+  $("screen").classList.toggle("novid", !SHOW.vid);
+  if (amHost) {   // the host's APPROVE card
+    const nx = SHOW.ph === "ok" && SHOW.q.length ? SHOW.q[0] : null, key = nx ? nx.name + nx.link : "";
+    if ($("hNext").dataset.k !== key) { $("hNext").dataset.k = key; $("hNext").classList.toggle("hidden", !nx); if (nx) { $("hNextWho").textContent = nx.name; $("hNextLink").href = nx.link; $("net").classList.remove("shut"); } }
+  }
 }
 on(root.ownerDocument || document, "click", (e) => {
   if (!e.target || !e.target.closest || !e.target.closest("#joinKart")) return;
   try { if (online) localStorage.setItem("pinkkart-name", online.name); if (mySong) localStorage.setItem("pinkkart-link", mySong); } catch {}
 });
 // ---- the host's buttons (only for PINKMANE)
-// TWITCH CHAT -> the world. The host's world reads your channel's chat (anonymously, like a logged-out viewer: no
-// password or key) and turns !trip / !flash / !melt / !color into effects for everyone. Not spammable: one effect every
-// 6 seconds for the whole chat, and each viewer can trigger one every 30 seconds.
-const TW = { ws: null, on: false, chan: "", last: 0, per: new Map(), retry: 0 };
-function twMsg(t) { $("hTwMsg").textContent = t; }
-function twConnect() {
-  if (TW.ws) { try { TW.ws.onclose = null; TW.ws.close(); } catch {} TW.ws = null; }
-  if (!TW.on || !TW.chan) return;
-  let ws;
-  try { ws = new WebSocket("wss://irc-ws.chat.twitch.tv:443"); } catch { twMsg("COULDN'T REACH TWITCH"); return; }
-  TW.ws = ws; twMsg("CONNECTING TO TWITCH CHAT...");
-  ws.onopen = () => { ws.send("NICK justinfan" + Math.floor(10000 + Math.random() * 89999)); ws.send("JOIN #" + TW.chan); };
-  ws.onmessage = (e) => {
-    for (const line of String(e.data).split("\r\n")) {
-      if (!line) continue;
-      if (line.startsWith("PING")) { ws.send("PONG :tmi.twitch.tv"); continue; }
-      if (/ JOIN #/.test(line)) { twMsg(`✓ READING #${TW.chan}'S CHAT`); continue; }
-      const m = line.match(/^:([a-z0-9_]{1,25})![^ ]+ PRIVMSG #[^ ]+ :(.*)$/i);
-      if (!m) continue;
-      const cmd = m[2].trim().toLowerCase().split(/\s+/)[0];
-      const fx = { "!trip": "trip", "!flash": "flash", "!melt": "melt", "!color": "color", "!colour": "color" }[cmd];
-      if (fx) chatFx(fx, m[1]);
-    }
-  };
-  ws.onclose = () => { TW.ws = null; if (!TW.on) return; twMsg("TWITCH DISCONNECTED · TRYING AGAIN..."); clearTimeout(TW.retry); TW.retry = setTimeout(twConnect, 4000); };
-}
-function chatFx(fx, user) {
-  const now = performance.now(), u = user.toLowerCase();
-  if (now - TW.last < 6000 || now - (TW.per.get(u) || -1e9) < 30000) return;
-  TW.last = now; TW.per.set(u, now);
-  burst(fx, user);
-  if (online && amHost) online.wire.send("vj", { fx, by: user.slice(0, 25) });
-}
-try { $("hTwName").value = localStorage.getItem("pw-twitch") || ""; } catch {}
-$("hTwGo").onclick = () => {
-  if (!amHost) return;
-  TW.chan = $("hTwName").value.trim().toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 25);
-  $("hTwName").value = TW.chan;
-  try { localStorage.setItem("pw-twitch", TW.chan); } catch {}
-  if (!TW.chan) { twMsg("TYPE YOUR TWITCH NAME FIRST"); return; }
-  TW.on = !TW.on; $("hTwGo").textContent = TW.on ? "ON" : "OFF"; $("hTwGo").classList.toggle("on", TW.on);
-  if (TW.on) twConnect(); else { twConnect(); twMsg("CHAT CONTROLS OFF"); }
-};
 function showHostPanel() { $("showHost").classList.toggle("hidden", !amHost); $("hCap").classList.toggle("on", SHOW.cap); }
 $("hStart").onclick = () => { if (!amHost) return; SHOW.q = []; SHOW.song = null; SHOW.ph = "kart"; SHOW.t0 = showNow(); sendShow(); };
 $("hRace").onclick = () => { if (!amHost || !SONGS.length) return; const s = SONGS[Math.floor(Math.random() * SONGS.length)]; SHOW.song = { id: myId(), name: "PINKMANE", link: s.file, title: s.title }; SHOW.ph = "song"; SHOW.t0 = showNow(); sendShow(); };
 $("hSkip").onclick = () => { if (amHost && SHOW.ph === "song") songEnded = true; };
 $("hCap").onclick = () => { if (!amHost) return; SHOW.cap = !SHOW.cap; showHostPanel(); sendShow(); };
+$("hOk").onclick = () => { if (!amHost || SHOW.ph !== "ok" || !SHOW.q.length) return; SHOW.song = SHOW.q.shift(); SHOW.ph = "song"; SHOW.t0 = showNow(); sendShow(); };
+$("hNo").onclick = () => { if (!amHost || SHOW.ph !== "ok") return; SHOW.q.shift(); if (!SHOW.q.length) { SHOW.ph = "kart"; SHOW.t0 = showNow(); } sendShow(); };
+$("hVid").onclick = () => { if (!amHost) return; SHOW.vid = !SHOW.vid; $("hVid").textContent = SHOW.vid ? "VIDEO: ON" : "VIDEO: OFF (SOUND ONLY)"; if (SHOW.ph !== "off") sendShow(); };
 $("hEnd").onclick = () => { if (!amHost) return; SHOW.ph = "off"; SHOW.song = null; SHOW.q = []; sendShow(); };
 $("hStage").onclick = () => placeCrowd();
 // VJ sliders (host only): changes apply here straight away and go out to everyone, at most ~8 times a second
@@ -2428,6 +2511,7 @@ function fullscreen(pr) { gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf); const a = pr.
 const puffs = [];
 let last = performance.now(), bass = 0;
 function frame(now) {
+  autoQuality(now);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   const t = now / 1000;
   if (analyser) { analyser.getByteFrequencyData(spec); analyser.getByteTimeDomainData(wave); }
@@ -2442,6 +2526,7 @@ function frame(now) {
   if (!canRide(ride)) ride = 0;
   if (!isBoss() && audioEl && !audioEl.paused) audioEl.pause();
   if (!isBoss() && rec) toggleRec();
+  if (!isBoss() && tripOn) tripOn = false;
   if (!isBoss() && (cine || portrait)) { cine = 0; cineInit = false; if (portrait) { portrait = false; makeTargets(); } }
   if (deckOn && !canDeck()) deckOn = false;
   const top = [6, 13, 18, 16][ride] * (keys.ShiftLeft || keys.ShiftRight || Math.hypot(joy.x, joy.y) > 0.94 ? 1.7 : 1);
@@ -2600,6 +2685,26 @@ function frame(now) {
     if (exhaleNow) for (let i = 0; i < 34; i++) puffs.push({ p: [cx + fx * 0.5, cy - 0.12, cz + fz * 0.5], v: [fx * (0.7 + Math.random()) + (Math.random() - 0.5) * 0.5, 0.2 + Math.random() * 0.3, fz * (0.7 + Math.random()) + (Math.random() - 0.5) * 0.5], life: 3.2, s: 0.06 + Math.random() * 0.05, g: 0.35, a: 0.23, col: [0.7, 0.68, 0.76] });
     gl.uniformMatrix4fv(P.u.uP, false, PROJ); gl.uniformMatrix4fv(P.u.uV, false, VIEW);
   }
+  // ---- soft shadows on the ground under everyone (two see-through dark discs each), so nobody looks like they float
+  {
+    gl.useProgram(P.p); gl.bindTexture(gl.TEXTURE_2D, atlasTex);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); gl.depthMask(false);
+    gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(-2, -4);
+    const blob = (x, y, z, r) => {
+      const g = groundH(x, z), up = Math.max(0, y - g); if (up > 40) return;
+      const k = r / (1 + up * 0.05), a = 1 / (1 + up * 0.12);
+      gl.blendColor(0, 0, 0, 0.2 * a); draw(SHADOW, chain(T(x, g + 0.05, z), M4.sc(k, 1, k)), { flat: true });
+      gl.blendColor(0, 0, 0, 0.24 * a); draw(SHADOW, chain(T(x, g + 0.06, z), M4.sc(k * 0.62, 1, k * 0.62)), { flat: true });
+    };
+    if (!fp) blob(me.x, me.y, me.z, ride === 3 ? 1.5 : ride === 2 ? 1.2 : 0.62);
+    if (myLook.pet !== 3 && myLook.pet !== 1) blob(bobo.x, bobo.y, bobo.z, 0.4);
+    for (const pl of players.values()) {
+      if (!pl.av || pl.far || Math.hypot(pl.x - me.x, pl.z - me.z) > 90) continue;
+      blob(pl.x, pl.y, pl.z, pl.ride === 3 ? 1.5 : pl.ride === 2 ? 1.2 : 0.62);
+      if (pl.look.pet !== 3 && pl.look.pet !== 1) blob(pl.pet.x, pl.pet.y, pl.pet.z, 0.4);
+    }
+    gl.disable(gl.POLYGON_OFFSET_FILL); gl.depthMask(true); gl.disable(gl.BLEND);
+  }
   // ---- the smoke: soft round puffs that rise, grow and fade
   gl.useProgram(PUFF.p); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
   gl.uniformMatrix4fv(PUFF.u.uP, false, PROJ); gl.uniformMatrix4fv(PUFF.u.uV, false, VIEW); gl.uniform3fv(PUFF.u.uCol, [0.86, 0.84, 0.92]);
@@ -2644,6 +2749,7 @@ function frame(now) {
   fullscreen(COMP);
   gl.activeTexture(gl.TEXTURE0);
   menuStep(dt);   // (these run even before you click in)
+  bgStep();
   $("songBox").classList.toggle("hidden", !online || amHost || SHOW.ph === "off");   // (the song box: only while a show is on)
   { const want = guardLook(myLook, isBoss()); if (lookCode(want) !== AV.code) AV = buildAvatar(want, AV); }
   $("crMine").classList.toggle("hidden", isBoss() || !isPinkmaneLook(myLook));

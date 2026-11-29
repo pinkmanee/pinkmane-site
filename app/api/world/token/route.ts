@@ -6,12 +6,14 @@
 // ("id~NAME"); Ably stamps every message with it, so nobody can send messages under someone else's name.
 
 import { NextResponse } from "next/server";
-import { BLOCKED, isOwner, isReserved, lettersOnly } from "../../scores/shared";
+import { createHash } from "crypto";
+import { BLOCKED, getRedis, isOwner, isReserved, lettersOnly } from "../../scores/shared";
 import { cleanCode, cleanRacerName, isCode } from "../../../../game/kart/links";
 
 export const dynamic = "force-dynamic";
 
 const ABLY = "https://main.realtime.ably.net";
+const PASSES_PER_10_MIN = 20; // one visitor (one internet address) can ask for this many passes in 10 minutes
 const PASS_HOURS = 3; // a pass works this long (the world asks for a new one before it runs out)
 const fail = (status: number, error: string) => NextResponse.json({ error }, { status });
 
@@ -27,6 +29,22 @@ export async function POST(req: Request) {
   const key = process.env.ABLY_API_KEY?.trim();
   if (!key) return fail(503, "ABLY KEY MISSING (THE SITE CAN'T SEE IT)");
   if (!key.includes(":")) return fail(503, "ABLY KEY LOOKS WRONG (COPY THE WHOLE KEY)");
+
+  // a limit per visitor, so nobody can fill the world with fake players from a script (PINKMANE's owner code skips it)
+  if (!isOwner(body.owner)) {
+    try {
+      const redis = getRedis();
+      if (redis) {
+        const ip = (req.headers.get("x-forwarded-for") || "local").split(",")[0].trim();
+        const k = `pinkmane:world:pass:${createHash("sha256").update(ip).digest("hex").slice(0, 32)}`;
+        const n = await redis.incr(k);
+        if (n === 1) await redis.expire(k, 600);
+        if (n > PASSES_PER_10_MIN) return fail(429, "TOO MANY TRIES · WAIT A FEW MINUTES");
+      }
+    } catch {
+      // the counter is down: let people in
+    }
+  }
 
   const name = cleanRacerName(body.name);
   if (!name) return fail(400, "TYPE A NAME");
