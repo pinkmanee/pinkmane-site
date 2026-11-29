@@ -25,31 +25,21 @@ const SONGS = [
   { title: "pinkmane's random ass beat 5", file: "/music/beat-5.mp3", beat: true },
 ];
 
-// YOUR VIDEOS for the big stage screen (they play with sound, for everyone, like a song). Only you can start them
-// (the BIG SCREEN picker in your host panel). To add one: put the mp4 in public/videos/ and add a line here.
-// Keep each file small (under ~40 MB: GitHub refuses files over 100 MB, and every viewer downloads it).
-const VIDEOS: { title: string; file: string }[] = [
-  // { title: "ender pearls (video)", file: "/videos/ender-pearls.mp4" },
-];
-
-// VISUALS for the top screen above it: short mp4 loops with no sound. Pick one in your host panel (TOP SCREEN);
-// with none picked it shows the live pink tunnel that moves with the music and your VJ sliders.
-// To add one: put the mp4 in public/visuals/ and add a line here. (Short loops, under ~15 MB each.)
-const VISUALS: { title: string; file: string }[] = [
-  // { title: "pink smoke", file: "/visuals/pink-smoke.mp4" },
-];
+// YOUR VIDEOS AND VISUALS: no list to edit. Drop mp4s into public/videos (big screen, with sound) and public/visuals
+// (top screen loops) and push: page.tsx finds them. You can also drag an mp4 straight onto the world (see the world's code).
 
 // the world's blocky pixel font (everything in the world uses it, through the --pw-font setting)
 const pixel = Pixelify_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--pw-font" });
 
-export default function PinkWorld() {
+type Clip = { title: string; file: string };
+export default function PinkWorld({ videos = [], visuals = [] }: { videos?: Clip[]; visuals?: Clip[] }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let world: { destroy(): void } | null = null;
     let dead = false;
     const local = new URLSearchParams(window.location.search).has("local");
     import("../../../game/world/world.js").then((m) => {
-      if (!dead && box.current) world = m.startWorld(box.current, { net: worldNet(local), songs: SONGS, videos: VIDEOS, visuals: VISUALS });
+      if (!dead && box.current) world = m.startWorld(box.current, { net: worldNet(local), songs: SONGS, videos, visuals });
     });
     return () => {
       dead = true;

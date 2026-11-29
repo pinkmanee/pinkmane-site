@@ -125,6 +125,10 @@ export function startWorld(root, opts = {}) {
   #vscreen canvas, #vscreen video { width: 100%; height: 100%; display: block; object-fit: cover; image-rendering: pixelated; }
   #screen video { width: 100%; height: 100%; display: block; object-fit: contain; background: #000; }
   #hVidRow, #hVisRow { display: flex; gap: 4px; margin: 4px 0; } #hVidRow select, #hVisRow select { flex: 1; min-width: 0; font: inherit; font-size: 10px; background: #12041c; color: #fff; border: 1px solid #ff46c8; }
+  #drop { position: absolute; inset: 0; z-index: 60; display: flex; gap: 14px; padding: 14px; background: rgba(10, 2, 18, 0.7); }
+  #drop.hidden { display: none; }
+  #drop > div { flex: 1; border: 4px dashed #ff46c8; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #fff; font-size: 22px; text-align: center; text-shadow: 2px 2px 0 #000; }
+  #drop > div span { font-size: 12px; color: #ffb4ec; } #drop > div.on { background: rgba(255, 70, 200, 0.3); border-style: solid; }
   #screen { position: absolute; background: #000; border: 2px solid #3ce8f0; box-shadow: 0 0 30px rgba(60, 232, 240, 0.5); overflow: hidden; }
   #screen .scrin, #screen iframe, #screen .scrin > div, #screen .scrin iframe { width: 100%; height: 100%; border: 0; display: block; }
   #screen .scrmsg { color: #fff; font-size: 18px; text-align: center; padding-top: 18%; } #screen .scrmsg span { color: #ff8ce0; font-size: 13px; }
@@ -223,7 +227,7 @@ export function startWorld(root, opts = {}) {
 <div id="welcome" class="hidden">
   <div class="wbox">
     <div class="wt">PINKMANE WORLD</div>
-    <div class="ws">a psychedelic island · hang out, explore, walk into the games</div>
+    <div class="ws">a trippy island · hang out, explore, walk into the games</div>
     <label for="wName">PICK YOUR NICKNAME</label>
     <input id="wName" maxlength="12" placeholder="NICKNAME" autocomplete="off" spellcheck="false">
     <button id="wGo">ENTER THE WORLD ▶</button>
@@ -270,6 +274,7 @@ export function startWorld(root, opts = {}) {
 <div id="chat" class="hidden"><div id="chatLog"></div><div id="chatRow"><input id="chatIn" maxlength="80" placeholder="ENTER = CHAT" autocomplete="off" spellcheck="false"><button id="chatGo">▶</button></div></div>
 <button id="chatBtn" class="hidden">💬</button>
 <div id="screen" class="hidden"></div>
+<div id="drop" class="hidden"><div id="dropBig">🎬 BIG SCREEN<span>DROP HERE · PLAYS WITH SOUND</span></div><div id="dropTop">✨ TOP SCREEN<span>DROP HERE · LOOPS, NO SOUND</span></div></div>
 <div id="vscreen" class="hidden"><canvas id="vsCanvas" width="256" height="120"></canvas></div>
 <div id="rec">● REC</div>
 <div id="hint">click the picture to start</div>
@@ -2458,6 +2463,7 @@ function loadScript(src) { if (!scripts[src]) scripts[src] = new Promise((ok, ba
 let media = null;   // { kind, stop() }
 function mediaKind(link) {
   if (typeof link === "string" && (link.startsWith("/music/") || link.startsWith("https://pinkmane.site/music/"))) return { kind: "mp3" };
+  if (typeof link === "string" && link.startsWith("blob:")) return { kind: "mp4" };   // a video dragged onto the world (only on this screen)
   if (typeof link === "string" && (link.startsWith("/videos/") || link.startsWith("https://pinkmane.site/videos/")) && /\.(mp4|webm|mov)$/i.test(link)) return { kind: "mp4" };   // PINKMANE's own video clips   // PINKMANE's own songs (checked first: they aren't full web addresses)
   try {
     const u = new URL(link), h = u.hostname.replace(/^www\.|^m\.|^music\./, "");
@@ -2476,7 +2482,7 @@ function startMedia(song, offsetSec) {
   const k = mediaKind(song.link);
   const box = $("screen");
   box.classList.remove("hidden");
-  const end = () => { if (amHost) songEnded = true; };
+  const end = () => { if (song.link.startsWith("blob:")) { stopMedia(); return; } if (amHost) songEnded = true; };   // (a dragged-in video just ends; it isn't part of the show)
   if (!k) { box.innerHTML = `<div class="scrmsg">CAN'T PLAY THIS LINK<br>${song.link.replace(/</g, "")}</div>`; media = { kind: "none", stop() {} }; if (amHost) setTimeout(end, 8000); return; }
   const off = Math.max(0, offsetSec);
   if (k.kind === "mp3") {
@@ -2553,21 +2559,45 @@ function placeBox(box, S, SW, SH, memo) {
 }
 
 // ---- THE TOP SCREEN: visuals. -1 = drawn live (pink tunnel that moves with the music and the VJ), 0.. = one of VISUALS (looping mp4)
-let VIS = -1, visShown = -2, visPulse = 0;
-function setVis(i) { VIS = Number.isInteger(i) && i >= 0 && i < VISUALS.length ? i : -1; }
+let VIS = -1, visShown = -2, visPulse = 0, visLocal = "";   // visLocal: a loop dragged onto the world (only on this screen)
+function setVis(i) { VIS = Number.isInteger(i) && i >= 0 && i < VISUALS.length ? i : -1; if (amHost || !online) { if (visLocal) URL.revokeObjectURL(visLocal); visLocal = ""; } }
+
+// ---- DRAG AND DROP (PINKMANE only): drag an mp4 from your computer onto the world, drop it on BIG SCREEN or TOP SCREEN.
+// It plays straight away from your computer, so only YOUR screen shows it (perfect for the stream: your viewers see your screen).
+// For everyone in the world to see it too, put the file in public/videos or public/visuals and push.
+{
+  let dragN = 0;
+  const box = $("drop"), isVid = (e) => e.dataTransfer && [...(e.dataTransfer.items || [])].some((it) => it.kind === "file" && /^video\//.test(it.type));
+  const zone = (e) => (e.clientX < root.getBoundingClientRect().left + root.clientWidth / 2 ? "dropBig" : "dropTop");
+  on(root, "dragenter", (e) => { if (!isBoss() || !isVid(e)) return; e.preventDefault(); dragN++; box.classList.remove("hidden"); });
+  on(root, "dragover", (e) => { if (!isBoss() || !isVid(e)) return; e.preventDefault(); const z = zone(e); $("dropBig").classList.toggle("on", z === "dropBig"); $("dropTop").classList.toggle("on", z === "dropTop"); });
+  on(root, "dragleave", () => { if (--dragN <= 0) { dragN = 0; box.classList.add("hidden"); } });
+  on(root, "drop", (e) => {
+    dragN = 0; box.classList.add("hidden");
+    if (!isBoss()) return;
+    const f = [...(e.dataTransfer?.files || [])].find((x) => /^video\//.test(x.type));
+    if (!f) return;
+    e.preventDefault();
+    const url = URL.createObjectURL(f), title = f.name.replace(/\.[^.]+$/, "").toUpperCase().slice(0, 40);
+    if (zone(e) === "dropTop") { if (visLocal) URL.revokeObjectURL(visLocal); visLocal = url; toast(`✨ TOP SCREEN: ${title} (ONLY ON YOUR SCREEN)`); }
+    else { startMedia({ link: url, title }, 0); toast(`🎬 BIG SCREEN: ${title} (ONLY ON YOUR SCREEN)`); }
+  });
+}
 function visStep(t) {
   const box = $("vscreen");
   // only when you're anywhere near the stage (it costs nothing the rest of the time)
   const near = Math.hypot(me.x - 140, me.z - 15) < 170;
   box.classList.toggle("hidden", !near);
   if (!near) { if (visShown >= 0) { box.innerHTML = '<canvas id="vsCanvas" width="256" height="120"></canvas>'; visShown = -2; } return; }
-  if (VIS !== visShown) {
-    visShown = VIS;
-    if (VIS >= 0) box.innerHTML = `<video src="${String(VISUALS[VIS].file).replace(/["<>]/g, "")}" autoplay muted loop playsinline></video>`;
+  const want = visLocal ? "L" + visLocal : VIS;
+  if (want !== visShown) {
+    visShown = want;
+    if (visLocal) box.innerHTML = `<video src="${visLocal}" autoplay muted loop playsinline></video>`;
+    else if (VIS >= 0) box.innerHTML = `<video src="${String(VISUALS[VIS].file).replace(/["<>]/g, "")}" autoplay muted loop playsinline></video>`;
     else box.innerHTML = '<canvas id="vsCanvas" width="256" height="120"></canvas>';
     const v = box.querySelector("video"); if (v) v.play().catch(() => {});
   }
-  if (VIS >= 0) return;
+  if (VIS >= 0 || visLocal) return;
   const cv = $("vsCanvas"); if (!cv || box.style.opacity === "0") return;
   const g = cv.getContext("2d"), W = cv.width, H = cv.height, hue = (300 + VJS.hue * 360 + BURST.hue * 360) % 360;
   g.fillStyle = `rgba(10, 2, 18, ${0.35 - VJS.trip * 0.2})`; g.fillRect(0, 0, W, H);   // (a little trail)
