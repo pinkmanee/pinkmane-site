@@ -5,25 +5,26 @@
 export function startWorld(root, opts = {}) {
   root.classList.add("pw-root");
   root.innerHTML = `<style>
-  .pw-root { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: monospace; color: #ffe6f7; }
+  :root { --pw-font: "Pixelify Sans", monospace; }   /* the blocky pixel font (on the site it comes with the page) */
+  .pw-root { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: var(--pw-font, monospace); color: #ffe6f7; }
   #c { position: absolute; inset: 0; margin: auto; width: 100%; height: 100%; object-fit: contain; display: block; }
   #logo { position: absolute; left: 14px; top: 12px; width: 190px; pointer-events: none; filter: drop-shadow(0 0 8px rgba(255, 70, 200, 0.55)); z-index: 2; }
   #logo svg { display: block; width: 100%; height: auto; }
   /* ---- the menu (H) */
-  #bMenu { position: absolute; left: 14px; top: 48px; z-index: 3; font-family: monospace; font-weight: bold; font-size: 12px; letter-spacing: 1px; color: #fff; background: rgba(10, 4, 20, 0.75); border: 2px solid #ff46c8; padding: 6px 10px; cursor: pointer; box-shadow: 0 0 10px rgba(255, 70, 200, 0.45); }
+  #bMenu { position: absolute; left: 14px; top: 48px; z-index: 3; font-family: var(--pw-font, monospace); font-weight: bold; font-size: 12px; letter-spacing: 1px; color: #fff; background: rgba(10, 4, 20, 0.75); border: 2px solid #ff46c8; padding: 6px 10px; cursor: pointer; box-shadow: 0 0 10px rgba(255, 70, 200, 0.45); }
   #bMenu.nudge { animation: nudge 1.2s ease-in-out 3; }
   @keyframes nudge { 50% { transform: scale(1.12); box-shadow: 0 0 22px rgba(255, 70, 200, 0.95); } }
-  #bMenu kbd, #ui kbd { font-family: monospace; font-size: 9px; color: #ffd84a; border: 1px solid rgba(255, 216, 74, 0.6); padding: 0 3px; margin-left: 4px; }
+  #bMenu kbd, #ui kbd { font-family: var(--pw-font, monospace); font-size: 9px; color: #ffd84a; border: 1px solid rgba(255, 216, 74, 0.6); padding: 0 3px; margin-left: 4px; }
   #ui { position: absolute; left: 12px; top: 88px; z-index: 3; width: 312px; max-height: calc(100% - 110px); overflow-y: auto; font-size: 11px; background: linear-gradient(160deg, rgba(42, 8, 52, 0.9), rgba(10, 4, 20, 0.9)); border: 2px solid #ff46c8; box-shadow: 0 0 24px rgba(255, 70, 200, 0.4), inset 0 0 30px rgba(255, 70, 200, 0.08); padding: 10px 12px 12px; animation: menuIn 0.22s ease-out; scrollbar-width: thin; }
   @keyframes menuIn { from { opacity: 0; transform: translateX(-14px) scale(0.97); } to { opacity: 1; transform: none; } }
   #ui .mh { display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: bold; letter-spacing: 2px; color: #ff8ce0; text-shadow: 0 0 8px rgba(255, 70, 200, 0.8); margin-bottom: 4px; }
-  #ui .mh button { background: rgba(255, 70, 200, 0.2); border: 1px solid #ff46c8; color: #fff; font-family: monospace; font-size: 11px; font-weight: bold; letter-spacing: 1px; cursor: pointer; padding: 3px 7px; }
+  #ui .mh button { background: rgba(255, 70, 200, 0.2); border: 1px solid #ff46c8; color: #fff; font-family: var(--pw-font, monospace); font-size: 11px; font-weight: bold; letter-spacing: 1px; cursor: pointer; padding: 3px 7px; }
   #ui .mh button:hover { background: #ff46c8; color: #12041c; }
   #ui .mfoot { margin-top: 8px; text-align: center; font-size: 10px; letter-spacing: 1px; color: rgba(255, 230, 247, 0.65); } #ui .mfoot b { color: #ffd84a; }
   #ui .mmove { color: rgba(255, 230, 247, 0.8); line-height: 1.6; } #ui .mmove b { color: #ffd84a; }
   #ui .msec { margin: 9px 0 4px; font-size: 10px; letter-spacing: 2px; color: #3ce8f0; border-bottom: 1px solid rgba(60, 232, 240, 0.25); padding-bottom: 2px; }
   #ui .mgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
-  #ui .mgrid button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; font-family: monospace; font-size: 9px; font-weight: bold; letter-spacing: 0.5px; color: #fff; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 70, 200, 0.45); padding: 6px 2px 5px; cursor: pointer; transition: background 0.15s, transform 0.1s, box-shadow 0.15s; }
+  #ui .mgrid button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; font-family: var(--pw-font, monospace); font-size: 9px; font-weight: bold; letter-spacing: 0.5px; color: #fff; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 70, 200, 0.45); padding: 6px 2px 5px; cursor: pointer; transition: background 0.15s, transform 0.1s, box-shadow 0.15s; }
   #ui .mgrid button:hover { background: rgba(255, 70, 200, 0.22); transform: translateY(-1px); box-shadow: 0 0 10px rgba(255, 70, 200, 0.5); }
   #ui .mgrid button.on { background: #ff46c8; color: #12041c; box-shadow: 0 0 12px rgba(255, 70, 200, 0.8); }
   #ui .mgrid button i { font-style: normal; font-size: 18px; line-height: 1.2; }
@@ -52,17 +53,17 @@ export function startWorld(root, opts = {}) {
   #welcome .wt { font-size: 30px; font-weight: bold; letter-spacing: 4px; text-align: center; color: #fff; text-shadow: 0 0 14px #ff46c8, 0 3px 0 #a3238d; }
   #welcome .ws { font-size: 11px; text-align: center; color: rgba(255, 230, 247, 0.75); margin-bottom: 10px; }
   #welcome label { font-size: 11px; letter-spacing: 2px; color: #3ce8f0; margin-top: 6px; } #welcome label i { color: rgba(255, 230, 247, 0.55); font-style: normal; letter-spacing: 0; }
-  #welcome input { font-family: monospace; background: rgba(0, 0, 0, 0.5); color: #fff; border: 2px solid rgba(255, 70, 200, 0.6); padding: 10px 12px; font-size: 14px; outline: none; }
+  #welcome input { font-family: var(--pw-font, monospace); background: rgba(0, 0, 0, 0.5); color: #fff; border: 2px solid rgba(255, 70, 200, 0.6); padding: 10px 12px; font-size: 14px; outline: none; }
   #welcome #wName { font-size: 24px; font-weight: bold; letter-spacing: 3px; text-align: center; text-transform: uppercase; padding: 12px; }
   #welcome input:focus { border-color: #ff46c8; box-shadow: 0 0 14px rgba(255, 70, 200, 0.6); }
-  #welcome #wGo { margin-top: 12px; font-family: monospace; font-size: 18px; font-weight: bold; letter-spacing: 2px; padding: 12px; color: #12041c; background: #ff46c8; border: none; cursor: pointer; box-shadow: 0 0 18px rgba(255, 70, 200, 0.7); }
+  #welcome #wGo { margin-top: 12px; font-family: var(--pw-font, monospace); font-size: 18px; font-weight: bold; letter-spacing: 2px; padding: 12px; color: #12041c; background: #ff46c8; border: none; cursor: pointer; box-shadow: 0 0 18px rgba(255, 70, 200, 0.7); }
   #welcome #wGo:hover { background: #ff8ce0; }
   #welcome #wMsg { min-height: 14px; text-align: center; font-size: 12px; color: #ffd84a; }
-  #welcome #wSolo { background: none; border: none; color: rgba(255, 230, 247, 0.6); font-family: monospace; font-size: 11px; text-decoration: underline; cursor: pointer; }
+  #welcome #wSolo { background: none; border: none; color: rgba(255, 230, 247, 0.6); font-family: var(--pw-font, monospace); font-size: 11px; text-decoration: underline; cursor: pointer; }
   #net { position: absolute; right: 12px; bottom: 12px; width: 250px; background: rgba(10, 4, 20, 0.8); border: 2px solid #3ce8f0; padding: 10px; font-size: 12px; }
   #net .nt { color: #3ce8f0; margin-bottom: 6px; letter-spacing: 1px; }
-  #net input { display: block; width: 100%; box-sizing: border-box; margin: 4px 0; padding: 6px; font-family: monospace; font-size: 12px; background: rgba(0,0,0,0.5); color: #fff; border: 1px solid #ece6ff; }
-  #net button { font-family: monospace; font-size: 12px; background: #3ce8f0; color: #12041c; border: none; padding: 6px 10px; margin-top: 4px; cursor: pointer; font-weight: bold; }
+  #net input { display: block; width: 100%; box-sizing: border-box; margin: 4px 0; padding: 6px; font-family: var(--pw-font, monospace); font-size: 12px; background: rgba(0,0,0,0.5); color: #fff; border: 1px solid #ece6ff; }
+  #net button { font-family: var(--pw-font, monospace); font-size: 12px; background: #3ce8f0; color: #12041c; border: none; padding: 6px 10px; margin-top: 4px; cursor: pointer; font-weight: bold; }
   #netMsg { color: #ff8ce0; margin-top: 4px; }
   #net .nsl { color: #ffd84a; margin-top: 8px; font-size: 10px; }
   #netSongMsg { color: #9fe8ff; font-size: 10px; min-height: 12px; }
@@ -83,7 +84,7 @@ export function startWorld(root, opts = {}) {
   #screen .scrmsg { color: #fff; font-size: 18px; text-align: center; padding-top: 18%; } #screen .scrmsg span { color: #ff8ce0; font-size: 13px; }
   #cr { position: absolute; right: 12px; top: 12px; width: 330px; max-height: calc(100% - 24px); overflow-y: auto; background: rgba(10, 4, 20, 0.86); border: 2px solid #d63cc8; padding: 12px; font-size: 12px; box-sizing: border-box; }
   #cr .crt { font-size: 15px; color: #ff8ce0; margin-bottom: 8px; letter-spacing: 1px; }
-  #cr button { font-family: monospace; font-size: 11px; background: #2a1438; color: #fff; border: 1px solid #d63cc8; padding: 5px 7px; margin: 2px; cursor: pointer; }
+  #cr button { font-family: var(--pw-font, monospace); font-size: 11px; background: #2a1438; color: #fff; border: 1px solid #d63cc8; padding: 5px 7px; margin: 2px; cursor: pointer; }
   #cr button.on { background: #d63cc8; color: #12041c; }
   #crTabs { display: flex; flex-wrap: wrap; margin-bottom: 8px; }
   #cr .crl { color: #ffd84a; margin: 8px 0 4px; }
@@ -100,7 +101,7 @@ export function startWorld(root, opts = {}) {
   #stick { position: absolute; left: 22px; bottom: 58px; width: 132px; height: 132px; border-radius: 50%; background: rgba(10, 4, 20, 0.35); border: 2px solid rgba(255, 70, 200, 0.7); touch-action: none; z-index: 3; }
   #knob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: rgba(255, 70, 200, 0.75); border: 2px solid #fff; box-shadow: 0 0 14px rgba(255, 70, 200, 0.8); pointer-events: none; }
   #btns { position: absolute; right: 16px; bottom: 22px; width: 172px; height: 172px; z-index: 3; }
-  #btns button, #topBtns button { position: absolute; font-family: monospace; font-weight: bold; color: #fff; background: rgba(10, 4, 20, 0.55); border: 2px solid #ff46c8; border-radius: 50%; touch-action: none; -webkit-user-select: none; user-select: none; padding: 0; }
+  #btns button, #topBtns button { position: absolute; font-family: var(--pw-font, monospace); font-weight: bold; color: #fff; background: rgba(10, 4, 20, 0.55); border: 2px solid #ff46c8; border-radius: 50%; touch-action: none; -webkit-user-select: none; user-select: none; padding: 0; }
   #btns button.down { background: #ff46c8; color: #12041c; }
   #pJump { right: 0; bottom: 0; width: 82px; height: 82px; font-size: 13px; }
   #pDown { right: 92px; bottom: 0; width: 62px; height: 62px; font-size: 18px; }
@@ -171,11 +172,9 @@ export function startWorld(root, opts = {}) {
 <div id="welcome" class="hidden">
   <div class="wbox">
     <div class="wt">PINKMANE WORLD</div>
-    <div class="ws">a psychedelic island · hang out, race, get your song played on stage</div>
+    <div class="ws">a psychedelic island · hang out, explore, walk into the games</div>
     <label for="wName">PICK YOUR NICKNAME</label>
     <input id="wName" maxlength="12" placeholder="NICKNAME" autocomplete="off" spellcheck="false">
-    <label for="wSong">YOUR SONG FOR THE STAGE <i>(optional · only your own music)</i></label>
-    <input id="wSong" maxlength="300" placeholder="SOUNDCLOUD / YOUTUBE / SPOTIFY LINK" autocomplete="off" spellcheck="false">
     <button id="wGo">ENTER THE WORLD ▶</button>
     <div id="wMsg"></div>
     <button id="wSolo">or look around on your own</button>
@@ -185,9 +184,11 @@ export function startWorld(root, opts = {}) {
   <div class="nt">ONLINE</div>
   <div id="netForm"><input id="netName" maxlength="12" placeholder="YOUR NAME" autocomplete="off"><input id="netRoom" maxlength="4" placeholder="ROOM CODE (EMPTY = PUBLIC WORLD)" autocomplete="off"><input id="netOwner" type="password" placeholder="OWNER CODE" class="hidden"><button id="netGo">GO ONLINE</button></div>
   <div id="netLive" class="hidden"><span id="netWho"></span> <button id="netLeave">LEAVE</button></div>
-  <div class="nsl">YOUR SONG FOR THE STAGE (ONLY YOUR OWN MUSIC)</div>
+  <div id="songBox" class="hidden">
+  <div class="nsl">🎤 SHOW'S ON · YOUR SONG FOR THE STAGE (ONLY YOUR OWN MUSIC)</div>
   <input id="netSong" maxlength="300" placeholder="SOUNDCLOUD / YOUTUBE / SPOTIFY LINK" autocomplete="off">
   <div id="netSongMsg"></div>
+  </div>
   <div id="showHost" class="hidden"><div class="nsl">THE SHOW (YOU'RE THE HOST)</div><input id="hKart" maxlength="4" placeholder="PINK KART LOBBY CODE (FILLS IN BY ITSELF)" autocomplete="off"><button id="hStart">START SHOW</button><button id="hRace">PLAY ONE OF MINE</button><button id="hSkip">SKIP SONG</button><button id="hCap">90 s SONGS</button><button id="hEnd">END SHOW</button>
     <div class="nsl">MODS (THEY GET THE DJ DECK · Q)</div>
     <div id="hMods" style="display:flex;flex-wrap:wrap;gap:4px;font-size:10px"></div>
@@ -1498,6 +1499,7 @@ fpHand.sphere(T(0, 0.01, -0.14), 0.06, 0.06, 0.05, 10, 8, YEL);
 fpHand.upload();
 
 // ---------------------------------------------------------------- THE DJ DECK (inspired by a wavetable synth's screen)
+const PW_FONT = (getComputedStyle($("c")).getPropertyValue("--pw-font") || "monospace").trim() || "monospace";
 const deckC = document.createElement("canvas"); deckC.width = 512; deckC.height = 256;
 const dx2 = deckC.getContext("2d");
 const deckTex = gl.createTexture();
@@ -1513,7 +1515,7 @@ function drawDeck(t, spec, wave) {
   const x = dx2;
   x.fillStyle = "#1b1e24"; x.fillRect(0, 0, 512, 256);
   x.fillStyle = "#2a2e36"; x.fillRect(0, 0, 512, 22);
-  x.fillStyle = "#9aa4b4"; x.font = "bold 12px monospace"; x.fillText("PINKMANE  ·  WT OSC A", 10, 15);
+  x.fillStyle = "#9aa4b4"; x.font = "bold 12px " + PW_FONT; x.fillText("PINKMANE  ·  WT OSC A", 10, 15);
   x.fillStyle = "#e05cc8"; x.fillText(songName ? songName.slice(0, 30).toUpperCase() : "NO SONG LOADED", 250, 15);
   wtPos = (wtPos + 0.01 + (spec ? spec[2] / 4000 : 0)) % 1;
   for (let f = 17; f >= 0; f--) {
@@ -1535,7 +1537,7 @@ function drawDeck(t, spec, wave) {
     x.strokeStyle = "#3a404c"; x.lineWidth = 4; x.beginPath(); x.arc(cx, cy, 16, Math.PI * 0.75, Math.PI * 2.25); x.stroke();
     x.strokeStyle = "#4cc8ff"; x.beginPath(); x.arc(cx, cy, 16, Math.PI * 0.75, Math.PI * (0.75 + 1.5 * val)); x.stroke();
     x.fillStyle = "#2a2e36"; x.beginPath(); x.arc(cx, cy, 11, 0, Math.PI * 2); x.fill();
-    x.fillStyle = "#8a94a4"; x.font = "9px monospace"; x.fillText(names[i], cx - 20, cy + 30);
+    x.fillStyle = "#8a94a4"; x.font = "9px " + PW_FONT; x.fillText(names[i], cx - 20, cy + 30);
   }
   for (let i = 0; i < 64; i++) { const v = spec ? spec[i * 3] / 255 : 0.2 + 0.2 * Math.sin(t * 3 + i * 0.3); x.fillStyle = i % 2 ? "#4cc8ff" : "#e05cc8"; x.fillRect(8 + i * 7.8, 252 - v * 40, 5, v * 40); }
   gl.bindTexture(gl.TEXTURE_2D, deckTex);
@@ -1996,16 +1998,14 @@ if (NETAPI) {
   $("net").classList.remove("hidden");
   // the welcome screen: pick a nickname (+ your song) and you're in. PINKMANE also needs his owner code: that's typed in the ONLINE box.
   {
-    const W = $("welcome"), wn = $("wName"), ws = $("wSong"), wm = $("wMsg");
-    try { wn.value = localStorage.getItem("pw-name") || ""; ws.value = localStorage.getItem("pw-song") || ""; } catch {}
+    const W = $("welcome"), wn = $("wName"), wm = $("wMsg");
+    try { wn.value = localStorage.getItem("pw-name") || ""; } catch {}
     W.classList.remove("hidden");
     setTimeout(() => { if (!crOpen) wn.focus(); }, 400);
     const go = async () => {
       const name = wn.value.trim().toUpperCase();
       if (!name) { wm.textContent = "TYPE A NICKNAME FIRST"; wn.focus(); return; }
       $("netName").value = name; $("netName").dispatchEvent(new Event("input", { bubbles: true }));
-      $("netSong").value = ws.value.trim(); $("netSong").dispatchEvent(new Event("input", { bubbles: true }));
-      if (ws.value.trim() && !mySong) { wm.textContent = "THAT ISN'T A SOUNDCLOUD, YOUTUBE OR SPOTIFY LINK"; ws.focus(); return; }
       if (name === "PINKMANE") { W.classList.add("hidden"); $("net").classList.remove("shut"); $("netOwner").focus(); return; }
       wm.textContent = "ENTERING..."; $("wGo").disabled = true;
       await netGo();
@@ -2013,7 +2013,7 @@ if (NETAPI) {
       if (online) W.classList.add("hidden"); else wm.textContent = $("netMsg").textContent || "COULDN'T CONNECT · TRY AGAIN";
     };
     $("wGo").onclick = go;
-    for (const el of [wn, ws]) el.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") go(); };
+    for (const el of [wn]) el.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") go(); };
     $("wSolo").onclick = () => W.classList.add("hidden");
   }
   if (firstTime) randomLook();   // (new here: you start with your own random look, not PINKMANE's)
@@ -2644,6 +2644,7 @@ function frame(now) {
   fullscreen(COMP);
   gl.activeTexture(gl.TEXTURE0);
   menuStep(dt);   // (these run even before you click in)
+  $("songBox").classList.toggle("hidden", !online || amHost || SHOW.ph === "off");   // (the song box: only while a show is on)
   { const want = guardLook(myLook, isBoss()); if (lookCode(want) !== AV.code) AV = buildAvatar(want, AV); }
   $("crMine").classList.toggle("hidden", isBoss() || !isPinkmaneLook(myLook));
   netStep(dt); hostStep(); showHud(); placeScreen(); if (online) updateLabels(); else portalLabels();
