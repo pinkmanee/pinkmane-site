@@ -1055,7 +1055,7 @@ const LOOK_OPTS = {
   print: ["SKULL", "PLAIN", "HEART", "STAR"],
   pants: ["BAGGY", "SHORTS"],
   acc: ["NONE", "SHADES", "GOGGLES", "CHAIN", "HALO", "HORNS", "WINGS"],
-  pet: ["POODLE", "GHOST", "CAT", "NO PET"],
+  pet: ["BOBO", "GHOST", "CAT", "NO PET"],
 };
 const LOOK_FIELDS = ["skin", "head", "eyes", "pupil", "hair", "hairCol", "shirt", "print", "pantsCol", "pants", "shoes", "acc", "pet", "mouth"];   // (new choices go on the end, so older saved looks still work)
 const COLOR_FIELDS = new Set(["skin", "pupil", "hairCol", "shirt", "pantsCol", "shoes"]);
