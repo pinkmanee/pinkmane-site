@@ -24,6 +24,7 @@ export async function POST(req: Request) {
   } catch {
     return fail(400, "BAD REQUEST");
   }
+  if (typeof body.owner === "string") body.owner = body.owner.trim(); // (a stray space after the owner code doesn't count)
   const id = typeof body.id === "string" ? body.id : "";
   if (!/^[a-z0-9]{8,24}$/.test(id)) return fail(400, "BAD PLAYER ID");
   const key = process.env.ABLY_API_KEY?.trim();
@@ -50,7 +51,7 @@ export async function POST(req: Request) {
   if (!name) return fail(400, "TYPE A NAME");
   const letters = lettersOnly(name);
   if (BLOCKED.some((w) => letters.includes(w))) return fail(400, "PICK ANOTHER NAME");
-  if (isReserved(name) && !isOwner(body.owner)) return fail(400, "THAT NAME IS PINKMANE'S");
+  if (isReserved(name) && !isOwner(body.owner)) return fail(400, body.owner ? "WRONG OWNER CODE (IT'S THE ONE YOU USE IN PINK KART)" : "THAT NAME IS PINKMANE'S · TYPE YOUR OWNER CODE");
 
   let room = "PUBLIC";
   if (typeof body.room === "string" && body.room.trim()) {

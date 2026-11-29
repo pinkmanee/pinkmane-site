@@ -186,7 +186,7 @@ export function startWorld(root, opts = {}) {
 </div>
 <div id="net" class="hidden">
   <div class="nt">ONLINE</div>
-  <div id="netForm"><input id="netName" maxlength="12" placeholder="YOUR NAME" autocomplete="off"><input id="netRoom" maxlength="4" placeholder="ROOM CODE (EMPTY = PUBLIC WORLD)" autocomplete="off"><input id="netOwner" type="password" placeholder="OWNER CODE" class="hidden"><button id="netGo">GO ONLINE</button></div>
+  <div id="netForm"><input id="netName" maxlength="12" placeholder="YOUR NAME" autocomplete="off"><input id="netRoom" maxlength="4" placeholder="ROOM CODE (EMPTY = PUBLIC WORLD)" autocomplete="off"><input id="netOwner" type="password" autocomplete="new-password" data-lpignore="true" data-1p-ignore="true" placeholder="OWNER CODE" class="hidden"><button id="netGo">GO ONLINE</button></div>
   <div id="netLive" class="hidden"><span id="netWho"></span> <button id="netLeave">LEAVE</button></div>
   <div id="songBox" class="hidden">
   <div class="nsl">🎤 SHOW'S ON · YOUR SONG FOR THE STAGE (ONLY YOUR OWN MUSIC)</div>
@@ -251,7 +251,7 @@ function autoQuality(now) {
   if (AQ.slow >= 2 && AQ.i < AUTO_Q.length - 1) { AQ.i++; AQ.cap = AQ.i; AQ.slow = 0; makeTargets(); }             // choppy for 4 s: one step softer (and don't go back above it)
   else if (AQ.fast >= 5 && AQ.i > AQ.cap) { AQ.i--; AQ.fast = 0; makeTargets(); }                                   // smooth for 10 s: one step sharper
 }
-const SET = { outW: 1280, outH: 720, fogNear: 30, fogFar: 215, bloom: 1.08 };
+const SET = { outW: 1280, outH: 720, fogNear: 30, fogFar: 215, bloom: 0.9 };
 let emote = 0;   // 7 dance, 8 wave, 9 sit, 0 stop (walking stops it too)
 let cine = 0 /* 0 off, 1 orbit, 2 push-in, 3 drone, 4 low side */, cineT0 = 0, cineInit = false, tripOn = false, trip = 0;
 const cs = [0, 0, 0];
@@ -1830,6 +1830,16 @@ function goTouch() {
 }
 if (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches) goTouch();
 on(window, "touchstart", goTouch, { passive: true });
+// a touch-screen laptop: the moment you use the mouse again, the phone controls go away and the menu comes back
+function goMouse(e) {
+  if (e.pointerType !== "mouse") return;
+  const box = $("pad").parentNode;
+  if (!box.classList.contains("touch")) return;
+  box.classList.remove("touch"); $("net").classList.remove("shut"); joy.x = joy.y = 0;
+  $("hint").textContent = "click the picture to start";
+}
+on(window, "pointermove", goMouse);
+on(window, "pointerdown", goMouse);
 {
   const st = $("stick"), kn = $("knob");
   const moveJoy = (e) => {
@@ -2074,7 +2084,7 @@ function netLeave() {
 }
 async function netGo() {
   const msg = $("netMsg"), name = $("netName").value.trim().toUpperCase();
-  const room = $("netRoom").value.trim().toUpperCase(), owner = $("netOwner").value;
+  const room = $("netRoom").value.trim().toUpperCase(), owner = $("netOwner").value.trim();
   if (!name) { msg.textContent = "TYPE A NAME"; return; }
   msg.textContent = "CONNECTING...";
   try {
