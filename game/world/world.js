@@ -11,11 +11,15 @@ export function startWorld(root, opts = {}) {
   #logo svg { display: block; width: 100%; height: auto; }
   /* ---- the menu (H) */
   #bMenu { position: absolute; left: 14px; top: 48px; z-index: 3; font-family: monospace; font-weight: bold; font-size: 12px; letter-spacing: 1px; color: #fff; background: rgba(10, 4, 20, 0.75); border: 2px solid #ff46c8; padding: 6px 10px; cursor: pointer; box-shadow: 0 0 10px rgba(255, 70, 200, 0.45); }
+  #bMenu.nudge { animation: nudge 1.2s ease-in-out 3; }
+  @keyframes nudge { 50% { transform: scale(1.12); box-shadow: 0 0 22px rgba(255, 70, 200, 0.95); } }
   #bMenu kbd, #ui kbd { font-family: monospace; font-size: 9px; color: #ffd84a; border: 1px solid rgba(255, 216, 74, 0.6); padding: 0 3px; margin-left: 4px; }
   #ui { position: absolute; left: 12px; top: 88px; z-index: 3; width: 312px; max-height: calc(100% - 110px); overflow-y: auto; font-size: 11px; background: linear-gradient(160deg, rgba(42, 8, 52, 0.9), rgba(10, 4, 20, 0.9)); border: 2px solid #ff46c8; box-shadow: 0 0 24px rgba(255, 70, 200, 0.4), inset 0 0 30px rgba(255, 70, 200, 0.08); padding: 10px 12px 12px; animation: menuIn 0.22s ease-out; scrollbar-width: thin; }
   @keyframes menuIn { from { opacity: 0; transform: translateX(-14px) scale(0.97); } to { opacity: 1; transform: none; } }
   #ui .mh { display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: bold; letter-spacing: 2px; color: #ff8ce0; text-shadow: 0 0 8px rgba(255, 70, 200, 0.8); margin-bottom: 4px; }
-  #ui .mh button { background: none; border: none; color: #fff; font-size: 14px; cursor: pointer; padding: 2px 4px; }
+  #ui .mh button { background: rgba(255, 70, 200, 0.2); border: 1px solid #ff46c8; color: #fff; font-family: monospace; font-size: 11px; font-weight: bold; letter-spacing: 1px; cursor: pointer; padding: 3px 7px; }
+  #ui .mh button:hover { background: #ff46c8; color: #12041c; }
+  #ui .mfoot { margin-top: 8px; text-align: center; font-size: 10px; letter-spacing: 1px; color: rgba(255, 230, 247, 0.65); } #ui .mfoot b { color: #ffd84a; }
   #ui .mmove { color: rgba(255, 230, 247, 0.8); line-height: 1.6; } #ui .mmove b { color: #ffd84a; }
   #ui .msec { margin: 9px 0 4px; font-size: 10px; letter-spacing: 2px; color: #3ce8f0; border-bottom: 1px solid rgba(60, 232, 240, 0.25); padding-bottom: 2px; }
   #ui .mgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
@@ -27,6 +31,7 @@ export function startWorld(root, opts = {}) {
   #ui .mgrid button.on kbd { color: #12041c; }
   #ui .boss, #ui .deckonly, #ui .bossonly, #ui .modonly, #ui .mgrid button.boss, #ui .mgrid button.deckonly { display: none; }
   #ui.isBoss .mgrid button.boss, #ui.isBoss .mgrid button.deckonly, #ui.isMod .mgrid button.deckonly { display: flex; } #ui.isBoss .msec.deckonly, #ui.isMod .msec.deckonly { display: block; }
+  #ui .msec.boss { display: none; } #ui.isBoss .msec.boss { display: block; }
   #ui.isBoss .bossonly { display: inline; } #ui.isMod:not(.isBoss) .modonly { display: inline; }
   #status { color: #9fe8ff; margin-top: 6px; min-height: 12px; }
   #rec { position: absolute; right: 14px; top: 12px; font-size: 14px; color: #ff4060; display: none; }
@@ -42,6 +47,18 @@ export function startWorld(root, opts = {}) {
   .gplabel .gpn b { display: none; margin-left: auto; font-size: 10px; color: #ffd84a; }
   .gplabel.near .gpn b { display: inline; }
   .plabel { position: absolute; left: 0; top: 0; font-size: 12px; color: #fff; background: rgba(10, 4, 20, 0.6); border: 1px solid #d63cc8; padding: 1px 6px; white-space: nowrap; }
+  #welcome { position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(60, 6, 70, 0.55), rgba(6, 2, 12, 0.88)); backdrop-filter: blur(3px); }
+  #welcome .wbox { width: min(420px, 90%); display: flex; flex-direction: column; gap: 6px; padding: 24px 24px 18px; background: linear-gradient(160deg, rgba(42, 8, 52, 0.95), rgba(10, 4, 20, 0.95)); border: 2px solid #ff46c8; box-shadow: 0 0 40px rgba(255, 70, 200, 0.5); animation: menuIn 0.35s ease-out; }
+  #welcome .wt { font-size: 30px; font-weight: bold; letter-spacing: 4px; text-align: center; color: #fff; text-shadow: 0 0 14px #ff46c8, 0 3px 0 #a3238d; }
+  #welcome .ws { font-size: 11px; text-align: center; color: rgba(255, 230, 247, 0.75); margin-bottom: 10px; }
+  #welcome label { font-size: 11px; letter-spacing: 2px; color: #3ce8f0; margin-top: 6px; } #welcome label i { color: rgba(255, 230, 247, 0.55); font-style: normal; letter-spacing: 0; }
+  #welcome input { font-family: monospace; background: rgba(0, 0, 0, 0.5); color: #fff; border: 2px solid rgba(255, 70, 200, 0.6); padding: 10px 12px; font-size: 14px; outline: none; }
+  #welcome #wName { font-size: 24px; font-weight: bold; letter-spacing: 3px; text-align: center; text-transform: uppercase; padding: 12px; }
+  #welcome input:focus { border-color: #ff46c8; box-shadow: 0 0 14px rgba(255, 70, 200, 0.6); }
+  #welcome #wGo { margin-top: 12px; font-family: monospace; font-size: 18px; font-weight: bold; letter-spacing: 2px; padding: 12px; color: #12041c; background: #ff46c8; border: none; cursor: pointer; box-shadow: 0 0 18px rgba(255, 70, 200, 0.7); }
+  #welcome #wGo:hover { background: #ff8ce0; }
+  #welcome #wMsg { min-height: 14px; text-align: center; font-size: 12px; color: #ffd84a; }
+  #welcome #wSolo { background: none; border: none; color: rgba(255, 230, 247, 0.6); font-family: monospace; font-size: 11px; text-decoration: underline; cursor: pointer; }
   #net { position: absolute; right: 12px; bottom: 12px; width: 250px; background: rgba(10, 4, 20, 0.8); border: 2px solid #3ce8f0; padding: 10px; font-size: 12px; }
   #net .nt { color: #3ce8f0; margin-bottom: 6px; letter-spacing: 1px; }
   #net input { display: block; width: 100%; box-sizing: border-box; margin: 4px 0; padding: 6px; font-family: monospace; font-size: 12px; background: rgba(0,0,0,0.5); color: #fff; border: 1px solid #ece6ff; }
@@ -103,7 +120,7 @@ export function startWorld(root, opts = {}) {
 <div id="logo"><svg viewBox="0 0 55 8" shape-rendering="crispEdges" role="img" aria-label="PINKMANE"><g fill="#d63cc8"><rect x="1" y="1" width="1.02" height="1.02"/><rect x="2" y="1" width="1.02" height="1.02"/><rect x="3" y="1" width="1.02" height="1.02"/><rect x="4" y="1" width="1.02" height="1.02"/><rect x="1" y="2" width="1.02" height="1.02"/><rect x="5" y="2" width="1.02" height="1.02"/><rect x="1" y="3" width="1.02" height="1.02"/><rect x="5" y="3" width="1.02" height="1.02"/><rect x="1" y="4" width="1.02" height="1.02"/><rect x="2" y="4" width="1.02" height="1.02"/><rect x="3" y="4" width="1.02" height="1.02"/><rect x="4" y="4" width="1.02" height="1.02"/><rect x="1" y="5" width="1.02" height="1.02"/><rect x="1" y="6" width="1.02" height="1.02"/><rect x="1" y="7" width="1.02" height="1.02"/><rect x="8" y="1" width="1.02" height="1.02"/><rect x="9" y="1" width="1.02" height="1.02"/><rect x="10" y="1" width="1.02" height="1.02"/><rect x="11" y="1" width="1.02" height="1.02"/><rect x="12" y="1" width="1.02" height="1.02"/><rect x="10" y="2" width="1.02" height="1.02"/><rect x="10" y="3" width="1.02" height="1.02"/><rect x="10" y="4" width="1.02" height="1.02"/><rect x="10" y="5" width="1.02" height="1.02"/><rect x="10" y="6" width="1.02" height="1.02"/><rect x="8" y="7" width="1.02" height="1.02"/><rect x="9" y="7" width="1.02" height="1.02"/><rect x="10" y="7" width="1.02" height="1.02"/><rect x="11" y="7" width="1.02" height="1.02"/><rect x="12" y="7" width="1.02" height="1.02"/><rect x="15" y="1" width="1.02" height="1.02"/><rect x="19" y="1" width="1.02" height="1.02"/><rect x="15" y="2" width="1.02" height="1.02"/><rect x="16" y="2" width="1.02" height="1.02"/><rect x="19" y="2" width="1.02" height="1.02"/><rect x="15" y="3" width="1.02" height="1.02"/><rect x="17" y="3" width="1.02" height="1.02"/><rect x="19" y="3" width="1.02" height="1.02"/><rect x="15" y="4" width="1.02" height="1.02"/><rect x="18" y="4" width="1.02" height="1.02"/><rect x="19" y="4" width="1.02" height="1.02"/><rect x="15" y="5" width="1.02" height="1.02"/><rect x="19" y="5" width="1.02" height="1.02"/><rect x="15" y="6" width="1.02" height="1.02"/><rect x="19" y="6" width="1.02" height="1.02"/><rect x="15" y="7" width="1.02" height="1.02"/><rect x="19" y="7" width="1.02" height="1.02"/><rect x="22" y="1" width="1.02" height="1.02"/><rect x="26" y="1" width="1.02" height="1.02"/><rect x="22" y="2" width="1.02" height="1.02"/><rect x="25" y="2" width="1.02" height="1.02"/><rect x="22" y="3" width="1.02" height="1.02"/><rect x="24" y="3" width="1.02" height="1.02"/><rect x="22" y="4" width="1.02" height="1.02"/><rect x="23" y="4" width="1.02" height="1.02"/><rect x="22" y="5" width="1.02" height="1.02"/><rect x="24" y="5" width="1.02" height="1.02"/><rect x="22" y="6" width="1.02" height="1.02"/><rect x="25" y="6" width="1.02" height="1.02"/><rect x="22" y="7" width="1.02" height="1.02"/><rect x="26" y="7" width="1.02" height="1.02"/><rect x="29" y="1" width="1.02" height="1.02"/><rect x="33" y="1" width="1.02" height="1.02"/><rect x="29" y="2" width="1.02" height="1.02"/><rect x="30" y="2" width="1.02" height="1.02"/><rect x="32" y="2" width="1.02" height="1.02"/><rect x="33" y="2" width="1.02" height="1.02"/><rect x="29" y="3" width="1.02" height="1.02"/><rect x="31" y="3" width="1.02" height="1.02"/><rect x="33" y="3" width="1.02" height="1.02"/><rect x="29" y="4" width="1.02" height="1.02"/><rect x="31" y="4" width="1.02" height="1.02"/><rect x="33" y="4" width="1.02" height="1.02"/><rect x="29" y="5" width="1.02" height="1.02"/><rect x="33" y="5" width="1.02" height="1.02"/><rect x="29" y="6" width="1.02" height="1.02"/><rect x="33" y="6" width="1.02" height="1.02"/><rect x="29" y="7" width="1.02" height="1.02"/><rect x="33" y="7" width="1.02" height="1.02"/><rect x="37" y="1" width="1.02" height="1.02"/><rect x="38" y="1" width="1.02" height="1.02"/><rect x="39" y="1" width="1.02" height="1.02"/><rect x="36" y="2" width="1.02" height="1.02"/><rect x="40" y="2" width="1.02" height="1.02"/><rect x="36" y="3" width="1.02" height="1.02"/><rect x="40" y="3" width="1.02" height="1.02"/><rect x="36" y="4" width="1.02" height="1.02"/><rect x="37" y="4" width="1.02" height="1.02"/><rect x="38" y="4" width="1.02" height="1.02"/><rect x="39" y="4" width="1.02" height="1.02"/><rect x="40" y="4" width="1.02" height="1.02"/><rect x="36" y="5" width="1.02" height="1.02"/><rect x="40" y="5" width="1.02" height="1.02"/><rect x="36" y="6" width="1.02" height="1.02"/><rect x="40" y="6" width="1.02" height="1.02"/><rect x="36" y="7" width="1.02" height="1.02"/><rect x="40" y="7" width="1.02" height="1.02"/><rect x="43" y="1" width="1.02" height="1.02"/><rect x="47" y="1" width="1.02" height="1.02"/><rect x="43" y="2" width="1.02" height="1.02"/><rect x="44" y="2" width="1.02" height="1.02"/><rect x="47" y="2" width="1.02" height="1.02"/><rect x="43" y="3" width="1.02" height="1.02"/><rect x="45" y="3" width="1.02" height="1.02"/><rect x="47" y="3" width="1.02" height="1.02"/><rect x="43" y="4" width="1.02" height="1.02"/><rect x="46" y="4" width="1.02" height="1.02"/><rect x="47" y="4" width="1.02" height="1.02"/><rect x="43" y="5" width="1.02" height="1.02"/><rect x="47" y="5" width="1.02" height="1.02"/><rect x="43" y="6" width="1.02" height="1.02"/><rect x="47" y="6" width="1.02" height="1.02"/><rect x="43" y="7" width="1.02" height="1.02"/><rect x="47" y="7" width="1.02" height="1.02"/><rect x="50" y="1" width="1.02" height="1.02"/><rect x="51" y="1" width="1.02" height="1.02"/><rect x="52" y="1" width="1.02" height="1.02"/><rect x="53" y="1" width="1.02" height="1.02"/><rect x="54" y="1" width="1.02" height="1.02"/><rect x="50" y="2" width="1.02" height="1.02"/><rect x="50" y="3" width="1.02" height="1.02"/><rect x="50" y="4" width="1.02" height="1.02"/><rect x="51" y="4" width="1.02" height="1.02"/><rect x="52" y="4" width="1.02" height="1.02"/><rect x="53" y="4" width="1.02" height="1.02"/><rect x="50" y="5" width="1.02" height="1.02"/><rect x="50" y="6" width="1.02" height="1.02"/><rect x="50" y="7" width="1.02" height="1.02"/><rect x="51" y="7" width="1.02" height="1.02"/><rect x="52" y="7" width="1.02" height="1.02"/><rect x="53" y="7" width="1.02" height="1.02"/><rect x="54" y="7" width="1.02" height="1.02"/></g><g fill="#ffffff"><rect x="0" y="0" width="1.02" height="1.02"/><rect x="1" y="0" width="1.02" height="1.02"/><rect x="2" y="0" width="1.02" height="1.02"/><rect x="3" y="0" width="1.02" height="1.02"/><rect x="0" y="1" width="1.02" height="1.02"/><rect x="4" y="1" width="1.02" height="1.02"/><rect x="0" y="2" width="1.02" height="1.02"/><rect x="4" y="2" width="1.02" height="1.02"/><rect x="0" y="3" width="1.02" height="1.02"/><rect x="1" y="3" width="1.02" height="1.02"/><rect x="2" y="3" width="1.02" height="1.02"/><rect x="3" y="3" width="1.02" height="1.02"/><rect x="0" y="4" width="1.02" height="1.02"/><rect x="0" y="5" width="1.02" height="1.02"/><rect x="0" y="6" width="1.02" height="1.02"/><rect x="7" y="0" width="1.02" height="1.02"/><rect x="8" y="0" width="1.02" height="1.02"/><rect x="9" y="0" width="1.02" height="1.02"/><rect x="10" y="0" width="1.02" height="1.02"/><rect x="11" y="0" width="1.02" height="1.02"/><rect x="9" y="1" width="1.02" height="1.02"/><rect x="9" y="2" width="1.02" height="1.02"/><rect x="9" y="3" width="1.02" height="1.02"/><rect x="9" y="4" width="1.02" height="1.02"/><rect x="9" y="5" width="1.02" height="1.02"/><rect x="7" y="6" width="1.02" height="1.02"/><rect x="8" y="6" width="1.02" height="1.02"/><rect x="9" y="6" width="1.02" height="1.02"/><rect x="10" y="6" width="1.02" height="1.02"/><rect x="11" y="6" width="1.02" height="1.02"/><rect x="14" y="0" width="1.02" height="1.02"/><rect x="18" y="0" width="1.02" height="1.02"/><rect x="14" y="1" width="1.02" height="1.02"/><rect x="15" y="1" width="1.02" height="1.02"/><rect x="18" y="1" width="1.02" height="1.02"/><rect x="14" y="2" width="1.02" height="1.02"/><rect x="16" y="2" width="1.02" height="1.02"/><rect x="18" y="2" width="1.02" height="1.02"/><rect x="14" y="3" width="1.02" height="1.02"/><rect x="17" y="3" width="1.02" height="1.02"/><rect x="18" y="3" width="1.02" height="1.02"/><rect x="14" y="4" width="1.02" height="1.02"/><rect x="18" y="4" width="1.02" height="1.02"/><rect x="14" y="5" width="1.02" height="1.02"/><rect x="18" y="5" width="1.02" height="1.02"/><rect x="14" y="6" width="1.02" height="1.02"/><rect x="18" y="6" width="1.02" height="1.02"/><rect x="21" y="0" width="1.02" height="1.02"/><rect x="25" y="0" width="1.02" height="1.02"/><rect x="21" y="1" width="1.02" height="1.02"/><rect x="24" y="1" width="1.02" height="1.02"/><rect x="21" y="2" width="1.02" height="1.02"/><rect x="23" y="2" width="1.02" height="1.02"/><rect x="21" y="3" width="1.02" height="1.02"/><rect x="22" y="3" width="1.02" height="1.02"/><rect x="21" y="4" width="1.02" height="1.02"/><rect x="23" y="4" width="1.02" height="1.02"/><rect x="21" y="5" width="1.02" height="1.02"/><rect x="24" y="5" width="1.02" height="1.02"/><rect x="21" y="6" width="1.02" height="1.02"/><rect x="25" y="6" width="1.02" height="1.02"/><rect x="28" y="0" width="1.02" height="1.02"/><rect x="32" y="0" width="1.02" height="1.02"/><rect x="28" y="1" width="1.02" height="1.02"/><rect x="29" y="1" width="1.02" height="1.02"/><rect x="31" y="1" width="1.02" height="1.02"/><rect x="32" y="1" width="1.02" height="1.02"/><rect x="28" y="2" width="1.02" height="1.02"/><rect x="30" y="2" width="1.02" height="1.02"/><rect x="32" y="2" width="1.02" height="1.02"/><rect x="28" y="3" width="1.02" height="1.02"/><rect x="30" y="3" width="1.02" height="1.02"/><rect x="32" y="3" width="1.02" height="1.02"/><rect x="28" y="4" width="1.02" height="1.02"/><rect x="32" y="4" width="1.02" height="1.02"/><rect x="28" y="5" width="1.02" height="1.02"/><rect x="32" y="5" width="1.02" height="1.02"/><rect x="28" y="6" width="1.02" height="1.02"/><rect x="32" y="6" width="1.02" height="1.02"/><rect x="36" y="0" width="1.02" height="1.02"/><rect x="37" y="0" width="1.02" height="1.02"/><rect x="38" y="0" width="1.02" height="1.02"/><rect x="35" y="1" width="1.02" height="1.02"/><rect x="39" y="1" width="1.02" height="1.02"/><rect x="35" y="2" width="1.02" height="1.02"/><rect x="39" y="2" width="1.02" height="1.02"/><rect x="35" y="3" width="1.02" height="1.02"/><rect x="36" y="3" width="1.02" height="1.02"/><rect x="37" y="3" width="1.02" height="1.02"/><rect x="38" y="3" width="1.02" height="1.02"/><rect x="39" y="3" width="1.02" height="1.02"/><rect x="35" y="4" width="1.02" height="1.02"/><rect x="39" y="4" width="1.02" height="1.02"/><rect x="35" y="5" width="1.02" height="1.02"/><rect x="39" y="5" width="1.02" height="1.02"/><rect x="35" y="6" width="1.02" height="1.02"/><rect x="39" y="6" width="1.02" height="1.02"/><rect x="42" y="0" width="1.02" height="1.02"/><rect x="46" y="0" width="1.02" height="1.02"/><rect x="42" y="1" width="1.02" height="1.02"/><rect x="43" y="1" width="1.02" height="1.02"/><rect x="46" y="1" width="1.02" height="1.02"/><rect x="42" y="2" width="1.02" height="1.02"/><rect x="44" y="2" width="1.02" height="1.02"/><rect x="46" y="2" width="1.02" height="1.02"/><rect x="42" y="3" width="1.02" height="1.02"/><rect x="45" y="3" width="1.02" height="1.02"/><rect x="46" y="3" width="1.02" height="1.02"/><rect x="42" y="4" width="1.02" height="1.02"/><rect x="46" y="4" width="1.02" height="1.02"/><rect x="42" y="5" width="1.02" height="1.02"/><rect x="46" y="5" width="1.02" height="1.02"/><rect x="42" y="6" width="1.02" height="1.02"/><rect x="46" y="6" width="1.02" height="1.02"/><rect x="49" y="0" width="1.02" height="1.02"/><rect x="50" y="0" width="1.02" height="1.02"/><rect x="51" y="0" width="1.02" height="1.02"/><rect x="52" y="0" width="1.02" height="1.02"/><rect x="53" y="0" width="1.02" height="1.02"/><rect x="49" y="1" width="1.02" height="1.02"/><rect x="49" y="2" width="1.02" height="1.02"/><rect x="49" y="3" width="1.02" height="1.02"/><rect x="50" y="3" width="1.02" height="1.02"/><rect x="51" y="3" width="1.02" height="1.02"/><rect x="52" y="3" width="1.02" height="1.02"/><rect x="49" y="4" width="1.02" height="1.02"/><rect x="49" y="5" width="1.02" height="1.02"/><rect x="49" y="6" width="1.02" height="1.02"/><rect x="50" y="6" width="1.02" height="1.02"/><rect x="51" y="6" width="1.02" height="1.02"/><rect x="52" y="6" width="1.02" height="1.02"/><rect x="53" y="6" width="1.02" height="1.02"/></g></svg></div>
 <button id="bMenu">☰ MENU <kbd>H</kbd></button>
 <div id="ui">
-  <div class="mh"><span>PINKMANE WORLD</span><button id="mClose" aria-label="close">✕</button></div>
+  <div class="mh"><span>PINKMANE WORLD</span><button id="mClose" aria-label="hide the menu">HIDE <kbd>H</kbd> ✕</button></div>
   <div class="mmove"><b>MOUSE</b> look · <b>WASD</b> move (<b>A</b>/<b>D</b> steer while you move) · <b>SHIFT</b> run · <b>SPACE</b> jump</div>
   <div class="msec">RIDE</div>
   <div class="mgrid">
@@ -125,12 +142,12 @@ export function startWorld(root, opts = {}) {
     <button data-k="KeyV"><i>🎥</i><span id="mCam">BEHIND</span><kbd>V</kbd></button>
     <button data-k="KeyM" data-on="trip"><i>🍄</i><span>TRIP</span><kbd>M</kbd></button>
     <button data-k="KeyG"><i>✨</i><span>QUALITY</span><kbd>G</kbd></button>
-    <button id="bRec"><i>⏺</i><span>RECORD</span><kbd>R</kbd></button>
+    <button id="bRec" class="boss"><i>⏺</i><span>RECORD</span><kbd>R</kbd></button>
   </div>
-  <div class="msec">MUSIC</div>
+  <div class="msec boss">MUSIC</div>
   <div class="mgrid">
-    <button id="bMusic"><i>📂</i><span>YOUR SONG</span></button>
-    <button id="bPlay"><i>⏯</i><span>PLAY</span></button>
+    <button id="bMusic" class="boss"><i>📂</i><span>LOAD SONG</span></button>
+    <button id="bPlay" class="boss"><i>⏯</i><span>PLAY</span></button>
   </div>
   <div class="msec deckonly">PINKMANE<span class="bossonly"> ONLY</span><span class="modonly"> + MODS</span></div>
   <div class="mgrid">
@@ -140,6 +157,7 @@ export function startWorld(root, opts = {}) {
     <button data-k="KeyT" class="boss"><i>🌀</i><span>TELEPORT</span><kbd>T</kbd></button>
   </div>
   <div id="status"></div>
+  <div class="mfoot">press <b>H</b> to hide / show this menu</div>
 </div>
 <div id="cr" class="hidden">
   <div class="crt">CHARACTER CREATOR</div>
@@ -147,8 +165,22 @@ export function startWorld(root, opts = {}) {
   <div id="crBody"></div>
   <div class="crb"><button id="crRandom">🎲 RANDOM</button><button id="crReset">PINKMANE</button><button id="crDone">DONE</button></div>
   <div class="crh">drag the picture to spin round · saved on this device</div>
+  <div class="crh" id="crMine" style="color:#ffd84a">PINK HEDGEHOG HAIR ON A YELLOW HEAD IS PINKMANE'S LOOK · YOURS GOES CYAN</div>
 </div>
 <div id="labels"></div>
+<div id="welcome" class="hidden">
+  <div class="wbox">
+    <div class="wt">PINKMANE WORLD</div>
+    <div class="ws">a psychedelic island · hang out, race, get your song played on stage</div>
+    <label for="wName">PICK YOUR NICKNAME</label>
+    <input id="wName" maxlength="12" placeholder="NICKNAME" autocomplete="off" spellcheck="false">
+    <label for="wSong">YOUR SONG FOR THE STAGE <i>(optional · only your own music)</i></label>
+    <input id="wSong" maxlength="300" placeholder="SOUNDCLOUD / YOUTUBE / SPOTIFY LINK" autocomplete="off" spellcheck="false">
+    <button id="wGo">ENTER THE WORLD ▶</button>
+    <div id="wMsg"></div>
+    <button id="wSolo">or look around on your own</button>
+  </div>
+</div>
 <div id="net" class="hidden">
   <div class="nt">ONLINE</div>
   <div id="netForm"><input id="netName" maxlength="12" placeholder="YOUR NAME" autocomplete="off"><input id="netRoom" maxlength="4" placeholder="ROOM CODE (EMPTY = PUBLIC WORLD)" autocomplete="off"><input id="netOwner" type="password" placeholder="OWNER CODE" class="hidden"><button id="netGo">GO ONLINE</button></div>
@@ -995,6 +1027,11 @@ const DEFAULT_LOOK = { skin: "ffc700", head: 0, eyes: 0, pupil: "0f0f12", hair: 
 // what a locked option costs, in orbs (the pink orbs floating round the island)
 const PRICES = { "head:1": 5, "head:2": 5, "eyes:2": 8, "eyes:3": 12, "hair:1": 6, "hair:2": 12, "hair:3": 8, "hair:4": 10, "print:2": 5, "print:3": 5, "pants:1": 5, "acc:1": 6, "acc:2": 10, "acc:3": 8, "acc:4": 15, "acc:5": 15, "acc:6": 25, "pet:1": 15, "pet:2": 10 };
 const SWATCH = ["ffc700", "ffe08a", "f2c29b", "c68a5e", "7a4a2a", "3b2416", "ff46c8", "db3dd1", "9a4cff", "3a5fa8", "3ce8f0", "3cdc5a", "b4f03c", "ff8a3c", "ff2a2a", "f2eefc", "a0a0a8", "4a4a52", "0f0f12", "d4a83c"];
+// PINKMANE's own look (the pink hedgehog hair on a yellow head) is his: on anyone else the hair turns cyan.
+// (It's checked when anyone's character is drawn, so nobody can show up as him.)
+const PINK_HAIR = new Set(["db3dd1", "ff46c8", "9a4cff"]), YELLOW_SKIN = new Set(["ffc700", "ffe08a", "d4a83c"]);
+const isPinkmaneLook = (L) => L && L.hair === 0 && PINK_HAIR.has(L.hairCol) && YELLOW_SKIN.has(L.skin);
+const guardLook = (L, boss) => (!boss && isPinkmaneLook(L) ? { ...L, hairCol: "3ce8f0" } : L);
 function lookCode(L) { return "1-" + LOOK_FIELDS.map((f) => L[f]).join("-"); }
 function parseLook(code) {
   if (typeof code !== "string" || code.length > 120) return null;
@@ -1537,7 +1574,7 @@ function ensureAudio() {
   recDest = actx.createMediaStreamDestination();
   analyser.connect(actx.destination); analyser.connect(recDest);
 }
-$("bMusic").onclick = () => $("file").click();
+$("bMusic").onclick = () => { if (isBoss()) $("file").click(); };
 $("file").onchange = (e) => {
   const f = e.target.files[0]; if (!f) return;
   ensureAudio(); if (audioEl) audioEl.pause();
@@ -1562,7 +1599,7 @@ function toggleRec() {
   };
   rec.start(500); $("rec").style.display = "block"; $("bRec").classList.add("on"); status("recording... press R again to stop");
 }
-$("bRec").onclick = toggleRec;
+$("bRec").onclick = () => { if (isBoss()) toggleRec(); };
 
 // ---------------------------------------------------------------- moving around
 const me = { x: 0, z: 22, y: 0, vy: 0, fly: 2, yaw: 0, look: 0, pitch: -0.08, walk: 0, speed: 0, lean: 0 };
@@ -1579,7 +1616,7 @@ on(window, "keydown", (e) => {
   if (e.code === "KeyV") cam = (cam + 1) % 3;
   if (e.code === "KeyO") openCreator(!crOpen);
   if (e.code === "Digit7") emote = emote === 1 ? 0 : 1; if (e.code === "Digit8") emote = emote === 2 ? 0 : 2; if (e.code === "Digit9") emote = emote === 3 ? 0 : 3; if (e.code === "Digit0") emote = 0;
-  if ((e.code === "KeyK" || e.code === "KeyP" || e.code === "KeyT") && !isBoss()) return;   // (PINKMANE's: cinematic camera, phone format, teleport)
+  if ((e.code === "KeyK" || e.code === "KeyP" || e.code === "KeyT" || e.code === "KeyR") && !isBoss()) return;   // (PINKMANE's: cinematic camera, phone format, teleport, recording)
   if (e.code === "KeyK") { cine = (cine + 1) % 5; cineT0 = performance.now() / 1000; cineInit = false; status(["camera: normal", "cinematic: orbit around him", "cinematic: slow push-in to his face", "cinematic: drone shot", "cinematic: low side tracking"][cine]); }
   if (e.code === "KeyM") { tripOn = !tripOn; status(tripOn ? "TRIP MODE ON" : "trip mode off"); }
   if (e.code === "KeyP") { portrait = !portrait; makeTargets(); }
@@ -1609,6 +1646,7 @@ function toggleMenu(open) {
   const ui = $("ui");
   const show = open === undefined ? ui.classList.contains("hidden") : open;
   ui.classList.toggle("hidden", !show);
+  if (!show) { const b = $("bMenu"); b.classList.remove("nudge"); void b.offsetWidth; b.classList.add("nudge"); }   // (shows where it went)
   if (show && document.pointerLockElement) document.exitPointerLock();   // (the mouse comes back so you can click the tiles)
   try { localStorage.setItem("pw-menu", show ? "1" : "0"); } catch {}
 }
@@ -1785,6 +1823,16 @@ $("cr").addEventListener("click", (e) => {
 });
 $("cr").addEventListener("input", (e) => { const k = e.target.dataset.pick; if (k) setLook(k, e.target.value.slice(1).toLowerCase()); });
 $("bChar").onclick = () => openCreator(!crOpen);
+function randomLook() {   // a random look out of the free options (nothing you'd have to unlock)
+  const L = {};
+  for (const f of LOOK_FIELDS) {
+    if (COLOR_FIELDS.has(f)) { L[f] = SWATCH[Math.floor(Math.random() * SWATCH.length)]; continue; }
+    const free = LOOK_OPTS[f].map((_, i) => i).filter((i) => !PRICES[f + ":" + i]);
+    L[f] = free[Math.floor(Math.random() * free.length)];
+  }
+  if (isPinkmaneLook(L)) L.hairCol = "3ce8f0";
+  myLook = L; AV = buildAvatar(myLook, AV); saveLook(); renderCreator();
+}
 
 if (firstTime) setTimeout(() => openCreator(true), 300);
 
@@ -1826,7 +1874,7 @@ function onPacket(p) {
   pl.orb = [1, 2].includes(d.o) ? d.o : 0;
   pl.last = performance.now();
   if (typeof d.k === "string") pl.link = (NETAPI && NETAPI.cleanLink ? NETAPI.cleanLink(d.k) : d.k.slice(0, 300)) || "";
-  if (typeof d.l === "string" && d.l !== pl.code) { const L = parseLook(d.l); if (L) { pl.code = d.l; pl.look = L; pl.av = buildAvatar(L, pl.av); } }
+  if (typeof d.l === "string" && d.l !== pl.code) { const L0 = parseLook(d.l), L = L0 && guardLook(L0, isHostName(p.from)); if (L) { pl.code = d.l; pl.look = L; pl.av = buildAvatar(L, pl.av); } }
 }
 function dropPlayer(id) {
   const pl = players.get(id);
@@ -1946,6 +1994,29 @@ async function netGo() {
 }
 if (NETAPI) {
   $("net").classList.remove("hidden");
+  // the welcome screen: pick a nickname (+ your song) and you're in. PINKMANE also needs his owner code: that's typed in the ONLINE box.
+  {
+    const W = $("welcome"), wn = $("wName"), ws = $("wSong"), wm = $("wMsg");
+    try { wn.value = localStorage.getItem("pw-name") || ""; ws.value = localStorage.getItem("pw-song") || ""; } catch {}
+    W.classList.remove("hidden");
+    setTimeout(() => { if (!crOpen) wn.focus(); }, 400);
+    const go = async () => {
+      const name = wn.value.trim().toUpperCase();
+      if (!name) { wm.textContent = "TYPE A NICKNAME FIRST"; wn.focus(); return; }
+      $("netName").value = name; $("netName").dispatchEvent(new Event("input", { bubbles: true }));
+      $("netSong").value = ws.value.trim(); $("netSong").dispatchEvent(new Event("input", { bubbles: true }));
+      if (ws.value.trim() && !mySong) { wm.textContent = "THAT ISN'T A SOUNDCLOUD, YOUTUBE OR SPOTIFY LINK"; ws.focus(); return; }
+      if (name === "PINKMANE") { W.classList.add("hidden"); $("net").classList.remove("shut"); $("netOwner").focus(); return; }
+      wm.textContent = "ENTERING..."; $("wGo").disabled = true;
+      await netGo();
+      $("wGo").disabled = false;
+      if (online) W.classList.add("hidden"); else wm.textContent = $("netMsg").textContent || "COULDN'T CONNECT · TRY AGAIN";
+    };
+    $("wGo").onclick = go;
+    for (const el of [wn, ws]) el.onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") go(); };
+    $("wSolo").onclick = () => W.classList.add("hidden");
+  }
+  if (firstTime) randomLook();   // (new here: you start with your own random look, not PINKMANE's)
   $("pNet").classList.remove("hidden");
   if ($("pad").parentNode.classList.contains("touch")) $("net").classList.add("shut");   // (on phones it opens with the 🌐 button)
   try { $("netName").value = localStorage.getItem("pw-name") || ""; } catch {}
@@ -2369,8 +2440,9 @@ function frame(now) {
   // ---- moving
   padStep();
   if (!canRide(ride)) ride = 0;
+  if (!isBoss() && audioEl && !audioEl.paused) audioEl.pause();
+  if (!isBoss() && rec) toggleRec();
   if (!isBoss() && (cine || portrait)) { cine = 0; cineInit = false; if (portrait) { portrait = false; makeTargets(); } }
-  menuStep(dt);
   if (deckOn && !canDeck()) deckOn = false;
   const top = [6, 13, 18, 16][ride] * (keys.ShiftLeft || keys.ShiftRight || Math.hypot(joy.x, joy.y) > 0.94 ? 1.7 : 1);
   let fwd = Math.max(-1, Math.min(1, (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.y)), side = Math.max(-1, Math.min(1, (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + joy.x));
@@ -2571,6 +2643,9 @@ function frame(now) {
   gl.uniform1f(COMP.u.uTrip, trip); gl.uniform1f(COMP.u.uHue, (VJS.hue + BURST.hue) % 1); gl.uniform1f(COMP.u.uFlash, VJ.flash); gl.uniform1f(COMP.u.uWarp, Math.min(1, VJS.warp + BURST.warp)); gl.uniform1f(COMP.u.uBloomK, SET.bloom * (1 + pulse + trip * 0.2 + VJ.flash * 2)); gl.uniform1f(COMP.u.uTime, t); gl.uniform1f(COMP.u.uShake, pulse > 0.25 ? Math.sin(t * 90) * pulse : 0);
   fullscreen(COMP);
   gl.activeTexture(gl.TEXTURE0);
+  menuStep(dt);   // (these run even before you click in)
+  { const want = guardLook(myLook, isBoss()); if (lookCode(want) !== AV.code) AV = buildAvatar(want, AV); }
+  $("crMine").classList.toggle("hidden", isBoss() || !isPinkmaneLook(myLook));
   netStep(dt); hostStep(); showHud(); placeScreen(); if (online) updateLabels(); else portalLabels();
   if (!dead) requestAnimationFrame(frame);
 }
