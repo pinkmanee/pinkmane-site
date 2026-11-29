@@ -65,6 +65,13 @@ export function startWorld(root, opts = {}) {
   #welcome #wGo { margin-top: 12px; font-family: var(--pw-font, monospace); font-size: 18px; font-weight: bold; letter-spacing: 2px; padding: 12px; color: #12041c; background: #ff46c8; border: none; cursor: pointer; box-shadow: 0 0 18px rgba(255, 70, 200, 0.7); }
   #welcome #wGo:hover { background: #ff8ce0; }
   #welcome #wMsg { min-height: 14px; text-align: center; font-size: 12px; color: #ffd84a; }
+  #wAcc { margin-top: 10px; padding-top: 12px; border-top: 1px solid rgba(255, 70, 200, 0.3); display: flex; flex-direction: column; gap: 6px; align-items: center; font-size: 11px; }
+  #wLogin { display: block; width: 100%; box-sizing: border-box; text-align: center; font-size: 14px; font-weight: bold; letter-spacing: 1px; padding: 10px; color: #fff; background: #5865f2; text-decoration: none; }
+  #wLogin:hover { background: #6f7bff; }
+  #wAccNote { color: rgba(255, 230, 247, 0.7); text-align: center; }
+  #wAccIn { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; color: #7dff6a; font-size: 12px; }
+  #wAccIn button { font-family: var(--pw-font, monospace); font-size: 10px; padding: 4px 7px; background: none; color: #ffe6f7; border: 1px solid rgba(255, 230, 247, 0.5); cursor: pointer; }
+  #wPriv { color: rgba(255, 230, 247, 0.55); font-size: 10px; }
   #welcome #wSolo { background: none; border: none; color: rgba(255, 230, 247, 0.6); font-family: var(--pw-font, monospace); font-size: 11px; text-decoration: underline; cursor: pointer; }
   #net { position: absolute; right: 12px; bottom: 12px; width: 250px; background: rgba(10, 4, 20, 0.8); border: 2px solid #3ce8f0; padding: 10px; font-size: 12px; }
   #net .nt { color: #3ce8f0; margin-bottom: 6px; letter-spacing: 1px; }
@@ -218,6 +225,12 @@ export function startWorld(root, opts = {}) {
     <button id="wGo">ENTER THE WORLD ▶</button>
     <div id="wMsg"></div>
     <button id="wSolo">or look around on your own</button>
+    <div id="wAcc" class="hidden">
+      <a id="wLogin" href="/api/auth/discord?next=/games/pink-world">LOG IN WITH DISCORD</a>
+      <div id="wAccNote">optional · keeps your character, nickname and orb on every device</div>
+      <div id="wAccIn" class="hidden"><span id="wAccName"></span><button id="wLogout">LOG OUT</button><button id="wDelete">DELETE MY ACCOUNT</button></div>
+      <a id="wPriv" href="/privacy" target="_blank" rel="noopener">what's saved about you</a>
+    </div>
   </div>
 </div>
 <div id="net" class="hidden">
@@ -1580,6 +1593,7 @@ function earnOrb() {
   if (myOrb) return;
   myOrb = Date.now() < ORB_END_DAY_ONE ? 2 : 1;
   try { localStorage.setItem("pw-orb", String(myOrb)); } catch {}
+  accSave();
   setTimeout(() => toast(myOrb === 2 ? "🎁 NEW: THE DAY ONE ORB · ONLY FOR THE FIRST WEEK" : "🎁 NEW: YOUR PINK ORB · THANKS FOR COMING"), 900);
 }
 function drawOrb(type, x, y, z, t, ph) {
@@ -2013,7 +2027,7 @@ const CR_TABS = [
   { id: "PET", rows: [["YOUR PET", "pet"]] },
 ];
 let crOpen = false, crTab = "BODY", crAng = 0;
-function saveLook() { try { localStorage.setItem("pw-look", lookCode(myLook)); } catch {} }
+function saveLook(fromAccount) { try { localStorage.setItem("pw-look", lookCode(myLook)); } catch {} if (!fromAccount && typeof accSave === "function") accSave(); }
 function setLook(field, value) {
   myLook = { ...myLook, [field]: value };
   AV = buildAvatar(myLook, AV);
@@ -2164,6 +2178,41 @@ function updateLabels() {
     pl.label.style.transform = `translate(${s[0]}px, ${s[1]}px) translate(-50%, -100%)`;
   }
 }
+// ---- ACCOUNTS (on the site): LOG IN WITH DISCORD keeps your character, nickname and orb on your account, so they're
+// the same on every device. It's optional: guests keep everything on their own device like before.
+var ACC = { enabled: false, user: null, t: 0 };   // ("var": other parts may ask about it before this line has run)
+function accSave() {   // (a moment after the last change, so a burst of clicks in the creator is one save)
+  if (!ACC || !ACC.user) return;
+  clearTimeout(ACC.t);
+  ACC.t = setTimeout(() => {
+    let nick = ""; try { nick = localStorage.getItem("pw-name") || ""; } catch {}
+    fetch("/api/account", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: { look: lookCode(myLook), nick: nick === "PINKMANE" ? "" : nick, orb: myOrb } }) }).catch(() => {});
+  }, 1500);
+}
+function accShow() {
+  const box = $("wAcc"); box.classList.toggle("hidden", !ACC.enabled);
+  $("wLogin").classList.toggle("hidden", !!ACC.user); $("wAccNote").classList.toggle("hidden", !!ACC.user); $("wAccIn").classList.toggle("hidden", !ACC.user);
+  if (ACC.user) $("wAccName").textContent = "✔ LOGGED IN: " + ACC.user.name;
+}
+if (NETAPI && location.protocol !== "file:") {
+  fetch("/api/account").then((r) => r.json()).then((j) => {
+    ACC.enabled = !!j.enabled; ACC.user = j.user || null; accShow();
+    if (!ACC.user) return;
+    const d = j.data;
+    if (d && (d.look || d.nick || d.orb)) {   // what's on your account comes onto this device
+      const L = typeof d.look === "string" ? parseLook(d.look) : null;
+      if (L) { myLook = L; saveLook(true); if (crOpen) renderCreator(); }
+      if (d.orb === 1 || d.orb === 2) { myOrb = Math.max(myOrb, d.orb); try { localStorage.setItem("pw-orb", String(myOrb)); } catch {} }
+      if (typeof d.nick === "string" && d.nick && !online) { try { localStorage.setItem("pw-name", d.nick); } catch {} if (!$("wName").value) $("wName").value = d.nick; if (!$("netName").value) $("netName").value = d.nick; }
+    } else accSave();   // a new account: it gets what this device has
+    try { const u = new URL(location.href); if (u.searchParams.get("login")) { if (u.searchParams.get("login") === "ok") toast("✔ LOGGED IN · YOUR CHARACTER IS SAVED TO YOUR ACCOUNT"); u.searchParams.delete("login"); history.replaceState(null, "", u.pathname + (u.search || "")); } } catch {}
+  }).catch(() => {});
+  $("wLogout").onclick = () => { fetch("/api/account", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ act: "logout" }) }).then(() => { ACC.user = null; accShow(); }).catch(() => {}); };
+  $("wDelete").onclick = () => {
+    if ($("wDelete").dataset.sure !== "1") { $("wDelete").dataset.sure = "1"; $("wDelete").textContent = "SURE? PRESS AGAIN TO DELETE"; setTimeout(() => { $("wDelete").dataset.sure = ""; $("wDelete").textContent = "DELETE MY ACCOUNT"; }, 5000); return; }
+    fetch("/api/account", { method: "DELETE" }).then((r) => { if (r.ok) { ACC.user = null; accShow(); $("wMsg").textContent = "ACCOUNT DELETED"; } else $("wMsg").textContent = "COULDN'T DELETE RIGHT NOW, TRY AGAIN"; }).catch(() => {});
+  };
+}
 // ---- CHAT: short messages between everyone online in this world. ENTER opens it.
 // Safe for a stream: plain text only, no links, one message every 2 seconds, and PINKMANE can mute a person (click their
 // name in the chat) or switch the whole chat off (CHAT: ON/OFF in his panel).
@@ -2266,6 +2315,7 @@ async function netGo() {
   try {
     const c = await NETAPI.connect({ name, room, owner });
     try { localStorage.setItem("pw-name", name); } catch {}
+    accSave();
     online = c;
     amHost = c.name === "PINKMANE";
     earnOrb();
