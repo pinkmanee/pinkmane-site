@@ -10,33 +10,39 @@ export function startWorld(root, opts = {}) {
   #c { position: absolute; inset: 0; margin: auto; width: 100%; height: 100%; object-fit: contain; display: block; }
   #logo { position: absolute; left: 14px; top: 12px; width: 190px; pointer-events: none; filter: drop-shadow(0 0 8px rgba(255, 70, 200, 0.55)); z-index: 2; }
   #logo svg { display: block; width: 100%; height: auto; }
-  /* ---- the menu (H) */
-  #bMenu { position: absolute; left: 14px; top: 48px; z-index: 3; font-family: var(--pw-font, monospace); font-weight: bold; font-size: 12px; letter-spacing: 1px; color: #fff; background: rgba(10, 4, 20, 0.75); border: 2px solid #ff46c8; padding: 6px 10px; cursor: pointer; box-shadow: 0 0 10px rgba(255, 70, 200, 0.45); }
+  /* ---- the HOTBAR (always there, bottom middle) and the MENU (H) */
+  #bMenu { position: absolute; left: 14px; top: 48px; z-index: 3; font-family: var(--pw-font, monospace); font-weight: bold; font-size: 15px; letter-spacing: 1px; color: #fff; background: rgba(10, 4, 20, 0.85); border: 2px solid #ff46c8; padding: 8px 12px; cursor: pointer; box-shadow: 0 0 10px rgba(255, 70, 200, 0.45); }
   #bMenu.nudge { animation: nudge 1.2s ease-in-out 3; }
   @keyframes nudge { 50% { transform: scale(1.12); box-shadow: 0 0 22px rgba(255, 70, 200, 0.95); } }
-  #bMenu kbd, #ui kbd { font-family: var(--pw-font, monospace); font-size: 9px; color: #ffd84a; border: 1px solid rgba(255, 216, 74, 0.6); padding: 0 3px; margin-left: 4px; }
-  #ui { position: absolute; left: 12px; top: 88px; z-index: 3; width: 312px; max-height: calc(100% - 110px); overflow-y: auto; font-size: 11px; background: linear-gradient(160deg, rgba(42, 8, 52, 0.9), rgba(10, 4, 20, 0.9)); border: 2px solid #ff46c8; box-shadow: 0 0 24px rgba(255, 70, 200, 0.4), inset 0 0 30px rgba(255, 70, 200, 0.08); padding: 10px 12px 12px; animation: menuIn 0.22s ease-out; scrollbar-width: thin; }
+  #bMenu kbd, #ui .mh kbd { font-family: var(--pw-font, monospace); font-size: 12px; color: #12041c; background: #ffd84a; border-radius: 3px; padding: 0 5px; margin-left: 5px; }
+  #hot { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 3; display: flex; gap: 6px; padding: 6px; background: rgba(10, 4, 20, 0.72); border: 2px solid rgba(255, 70, 200, 0.6); border-radius: 12px; }
+  #hot button, #ui .mgrid button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-family: var(--pw-font, monospace); font-weight: bold; color: #fff; background: rgba(255, 255, 255, 0.07); border: 2px solid rgba(255, 70, 200, 0.5); border-radius: 9px; cursor: pointer; transition: background 0.15s, transform 0.1s, box-shadow 0.15s; text-shadow: 0 1px 0 #000; }
+  #hot button { width: 76px; height: 68px; font-size: 12px; }
+  #hot button i, #ui .mgrid button i { font-style: normal; font-size: 26px; line-height: 1.1; }
+  #hot button kbd, #ui .mgrid button kbd { position: absolute; right: -5px; top: -7px; min-width: 16px; font-family: var(--pw-font, monospace); font-size: 13px; font-weight: bold; color: #12041c; background: #ffd84a; border-radius: 4px; padding: 0 4px; box-shadow: 0 1px 0 #000; }
+  #hot button:hover, #ui .mgrid button:hover { background: rgba(255, 70, 200, 0.28); transform: translateY(-2px); box-shadow: 0 0 12px rgba(255, 70, 200, 0.6); }
+  #hot button.on, #ui .mgrid button.on { background: #ff46c8; color: #12041c; text-shadow: none; box-shadow: 0 0 14px rgba(255, 70, 200, 0.85); border-color: #fff; }
+  .touch #hot { display: none; }
+  @media (max-width: 1080px) { #hot button { width: 58px; height: 56px; font-size: 0; } #hot button i { font-size: 24px; } }
+  #ui { position: absolute; left: 12px; top: 92px; z-index: 4; width: 372px; max-height: calc(100% - 190px); overflow-y: auto; font-size: 13px; background: linear-gradient(160deg, rgba(42, 8, 52, 0.95), rgba(10, 4, 20, 0.95)); border: 2px solid #ff46c8; box-shadow: 0 0 24px rgba(255, 70, 200, 0.4); padding: 12px 14px 12px; animation: menuIn 0.22s ease-out; scrollbar-width: thin; }
   @keyframes menuIn { from { opacity: 0; transform: translateX(-14px) scale(0.97); } to { opacity: 1; transform: none; } }
-  #ui .mh { display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: bold; letter-spacing: 2px; color: #ff8ce0; text-shadow: 0 0 8px rgba(255, 70, 200, 0.8); margin-bottom: 4px; }
-  #ui .mh button { background: rgba(255, 70, 200, 0.2); border: 1px solid #ff46c8; color: #fff; font-family: var(--pw-font, monospace); font-size: 11px; font-weight: bold; letter-spacing: 1px; cursor: pointer; padding: 3px 7px; }
+  #ui .mh { display: flex; justify-content: space-between; align-items: center; font-size: 17px; font-weight: bold; letter-spacing: 2px; color: #ff8ce0; text-shadow: 0 0 8px rgba(255, 70, 200, 0.8); margin-bottom: 8px; }
+  #ui .mh button { background: rgba(255, 70, 200, 0.2); border: 1px solid #ff46c8; color: #fff; font-family: var(--pw-font, monospace); font-size: 13px; font-weight: bold; letter-spacing: 1px; cursor: pointer; padding: 5px 8px; }
   #ui .mh button:hover { background: #ff46c8; color: #12041c; }
-  #ui .mfoot { margin-top: 8px; text-align: center; font-size: 10px; letter-spacing: 1px; color: rgba(255, 230, 247, 0.65); } #ui .mfoot b { color: #ffd84a; }
-  #ui .mmove { color: rgba(255, 230, 247, 0.8); line-height: 1.6; } #ui .mmove b { color: #ffd84a; }
-  #ui .msec { margin: 9px 0 4px; font-size: 10px; letter-spacing: 2px; color: #3ce8f0; border-bottom: 1px solid rgba(60, 232, 240, 0.25); padding-bottom: 2px; }
-  #ui .mgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
-  #ui .mgrid button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 1px; font-family: var(--pw-font, monospace); font-size: 9px; font-weight: bold; letter-spacing: 0.5px; color: #fff; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 70, 200, 0.45); padding: 6px 2px 5px; cursor: pointer; transition: background 0.15s, transform 0.1s, box-shadow 0.15s; }
-  #ui .mgrid button:hover { background: rgba(255, 70, 200, 0.22); transform: translateY(-1px); box-shadow: 0 0 10px rgba(255, 70, 200, 0.5); }
-  #ui .mgrid button.on { background: #ff46c8; color: #12041c; box-shadow: 0 0 12px rgba(255, 70, 200, 0.8); }
-  #ui .mgrid button i { font-style: normal; font-size: 18px; line-height: 1.2; }
-  #ui .mgrid button kbd { position: absolute; right: 2px; top: 2px; margin: 0; font-size: 8px; padding: 0 2px; border: none; color: rgba(255, 216, 74, 0.85); }
-  #ui .mgrid button.on kbd { color: #12041c; }
-  #ui .boss, #ui .deckonly, #ui .bossonly, #ui .modonly, #ui .mgrid button.boss, #ui .mgrid button.deckonly { display: none; }
-  #ui.isBoss .mgrid button.boss, #ui.isBoss .mgrid button.deckonly, #ui.isMod .mgrid button.deckonly { display: flex; } #ui.isBoss .msec.deckonly, #ui.isMod .msec.deckonly { display: block; }
-  #ui .msec.boss { display: none; } #ui.isBoss .msec.boss { display: block; }
-  #ui.isBoss .bossonly { display: inline; } #ui.isMod:not(.isBoss) .modonly { display: inline; }
-  #status { color: #9fe8ff; margin-top: 6px; min-height: 12px; }
+  #ui .mtabs { display: none; gap: 6px; margin-bottom: 10px; } #ui.isBoss .mtabs, #ui.isMod .mtabs { display: flex; }
+  #ui .mtabs button { flex: 1; font-family: var(--pw-font, monospace); font-size: 13px; font-weight: bold; letter-spacing: 1px; padding: 8px 4px; color: #fff; background: rgba(255, 255, 255, 0.06); border: 2px solid rgba(60, 232, 240, 0.5); border-radius: 8px; cursor: pointer; }
+  #ui .mtabs button.on { background: #3ce8f0; color: #12041c; border-color: #fff; }
+  #ui .mpage { display: none; } #ui[data-tab="a"] .mpage[data-page="a"], #ui[data-tab="b"] .mpage[data-page="b"] { display: block; }
+  #ui .mmove { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; color: #ffe6f7; line-height: 1.5; margin-bottom: 12px; padding: 8px 10px; background: rgba(0, 0, 0, 0.3); border-radius: 8px; } #ui .mmove b, #ui .mnote b, #ui .mfoot b { color: #12041c; background: #ffd84a; border-radius: 3px; padding: 0 4px; }
+  #ui .mgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 10px; padding-top: 4px; }
+  #ui .mgrid button { height: 74px; font-size: 13px; letter-spacing: 0.5px; }
+  #ui .mnote { margin-top: 12px; text-align: center; color: #ffe6f7; }
+  #ui .boss, #ui .deckonly, #ui .mgrid button.boss, #ui .mgrid button.deckonly { display: none; }
+  #ui.isBoss .mgrid button.boss, #ui.isBoss .mgrid button.deckonly, #ui.isMod .mgrid button.deckonly { display: flex; }
+  #ui .mfoot { margin-top: 10px; text-align: center; font-size: 12px; color: rgba(255, 230, 247, 0.75); }
+  #status { color: #9fe8ff; margin-top: 8px; min-height: 14px; font-size: 13px; }
   #rec { position: absolute; right: 14px; top: 12px; font-size: 14px; color: #ff4060; display: none; }
-  #hint { position: absolute; bottom: 12px; width: 100%; text-align: center; font-size: 12px; color: rgba(255,230,247,0.7); pointer-events: none; }
+  #hint { position: absolute; bottom: 96px; width: 100%; text-align: center; font-size: 12px; color: rgba(255,230,247,0.7); pointer-events: none; }
   .hidden { display: none !important; }
   #labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
   .gplabel { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: stretch; font-size: 14px; font-weight: bold; color: #fff; background: rgba(10, 4, 20, 0.82); border: 2px solid #ff46c8; border-radius: 10px; padding: 5px; white-space: nowrap; letter-spacing: 1px; transform-origin: 50% 100%; text-shadow: 0 0 8px rgba(255, 70, 200, 0.8); box-shadow: 0 0 18px rgba(255, 70, 200, 0.35); }
@@ -128,7 +134,7 @@ export function startWorld(root, opts = {}) {
   #pCam { right: 118px; bottom: 136px; width: 46px; height: 46px; font-size: 16px; }
   #topBtns { position: absolute; right: 10px; top: 10px; z-index: 4; display: flex; gap: 6px; }
   #topBtns button { position: static; width: 42px; height: 42px; font-size: 17px; border-color: #3ce8f0; }
-  .touch #bMenu { display: none; } .touch #ui { display: none; } .touch #ui.open { display: block; top: 60px; max-height: calc(100% - 250px); }
+  .touch #bMenu { display: none; } .touch #ui { display: none; } .touch #ui.open { display: block; top: 60px; max-height: calc(100% - 250px); width: min(372px, calc(100% - 24px)); box-sizing: border-box; }
   .touch #logo { width: 130px; top: 16px; }
   .touch #net { top: 60px; bottom: auto; right: 10px; max-height: calc(100% - 270px); overflow-y: auto; z-index: 5; }
   .touch #net.shut { display: none; }
@@ -138,44 +144,47 @@ export function startWorld(root, opts = {}) {
 </style><canvas id="c"></canvas>
 <div id="logo"><svg viewBox="0 0 55 8" shape-rendering="crispEdges" role="img" aria-label="PINKMANE"><g fill="#d63cc8"><rect x="1" y="1" width="1.02" height="1.02"/><rect x="2" y="1" width="1.02" height="1.02"/><rect x="3" y="1" width="1.02" height="1.02"/><rect x="4" y="1" width="1.02" height="1.02"/><rect x="1" y="2" width="1.02" height="1.02"/><rect x="5" y="2" width="1.02" height="1.02"/><rect x="1" y="3" width="1.02" height="1.02"/><rect x="5" y="3" width="1.02" height="1.02"/><rect x="1" y="4" width="1.02" height="1.02"/><rect x="2" y="4" width="1.02" height="1.02"/><rect x="3" y="4" width="1.02" height="1.02"/><rect x="4" y="4" width="1.02" height="1.02"/><rect x="1" y="5" width="1.02" height="1.02"/><rect x="1" y="6" width="1.02" height="1.02"/><rect x="1" y="7" width="1.02" height="1.02"/><rect x="8" y="1" width="1.02" height="1.02"/><rect x="9" y="1" width="1.02" height="1.02"/><rect x="10" y="1" width="1.02" height="1.02"/><rect x="11" y="1" width="1.02" height="1.02"/><rect x="12" y="1" width="1.02" height="1.02"/><rect x="10" y="2" width="1.02" height="1.02"/><rect x="10" y="3" width="1.02" height="1.02"/><rect x="10" y="4" width="1.02" height="1.02"/><rect x="10" y="5" width="1.02" height="1.02"/><rect x="10" y="6" width="1.02" height="1.02"/><rect x="8" y="7" width="1.02" height="1.02"/><rect x="9" y="7" width="1.02" height="1.02"/><rect x="10" y="7" width="1.02" height="1.02"/><rect x="11" y="7" width="1.02" height="1.02"/><rect x="12" y="7" width="1.02" height="1.02"/><rect x="15" y="1" width="1.02" height="1.02"/><rect x="19" y="1" width="1.02" height="1.02"/><rect x="15" y="2" width="1.02" height="1.02"/><rect x="16" y="2" width="1.02" height="1.02"/><rect x="19" y="2" width="1.02" height="1.02"/><rect x="15" y="3" width="1.02" height="1.02"/><rect x="17" y="3" width="1.02" height="1.02"/><rect x="19" y="3" width="1.02" height="1.02"/><rect x="15" y="4" width="1.02" height="1.02"/><rect x="18" y="4" width="1.02" height="1.02"/><rect x="19" y="4" width="1.02" height="1.02"/><rect x="15" y="5" width="1.02" height="1.02"/><rect x="19" y="5" width="1.02" height="1.02"/><rect x="15" y="6" width="1.02" height="1.02"/><rect x="19" y="6" width="1.02" height="1.02"/><rect x="15" y="7" width="1.02" height="1.02"/><rect x="19" y="7" width="1.02" height="1.02"/><rect x="22" y="1" width="1.02" height="1.02"/><rect x="26" y="1" width="1.02" height="1.02"/><rect x="22" y="2" width="1.02" height="1.02"/><rect x="25" y="2" width="1.02" height="1.02"/><rect x="22" y="3" width="1.02" height="1.02"/><rect x="24" y="3" width="1.02" height="1.02"/><rect x="22" y="4" width="1.02" height="1.02"/><rect x="23" y="4" width="1.02" height="1.02"/><rect x="22" y="5" width="1.02" height="1.02"/><rect x="24" y="5" width="1.02" height="1.02"/><rect x="22" y="6" width="1.02" height="1.02"/><rect x="25" y="6" width="1.02" height="1.02"/><rect x="22" y="7" width="1.02" height="1.02"/><rect x="26" y="7" width="1.02" height="1.02"/><rect x="29" y="1" width="1.02" height="1.02"/><rect x="33" y="1" width="1.02" height="1.02"/><rect x="29" y="2" width="1.02" height="1.02"/><rect x="30" y="2" width="1.02" height="1.02"/><rect x="32" y="2" width="1.02" height="1.02"/><rect x="33" y="2" width="1.02" height="1.02"/><rect x="29" y="3" width="1.02" height="1.02"/><rect x="31" y="3" width="1.02" height="1.02"/><rect x="33" y="3" width="1.02" height="1.02"/><rect x="29" y="4" width="1.02" height="1.02"/><rect x="31" y="4" width="1.02" height="1.02"/><rect x="33" y="4" width="1.02" height="1.02"/><rect x="29" y="5" width="1.02" height="1.02"/><rect x="33" y="5" width="1.02" height="1.02"/><rect x="29" y="6" width="1.02" height="1.02"/><rect x="33" y="6" width="1.02" height="1.02"/><rect x="29" y="7" width="1.02" height="1.02"/><rect x="33" y="7" width="1.02" height="1.02"/><rect x="37" y="1" width="1.02" height="1.02"/><rect x="38" y="1" width="1.02" height="1.02"/><rect x="39" y="1" width="1.02" height="1.02"/><rect x="36" y="2" width="1.02" height="1.02"/><rect x="40" y="2" width="1.02" height="1.02"/><rect x="36" y="3" width="1.02" height="1.02"/><rect x="40" y="3" width="1.02" height="1.02"/><rect x="36" y="4" width="1.02" height="1.02"/><rect x="37" y="4" width="1.02" height="1.02"/><rect x="38" y="4" width="1.02" height="1.02"/><rect x="39" y="4" width="1.02" height="1.02"/><rect x="40" y="4" width="1.02" height="1.02"/><rect x="36" y="5" width="1.02" height="1.02"/><rect x="40" y="5" width="1.02" height="1.02"/><rect x="36" y="6" width="1.02" height="1.02"/><rect x="40" y="6" width="1.02" height="1.02"/><rect x="36" y="7" width="1.02" height="1.02"/><rect x="40" y="7" width="1.02" height="1.02"/><rect x="43" y="1" width="1.02" height="1.02"/><rect x="47" y="1" width="1.02" height="1.02"/><rect x="43" y="2" width="1.02" height="1.02"/><rect x="44" y="2" width="1.02" height="1.02"/><rect x="47" y="2" width="1.02" height="1.02"/><rect x="43" y="3" width="1.02" height="1.02"/><rect x="45" y="3" width="1.02" height="1.02"/><rect x="47" y="3" width="1.02" height="1.02"/><rect x="43" y="4" width="1.02" height="1.02"/><rect x="46" y="4" width="1.02" height="1.02"/><rect x="47" y="4" width="1.02" height="1.02"/><rect x="43" y="5" width="1.02" height="1.02"/><rect x="47" y="5" width="1.02" height="1.02"/><rect x="43" y="6" width="1.02" height="1.02"/><rect x="47" y="6" width="1.02" height="1.02"/><rect x="43" y="7" width="1.02" height="1.02"/><rect x="47" y="7" width="1.02" height="1.02"/><rect x="50" y="1" width="1.02" height="1.02"/><rect x="51" y="1" width="1.02" height="1.02"/><rect x="52" y="1" width="1.02" height="1.02"/><rect x="53" y="1" width="1.02" height="1.02"/><rect x="54" y="1" width="1.02" height="1.02"/><rect x="50" y="2" width="1.02" height="1.02"/><rect x="50" y="3" width="1.02" height="1.02"/><rect x="50" y="4" width="1.02" height="1.02"/><rect x="51" y="4" width="1.02" height="1.02"/><rect x="52" y="4" width="1.02" height="1.02"/><rect x="53" y="4" width="1.02" height="1.02"/><rect x="50" y="5" width="1.02" height="1.02"/><rect x="50" y="6" width="1.02" height="1.02"/><rect x="50" y="7" width="1.02" height="1.02"/><rect x="51" y="7" width="1.02" height="1.02"/><rect x="52" y="7" width="1.02" height="1.02"/><rect x="53" y="7" width="1.02" height="1.02"/><rect x="54" y="7" width="1.02" height="1.02"/></g><g fill="#ffffff"><rect x="0" y="0" width="1.02" height="1.02"/><rect x="1" y="0" width="1.02" height="1.02"/><rect x="2" y="0" width="1.02" height="1.02"/><rect x="3" y="0" width="1.02" height="1.02"/><rect x="0" y="1" width="1.02" height="1.02"/><rect x="4" y="1" width="1.02" height="1.02"/><rect x="0" y="2" width="1.02" height="1.02"/><rect x="4" y="2" width="1.02" height="1.02"/><rect x="0" y="3" width="1.02" height="1.02"/><rect x="1" y="3" width="1.02" height="1.02"/><rect x="2" y="3" width="1.02" height="1.02"/><rect x="3" y="3" width="1.02" height="1.02"/><rect x="0" y="4" width="1.02" height="1.02"/><rect x="0" y="5" width="1.02" height="1.02"/><rect x="0" y="6" width="1.02" height="1.02"/><rect x="7" y="0" width="1.02" height="1.02"/><rect x="8" y="0" width="1.02" height="1.02"/><rect x="9" y="0" width="1.02" height="1.02"/><rect x="10" y="0" width="1.02" height="1.02"/><rect x="11" y="0" width="1.02" height="1.02"/><rect x="9" y="1" width="1.02" height="1.02"/><rect x="9" y="2" width="1.02" height="1.02"/><rect x="9" y="3" width="1.02" height="1.02"/><rect x="9" y="4" width="1.02" height="1.02"/><rect x="9" y="5" width="1.02" height="1.02"/><rect x="7" y="6" width="1.02" height="1.02"/><rect x="8" y="6" width="1.02" height="1.02"/><rect x="9" y="6" width="1.02" height="1.02"/><rect x="10" y="6" width="1.02" height="1.02"/><rect x="11" y="6" width="1.02" height="1.02"/><rect x="14" y="0" width="1.02" height="1.02"/><rect x="18" y="0" width="1.02" height="1.02"/><rect x="14" y="1" width="1.02" height="1.02"/><rect x="15" y="1" width="1.02" height="1.02"/><rect x="18" y="1" width="1.02" height="1.02"/><rect x="14" y="2" width="1.02" height="1.02"/><rect x="16" y="2" width="1.02" height="1.02"/><rect x="18" y="2" width="1.02" height="1.02"/><rect x="14" y="3" width="1.02" height="1.02"/><rect x="17" y="3" width="1.02" height="1.02"/><rect x="18" y="3" width="1.02" height="1.02"/><rect x="14" y="4" width="1.02" height="1.02"/><rect x="18" y="4" width="1.02" height="1.02"/><rect x="14" y="5" width="1.02" height="1.02"/><rect x="18" y="5" width="1.02" height="1.02"/><rect x="14" y="6" width="1.02" height="1.02"/><rect x="18" y="6" width="1.02" height="1.02"/><rect x="21" y="0" width="1.02" height="1.02"/><rect x="25" y="0" width="1.02" height="1.02"/><rect x="21" y="1" width="1.02" height="1.02"/><rect x="24" y="1" width="1.02" height="1.02"/><rect x="21" y="2" width="1.02" height="1.02"/><rect x="23" y="2" width="1.02" height="1.02"/><rect x="21" y="3" width="1.02" height="1.02"/><rect x="22" y="3" width="1.02" height="1.02"/><rect x="21" y="4" width="1.02" height="1.02"/><rect x="23" y="4" width="1.02" height="1.02"/><rect x="21" y="5" width="1.02" height="1.02"/><rect x="24" y="5" width="1.02" height="1.02"/><rect x="21" y="6" width="1.02" height="1.02"/><rect x="25" y="6" width="1.02" height="1.02"/><rect x="28" y="0" width="1.02" height="1.02"/><rect x="32" y="0" width="1.02" height="1.02"/><rect x="28" y="1" width="1.02" height="1.02"/><rect x="29" y="1" width="1.02" height="1.02"/><rect x="31" y="1" width="1.02" height="1.02"/><rect x="32" y="1" width="1.02" height="1.02"/><rect x="28" y="2" width="1.02" height="1.02"/><rect x="30" y="2" width="1.02" height="1.02"/><rect x="32" y="2" width="1.02" height="1.02"/><rect x="28" y="3" width="1.02" height="1.02"/><rect x="30" y="3" width="1.02" height="1.02"/><rect x="32" y="3" width="1.02" height="1.02"/><rect x="28" y="4" width="1.02" height="1.02"/><rect x="32" y="4" width="1.02" height="1.02"/><rect x="28" y="5" width="1.02" height="1.02"/><rect x="32" y="5" width="1.02" height="1.02"/><rect x="28" y="6" width="1.02" height="1.02"/><rect x="32" y="6" width="1.02" height="1.02"/><rect x="36" y="0" width="1.02" height="1.02"/><rect x="37" y="0" width="1.02" height="1.02"/><rect x="38" y="0" width="1.02" height="1.02"/><rect x="35" y="1" width="1.02" height="1.02"/><rect x="39" y="1" width="1.02" height="1.02"/><rect x="35" y="2" width="1.02" height="1.02"/><rect x="39" y="2" width="1.02" height="1.02"/><rect x="35" y="3" width="1.02" height="1.02"/><rect x="36" y="3" width="1.02" height="1.02"/><rect x="37" y="3" width="1.02" height="1.02"/><rect x="38" y="3" width="1.02" height="1.02"/><rect x="39" y="3" width="1.02" height="1.02"/><rect x="35" y="4" width="1.02" height="1.02"/><rect x="39" y="4" width="1.02" height="1.02"/><rect x="35" y="5" width="1.02" height="1.02"/><rect x="39" y="5" width="1.02" height="1.02"/><rect x="35" y="6" width="1.02" height="1.02"/><rect x="39" y="6" width="1.02" height="1.02"/><rect x="42" y="0" width="1.02" height="1.02"/><rect x="46" y="0" width="1.02" height="1.02"/><rect x="42" y="1" width="1.02" height="1.02"/><rect x="43" y="1" width="1.02" height="1.02"/><rect x="46" y="1" width="1.02" height="1.02"/><rect x="42" y="2" width="1.02" height="1.02"/><rect x="44" y="2" width="1.02" height="1.02"/><rect x="46" y="2" width="1.02" height="1.02"/><rect x="42" y="3" width="1.02" height="1.02"/><rect x="45" y="3" width="1.02" height="1.02"/><rect x="46" y="3" width="1.02" height="1.02"/><rect x="42" y="4" width="1.02" height="1.02"/><rect x="46" y="4" width="1.02" height="1.02"/><rect x="42" y="5" width="1.02" height="1.02"/><rect x="46" y="5" width="1.02" height="1.02"/><rect x="42" y="6" width="1.02" height="1.02"/><rect x="46" y="6" width="1.02" height="1.02"/><rect x="49" y="0" width="1.02" height="1.02"/><rect x="50" y="0" width="1.02" height="1.02"/><rect x="51" y="0" width="1.02" height="1.02"/><rect x="52" y="0" width="1.02" height="1.02"/><rect x="53" y="0" width="1.02" height="1.02"/><rect x="49" y="1" width="1.02" height="1.02"/><rect x="49" y="2" width="1.02" height="1.02"/><rect x="49" y="3" width="1.02" height="1.02"/><rect x="50" y="3" width="1.02" height="1.02"/><rect x="51" y="3" width="1.02" height="1.02"/><rect x="52" y="3" width="1.02" height="1.02"/><rect x="49" y="4" width="1.02" height="1.02"/><rect x="49" y="5" width="1.02" height="1.02"/><rect x="49" y="6" width="1.02" height="1.02"/><rect x="50" y="6" width="1.02" height="1.02"/><rect x="51" y="6" width="1.02" height="1.02"/><rect x="52" y="6" width="1.02" height="1.02"/><rect x="53" y="6" width="1.02" height="1.02"/></g></svg></div>
 <button id="bMenu">☰ MENU <kbd>H</kbd></button>
-<div id="ui">
+<div id="hot">
+  <button id="hRide" data-on="r3"><i>🧞</i><span>CARPET</span><kbd>4</kbd></button>
+  <button data-k="Digit7" data-on="e1"><i>💃</i><span>DANCE</span><kbd>7</kbd></button>
+  <button data-k="Digit8" data-on="e2"><i>👋</i><span>WAVE</span><kbd>8</kbd></button>
+  <button data-k="Digit9" data-on="e3"><i>🪑</i><span>SIT</span><kbd>9</kbd></button>
+  <button data-k="KeyO" data-on="cr"><i>🎨</i><span>LOOK</span><kbd>O</kbd></button>
+  <button data-k="KeyV"><i>🎥</i><span>CAMERA</span><kbd>V</kbd></button>
+</div>
+<div id="ui" class="hidden" data-tab="a">
   <div class="mh"><span>PINKMANE WORLD</span><button id="mClose" aria-label="hide the menu">HIDE <kbd>H</kbd> ✕</button></div>
-  <div class="mmove"><b>MOUSE</b> look · <b>WASD</b> move (<b>A</b>/<b>D</b> steer while you move) · <b>SHIFT</b> run · <b>SPACE</b> jump</div>
-  <div class="msec">RIDE</div>
-  <div class="mgrid">
-    <button data-k="Digit1" data-on="r0"><i>🚶</i><span>WALK</span><kbd>1</kbd></button>
-    <button data-k="Digit4" data-on="r3"><i>🧞</i><span>CARPET</span><kbd>4</kbd></button>
-    <button data-k="Digit2" data-on="r1" class="boss"><i>🛹</i><span>SKATE</span><kbd>2</kbd></button>
-    <button data-k="Digit3" data-on="r2" class="boss"><i>🐴</i><span>HORSE</span><kbd>3</kbd></button>
+  <div class="mtabs"><button data-tab="a" class="on">CONTROLS</button><button data-tab="b" id="mTabB">★ PINKMANE</button></div>
+  <div class="mpage" data-page="a">
+    <div class="mmove"><div><b>MOUSE</b> look around</div><div><b>W A S D</b> move</div><div><b>SHIFT</b> run · <b>SPACE</b> jump</div><div><b>ENTER</b> chat</div></div>
+    <div class="mgrid">
+      <button data-k="Digit1" data-on="r0"><i>🚶</i><span>WALK</span><kbd>1</kbd></button>
+      <button data-k="Digit4" data-on="r3"><i>🧞</i><span>CARPET</span><kbd>4</kbd></button>
+      <button id="bChar" data-on="cr"><i>🎨</i><span>YOUR LOOK</span><kbd>O</kbd></button>
+      <button data-k="Digit7" data-on="e1"><i>💃</i><span>DANCE</span><kbd>7</kbd></button>
+      <button data-k="Digit8" data-on="e2"><i>👋</i><span>WAVE</span><kbd>8</kbd></button>
+      <button data-k="Digit9" data-on="e3"><i>🪑</i><span>SIT</span><kbd>9</kbd></button>
+      <button data-k="KeyE"><i>🌿</i><span>HOLD</span><kbd>E</kbd></button>
+      <button data-k="KeyV"><i>🎥</i><span id="mCam">BEHIND</span><kbd>V</kbd></button>
+      <button data-k="KeyN" data-on="bg"><i>🎵</i><span>MUSIC</span><kbd>N</kbd></button>
+      <button data-k="KeyG"><i>✨</i><span id="mQual">AUTO</span><kbd>G</kbd></button>
+    </div>
+    <div class="mnote">ON THE CARPET: <b>SPACE</b> up · <b>C</b> down</div>
   </div>
-  <div class="msec">YOU</div>
-  <div class="mgrid">
-    <button id="bChar" data-on="cr"><i>🎨</i><span>LOOK</span><kbd>O</kbd></button>
-    <button data-k="KeyE"><i>🌿</i><span>HOLD</span><kbd>E</kbd></button>
-    <button data-k="Digit7" data-on="e1"><i>💃</i><span>DANCE</span><kbd>7</kbd></button>
-    <button data-k="Digit8" data-on="e2"><i>👋</i><span>WAVE</span><kbd>8</kbd></button>
-    <button data-k="Digit9" data-on="e3"><i>🪑</i><span>SIT</span><kbd>9</kbd></button>
-  </div>
-  <div class="msec">VIEW</div>
-  <div class="mgrid">
-    <button data-k="KeyV"><i>🎥</i><span id="mCam">BEHIND</span><kbd>V</kbd></button>
-    <button data-k="KeyM" data-on="trip" class="boss"><i>🍄</i><span>TRIP</span><kbd>M</kbd></button>
-    <button data-k="KeyN" data-on="bg"><i>🎵</i><span>MUSIC</span><kbd>N</kbd></button>
-    <button data-k="KeyG"><i>✨</i><span id="mQual">AUTO</span><kbd>G</kbd></button>
-    <button id="bRec" class="boss"><i>⏺</i><span>RECORD</span><kbd>R</kbd></button>
-  </div>
-  <div class="msec boss">YOUR OWN FILE (PINKMANE ONLY)</div>
-  <div class="mgrid">
-    <button id="bMusic" class="boss"><i>📂</i><span>LOAD SONG</span></button>
-    <button id="bPlay" class="boss"><i>⏯</i><span>PLAY</span></button>
-  </div>
-  <div class="msec deckonly">PINKMANE<span class="bossonly"> ONLY</span><span class="modonly"> + MODS</span></div>
-  <div class="mgrid">
-    <button data-k="KeyQ" data-on="deck" class="deckonly"><i>🎧</i><span>DJ DECK</span><kbd>Q</kbd></button>
-    <button data-k="KeyB" class="boss"><i>⏭</i><span>NEXT SONG</span><kbd>B</kbd></button>
-    <button data-k="KeyK" data-on="cine" class="boss"><i>🎬</i><span>CINEMATIC</span><kbd>K</kbd></button>
-    <button data-k="KeyP" data-on="port" class="boss"><i>📱</i><span>PHONE 9:16</span><kbd>P</kbd></button>
-    <button data-k="KeyT" class="boss"><i>🌀</i><span>TELEPORT</span><kbd>T</kbd></button>
+  <div class="mpage" data-page="b">
+    <div class="mgrid">
+      <button data-k="KeyQ" data-on="deck" class="deckonly"><i>🎧</i><span>DJ DECK</span><kbd>Q</kbd></button>
+      <button data-k="Digit2" data-on="r1" class="boss"><i>🛹</i><span>SKATE</span><kbd>2</kbd></button>
+      <button data-k="Digit3" data-on="r2" class="boss"><i>🐴</i><span>HORSE</span><kbd>3</kbd></button>
+      <button data-k="KeyM" data-on="trip" class="boss"><i>🍄</i><span>TRIP</span><kbd>M</kbd></button>
+      <button data-k="KeyB" class="boss"><i>⏭</i><span>NEXT SONG</span><kbd>B</kbd></button>
+      <button data-k="KeyK" data-on="cine" class="boss"><i>🎬</i><span>CINEMATIC</span><kbd>K</kbd></button>
+      <button data-k="KeyP" data-on="port" class="boss"><i>📱</i><span>PHONE 9:16</span><kbd>P</kbd></button>
+      <button data-k="KeyT" class="boss"><i>🌀</i><span>TELEPORT</span><kbd>T</kbd></button>
+      <button id="bRec" class="boss"><i>⏺</i><span>RECORD</span><kbd>R</kbd></button>
+      <button id="bMusic" class="boss"><i>📂</i><span>LOAD SONG</span></button>
+      <button id="bPlay" class="boss"><i>⏯</i><span>PLAY FILE</span></button>
+    </div>
   </div>
   <div id="status"></div>
   <div class="mfoot">press <b>H</b> to hide / show this menu</div>
@@ -1779,22 +1788,30 @@ function toggleMenu(open) {
   if (show && document.pointerLockElement) document.exitPointerLock();   // (the mouse comes back so you can click the tiles)
   try { localStorage.setItem("pw-menu", show ? "1" : "0"); } catch {}
 }
-try { if (localStorage.getItem("pw-menu") === "0") $("ui").classList.add("hidden"); } catch {}
+try { if (localStorage.getItem("pw-menu") === "1") $("ui").classList.remove("hidden"); } catch {}   // (it starts closed: the hotbar has the everyday buttons)
+for (const tb of document.querySelectorAll("#ui .mtabs button")) tb.addEventListener("click", () => { $("ui").dataset.tab = tb.dataset.tab; menuT = 9; });
+$("hRide").addEventListener("click", () => { const c = ride === 3 ? "Digit1" : "Digit4"; pressKey(c, true); pressKey(c, false); });
 $("bMenu").addEventListener("click", () => toggleMenu());
 $("mClose").addEventListener("click", () => toggleMenu(false));
-for (const b of document.querySelectorAll("#ui .mgrid button")) {
+for (const b of document.querySelectorAll("#ui .mgrid button, #hot button")) {
   b.addEventListener("mousedown", (e) => e.preventDefault());   // (keeps the keyboard on the world: SPACE won't press the tile again)
   if (b.dataset.k) b.addEventListener("click", () => { pressKey(b.dataset.k, true); pressKey(b.dataset.k, false); });
 }
 let menuT = 0;
-function menuStep(dt) {   // lights up what's on, and shows PINKMANE's / the mods' tiles to them only
+function menuStep(dt) {   // lights up what's on (hotbar and menu), and shows PINKMANE's / the mods' tab to them only
   menuT += dt; if (menuT < 0.2) return; menuT = 0;
-  const ui = $("ui"); if (ui.classList.contains("hidden")) return;
-  ui.classList.toggle("isBoss", isBoss()); ui.classList.toggle("isMod", canDeck());
   const on = { r0: ride === 0, r1: ride === 1, r2: ride === 2, r3: ride === 3, cr: crOpen, e1: emote === 1, e2: emote === 2, e3: emote === 3, trip: tripOn, bg: BG.on, deck: deckOn, cine: cine > 0, port: portrait };
+  for (const b of $("hot").querySelectorAll("[data-on]")) b.classList.toggle("on", !!on[b.dataset.on]);
+  { const hr = $("hRide"), fly = ride === 3; hr.querySelector("span").textContent = fly ? "WALK" : "CARPET"; hr.querySelector("i").textContent = fly ? "🚶" : "🧞"; hr.querySelector("kbd").textContent = fly ? "1" : "4"; hr.classList.remove("on"); }
+  const ui = $("ui"); if (ui.classList.contains("hidden")) return;
+  const boss = isBoss(), mod = canDeck();
+  ui.classList.toggle("isBoss", boss); ui.classList.toggle("isMod", mod);
+  if (!boss && !mod && ui.dataset.tab !== "a") ui.dataset.tab = "a";
+  $("mTabB").textContent = boss ? "★ PINKMANE" : "★ MOD";
+  for (const tb of ui.querySelectorAll(".mtabs button")) tb.classList.toggle("on", tb.dataset.tab === ui.dataset.tab);
   for (const b of ui.querySelectorAll("[data-on]")) b.classList.toggle("on", !!on[b.dataset.on]);
-  $("mQual").textContent = qi === -1 ? "AUTO" : ["NORMAL", "RETRO", "SHARP"][qi];
-  $("mCam").textContent = ["BEHIND", "1ST PERSON", "FRONT"][cam];
+  $("mQual").textContent = qi === -1 ? "QUALITY: AUTO" : "QUALITY: " + ["NORMAL", "RETRO", "SHARP"][qi];
+  $("mCam").textContent = "CAMERA";
 }
 
 // ---------------------------------------------------------------- THE GAME PORTALS: names over them, and walking in
@@ -1900,7 +1917,7 @@ on(window, "pointerdown", goMouse);
   const tap = (id, fn) => $(id).addEventListener("click", (e) => { fn(); e.preventDefault(); });
   tap("pRide", () => { const c = isBoss() ? ["Digit2", "Digit3", "Digit4", "Digit1"][ride] : ride === 3 ? "Digit1" : "Digit4"; pressKey(c, true); pressKey(c, false); });
   tap("pDance", () => { const c = ["Digit7", "Digit8", "Digit9", "Digit0"][emote] || "Digit0"; pressKey(c, true); pressKey(c, false); });
-  tap("pHelp", () => $("ui").classList.toggle("open"));
+  tap("pHelp", () => { const u = $("ui"); u.classList.remove("hidden"); u.classList.toggle("open"); menuT = 9; });
   tap("pChar", () => openCreator(!crOpen));
   tap("pNet", () => $("net").classList.toggle("shut"));
 }
