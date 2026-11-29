@@ -14,6 +14,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { TIERS, type Prompt } from "../../../game/dive/prompts";
 import { BANDS, PER_DAY, SECONDS, bandOf, check, diveNumber, isMusicFriday, norm, practicePrompts, promptsForDive, suggest, type Hit } from "../../../game/dive/daily";
+import BackToWorld from "../../components/BackToWorld";
 import { buzz } from "../../../game/buzz"; // the phone buzz on a hit (game/buzz.ts)
 
 const PINK = "#ff5fd2";
@@ -1826,6 +1827,7 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
 
   return (
     <div className={`pd-root ${opts.bigText ? "pd-bigtext" : ""}`} style={{ fontFamily: pixelFont }}>
+      <BackToWorld font={pixelFont} />
       <Sea depth={camDepth} font={pixelFont} ghosts={ghostSubs} skin={skinOf(skinId)} vibe={opts.vibration} gear={gear} onSee={() => giveBadges(["leviathan"])} />
       {musicOn && nowPlaying && (
         <a className="pd-np" href={SOUNDCLOUD} target="_blank" rel="noreferrer">

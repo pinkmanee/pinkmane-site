@@ -15,6 +15,7 @@ import { Session, MAX_RACERS, type View } from "../../../game/kart/online";
 import { cleanCode, cleanMusicLink, cleanRacerName, musicSite } from "../../../game/kart/links";
 import { CAR_MODELS, FLAME_SWATCHES, PAINT_PARTS, SWATCHES, lookOf, saveCar, savePaint, savedCar, savedPaint, type Paint, type PaintKey } from "../../../game/kart/garage";
 import CarSpin from "./CarSpin";
+import BackToWorld from "../../components/BackToWorld";
 import { setWorldWire, toWorld } from "../../../game/kart/toworld";
 import { worldNet } from "../../../game/world/online";
 
@@ -851,6 +852,7 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
     <div style={{ position: "fixed", inset: 0, background: "#07060c", overflow: "hidden", touchAction: "none", userSelect: "none", fontFamily: font }} className="pk-root">
       <canvas ref={canvasRef} style={{ display: "block", width: "100%", height: "100%", imageRendering: "pixelated" }} aria-label="PINK KART" />
       <GamepadBridge mode={() => gameRef.current?.padMode() ?? "menu"} font={font} />
+      <BackToWorld font={font} />
       {/* the highlight for keyboard play, and slightly fatter letters everywhere */}
       <style>{`.pk-nav button:focus, .pk-nav input:focus, .pk-nav a:focus { outline: 3px solid #ffffff !important; outline-offset: 2px; }
 .pk-root, .pk-root button, .pk-root input { -webkit-text-stroke: 0.5px currentColor; }

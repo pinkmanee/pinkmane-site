@@ -34,7 +34,8 @@ import SnippetToast from "./components/SnippetToast"; // "SNIPPET UNLOCKED!" (th
 import { SNIPPETS, unlockedSnippets } from "./components/Snippets";
 import LiveDot from "./components/LiveDot"; // the red LIVE on the iPod while you're streaming on Twitch
 import GamepadBridge from "./components/GamepadBridge"; // game controllers: they press the same keys as the keyboard
-import DropAlert from "./components/DropAlert"; // the NOTIFY ME card (iPod: Socials > Drop Alerts)
+import DropAlert from "./components/DropAlert";
+import BackToWorld from "./components/BackToWorld"; // "◀ PINKMANE WORLD" when you came in through a portal // the NOTIFY ME card (iPod: Socials > Drop Alerts)
 
 const pixelFont = Press_Start_2P({
   weight: "400",
@@ -168,6 +169,7 @@ const JET_DUDE_IMAGE = makeJetDudeImage();
 
 const ITEM_ICONS: Record<string, string> = {
   Music: "/icons/music.webp",
+  "Pinkmane World": "/icons/world.webp", // PINKMANE WORLD (opens /games/pink-world)
   Socials: "/icons/socials.webp",
   Merch: "/icons/merch.webp",
   Releases: "/icons/releases.webp",
@@ -1208,6 +1210,16 @@ export default function Home() {
     }, 1000);
     return () => window.clearInterval(id);
   }, [playing, activeGame]);
+  // opened from a PINKMANE WORLD portal: pinkmane.site/?play=rush starts that game straight away
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("play");
+    const g = PICKER_GAMES.find((x) => x.id === id && !x.link);
+    if (!g) return;
+    setMenu(g.mini ? "minigames" : "games");
+    setSelected(0);
+    setActiveGame(g.id);
+    setPlaying(true);
+  }, []);
   useEffect(() => {
     const forced = new URLSearchParams(window.location.search).get("touch") !== null;
     const mq = window.matchMedia("(pointer: coarse)");
@@ -1377,7 +1389,7 @@ export default function Home() {
   const rotationAccum = useRef(0);
 
   const menus = {
-    main: ["Music", "Socials", "Merch", "Games"],
+    main: ["Music", "Pinkmane World", "Socials", "Merch", "Games"],
     music: ["SoundCloud", "Spotify", "YouTube", "Apple Music", "Bandcamp", "Back"],
     socials: ["Instagram", "Twitch", "Drop Alerts", "Releases", "Back"],
     releases: [...RELEASES.map((r) => r.name), "Back"],
@@ -1661,6 +1673,11 @@ export default function Home() {
 
     if (menu === "main" && item === "Merch") {
       navigateToShop();
+      return;
+    }
+    if (menu === "main" && item === "Pinkmane World") {
+      playSelectSound();
+      router.push("/games/pink-world");
       return;
     }
 
@@ -2815,6 +2832,7 @@ activeGame === "rush" ? (
         "--hh-glow": HH_BG_MODES[hhBgMode].glow,
       } as React.CSSProperties}
     >
+      <BackToWorld />
       {/* THE INTRO: code rain prints PINKMANE in glowing characters, then a vortex opens the site (once per visit) */}
       <AsciiIntro />
       {/* The background picture, on its own layer so it can wiggle and shake */}
