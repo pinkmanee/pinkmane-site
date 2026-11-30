@@ -250,6 +250,98 @@ function drawBoard(ctx: CanvasRenderingContext2D, S: number, t: number, empty: b
   ctx.restore();
 }
 
+// 💋 GLAM look (the 4th button): the pieces are glossy hearts with long lashes and big shiny lips
+let GLAM = false;
+const GLAM_KEY = "pinkludo-glam";
+function drawGlam(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, s: number, t: number) {
+  const col = COLORS[s];
+  const R = r * 1.25;
+  // the heart
+  ctx.beginPath();
+  ctx.moveTo(x, y + R * 0.95);
+  ctx.bezierCurveTo(x - R * 1.5, y - R * 0.05, x - R * 0.85, y - R * 1.25, x, y - R * 0.5);
+  ctx.bezierCurveTo(x + R * 0.85, y - R * 1.25, x + R * 1.5, y - R * 0.05, x, y + R * 0.95);
+  ctx.closePath();
+  ctx.lineJoin = "round";
+  ctx.lineWidth = Math.max(2.5, r * 0.3);
+  ctx.strokeStyle = col.dark;
+  ctx.stroke();
+  ctx.fillStyle = col.main;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(x - R * 0.52, y - R * 0.5, R * 0.2, R * 0.11, -0.7, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(255,255,255,0.85)";
+  ctx.fill();
+  // sleepy eyes: a shimmery lid, a dark lash line with a wing, 3 lashes
+  const blink = (t + s * 700) % 3400 < 130;
+  for (const side of [-1, 1]) {
+    const ex = x + side * R * 0.36, ey = y - R * 0.2, w = R * 0.26;
+    if (!blink) {
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.ellipse(ex, ey + w * 0.25, w, w * 0.62, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#1a0a22";
+      ctx.beginPath();
+      ctx.arc(ex + side * w * 0.12, ey + w * 0.32, w * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.beginPath();
+      ctx.arc(ex + side * w * 0.3, ey + w * 0.12, w * 0.17, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = col.light; // the lid
+      ctx.beginPath();
+      ctx.ellipse(ex, ey + w * 0.25, w * 1.04, w * 0.66, 0, Math.PI, Math.PI * 2);
+      ctx.lineTo(ex + w * 1.04, ey + w * 0.02);
+      ctx.lineTo(ex - w * 1.04, ey + w * 0.02);
+      ctx.fill();
+    }
+    ctx.strokeStyle = "#1a0a22";
+    ctx.lineCap = "round";
+    ctx.lineWidth = Math.max(1.3, r * 0.13);
+    ctx.beginPath();
+    ctx.moveTo(ex - side * w * 1.05, ey + w * 0.1);
+    ctx.lineTo(ex + side * w * 1.05, ey + w * 0.02);
+    ctx.lineTo(ex + side * w * 1.6, ey - w * 0.5); // the wing
+    for (const k of [0.1, 0.55]) {
+      ctx.moveTo(ex + side * w * k, ey + w * 0.04);
+      ctx.lineTo(ex + side * w * (k + 0.3), ey - w * 0.6);
+    }
+    ctx.stroke();
+  }
+  // big glossy lips
+  const lx = x, ly = y + R * 0.38, lw = R * 0.5, lh = R * 0.3;
+  ctx.fillStyle = s === 0 ? "#b0126e" : "#ff3d9a";
+  ctx.strokeStyle = "#5a0a3a";
+  ctx.lineWidth = Math.max(1, r * 0.09);
+  ctx.beginPath(); // top lip: two bumps
+  ctx.moveTo(lx - lw, ly);
+  ctx.quadraticCurveTo(lx - lw * 0.5, ly - lh * 1.25, lx, ly - lh * 0.5);
+  ctx.quadraticCurveTo(lx + lw * 0.5, ly - lh * 1.25, lx + lw, ly);
+  ctx.quadraticCurveTo(lx, ly + lh * 1.7, lx - lw, ly); // bottom lip
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath(); // the line between them
+  ctx.moveTo(lx - lw * 0.8, ly);
+  ctx.quadraticCurveTo(lx, ly + lh * 0.3, lx + lw * 0.8, ly);
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,0.9)"; // the shine
+  ctx.beginPath();
+  ctx.ellipse(lx + lw * 0.25, ly + lh * 0.42, lw * 0.26, lh * 0.16, -0.2, 0, Math.PI * 2);
+  ctx.fill();
+  // a little sparkle
+  const tw = 0.5 + 0.5 * Math.sin(t / 260 + s * 2);
+  ctx.fillStyle = `rgba(255,255,255,${0.35 + 0.65 * tw})`;
+  const sx = x + R * 0.95, sy = y - R * 0.85, sr = R * 0.24 * (0.7 + 0.3 * tw);
+  ctx.beginPath();
+  ctx.moveTo(sx, sy - sr);
+  ctx.quadraticCurveTo(sx, sy, sx + sr, sy);
+  ctx.quadraticCurveTo(sx, sy, sx, sy + sr);
+  ctx.quadraticCurveTo(sx, sy, sx - sr, sy);
+  ctx.quadraticCurveTo(sx, sy, sx, sy - sr);
+  ctx.fill();
+}
+
 function drawToken(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, s: number, t: number, glow: boolean, bob: number) {
   const col = COLORS[s];
   y -= bob;
@@ -265,6 +357,7 @@ function drawToken(ctx: CanvasRenderingContext2D, x: number, y: number, r: numbe
     ctx.lineWidth = Math.max(2, r * 0.18);
     ctx.stroke();
   }
+  if (GLAM) return drawGlam(ctx, x, y, r, s, t);
   // body: a little weed leaf with a face (7 pointed fingers fanning out of the bottom, the middle one the tallest)
   const bx = x, by = y + r * 0.62; // where the fingers meet
   const fingers: [number, number][] = [[-1.5, 0.78], [-0.98, 1.22], [-0.48, 1.55], [0, 1.82], [0.48, 1.55], [0.98, 1.22], [1.5, 0.78]];
@@ -429,6 +522,30 @@ export default function PinkLudo({ pixelFont }: { pixelFont: string }) {
   const pickMode = (i: number) => {
     setMode(i);
     saveBackdropMode(i);
+    setGlam(false);
+    try {
+      localStorage.removeItem(GLAM_KEY);
+    } catch {}
+  };
+  // 💋 GLAM: its own background AND its own pieces (only here in Pink Ludo; remembered on this device)
+  const [glam, setGlamRaw] = useState(false);
+  const setGlam = (on: boolean) => {
+    GLAM = on;
+    setGlamRaw(on);
+  };
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(GLAM_KEY) === "1") setGlam(true);
+    } catch {}
+    return () => {
+      GLAM = false;
+    };
+  }, []);
+  const pickGlam = () => {
+    setGlam(true);
+    try {
+      localStorage.setItem(GLAM_KEY, "1");
+    } catch {}
   };
 
   // PINKMANE'S STAGE SHOW: a lobby you host as PINKMANE tells PINKMANE WORLD its code, so the show banner there gets a
@@ -475,11 +592,12 @@ export default function PinkLudo({ pixelFont }: { pixelFont: string }) {
     window.location.href = "/games/pink-world";
   };
 
-  const M = BACKDROP_MODES[mode];
+  const M = glam ? { label: "GLAM", src: "", accent: "#ff4fb8", light: "#ffd6f1", rgb: "255, 79, 184" } : BACKDROP_MODES[mode];
   const inGame = screen === "room" && !!view?.game && view.phase === "game";
   return (
     <main className="pl" style={{ fontFamily: pixelFont, "--acc": M.accent, "--acc-rgb": M.rgb, "--acc-light": M.light } as React.CSSProperties}>
       <LiquidBackdrop mode={mode} />
+      {glam && <div className="pl-glam" aria-hidden="true" />}
       <div className="pl-crt" aria-hidden="true" />
       <BackToWorld font={pixelFont} />
       <div className="pl-top">
@@ -505,10 +623,13 @@ export default function PinkLudo({ pixelFont }: { pixelFont: string }) {
         </h1>
         <div className="pl-topright">
           {BACKDROP_MODES.map((m, i) => (
-            <button key={i} className={`pl-btn pl-mode ${mode === i ? "pl-mode-on" : ""}`} style={{ borderColor: m.accent }} onClick={() => pickMode(i)} aria-pressed={mode === i} aria-label={m.label} title={m.label}>
+            <button key={i} className={`pl-btn pl-mode ${mode === i && !glam ? "pl-mode-on" : ""}`} style={{ borderColor: m.accent }} onClick={() => pickMode(i)} aria-pressed={mode === i && !glam} aria-label={m.label} title={m.label}>
               {i + 1}
             </button>
           ))}
+          <button className={`pl-btn pl-mode ${glam ? "pl-mode-on" : ""}`} style={{ borderColor: "#ff4fb8" }} onClick={pickGlam} aria-pressed={glam} aria-label="Glam look" title="GLAM">
+            💋
+          </button>
           <button className="pl-btn pl-mode" onClick={toggleSound} aria-label={sound ? "Sound on" : "Sound off"}>
             {sound ? "♪" : "×"}
           </button>
@@ -1091,6 +1212,10 @@ const CSS = `
 .pl * { box-sizing: border-box; }
 .pl > *:not(style) { position: relative; z-index: 2; }
 .pl-crt { position: fixed !important; inset: 0; z-index: 1 !important; pointer-events: none; background-image: repeating-linear-gradient(to bottom, rgba(0,0,0,0.12) 0px, rgba(0,0,0,0.12) 1px, transparent 1px, transparent 3px); box-shadow: inset 0 0 120px rgba(0,0,0,0.6); }
+.pl-glam { position: fixed !important; inset: 0; z-index: 0 !important; pointer-events: none; background: radial-gradient(circle at 18% 22%, #ffb3ec 0, transparent 38%), radial-gradient(circle at 82% 30%, #c08bff 0, transparent 42%), radial-gradient(circle at 50% 88%, #ff7ad1 0, transparent 46%), linear-gradient(160deg, #ff5fc4, #a03be0 55%, #3a0f66); }
+.pl-glam::before, .pl-glam::after { content: ""; position: absolute; inset: 0; background-image: radial-gradient(circle, #fff 0 1.6px, transparent 2.4px), radial-gradient(circle, #ffe9a8 0 1.2px, transparent 2px); background-size: 97px 113px, 61px 71px; background-position: 13px 29px, 40px 8px; animation: plTwinkle 2.6s ease-in-out infinite; }
+.pl-glam::after { background-size: 131px 89px, 83px 127px; background-position: 60px 50px, 5px 70px; animation-delay: -1.3s; }
+@keyframes plTwinkle { 0%, 100% { opacity: 0.15; } 50% { opacity: 0.9; } }
 .pl-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; max-width: 760px; margin: 0 auto 10px; }
 .pl-logo { margin: 0; font-size: clamp(15px, 4.2vw, 30px); color: #fff; text-shadow: 3px 3px 0 var(--acc), 5px 5px 0 #000; letter-spacing: 2px; white-space: nowrap; animation: plHue 9s linear infinite; }
 .pl-logo span { color: var(--acc-light); }
