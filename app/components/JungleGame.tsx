@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { ScorePanel, type ScoreApi } from "./Scoreboard";
+import { attackOn } from "./ScoreAttack"; // a SCORE ATTACK round: one life, no shop upgrades (the same chances for everyone)
+
 import { useGhostRace } from "./GhostRace"; // GHOST RACE: everybody on the same track, the others as ghosts (?race=CODE)
 import {
   KIT,
@@ -1068,10 +1070,13 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
       } catch {}
     };
     // how strong each spell is right now (with its upgrades)
-    const magnetSecs = () => MAGNET_SECONDS + lv.magnet * MAGNET_UP;
-    const doubleSecs = () => DOUBLE_SECONDS + lv.double * DOUBLE_UP;
-    const boostSecs = () => BOOST_SECONDS + lv.boost * BOOST_UP;
-    const shieldHits = () => 1 + lv.shield;
+    // GHOST RACE / SCORE ATTACK: no shop upgrades, the same chances for everyone (fair is set when a run starts)
+    let fair = false;
+    const up = (k: SpellKind) => (fair ? 0 : lv[k]);
+    const magnetSecs = () => MAGNET_SECONDS + up("magnet") * MAGNET_UP;
+    const doubleSecs = () => DOUBLE_SECONDS + up("double") * DOUBLE_UP;
+    const boostSecs = () => BOOST_SECONDS + up("boost") * BOOST_UP;
+    const shieldHits = () => 1 + up("shield");
     // THE PINK SHOP: where it was opened from (the start / game over screen, or the pause menu), and its cursor
     const shop = { from: "ready" as "ready" | "caught" };
     const shopUi = newShopUi(JUNGLE_SHOP_ROWS);
@@ -1276,8 +1281,13 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
       zones: [{ from: -1e9, theme: 0 }] as { from: number; theme: number }[],
     };
 
+    // GHOST RACE, AFTER YOU'RE OUT: the camera follows the leader who's still running (same track, so you see what they see)
+    const watch = { on: false, id: "", name: "", mine: 0 };
     const reset = () => {
+      watch.on = false;
+      watch.id = "";
       rnd = raceRef.current ? seeded(raceRef.current.seed()) : Math.random;
+      fair = !!raceRef.current || !!attackOn("jungle");
       boardRef.current?.hide();
       runId++;
       s.mode = "running";
@@ -1443,6 +1453,7 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
       // GHOST RACE: you're out. The others see where you fell; the race panel shows the results when everybody is out.
       if (raceRef.current) {
         raceRef.current.report(s.dist, 0, 0, false);
+        watch.mine = s.dist;
         return;
       }
       // ONLINE TOP 10: after the GOT YOU moment, the name box (good score) or the Top 10 pops up
@@ -2453,6 +2464,7 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
       if (R.start !== raceStart) R.start = raceStart;
       if (s.mode !== "running" && s.mode !== "caught") return;
       const list = R.ghosts()
+        .filter((g) => !(watch.on && g.id === watch.id)) // (the one you're watching is drawn as the runner)
         .map((g) => ({ g, z: PZ + (g.d - s.dist) }))
         .filter((o) => o.z > 0.9 && o.z < FAR && (front ? o.z >= PZ : o.z < PZ))
         .sort((a, b) => b.z - a.z);
@@ -2810,10 +2822,52 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
       } else if (s.mode === "ready") {
         s.chase = 0.55 + Math.sin(clock * 1.5) * 0.1; // he's lurking
       }
+      // WATCH: you're out of the ghost race -> follow the one who's the farthest and still running
+      if (raceRef.current && s.mode === "caught" && s.t > 1.6) {
+        const living = raceRef.current.ghosts().filter((g) => g.alive);
+        const g = living.find((o) => o.id === watch.id) ?? living.sort((a, b) => b.d - a.d)[0];
+        if (!g) watch.on = false;
+        else {
+          if (!watch.on || watch.id !== g.id || g.d < s.dist - 2) {
+            // build their part of the track (it's the same track for everybody)
+            rnd = seeded(raceRef.current.seed());
+            s.nextAt = SAFE_START;
+            s.nextSpell = 70;
+            s.obs = [];
+            s.spells = [];
+            s.gemList = [];
+            s.parts = [];
+            generate(g.d + FAR + 5);
+            s.dist = g.d;
+            s.zone = Math.floor(g.d / ZONE_SCORE);
+            s.zones = [{ from: -1e9, theme: s.zone % THEMES.length }];
+            s.boss.stage = "off";
+            s.magnet = s.double = s.boost = s.shield = s.invuln = s.slide = 0;
+          }
+          watch.on = true;
+          watch.id = g.id;
+          watch.name = g.name;
+          s.dist += (g.d - s.dist) * Math.min(1, dt * 8);
+          s.px += (g.x - s.px) * Math.min(1, dt * 12);
+          s.jumpY = g.y;
+          generate(s.dist + FAR + 5);
+          const lane = Math.round(g.x / LANE);
+          for (const gm of s.gemList) if (!gm.taken && gm.lane === lane && gm.at <= s.dist + 0.3) gm.taken = true;
+          s.spells = s.spells.filter((sp) => sp.at > s.dist + 0.3 || sp.lane !== lane);
+          s.obs = s.obs.filter((o) => o.at > s.dist - 3);
+          s.gemList = s.gemList.filter((gm) => gm.at > s.dist - 3);
+          const zone = Math.floor(s.dist / ZONE_SCORE);
+          if (zone > s.zone) {
+            s.zone = zone;
+            s.zones.push({ from: s.dist + FAR, theme: zone % THEMES.length });
+            if (s.zones.length > 4) s.zones.shift();
+          }
+        }
+      }
 
       const gotYou =
         s.mode === "caught" || (s.mode === "shop" && shop.from === "caught") || (s.mode === "missions" && missionsFrom === "caught");
-      const target = gotYou ? 1.45 : s.chase;
+      const target = watch.on ? 0.45 : gotYou ? 1.45 : s.chase;
       s.chaseVis += (target - s.chaseVis) * Math.min(1, dt * (s.mode === "caught" ? 5 : 2.5));
       s.mx += (s.px - s.mx) * Math.min(1, dt * 3);
       if (s.shake > 0) s.shake -= dt;
@@ -2965,7 +3019,13 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
       if (s.mode === "shop") drawShopScreen();
       if (s.mode === "missions") drawMissionsScreen();
 
-      if (s.mode === "caught") {
+      if (s.mode === "caught" && watch.on) {
+        // you're out: watching the leader
+        ctx.fillStyle = "rgba(0,0,0,0.6)";
+        ctx.fillRect(0, 22, W, 13);
+        text(`WATCHING ${watch.name.slice(0, 10)} · ${Math.floor(s.dist)}M`, W / 2, 25, "#3ce8f0", 8, "center");
+        text(`YOU GOT ${Math.floor(watch.mine)}M`, W / 2, 38, "#ff8ce0", 6, "center");
+      } else if (s.mode === "caught") {
         // the game over screen every game shares
         drawOverScreen(ctx, fontFamily, {
           W,
@@ -2976,7 +3036,7 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
           score: `SCORE ${s.score}`,
           best: `BEST ${best}`,
           newBest: s.newBest,
-          stats: `${Math.floor(s.dist)}M  ${s.gems}${s.bonus ? `+${s.bonus}` : ""} GEMS`,
+          stats: `${Math.floor(raceRef.current ? watch.mine : s.dist)}M  ${s.gems}${s.bonus ? `+${s.bonus}` : ""} GEMS`,
           again: touchRef.current ? "TAP = AGAIN" : "SPACE = AGAIN",
           saved: `+${s.gems + s.bonus} GEMS SAVED`,
         });

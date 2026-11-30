@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { ScorePanel, type ScoreApi } from "./Scoreboard";
+import { attackOn } from "./ScoreAttack"; // a SCORE ATTACK round: one life, no shop upgrades (the same chances for everyone)
+
 import { useGhostRace } from "./GhostRace"; // GHOST RACE: everybody flies the same city, the others as ghosts (?race=CODE)
 import {
   type ShopRow,
@@ -432,6 +434,7 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
     let bank = 0;
     let owned: string[] = []; // shop ids of the outfits + trails you bought
     const lv = { magnet: 0, shield: 0, pigs: 0 };
+    let fair = false;
     let outfit = "classic";
     let trail = "leaves";
     try {
@@ -495,7 +498,11 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
     const flying = () => s.mode === "running" && (hold.key || hold.mouse || hold.touch || s.puff > 0);
 
     let runId = 0; // goes up every run, so a late Top 10 box never opens in the middle of a new run
+    // GHOST RACE, AFTER YOU'RE OUT: the camera follows the leader who's still flying (same track for everybody)
+    const watch = { on: false, id: "", name: "", mine: 0, gems: 0 };
     const reset = () => {
+      watch.on = false;
+      watch.id = "";
       dice = raceRef.current ? seededDice(raceRef.current.seed()) : Math.random;
       pigDice = raceRef.current ? seededDice(raceRef.current.seed() + 7919) : Math.random;
       boardRef.current?.hide();
@@ -524,7 +531,8 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
       s.leaves = [];
       s.parts = [];
       s.pops = [];
-      s.shield = lv.shield;
+      fair = !!raceRef.current || !!attackOn("jet"); // GHOST RACE / SCORE ATTACK: no shop upgrades, the same for everyone
+      s.shield = fair ? 0 : lv.shield;
       s.invuln = 0;
       // a little line of gems to start with
       for (let i = 0; i < 8; i++) s.gemList.push({ x: 150 + i * 12, y: 80, taken: false });
@@ -773,6 +781,7 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
       // GHOST RACE: you're out. The others see where you fell; the race panel shows the results when everybody is out.
       if (raceRef.current) {
         raceRef.current.report(s.scroll / 10, 0, s.y, false);
+        watch.mine = meters();
         return;
       }
       // ONLINE TOP 10: after the crash, the name box (good score) or the Top 10 pops up
@@ -1192,6 +1201,7 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
       if (R.start !== raceStart) R.start = raceStart;
       if (s.mode === "ready") return;
       for (const g of R.ghosts()) {
+        if (watch.on && g.id === watch.id) continue; // (the one you're watching is drawn as the flyer)
         const x = Math.round(PX + (g.d * 10 - s.scroll));
         if (x < -SW || x > W + 4) continue;
         const y = Math.round(Math.max(CEIL, Math.min(FLOOR - SH, g.y)));
@@ -1222,7 +1232,7 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
 
       ctx.save();
       ctx.translate(PX + SW / 2, Math.round(s.y) + SH / 2);
-      if (s.mode === "dead") ctx.rotate(s.rot);
+      if (s.mode === "dead" && !watch.on) ctx.rotate(s.rot);
       else if (!onGround) ctx.rotate(Math.max(-0.12, Math.min(0.16, s.vy / 1400))); // leans a little with the flight
       ctx.translate(-SW / 2, -SH / 2);
 
@@ -1244,8 +1254,8 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
       }
 
       // Pinkmane in his outfit: running on the ground, legs still in the air (blinking just after the shield saved him)
-      const frame = s.mode === "running" && onGround ? Math.floor(s.scroll / 9) % 2 : 0;
-      const pic = outfitPic(outfit);
+      const frame = (s.mode === "running" || watch.on) && onGround ? Math.floor(s.scroll / 9) % 2 : 0;
+      const pic = watch.on ? null : outfitPic(outfit);
       const blink = s.invuln > 0 && Math.floor(t * 16) % 2 === 0;
       if (outfitDef().ghost) ctx.globalAlpha = 0.7;
       if (blink) ctx.globalAlpha = 0.3;
@@ -1418,7 +1428,7 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
         }
 
         // gems (the GEM MAGNET pulls the ones close to you in)
-        const reach = MAGNET_RANGE[lv.magnet] ?? 0;
+        const reach = fair ? 0 : (MAGNET_RANGE[lv.magnet] ?? 0);
         for (const g of s.gemList) {
           if (g.taken) continue;
           if (reach > 0) {
@@ -1439,7 +1449,43 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
         }
 
         s.score = meters() + s.gems * 5;
+      } else if (s.mode === "dead" && raceRef.current && s.t > 1.6 && raceRef.current.ghosts().some((g) => g.alive)) {
+        // WATCH: you're out of the ghost race -> follow the one who's the farthest and still flying
+        const living = raceRef.current.ghosts().filter((g) => g.alive);
+        const g = living.find((o) => o.id === watch.id) ?? living.sort((a, b) => b.d - a.d)[0];
+        if (!watch.on || watch.id !== g.id || g.d * 10 < s.scroll - 30) {
+          // build their part of the track
+          dice = seededDice(raceRef.current.seed());
+          pigDice = seededDice(raceRef.current.seed() + 7919);
+          s.nextAt = SAFE_START;
+          s.nextPig = 200;
+          s.zaps = [];
+          s.gemList = [];
+          s.pigs = [];
+          s.rockets = [];
+          s.leaves = [];
+          s.parts = [];
+          generate(g.d * 10 + W + 40);
+          s.rockets = [];
+          s.scroll = g.d * 10;
+          s.rot = 0;
+        }
+        watch.on = true;
+        watch.id = g.id;
+        watch.name = g.name;
+        s.scroll += (g.d * 10 - s.scroll) * Math.min(1, dt * 8);
+        s.speed = Math.min(MAX_SPEED, START_SPEED + (s.scroll / 10) * SPEED_GAIN);
+        const gy = Math.max(CEIL, Math.min(floorY, g.y));
+        s.vy = (gy - s.y) / Math.max(0.001, dt);
+        s.y += (gy - s.y) * Math.min(1, dt * 14);
+        generate(s.scroll + W + 40);
+        for (const z of s.zaps) if (z.spin) z.ang += z.spin * dt;
+        for (const gm of s.gemList) {
+          const x = gm.x - s.scroll;
+          if (!gm.taken && x > PX + HB.x - 7 && x < PX + HB.x + HB.w + 7 && gm.y > s.y + HB.y - 6 && gm.y < s.y + HB.y + HB.h + 6) gm.taken = true;
+        }
       } else if (s.mode === "dead") {
+        watch.on = false;
         // he tumbles to the ground and the world slows to a stop
         s.speed *= Math.max(0, 1 - dt * 2.2);
         s.scroll += s.speed * dt;
@@ -1497,7 +1543,7 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
           sfx.pig();
           burst(px + 5, FLOOR - 5, 12, ["#ff8fb8", "#ff5f9a", "#3ee05a", "#ffffff"], 80);
           if (s.mode === "running") {
-            const got = PIG_GEMS + lv.pigs; // (the PIGGY BANK upgrade adds 1 per level)
+            const got = PIG_GEMS + (fair ? 0 : lv.pigs); // (the PIGGY BANK upgrade adds 1 per level)
             s.gems += got;
             s.pops.push({ x: px + 5, y: FLOOR - 22, text: `+${got}`, life: 0.9, color: GREEN });
           }
@@ -1573,14 +1619,19 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
         drawPanels(t);
       }
 
-      if (s.mode === "dead") {
+      if (s.mode === "dead" && watch.on) {
+        ctx.fillStyle = "rgba(0,0,0,0.6)";
+        ctx.fillRect(0, 20, W, 13);
+        text(`WATCHING ${watch.name.slice(0, 10)} · ${meters()}M`, W / 2, 23, "#3ce8f0");
+        text(`YOU GOT ${watch.mine}M`, W / 2, 36, PINK, 6);
+      } else if (s.mode === "dead") {
         ctx.fillStyle = `rgba(14,4,24,${Math.min(0.72, s.t * 1.2)})`;
         ctx.fillRect(0, 0, W, H);
         if (s.t > 0.4) {
           text(s.why, W / 2, 22, PINK, 16);
           text(`SCORE ${s.score}`, W / 2, 52, GREEN);
           text(s.newBest ? "NEW BEST!" : `BEST ${best}`, W / 2, 64, s.newBest ? PINK : "#b48ad0");
-          text(`${meters()}M  ${s.gems} GEMS`, W / 2, 80, "#d8a8ff");
+          text(`${raceRef.current ? watch.mine : meters()}M  ${s.gems} GEMS`, W / 2, 80, "#d8a8ff");
           if (s.t > 0.8 && Math.floor(clock * 2) % 2 === 0) text(touchRef.current ? "TAP = AGAIN" : "SPACE = AGAIN", W / 2, 104, GREEN);
           text(`+${s.gems} GEMS SAVED`, W / 2, 118, GREEN);
           drawPanels(t);

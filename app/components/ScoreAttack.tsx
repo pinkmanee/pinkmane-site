@@ -16,7 +16,7 @@ const KEY = "pw-attack";
 const DEVICE_KEY = "pinkrun-device";
 type Note = { id: string; game: string; name: string; link?: string };
 type Top = { name: string; score: number };
-type State = { now: number; grace: number; round: { id: string; game: string; start: number; end: number } | null; top: Top[] };
+type State = { now: number; grace: number; round: { id: string; game: string; start: number; end: number } | null; top: Top[]; playing?: number; done?: number };
 
 function readNote(): Note | null {
   try {
@@ -28,7 +28,7 @@ function readNote(): Note | null {
 }
 const listeners = new Set<(best: number, top: Top[] | null, err: string) => void>();
 // what the bar shows (kept here, outside the bar, so it survives the Top 10 box opening and closing)
-const mem = { best: 0, msg: "", id: "" };
+const mem = { best: 0, msg: "", id: "", done: false }; // done = your one run of this round is over
 
 // Is a round on for this game on this device? (Then the game shows the ROUND's board after a run, under your world nickname.)
 export function attackOn(game: string): string | null {
@@ -56,11 +56,12 @@ export function attackReport(game: string, score: number, runTime: number): Prom
       .then((r) => r.json())
       .then((j) => (j.round && j.round.id === note.id && Array.isArray(j.top) ? (j.top as Top[]) : []))
       .catch(() => [] as Top[]);
+  if (mem.id === note.id) mem.done = true; // ONE LIFE: that was your run
   if (!(score >= 1)) return board().then((top) => ({ top, error: "" }));
   return fetch("/api/attack", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ act: "score", id: note.id, name: note.name, link: note.link, score: Math.floor(score), runTime, device, owner }),
+    body: JSON.stringify({ act: "score", id: note.id, name: note.name, link: note.link, score: Math.floor(score), runTime, device, owner, final: true }),
   })
     .then((r) => r.json().then((j) => ({ ok: r.ok, j })))
     .then(async ({ ok, j }) => {
@@ -81,7 +82,7 @@ export function attackReport(game: string, score: number, runTime: number): Prom
 const liveMem = { game: "", score: 0, runTime: 0, sentAt: 0, sentScore: 0, id: "" };
 function liveSend() {
   const note = readNote();
-  if (!note || note.game !== liveMem.game || liveMem.score <= liveMem.sentScore || liveMem.score < 1) return;
+  if (!note || note.game !== liveMem.game || liveMem.score <= liveMem.sentScore || liveMem.score < 1 || mem.done) return;
   liveMem.sentAt = Date.now();
   liveMem.sentScore = liveMem.score;
   let device = "";
@@ -201,6 +202,7 @@ export function ScoreAttackHud({ game, fontFamily, format }: { game: string; fon
         mem.id = n.id;
         mem.best = 0;
         mem.msg = "";
+        mem.done = false;
         setBestRaw(0);
         setMsgRaw("");
       }
@@ -300,7 +302,7 @@ export function ScoreAttackHud({ game, fontFamily, format }: { game: string; fon
   if (over) {
     return createPortal(
       <div style={box}>
-        <div style={gold}>🎯 TIME! {top.length ? "FINAL:" : "NOBODY SCORED"}</div>
+        <div style={gold}>🎯 ROUND OVER! {top.length ? "FINAL:" : "NOBODY SCORED"}</div>
         {top.slice(0, 3).map((t, i) => (
           <div key={t.name} style={{ color: t.name === note.name ? "#ff8ce0" : "#fff" }}>
             {i + 1}. {t.name} · {format(t.score)}
@@ -329,7 +331,15 @@ export function ScoreAttackHud({ game, fontFamily, format }: { game: string; fon
   return createPortal(
     <div style={box}>
       <span style={gold}>🎯 SCORE ATTACK </span>
-      {waiting ? <b>GET READY · STARTS IN {mmss(r.start - now)}</b> : last ? <b style={{ color: "#ff6060" }}>TIME! COUNTING THE SCORES...</b> : <b>{mmss(r.end - now)} LEFT</b>}
+      {waiting ? (
+        <b>GET READY · {mmss(r.start - now)}</b>
+      ) : last ? (
+        <b style={{ color: "#ff6060" }}>ROUND OVER · COUNTING THE SCORES...</b>
+      ) : mem.done ? (
+        <b style={{ color: "#7dff6a" }}>YOUR RUN IS IN · {st.playing ? `${st.playing} STILL PLAYING` : "WAITING FOR THE OTHERS"}</b>
+      ) : (
+        <b>ONE LIFE · MAKE IT COUNT{r.end - now < 60000 ? ` · ${mmss(r.end - now)} LEFT` : ""}</b>
+      )}
       <span>
         {" "}
         · YOUR BEST {best ? format(best) : "-"}

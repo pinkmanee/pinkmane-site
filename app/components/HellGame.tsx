@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { ScorePanel, type ScoreApi } from "./Scoreboard";
+import { attackOn } from "./ScoreAttack"; // a SCORE ATTACK round: no shop upgrades (the same chances for everyone)
+
 import { isPhoneOrTablet } from "./device";
 import {
   KIT,
@@ -906,6 +908,7 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
       if (s.mode === "ready" || (s.mode === "dead" && s.t > 1.3)) {
         boardRef.current?.hide();
         const wasDead = s.mode === "dead";
+        shop.setFair(!!attackOn("hell")); // SCORE ATTACK: everyone starts with the same health, shells and gun
         s = fresh();
         if (wasDead) bakeMap(); // wash the blood away
         s.mode = "play";

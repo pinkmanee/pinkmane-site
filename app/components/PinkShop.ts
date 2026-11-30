@@ -601,6 +601,7 @@ export function makeShop(key: string, rows: ShopRow[]) {
     const w = d.wear[g];
     return w && item(w) && level(w) > 0 ? w : firstFree(g);
   };
+  let fair = false; // true while a live round or race is on (see lvl below)
   return {
     money: () => d.bank,
     add: (n: number) => {
@@ -611,7 +612,11 @@ export function makeShop(key: string, rows: ShopRow[]) {
     },
     level,
     // the level of an upgrade by its short name ("up:magnet" -> lvl("magnet"))
-    lvl: (name: string) => level(`up:${name}`),
+    // (setFair(true) = a live round / race: every upgrade counts as level 0, so everyone has the same chances)
+    lvl: (name: string) => (fair ? 0 : level(`up:${name}`)),
+    setFair: (on: boolean) => {
+      fair = on;
+    },
     worn: (id: string) => wearing(group(id)) === id,
     wearing,
     // just the name part of what's worn: wearingName("skin") = "fire"

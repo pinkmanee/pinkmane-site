@@ -3,10 +3,13 @@
 //
 //   GET  /api/attack                          -> { now, round: { id, game, start, end } | null, top: [{ name, score, link? }] }
 //   POST { act: "start", game, secs, owner }  -> starts a round (only PINKMANE: the owner code, or logged in with your Discord)
-//   POST { act: "stop", owner }               -> ends it now
+//   POST { act: "stop", owner }               -> throws the round away
+//   POST { act: "end", owner }                -> the round is over NOW (the scores stay, for the results)
 //   POST { act: "score", id, name, score, runTime, device, link } -> a player's finished run (their best one counts)
 //
-// A run counts when it ends before the timer runs out (plus a few seconds to finish the run you're in).
+// ONE LIFE: everybody gets ONE run per round. Your score counts while you play (the game sends it every few seconds)
+// and is final when you die. The round is over when nobody is playing any more (PINKMANE's world sees that and ends
+// it), when PINKMANE presses END ROUND, or after 8 minutes at the latest.
 // Scores are checked the same way as the Top 10s: possible for how long the run lasted, and the run has to fit in the round.
 
 import { NextResponse } from "next/server";
@@ -41,7 +44,13 @@ export async function GET() {
   if (!redis) return fail("offline", 503);
   try {
     const round = await redis.get<Round>(KEY);
-    return NextResponse.json({ now: Date.now(), grace: GRACE_MS, round: round ?? null, top: round ? await top(redis, round.id, true) : [] });
+    if (!round) return NextResponse.json({ now: Date.now(), grace: GRACE_MS, round: null, top: [], playing: 0, done: 0 });
+    // who's still in their run (heard from in the last 15 seconds and not finished), and how many are finished
+    const [seen, fin] = await Promise.all([redis.hgetall<Record<string, string>>(`attack:${round.id}:seen`), redis.hgetall<Record<string, string>>(`attack:${round.id}:done`)]);
+    const now = Date.now();
+    const done = Object.keys(fin ?? {}).length;
+    const playing = Object.entries(seen ?? {}).filter(([n, v]) => !(fin ?? {})[n] && now - Number(String(v).split("|")[0]) < 15000).length;
+    return NextResponse.json({ now, grace: GRACE_MS, round, top: await top(redis, round.id, true), playing, done });
   } catch {
     return fail("offline", 503);
   }
@@ -58,15 +67,20 @@ export async function POST(req: Request) {
   }
   const now = Date.now();
   try {
-    if (body.act === "start" || body.act === "stop") {
+    if (body.act === "start" || body.act === "stop" || body.act === "end") {
       if (!isOwner(typeof body.owner === "string" ? body.owner.trim() : "") && !isOwnerAccount(req)) return fail("ONLY PINKMANE CAN DO THAT", 403);
       if (body.act === "stop") {
         await redis.del(KEY);
         return NextResponse.json({ ok: true });
       }
+      if (body.act === "end") {
+        const r = await redis.get<Round>(KEY);
+        if (r && r.end + GRACE_MS > now) await redis.set(KEY, { ...r, end: now - GRACE_MS - 1 }, { ex: 3600 });
+        return NextResponse.json({ ok: true });
+      }
       const game = typeof body.game === "string" ? body.game : "";
       if (!ALLOWED.includes(game) || !gameConfig(game)) return fail("unknown game");
-      const secs = Math.min(300, Math.max(30, Math.floor(Number(body.secs) || 120)));
+      const secs = Math.min(900, Math.max(30, Math.floor(Number(body.secs) || 480))); // the longest a round can take
       const round: Round = { id: now.toString(36) + Math.random().toString(36).slice(2, 6), game, start: now + LEAD_MS, end: now + LEAD_MS + secs * 1000 };
       await redis.set(KEY, round, { ex: 3600 });
       return NextResponse.json({ now, grace: GRACE_MS, round });
@@ -92,6 +106,13 @@ export async function POST(req: Request) {
       if (!(await redis.set(`attack:limit:${dev}`, 1, { nx: true, ex: 2 }))) return fail("slow down", 429);
       await redis.hsetnx(`attack:${round.id}:who`, name, dev);
       if ((await redis.hget<string>(`attack:${round.id}:who`, name)) !== dev) return fail("SOMEONE ELSE HAS THAT NAME THIS ROUND");
+      // ONE RUN EACH: once your run is over (or you started a second one), nothing more counts
+      if (await redis.hget<string>(`attack:${round.id}:done`, name)) return fail("YOU ALREADY PLAYED THIS ROUND · ONE LIFE", 409);
+      const last = await redis.hget<string>(`attack:${round.id}:seen`, name);
+      if (last && runTime < Number(String(last).split("|")[1]) - 3) {
+        await redis.hset(`attack:${round.id}:done`, { [name]: "1" });
+        return fail("ONE LIFE PER ROUND · YOUR FIRST RUN COUNTS", 409);
+      }
       const before = await redis.zscore(`attack:${round.id}:top`, name);
       const best = before === null ? s : Math.max(s, Number(before));
       const link = cleanMusicLink(body.link);
@@ -101,6 +122,10 @@ export async function POST(req: Request) {
         redis.expire(`attack:${round.id}:top`, 7200),
         redis.expire(`attack:${round.id}:links`, 7200),
         redis.expire(`attack:${round.id}:who`, 7200),
+        redis.hset(`attack:${round.id}:seen`, { [name]: `${now}|${runTime}` }),
+        redis.expire(`attack:${round.id}:seen`, 7200),
+        body.final === true ? redis.hset(`attack:${round.id}:done`, { [name]: "1" }) : null,
+        redis.expire(`attack:${round.id}:done`, 7200),
       ]);
       return NextResponse.json({ ok: true, best, now, top: await top(redis, round.id, false) });
     }

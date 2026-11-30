@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { ScorePanel, type ScoreApi } from "./Scoreboard";
+import { attackOn } from "./ScoreAttack"; // a SCORE ATTACK round: one life, no shop upgrades (the same chances for everyone)
+
 import {
   type ShopRow,
   type ShopHooks,
@@ -358,7 +360,10 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
     };
     bgImg.src = BG_IMAGE;
     // (the GOLD RUSH upgrade makes golden nugs come 2x / 3x as often)
-    const weightOf = (i: number) => ITEMS[i].weight * (ITEMS[i].shiny ? 1 + lv.gold : 1);
+    // SCORE ATTACK: one life and no shop upgrades, the same for everyone (up(...) is the level that counts right now)
+    let fair = false;
+    const up = (k: UpId) => (fair ? 0 : lv[k]);
+    const weightOf = (i: number) => ITEMS[i].weight * (ITEMS[i].shiny ? 1 + up("gold") : 1);
     const pickItem = () => {
       let total = 0;
       for (let i = 0; i < ITEMS.length; i++) total += weightOf(i);
@@ -519,7 +524,7 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
         localStorage.setItem(SHOP_KEY, JSON.stringify({ owned, lv, blade }));
       } catch {}
     };
-    const maxLives = () => START_LIVES + lv.life;
+    const maxLives = () => (fair ? 1 : START_LIVES + lv.life);
 
     // ---------- game state ----------
     const pause = { on: false, row: 0 };
@@ -553,6 +558,7 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
     let pauseClock = 0;
 
     const reset = () => {
+      fair = !!attackOn("ninja");
       boardRef.current?.hide();
       runId++;
       s.mode = "running";
@@ -561,7 +567,7 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       s.score = 0;
       s.lives = maxLives();
       s.kiefRun = 0;
-      s.guard = lv.guard;
+      s.guard = up("guard");
       s.wave = 0;
       s.waveT = 0.6;
       s.queue = [];
@@ -719,7 +725,7 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
         sfx.swish();
       }
       const ang = Math.atan2(by - ay, bx - ax);
-      const reach = (touchRef.current ? CUT_REACH_TOUCH : CUT_REACH) + lv.reach * 1.5; // (+ the BIG BLADE upgrade)
+      const reach = (touchRef.current ? CUT_REACH_TOUCH : CUT_REACH) + up("reach") * 1.5; // (+ the BIG BLADE upgrade)
       for (const t of s.things) {
         if (t.done) continue;
         const r = t.bomb ? BOMB_R : ITEMS[t.item].r;

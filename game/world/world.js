@@ -277,8 +277,8 @@ export function startWorld(root, opts = {}) {
     <div id="hMusicRow"><button id="hPlay">▶ PLAY</button><button id="hSkip">⏭ SKIP</button><button id="hRace" title="one of your songs, on the stage, for everyone">🎤 MINE ON STAGE</button></div>
     <div class="nsl">👻 GHOST RACE · SAME TRACK, EVERYONE AT ONCE, TOP 2 GET PLAYED</div>
     <div id="hRaceRow"><select id="hRaceGame"><option value="jungle">PINK JUNGLE</option><option value="jet">PINK JETPACK</option></select><button id="hRaceOpen" title="opens the game in a new tab with your lobby">OPEN MY LOBBY ↗</button></div>
-    <div class="nsl">🎯 SCORE ATTACK · EVERYONE PLAYS ONE GAME, TOP 2 GET PLAYED</div>
-    <div id="hAtkRow"><select id="hAtkGame"></select><select id="hAtkSecs"><option value="60">1 MIN</option><option value="120" selected>2 MIN</option><option value="180">3 MIN</option></select><button id="hAtkGo">▶ START</button></div>
+    <div class="nsl">🎯 SCORE ATTACK · ONE LIFE EACH, HIGHEST SCORE WINS, TOP 2 GET PLAYED</div>
+    <div id="hAtkRow"><select id="hAtkGame"></select><button id="hAtkGo">▶ START</button><button id="hAtkEnd" title="count the scores now">🏁 END ROUND</button></div>
     <div class="nsl">🎬 BIG SCREEN · YOUR VIDEOS (WITH SOUND)</div>
     <div id="hVidRow"><select id="hVidPick"></select><button id="hVidPlay">▶ PLAY</button><button id="hVidPc" title="pick a video from your computer · only on your screen">📂 PC</button></div>
     <div class="nsl">✨ TOP SCREEN · VISUALS</div>
@@ -2833,7 +2833,7 @@ function hostStep() {
 // the host asks the site for the standings every 4 s, and for the final scores when time is up (then: results, and the winners' songs)
 let atkAsked = 0, atkBusy = false;
 function atkHostStep(now) {
-  const A = SHOW.atk, done = now > A.end + ATK_GRACE + 1500;
+  const A = SHOW.atk, done = now > A.end + ATK_GRACE + 1500;   // (A.end = the latest the round can go; it's pulled forward when everybody is finished)
   if (atkBusy || (!done && now - atkAsked < 4000)) return;
   atkAsked = now; atkBusy = true;
   fetch("/api/attack", { cache: "no-store" }).then((r) => r.json()).then((j) => {
@@ -2841,6 +2841,9 @@ function atkHostStep(now) {
     if (SHOW.ph !== "atk" || !SHOW.atk || SHOW.atk.id !== A.id) return;
     const top = j.round && j.round.id === A.id && Array.isArray(j.top) ? j.top : [], g = atkGame(A.game);
     A.top = top.slice(0, 3).map((t) => ({ name: String(t.name).slice(0, 12), score: Number(t.score) || 0 }));
+    A.playing = Number(j.playing) || 0; A.fin = Number(j.done) || 0;
+    // ONE LIFE: nobody is playing any more (and people had 40 seconds to get in) -> the round is over
+    if (!done && A.fin >= 1 && A.playing === 0 && showNow() > A.t0 + 40000) atkEnd();
     if (!done) return;
     const two = top.slice(0, 2);
     SHOW.res = two.map((t) => ({ name: String(t.name).slice(0, 12), ms: 0, pts: atkPts(g, Number(t.score) || 0) }));
@@ -2848,11 +2851,16 @@ function atkHostStep(now) {
     SHOW.song = null; SHOW.atk = null; SHOW.ph = "res"; SHOW.t0 = showNow(); sendShow();
   }).catch(() => { atkBusy = false; });
 }
+function atkEnd() {   // the round is over now: tell the site (so the games stop counting), the results come with the next check
+  if (!amHost || SHOW.ph !== "atk" || !SHOW.atk) return;
+  fetch("/api/attack", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ act: "end", owner: $("netOwner").value.trim() }) }).catch(() => {});
+  SHOW.atk.end = Math.min(SHOW.atk.end, showNow() - ATK_GRACE); atkAsked = 0; sendShow();
+}
 function atkStart() {
   if (!amHost) return;
   let id = $("hAtkGame").value; if (id === "spin") id = ATTACK_GAMES[Math.floor(Math.random() * ATTACK_GAMES.length)].id;
   $("hAtkGo").disabled = true;
-  fetch("/api/attack", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ act: "start", game: id, secs: Number($("hAtkSecs").value) || 120, owner: $("netOwner").value.trim() }) })
+  fetch("/api/attack", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ act: "start", game: id, secs: 480, owner: $("netOwner").value.trim() }) })
     .then((r) => r.json().then((j) => [r.ok, j])).then(([ok, j]) => {
       $("hAtkGo").disabled = false;
       if (!ok || !j.round) { toast(j && j.error ? String(j.error).toUpperCase() : "COULDN'T START THE ROUND"); return; }
@@ -2932,7 +2940,7 @@ function onShowPacket(p) {
   SHOW.ph = ["off", "kart", "res", "ok", "song", "atk"].includes(d.ph) ? d.ph : "off";
   const a = d.atk;
   SHOW.atk = a && typeof a.id === "string" && /^[a-z0-9]{4,24}$/.test(a.id) && atkGame(a.game) && typeof a.t0 === "number" && typeof a.end === "number"
-    ? { id: a.id, game: a.game, t0: a.t0, end: a.end, top: Array.isArray(a.top) ? a.top.slice(0, 3).map((t) => ({ name: txt(t && t.name, 12), score: t && typeof t.score === "number" ? t.score : 0 })) : [] } : null;
+    ? { id: a.id, game: a.game, t0: a.t0, end: a.end, top: Array.isArray(a.top) ? a.top.slice(0, 3).map((t) => ({ name: txt(t && t.name, 12), score: t && typeof t.score === "number" ? t.score : 0 })) : [], playing: Number(a.playing) || 0, fin: Number(a.fin) || 0 } : null;
   if (SHOW.ph === "atk" && !SHOW.atk) SHOW.ph = "kart";
   SHOW.vid = d.vid !== false;
   SHOW.kart = typeof d.kart === "string" ? d.kart.replace(/[^A-Z]/g, "").slice(0, 4) : "";
@@ -2991,7 +2999,7 @@ function showHud() {
   else if (SHOW.ph === "atk" && SHOW.atk) {
     const A = SHOW.atk, g = atkGame(A.game), now = showNow(), lead = A.top && A.top[0];
     if (now < SHOW.t0 + ATK_SPIN) h = `<b>🎡 SCORE ATTACK</b> <span>· THE WHEEL PICKS THE GAME...</span>`;
-    else h = `<b>🎯 SCORE ATTACK: ${g.name}</b> <span>· ${now < A.t0 ? "STARTS IN " + Math.ceil((A.t0 - now) / 1000) : now < A.end ? mmss(A.end - now) + " LEFT" : "TIME! COUNTING THE SCORES..."}${lead ? ` · #1 ${lead.name} ${atkPts(g, lead.score)}` : ""} · TOP 2 GET PLAYED</span>${now < A.end ? ` <a href="/?play=${A.game}" id="joinAtk"${amHost ? ' target="_blank" rel="noopener"' : ""}>PLAY NOW ▶</a>` : ""}`;
+    else h = `<b>🎯 SCORE ATTACK: ${g.name}</b> <span>· ${now < A.t0 ? "STARTS IN " + Math.ceil((A.t0 - now) / 1000) : now < A.end ? "ONE LIFE EACH" + (A.playing ? " · " + A.playing + " PLAYING" : "") + (A.fin ? " · " + A.fin + " DONE" : "") + (A.end - now < 60000 ? " · " + mmss(A.end - now) + " LEFT" : "") : "ROUND OVER! COUNTING THE SCORES..."}${lead ? ` · #1 ${lead.name} ${atkPts(g, lead.score)}` : ""} · TOP 2 GET PLAYED</span>${now < A.end ? ` <a href="/?play=${A.game}" id="joinAtk"${amHost ? ' target="_blank" rel="noopener"' : ""}>PLAY NOW ▶</a>` : ""}`;
   }
   else if (SHOW.ph === "res") h = SHOW.res.length ? `<b>RESULTS</b> ${SHOW.res.map((r, i) => `<span>${i + 1}. ${r.name}${r.pts ? ` (${r.pts})` : ""}${r.ms ? ` (${(r.ms > 1000 ? r.ms / 1000 : r.ms).toFixed(1)} s)` : ""}</span>`).join(" ")}` : `<b>NO WINNER THIS TIME</b> <span>· PINKMANE PLAYS ONE</span>`;
   else if (SHOW.ph === "ok") h = SHOW.q.length ? `<b>🎤 UP NEXT: ${SHOW.q[0].name}</b> <span>· ${amHost ? "CHECK THE SONG IN YOUR PANEL: APPROVE OR SKIP" : "PINKMANE IS CHECKING THE SONG"}</span>` : "";
@@ -3043,6 +3051,7 @@ $("hVid").onclick = () => { if (!amHost) return; SHOW.vid = !SHOW.vid; $("hVid")
 }
 $("hAtkGame").innerHTML = `<option value="spin">🎡 SPIN THE WHEEL</option>` + ATTACK_GAMES.map((g) => `<option value="${g.id}">${g.name}</option>`).join("");
 $("hAtkGo").onclick = atkStart;
+$("hAtkEnd").onclick = atkEnd;
 $("hRaceOpen").onclick = () => {   // your own ghost race lobby, in a new tab (this tab keeps running the show)
   if (!amHost) return;
   try { localStorage.setItem("pinkkart-name", "PINKMANE"); const oc = $("netOwner").value.trim(); if (oc) localStorage.setItem("pinkrun-owner", oc); localStorage.removeItem("pw-kart-from"); } catch {}

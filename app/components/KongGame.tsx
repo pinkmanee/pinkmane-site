@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { ScorePanel, type ScoreApi } from "./Scoreboard";
+import { attackOn } from "./ScoreAttack"; // a SCORE ATTACK round: one life, no shop upgrades (the same chances for everyone)
+
 import { KIT, SKIN_COLORS, silverGlow, drawOverScreen, drawStartScreen, drawText, makeArcade, type Arcade, type ShopRow } from "./PinkShop";
 import { isPhoneOrTablet } from "./device";
 import { buzz } from "../../game/buzz"; // the phone buzz on a hit (game/buzz.ts)
@@ -613,7 +615,10 @@ export default function KongGame({ actionSignal, fontFamily, muted, touch = fals
     const newGame = () => {
       boardRef.current?.hide();
       s.level = 1;
-      s.lives = START_LIVES + arc.shop.lvl("life");
+      // SCORE ATTACK: one life and no shop upgrades, the same for everyone
+      const fair = !!attackOn("kong");
+      arc.shop.setFair(fair);
+      s.lives = fair ? 1 : START_LIVES + arc.shop.lvl("life");
       s.score = 0;
       s.run = 0;
       s.runT = 0;
