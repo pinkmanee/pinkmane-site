@@ -1412,7 +1412,8 @@ export default function Home() {
   const rotationAccum = useRef(0);
 
   const menus = {
-    main: ["Music", "Pinkmane World", "Socials", "Merch", "Games"],
+    // (phones: PINKMANE WORLD isn't on the main menu, the small screen only fits 4 rows; it's the first game under Games)
+    main: isTouch ? ["Music", "Socials", "Merch", "Games"] : ["Music", "Pinkmane World", "Socials", "Merch", "Games"],
     music: ["SoundCloud", "Spotify", "YouTube", "Apple Music", "Bandcamp", "Back"],
     socials: ["Instagram", "Twitch", "Drop Alerts", "Releases", "Back"],
     releases: [...RELEASES.map((r) => r.name), "Back"],
@@ -1655,7 +1656,7 @@ export default function Home() {
     // Games lives on the main menu; Releases lives inside Socials
     if (menu === "games") {
       setMenu("main");
-      setSelected(3);
+      setSelected(menus.main.indexOf("Games"));
       return;
     }
     // Mini Games lives inside Games, on its own row

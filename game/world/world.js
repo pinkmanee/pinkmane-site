@@ -285,11 +285,11 @@ export function startWorld(root, opts = {}) {
     <div class="nsl">👻 GHOST RACE · SAME TRACK, EVERYONE AT ONCE, TOP 2 GET PLAYED</div>
     <div id="hRaceRow"><select id="hRaceGame"><option value="jungle">PINK JUNGLE</option><option value="jet">PINK JETPACK</option></select><button id="hRaceOpen" title="opens the game in a new tab with your lobby">OPEN MY LOBBY ↗</button></div>
     <div class="nsl">🎯 SCORE ATTACK · ONE LIFE EACH, HIGHEST SCORE WINS, TOP 2 GET PLAYED</div>
-    <div id="hAtkRow"><select id="hAtkGame"></select><button id="hAtkGo">▶ START</button><button id="hAtkEnd" title="count the scores now">🏁 END ROUND</button></div>
-    <div class="nsl">🎬 BIG SCREEN · YOUR VIDEOS (WITH SOUND)</div>
-    <div id="hVidRow"><select id="hVidPick"></select><button id="hVidPlay">▶ PLAY</button><button id="hVidPc" title="pick a video from your computer · only on your screen">📂 PC</button></div>
-    <div class="nsl">✨ TOP SCREEN · VISUALS</div>
-    <div id="hVisRow"><select id="hVisPick"></select></div>
+    <div id="hAtkRow" style="flex-wrap:wrap"><select id="hAtkGame" style="flex:1 1 100%"></select><button id="hAtkGo">▶ START</button><button id="hAtkEnd" title="count the scores now">🏁 END ROUND</button></div>
+    <div class="nsl hidden">🎬 BIG SCREEN · YOUR VIDEOS (WITH SOUND)</div>
+    <div id="hVidRow" style="display:none"><select id="hVidPick"></select><button id="hVidPlay">▶ PLAY</button><button id="hVidPc" title="pick a video from your computer · only on your screen">📂 PC</button></div>
+    <div class="nsl hidden">✨ TOP SCREEN · VISUALS</div>
+    <div id="hVisRow" style="display:none"><select id="hVisPick"></select></div>
     <div id="hNext" class="hidden"><div class="nsl">🎤 NEXT SONG · CHECK IT FIRST</div><div id="hNextWho"></div><a id="hNextLink" target="_blank" rel="noopener noreferrer">LISTEN TO IT ↗</a><div><button id="hOk">✔ APPROVE · PLAY</button><button id="hNo">✕ SKIP IT</button></div></div>
     <div class="nsl">MODS (THEY GET THE DJ DECK · Q)</div>
     <div id="hMods" style="display:flex;flex-wrap:wrap;gap:4px;font-size:10px"></div>
@@ -2660,6 +2660,7 @@ function startMedia(song, offsetSec) {
 }
 // keep the screen glued over the stage's big screen (it's a real player window on top of the picture)
 function placeScreen() { placeBox($("sboard"), STG.screen, 640, 353); placeBox($("screen"), STG.screen, 640, 353); placeBox($("vscreen"), STG.vscreen, 640, 286); screenHoles(); }
+const onPhone = () => $("pad").parentNode.classList.contains("touch") || (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches);
 function projectAny(p) {   // like project(), but also for points off the edge of the picture (null only when it's behind you)
   const v = M4.mul(PROJ, M4.mul(VIEW, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, p[0], p[1], p[2], 1])).slice(12, 16);
   if (v[3] <= 0.3) return null;
@@ -2684,7 +2685,8 @@ function placeBox(box, S, SW, SH) {
   const den = dx1 * dy2 - dx2 * dy1; if (Math.abs(den) < 1e-6) return hide();
   const g = (sx * dy2 - dx2 * sy) / den, h = (dx1 * sy - sx * dy1) / den;
   const a = tr[0] - tl[0] + g * tr[0], b = bl[0] - tl[0] + h * bl[0], d = tr[1] - tl[1] + g * tr[1], e = bl[1] - tl[1] + h * bl[1];
-  box.style.opacity = "1"; if (box.id === "screen") box.style.pointerEvents = "auto";
+  // (on a phone the player never takes your taps: a tap on a SoundCloud player there opens SoundCloud instead of moving you)
+  box.style.opacity = "1"; if (box.id === "screen") box.style.pointerEvents = onPhone() ? "none" : "auto";
   box.style.left = "0"; box.style.top = "0"; box.style.width = SW + "px"; box.style.height = SH + "px"; box.style.transformOrigin = "0 0";
   box.style.transform = `matrix3d(${a / SW},${d / SW},0,${g / SW},${b / SH},${e / SH},0,${h / SH},0,0,1,0,${tl[0]},${tl[1]},0,1)`;
   box.dataset.on = "1"; box.dataset.r = [x0, y0, x1, y1].join(",");
