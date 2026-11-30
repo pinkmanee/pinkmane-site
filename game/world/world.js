@@ -137,6 +137,8 @@ export function startWorld(root, opts = {}) {
   #wheel span { position: absolute; left: 50%; top: 50%; width: 46%; transform-origin: 0 50%; font-size: clamp(9px, 1.7vh, 14px); font-weight: bold; color: #fff; text-shadow: 2px 2px 0 #000; text-align: right; white-space: nowrap; padding-right: 8%; box-sizing: border-box; }
   #wheelPin { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); width: 0; height: 0; border: 16px solid transparent; border-top: 28px solid #ffd84a; z-index: 2; filter: drop-shadow(0 3px 0 #000); }
   #wheelText { font-size: clamp(16px, 3.4vh, 30px); font-weight: bold; color: #ffd84a; text-shadow: 3px 3px 0 #000, 0 0 18px #ff46c8; text-align: center; background: rgba(10, 4, 20, 0.8); padding: 6px 16px; border: 2px solid #ff46c8; }
+  #hNow { font-size: 11px; color: #ffe6f7; margin: 2px 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #hMusicRow { display: flex; gap: 4px; flex-wrap: wrap; }
   #hAtkRow { display: flex; gap: 4px; margin: 4px 0; } #hAtkRow select { flex: 1; min-width: 0; font: inherit; font-size: 10px; background: #12041c; color: #fff; border: 1px solid #ff46c8; }
   #hVidRow, #hVisRow { display: flex; gap: 4px; margin: 4px 0; } #hVidRow select, #hVisRow select { flex: 1; min-width: 0; font: inherit; font-size: 10px; background: #12041c; color: #fff; border: 1px solid #ff46c8; }
   #drop { position: absolute; inset: 0; z-index: 60; display: flex; gap: 14px; padding: 14px; background: rgba(10, 2, 18, 0.7); }
@@ -199,6 +201,8 @@ export function startWorld(root, opts = {}) {
     <div class="mmove"><div><b>MOUSE</b> look around</div><div><b>W A S D</b> move</div><div><b>SHIFT</b> run · <b>SPACE</b> jump</div><div><b>ENTER</b> chat</div></div>
     <div class="mgrid">
       <button data-k="Digit1" data-on="r0"><i>🚶</i><span>WALK</span><kbd>1</kbd></button>
+      <button data-k="Digit2" data-on="r1"><i>🛹</i><span>SKATE</span><kbd>2</kbd></button>
+      <button data-k="Digit3" data-on="r2"><i>🐴</i><span>HORSE</span><kbd>3</kbd></button>
       <button data-k="Digit4" data-on="r3"><i>🧞</i><span>CARPET</span><kbd>4</kbd></button>
       <button id="bChar" data-on="cr"><i>🎨</i><span>YOUR LOOK</span><kbd>O</kbd></button>
       <button data-k="Digit7" data-on="e1"><i>💃</i><span>DANCE</span><kbd>7</kbd></button>
@@ -214,16 +218,12 @@ export function startWorld(root, opts = {}) {
   <div class="mpage" data-page="b">
     <div class="mgrid">
       <button data-k="KeyQ" data-on="deck" class="deckonly"><i>🎧</i><span>DJ DECK</span><kbd>Q</kbd></button>
-      <button data-k="Digit2" data-on="r1" class="boss"><i>🛹</i><span>SKATE</span><kbd>2</kbd></button>
-      <button data-k="Digit3" data-on="r2" class="boss"><i>🐴</i><span>HORSE</span><kbd>3</kbd></button>
       <button data-k="KeyM" data-on="trip" class="boss"><i>🍄</i><span>TRIP</span><kbd>M</kbd></button>
-      <button data-k="KeyB" class="boss"><i>⏭</i><span>NEXT SONG</span><kbd>B</kbd></button>
       <button data-k="KeyK" data-on="cine" class="boss"><i>🎬</i><span>CINEMATIC</span><kbd>K</kbd></button>
       <button data-k="KeyP" data-on="port" class="boss"><i>📱</i><span>PHONE 9:16</span><kbd>P</kbd></button>
       <button data-k="KeyT" class="boss"><i>🌀</i><span>TELEPORT</span><kbd>T</kbd></button>
       <button id="bRec" class="boss"><i>⏺</i><span>RECORD</span><kbd>R</kbd></button>
-      <button id="bMusic" class="boss"><i>📂</i><span>LOAD SONG</span></button>
-      <button id="bPlay" class="boss"><i>⏯</i><span>PLAY FILE</span></button>
+      <button id="bMusic" class="hidden"></button><button id="bPlay" class="hidden"></button>
       <button id="bVidBig" class="boss vdrop" title="pick a video from your computer (or drop one here)"><i>🎬</i><span>VIDEO → BIG SCREEN</span></button>
       <button id="bVidTop" class="boss vdrop" title="pick a loop from your computer (or drop one here)"><i>✨</i><span>LOOP → TOP SCREEN</span></button>
       <button id="bVidStop" class="boss"><i>⏹</i><span>STOP VIDEOS</span></button>
@@ -270,7 +270,10 @@ export function startWorld(root, opts = {}) {
   <input id="netSong" maxlength="300" placeholder="SOUNDCLOUD / YOUTUBE / SPOTIFY LINK" autocomplete="off">
   <div id="netSongMsg"></div>
   </div>
-  <div id="showHost" class="hidden"><div class="nsl">THE SHOW (YOU'RE THE HOST)</div><input id="hKart" maxlength="4" placeholder="PINK KART LOBBY CODE (FILLS IN BY ITSELF)" autocomplete="off"><input id="hLudo" maxlength="4" placeholder="PINK LUDO LOBBY CODE (FILLS IN BY ITSELF)" autocomplete="off"><button id="hStart">START SHOW</button><button id="hRace">PLAY ONE OF MINE</button><button id="hSkip">SKIP SONG</button><button id="hCap">90 s SONGS</button><button id="hVid">VIDEO: ON</button><button id="hChat">CHAT: ON</button><button id="hEnd">END SHOW</button>
+  <div id="showHost" class="hidden"><div class="nsl">THE SHOW (YOU'RE THE HOST)</div><input id="hKart" maxlength="4" placeholder="PINK KART LOBBY CODE (FILLS IN BY ITSELF)" autocomplete="off"><input id="hLudo" maxlength="4" placeholder="PINK LUDO LOBBY CODE (FILLS IN BY ITSELF)" autocomplete="off"><button id="hStart">START SHOW</button><button id="hEnd">END SHOW</button><button id="hVid">VIDEO: ON</button><button id="hChat">CHAT: ON</button>
+    <div class="nsl">♪ MUSIC · THE ONE PLACE FOR SONGS</div>
+    <div id="hNow">NOTHING PLAYING</div>
+    <div id="hMusicRow"><button id="hPlay">▶ PLAY</button><button id="hSkip">⏭ SKIP</button><button id="hRace" title="one of your songs, on the stage, for everyone">🎤 MINE ON STAGE</button></div>
     <div class="nsl">🎯 SCORE ATTACK · EVERYONE PLAYS ONE GAME, TOP 2 GET PLAYED</div>
     <div id="hAtkRow"><select id="hAtkGame"></select><select id="hAtkSecs"><option value="60">1 MIN</option><option value="120" selected>2 MIN</option><option value="180">3 MIN</option></select><button id="hAtkGo">▶ START</button></div>
     <div class="nsl">🎬 BIG SCREEN · YOUR VIDEOS (WITH SOUND)</div>
@@ -1902,7 +1905,7 @@ function menuStep(dt) {   // lights up what's on (hotbar and menu), and shows PI
 // (In the double-click file you're on your own, so everything's yours there.)
 const MODS = new Set();   // the players (their online id) PINKMANE made mods, as he tells everyone
 const isBoss = () => !NETAPI || amHost;
-const canRide = (r) => r === 0 || r === 3 || isBoss();
+const canRide = (r) => true;   // everyone gets the skate and the horse too (later this could be for subs: change it here and at "pl.ride =")
 const canDeck = () => isBoss() || (online && MODS.has(myId()));
 let portalGo = null;
 const SITE = location.protocol === "file:" ? "https://pinkmane.site" : "";   // (the double-click file borrows the pictures from the site)
@@ -2163,7 +2166,7 @@ function onPacket(p) {
   const cl = (v, a) => Math.max(-a, Math.min(a, v));
   pl.tx = cl(d.x, 400); pl.ty = cl(d.y, 200); pl.tz = cl(d.z, 400); pl.ta = d.a;
   pl.speed = typeof d.s === "number" ? cl(d.s, 60) : 0;
-  pl.ride = [0, 3].includes(d.r) || ([1, 2].includes(d.r) && isHostName(p.from)) ? d.r : 0;
+  pl.ride = [0, 1, 2, 3].includes(d.r) ? d.r : 0;
   pl.deck = d.q === 1 && (isHostName(p.from) || MODS.has(p.from));
   pl.item = [0, 1, 2].includes(d.i) ? d.i : 2;
   pl.emote = [0, 1, 2, 3].includes(d.e) ? d.e : 0;
@@ -2951,11 +2954,24 @@ on(root.ownerDocument || document, "click", (e) => {
   try { if (online) localStorage.setItem("pinkkart-name", online.name); if (mySong) localStorage.setItem("pinkkart-link", mySong); localStorage.setItem("pw-kart-from", "1"); } catch {}   // (Pink Kart shows "BACK TO PINKMANE WORLD" after the race)
 });
 // ---- the host's buttons (only for PINKMANE)
-function showHostPanel() { $("showHost").classList.toggle("hidden", !amHost); $("hCap").classList.toggle("on", SHOW.cap); }
+function showHostPanel() { $("showHost").classList.toggle("hidden", !amHost); }
+// THE ONE MUSIC BOX (host panel): what's playing right now, and PLAY / STOP / SKIP for it.
+//   a song or video on the stage  -> STOP ends it, SKIP ends it (the next winner's song is next)
+//   otherwise your background music -> STOP / PLAY switches it, SKIP = the next track
+const stagePlaying = () => !!media && (SHOW.ph === "song" || media.kind === "mp4");
+function musicBoxStep() {
+  if (!amHost) return;
+  const stage = stagePlaying(), bg = !!(BG.el && !BG.el.paused);
+  const now = stage ? "🎤 ON STAGE: " + (SHOW.ph === "song" && SHOW.song ? (SHOW.song.title || SHOW.song.name) : "VIDEO FROM YOUR PC") : bg ? "♪ " + BG.title : "NOTHING PLAYING";
+  if ($("hNow").textContent !== now) $("hNow").textContent = now;
+  const lab = stage || bg ? "⏹ STOP" : "▶ PLAY";
+  if ($("hPlay").textContent !== lab) $("hPlay").textContent = lab;
+}
+function stageStop() { if (SHOW.ph === "song") songEnded = true; else stopMedia(); }
+$("hPlay").onclick = () => { if (!amHost) return; if (stagePlaying()) stageStop(); else bgToggle(); };
 $("hStart").onclick = () => { if (!amHost) return; SHOW.q = []; SHOW.song = null; SHOW.ph = "kart"; SHOW.t0 = showNow(); sendShow(); };
 $("hRace").onclick = () => { if (!amHost || !SONGS.length) return; const s = stageSong(); SHOW.song = { id: myId(), name: "PINKMANE", link: s.file, title: s.title }; SHOW.ph = "song"; SHOW.t0 = showNow(); sendShow(); };
-$("hSkip").onclick = () => { if (amHost && SHOW.ph === "song") songEnded = true; };
-$("hCap").onclick = () => { if (!amHost) return; SHOW.cap = !SHOW.cap; showHostPanel(); sendShow(); };
+$("hSkip").onclick = () => { if (!amHost) return; if (stagePlaying()) stageStop(); else bgSkip(); };
 $("hOk").onclick = () => { if (!amHost || SHOW.ph !== "ok" || !SHOW.q.length) return; SHOW.song = SHOW.q.shift(); SHOW.ph = "song"; SHOW.t0 = showNow(); sendShow(); };
 $("hNo").onclick = () => { if (!amHost || SHOW.ph !== "ok") return; SHOW.q.shift(); if (!SHOW.q.length) { SHOW.ph = "kart"; SHOW.t0 = showNow(); } sendShow(); };
 $("hVid").onclick = () => { if (!amHost) return; SHOW.vid = !SHOW.vid; $("hVid").textContent = SHOW.vid ? "VIDEO: ON" : "VIDEO: OFF (SOUND ONLY)"; if (SHOW.ph !== "off") sendShow(); };
@@ -3185,7 +3201,7 @@ function frame(now) {
     draw(BM.m, chain(T(bx, terrainH(bx, bz) - (1 - bmp.peek) * 0.35, bz, bmp.yaw), M4.rz(Math.sin(t * 2) * 0.03 * bmp.peek)));
   }
 
-  drawStageBits(t, pulse); visPulse = pulse; visStep(t); wheelStep();
+  drawStageBits(t, pulse); visPulse = pulse; visStep(t); wheelStep(); musicBoxStep();
   // ---- YOU (your character, what you ride) and the deck
   const base = T(me.x, me.y, me.z, me.yaw);
   drawAvatar({ av: AV, x: me.x, y: me.y, z: me.z, yaw: me.yaw, walk: me.walk, moving, speed: me.speed, ride, item, hitK, lean: me.lean, emote, armL, armR, exhale: exhaleNow, hidden: fp }, t, dt, pulse);
