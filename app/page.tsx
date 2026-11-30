@@ -172,6 +172,7 @@ const ITEM_ICONS: Record<string, string> = {
   Music: "/icons/music.webp",
   "Pinkmane World": "/icons/world.webp", // PINKMANE WORLD (opens /games/pink-world)
   "Pink Ludo": "/icons/pinkludo.webp", // PINK LUDO (opens /games/pink-ludo)
+  "Pink Abyss": "/icons/pinkabyss.webp", // PINK ABYSS (opens /games/pink-abyss)
   Socials: "/icons/socials.webp",
   Merch: "/icons/merch.webp",
   Releases: "/icons/releases.webp",
@@ -328,7 +329,7 @@ const GAME_DATA = {
 // (public/previews/<file>.gif, a few seconds recorded from the real game) with what it is and how to play.
 // The order here = the order on the PSP. Rename / reorder freely; "name" must match ITEM_ICONS for the icon.
 // link = the game has its own page: picking it opens that page (PINK KART: pinkmane.site/games/pink-kart)
-type GameId = "world" | "ludo" | "pinkrun" | "vortex" | "snake" | "bird" | "hex" | "maze" | "super" | "jungle" | "hell" | "jet" | "ninja" | "kong" | "bomber" | "rush" | "kart" | "dive" | "treasure";
+type GameId = "world" | "ludo" | "abyss" | "pinkrun" | "vortex" | "snake" | "bird" | "hex" | "maze" | "super" | "jungle" | "hell" | "jet" | "ninja" | "kong" | "bomber" | "rush" | "kart" | "dive" | "treasure";
 // mini: true = the game lives one step deeper, in MINI GAMES (the last row of the game list)
 const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; how: string; psp: boolean; link?: string; mini?: boolean }[] = [
   {
@@ -348,6 +349,15 @@ const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; 
     how: "space or tap the dice = roll · tap a glowing leaf = move it · 1 2 3 4 = move that leaf",
     psp: true,
     link: "/games/pink-ludo",
+  },
+  {
+    name: "Pink Abyss",
+    id: "abyss",
+    preview: "/previews/pinkabyss.webp",
+    blurb: "NEW · 3D. A cozy underwater world. Dress up your mermaid and dive through four zones that get darker and stranger the deeper you swim. Find all 12 sea creatures, 30 pearls and the hidden places. Nothing can hurt you.",
+    how: "W A S D = swim · drag or arrows = look · space = up · shift = down · on a phone: the stick and the ▲ ▼ buttons",
+    psp: true,
+    link: "/games/pink-abyss",
   },
   {
     name: "Pinkmane Void",

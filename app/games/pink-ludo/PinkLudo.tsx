@@ -24,6 +24,7 @@ import { EMOJIS, LudoSession, TURN_SECONDS, type View } from "../../../game/ludo
 import { setWorldWire, toWorld } from "../../../game/kart/toworld";
 import { worldNet } from "../../../game/world/online";
 import BackToWorld from "../../components/BackToWorld";
+import ChiPlayground from "./ChiPlayground"; // the 💋 look's background: chihuahuas you can pet and throw treats to
 import LiquidBackdrop, { BACKDROP_MODES, loadBackdropMode, saveBackdropMode } from "../../components/LiquidBackdrop";
 
 const NAME_KEY = "pinkrun-name"; // the same name as on every other scoreboard
@@ -630,6 +631,7 @@ export default function PinkLudo({ pixelFont }: { pixelFont: string }) {
     <main className="pl" style={{ fontFamily: pixelFont, "--acc": M.accent, "--acc-rgb": M.rgb, "--acc-light": M.light } as React.CSSProperties}>
       <LiquidBackdrop mode={mode} />
       {glam && <div className="pl-glam" aria-hidden="true" />}
+      {glam && <ChiPlayground font={pixelFont} />}
       <div className="pl-crt" aria-hidden="true" />
       <BackToWorld font={pixelFont} />
       <div className="pl-top">
@@ -1080,7 +1082,7 @@ function Play({ view, s, now, onLeave, fromWorld, backToWorld }: { view: View; s
             ? `${turnSeat.name} · ROLL`
             : "YOUR TURN · ROLL"
           : opts.length > 1
-            ? "TAP A GLOWING LEAF"
+            ? GLAM ? "TAP A GLOWING PUP" : "TAP A GLOWING LEAF"
             : "MOVING..."
         : `${nameOf(g.turn)}'S TURN`;
 
