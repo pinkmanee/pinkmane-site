@@ -26,16 +26,25 @@ export default function PrivacyPage() {
         </ul>
         <p>It does not ask for or keep your email, your password, your friends, your servers or your messages.</p>
 
+        <h2 style={h}>IF YOU LOG IN WITH (OR CONNECT) SOUNDCLOUD</h2>
+        <p>The site keeps:</p>
+        <ul>
+          <li>your SoundCloud account number and your SoundCloud username;</li>
+          <li>a SoundCloud access pass, used only when you press <b>♥ LIKE</b> on one of PINKMANE&apos;s songs, to like that song for you.</li>
+        </ul>
+        <p>It never likes, follows, posts or changes anything on your SoundCloud unless you press ♥ LIKE. Connecting SoundCloud unlocks the headphones in PINKMANE WORLD; nothing is given for liking or following.</p>
+        <p>Press <b>DISCONNECT</b> next to SoundCloud on the start screen to throw the pass away.</p>
+
         <h2 style={h}>THE LOGIN COOKIE</h2>
-        <p>One small cookie keeps you logged in for 30 days on the browser you used. Logging out removes it.</p>
+        <p>One small cookie keeps you logged in for 90 days on the browser you used. Logging out removes it.</p>
 
         <h2 style={h}>WHO SEES IT</h2>
-        <p>Other players see your nickname and your character, like any player. Your Discord name and account number are not shown to them. Nothing is sold or shared for advertising.</p>
+        <p>Other players see your nickname and your character, like any player. Your Discord or SoundCloud name and account number are not shown to them. Nothing is sold or shared for advertising.</p>
 
         <h2 style={h}>DELETE IT</h2>
         <p>
           In PINKMANE WORLD, open the start screen and press <b>DELETE MY ACCOUNT</b>. That removes the account and everything saved on it straight away. You can also remove the site from your Discord settings under
-          Authorized Apps.
+          Authorized Apps, and from your SoundCloud settings under Connected apps.
         </p>
 
         <h2 style={h}>QUESTIONS</h2>

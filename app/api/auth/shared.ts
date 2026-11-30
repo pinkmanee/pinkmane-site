@@ -19,7 +19,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 
 export const SESSION_COOKIE = "pm_session";
 export const STATE_COOKIE = "pm_login";
-export const SESSION_DAYS = 30;
+export const SESSION_DAYS = 90; // stay logged in for 3 months (logging out ends it sooner)
 
 export type Account = { id: string; name: string; avatar?: string };
 

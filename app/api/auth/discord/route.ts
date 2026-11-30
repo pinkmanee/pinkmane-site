@@ -18,6 +18,7 @@ export async function GET(req: Request) {
   to.searchParams.set("redirect_uri", `${url.origin}/api/auth/discord/callback`);
   to.searchParams.set("scope", "identify"); // only who they are: no email, nothing else
   to.searchParams.set("state", state);
+  to.searchParams.set("prompt", "none"); // been here before? Discord skips its "allow?" screen and sends you straight back
   const res = NextResponse.redirect(to);
   res.cookies.set(STATE_COOKIE, `${state}|${next}`, { httpOnly: true, secure: url.protocol === "https:", sameSite: "lax", path: "/", maxAge: 600 });
   return res;

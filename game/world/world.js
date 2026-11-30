@@ -39,6 +39,7 @@ export function startWorld(root, opts = {}) {
   #ui .mnote { margin-top: 12px; text-align: center; color: #ffe6f7; }
   #ui .boss, #ui .deckonly, #ui .mgrid button.boss, #ui .mgrid button.deckonly { display: none; }
   #ui.isBoss .mgrid button.boss, #ui.isBoss .mgrid button.deckonly, #ui.isMod .mgrid button.deckonly { display: flex; }
+  #ui .mgrid button.vdrop.over { background: rgba(255, 70, 200, 0.45); border-style: dashed; }
   #ui .mfoot { margin-top: 10px; text-align: center; font-size: 12px; color: rgba(255, 230, 247, 0.75); }
   #status { color: #9fe8ff; margin-top: 8px; min-height: 14px; font-size: 13px; }
   #rec { position: absolute; right: 14px; top: 12px; font-size: 14px; color: #ff4060; display: none; }
@@ -70,8 +71,8 @@ export function startWorld(root, opts = {}) {
   #wLogin:hover { background: #6f7bff; }
   #wLoginSc, #wScConnect { display: block; width: 100%; box-sizing: border-box; text-align: center; font-size: 14px; font-weight: bold; letter-spacing: 1px; padding: 10px; color: #fff; background: #ff5500; text-decoration: none; }
   #wLoginSc:hover, #wScConnect:hover { background: #ff7a33; } #wScConnect { font-size: 11px; padding: 7px; }
-  #likeBox { position: absolute; left: 14px; bottom: 74px; z-index: 3; display: flex; align-items: center; gap: 6px; max-width: 46vw; font-size: 11px; color: #ffe6f7; background: rgba(18, 4, 28, 0.75); border: 1px solid rgba(255, 70, 200, 0.5); padding: 4px 6px; }
-  #likeBox.hidden { display: none; } #likeBox span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #likeBox { position: absolute; right: 14px; top: 14px; z-index: 3; display: flex; align-items: center; gap: 6px; max-width: 46vw; font-size: 11px; color: #ffe6f7; background: rgba(18, 4, 28, 0.75); border: 1px solid rgba(255, 70, 200, 0.5); padding: 4px 6px; }
+  #likeBox.hidden { display: none; } .touch #likeBox { top: 62px; right: auto; left: 10px; max-width: calc(100% - 20px); } .portrait #likeBox { top: 62px; } #likeBox span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #likeBox button { font-family: var(--pw-font, monospace); font-size: 11px; padding: 3px 7px; cursor: pointer; background: #ff5500; color: #fff; border: 0; white-space: nowrap; } #likeBox button.done { background: #3a1c4c; color: #ff8ce0; }
   #wAccNote { color: rgba(255, 230, 247, 0.7); text-align: center; }
   #wAccIn { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; color: #7dff6a; font-size: 12px; }
@@ -215,6 +216,9 @@ export function startWorld(root, opts = {}) {
       <button id="bRec" class="boss"><i>⏺</i><span>RECORD</span><kbd>R</kbd></button>
       <button id="bMusic" class="boss"><i>📂</i><span>LOAD SONG</span></button>
       <button id="bPlay" class="boss"><i>⏯</i><span>PLAY FILE</span></button>
+      <button id="bVidBig" class="boss vdrop" title="pick a video from your computer (or drop one here)"><i>🎬</i><span>VIDEO → BIG SCREEN</span></button>
+      <button id="bVidTop" class="boss vdrop" title="pick a loop from your computer (or drop one here)"><i>✨</i><span>LOOP → TOP SCREEN</span></button>
+      <button id="bVidStop" class="boss"><i>⏹</i><span>STOP VIDEOS</span></button>
     </div>
   </div>
   <div id="status"></div>
@@ -239,11 +243,11 @@ export function startWorld(root, opts = {}) {
     <div id="wMsg"></div>
     <button id="wSolo">or look around on your own</button>
     <div id="wAcc" class="hidden">
-      <a id="wLogin" href="/api/auth/discord?next=/games/pink-world">LOG IN WITH DISCORD</a>
-      <a id="wLoginSc" class="hidden" href="/api/auth/soundcloud?next=/games/pink-world">LOG IN WITH SOUNDCLOUD</a>
+      <a id="wLogin" href="/api/auth/discord?next=/connected" target="_blank" rel="noopener">LOG IN WITH DISCORD</a>
+      <a id="wLoginSc" class="hidden" href="/api/auth/soundcloud?next=/connected" target="_blank" rel="noopener">LOG IN WITH SOUNDCLOUD</a>
       <div id="wAccNote">optional · keeps your character, nickname and orb on every device</div>
       <div id="wAccIn" class="hidden"><span id="wAccName"></span><button id="wLogout">LOG OUT</button><button id="wDelete">DELETE MY ACCOUNT</button></div>
-      <a id="wScConnect" class="hidden" href="/api/auth/soundcloud?next=/games/pink-world">🎧 CONNECT SOUNDCLOUD · UNLOCKS THE HEADPHONES</a>
+      <a id="wScConnect" class="hidden" href="/api/auth/soundcloud?next=/connected" target="_blank" rel="noopener">🎧 CONNECT SOUNDCLOUD · UNLOCKS THE HEADPHONES</a>
       <div id="wScIn" class="hidden" style="font-size:11px;color:#ffb27a">🎧 SOUNDCLOUD: <span id="wScName"></span> <button id="wScOff" style="font:inherit;font-size:9px;background:none;color:#ffe6f7;border:1px solid rgba(255,230,247,.5);cursor:pointer">DISCONNECT</button></div>
       <a id="wPriv" href="/privacy" target="_blank" rel="noopener">what's saved about you</a>
     </div>
@@ -260,7 +264,7 @@ export function startWorld(root, opts = {}) {
   </div>
   <div id="showHost" class="hidden"><div class="nsl">THE SHOW (YOU'RE THE HOST)</div><input id="hKart" maxlength="4" placeholder="PINK KART LOBBY CODE (FILLS IN BY ITSELF)" autocomplete="off"><button id="hStart">START SHOW</button><button id="hRace">PLAY ONE OF MINE</button><button id="hSkip">SKIP SONG</button><button id="hCap">90 s SONGS</button><button id="hVid">VIDEO: ON</button><button id="hChat">CHAT: ON</button><button id="hEnd">END SHOW</button>
     <div class="nsl">🎬 BIG SCREEN · YOUR VIDEOS (WITH SOUND)</div>
-    <div id="hVidRow"><select id="hVidPick"></select><button id="hVidPlay">▶ PLAY</button></div>
+    <div id="hVidRow"><select id="hVidPick"></select><button id="hVidPlay">▶ PLAY</button><button id="hVidPc" title="pick a video from your computer · only on your screen">📂 PC</button></div>
     <div class="nsl">✨ TOP SCREEN · VISUALS</div>
     <div id="hVisRow"><select id="hVisPick"></select></div>
     <div id="hNext" class="hidden"><div class="nsl">🎤 NEXT SONG · CHECK IT FIRST</div><div id="hNextWho"></div><a id="hNextLink" target="_blank" rel="noopener noreferrer">LISTEN TO IT ↗</a><div><button id="hOk">✔ APPROVE · PLAY</button><button id="hNo">✕ SKIP IT</button></div></div>
@@ -298,7 +302,8 @@ export function startWorld(root, opts = {}) {
   </div>
   <div id="topBtns"><button id="pHelp">?</button><button id="pChar">✎</button><button id="pNet" class="hidden">🌐</button></div>
 </div>
-<input id="file" type="file" accept="audio/*" class="hidden" />`;
+<input id="file" type="file" accept="audio/*" class="hidden" />
+<input id="vidFile" type="file" accept="video/*" class="hidden" />`;
   const $ = (id) => root.querySelector("#" + id);
   let dead = false;
   const offs = [];
@@ -2231,8 +2236,12 @@ function accShow() {
   $("wScConnect").classList.toggle("hidden", !ACC.user || !!ACC.user.sc || !ACC.soundcloud);
   $("wScIn").classList.toggle("hidden", !ACC.user || !ACC.user.sc); if (ACC.user && ACC.user.sc) $("wScName").textContent = ACC.user.sc;
 }
-if (NETAPI && location.protocol !== "file:") {
-  fetch("/api/account").then((r) => r.json()).then((j) => {
+// Logging in / connecting happens in a NEW TAB (the world keeps running here). When it's done, that tab (/connected)
+// tells this one, and the account is loaded again.
+function accLoad() {
+  fetch("/api/account", { cache: "no-store" }).then((r) => r.json()).then((j) => {
+    const was = ACC.user ? ACC.user.name + "|" + (ACC.user.sc || "") : "";
+    if (!j.user) ACC.loaded = true;
     ACC.enabled = !!j.enabled; ACC.discord = j.discord === undefined ? !!j.enabled : !!j.discord; ACC.soundcloud = !!j.soundcloud; ACC.user = j.user || null; accShow();
     if (!ACC.user) return;
     const d = j.data;
@@ -2242,8 +2251,15 @@ if (NETAPI && location.protocol !== "file:") {
       if (d.orb === 1 || d.orb === 2) { myOrb = Math.max(myOrb, d.orb); try { localStorage.setItem("pw-orb", String(myOrb)); } catch {} }
       if (typeof d.nick === "string" && d.nick && !online) { try { localStorage.setItem("pw-name", d.nick); } catch {} if (!$("wName").value) $("wName").value = d.nick; if (!$("netName").value) $("netName").value = d.nick; }
     } else accSave();   // a new account: it gets what this device has
+    const now = ACC.user.name + "|" + (ACC.user.sc || "");
+    if (ACC.loaded && now !== was) toast(ACC.user.sc && !was.split("|")[1] && was ? "🎧 SOUNDCLOUD CONNECTED · HEADPHONES UNLOCKED (YOUR LOOK > EXTRAS)" : "✔ LOGGED IN · YOUR CHARACTER IS SAVED TO YOUR ACCOUNT");
+    ACC.loaded = true;
     try { const u = new URL(location.href); if (u.searchParams.get("login")) { if (u.searchParams.get("login") === "ok") toast("✔ LOGGED IN · YOUR CHARACTER IS SAVED TO YOUR ACCOUNT"); u.searchParams.delete("login"); history.replaceState(null, "", u.pathname + (u.search || "")); } } catch {}
   }).catch(() => {});
+}
+if (NETAPI && location.protocol !== "file:") {
+  accLoad();
+  try { const bc = new BroadcastChannel("pinkmane-account"); bc.onmessage = () => accLoad(); on(window, "pagehide", () => bc.close()); } catch {}
   $("wScOff").onclick = () => { fetch("/api/account/soundcloud", { method: "DELETE" }).then(() => { if (ACC.user) ACC.user.sc = null; if (myLook.acc === 7) setLook("acc", 0); accShow(); }).catch(() => {}); };
   try { const lg = new URLSearchParams(location.search).get("login"); if (lg === "sc-connected") setTimeout(() => toast("🎧 SOUNDCLOUD CONNECTED · HEADPHONES UNLOCKED (YOUR LOOK > EXTRA)"), 0); } catch {}
   $("wLogout").onclick = () => { fetch("/api/account", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ act: "logout" }) }).then(() => { ACC.user = null; accShow(); }).catch(() => {}); };
@@ -2599,10 +2615,26 @@ function setVis(i) { VIS = Number.isInteger(i) && i >= 0 && i < VISUALS.length ?
     const f = [...(e.dataTransfer?.files || [])].find((x) => /^video\//.test(x.type));
     if (!f) return;
     e.preventDefault();
-    const url = URL.createObjectURL(f), title = f.name.replace(/\.[^.]+$/, "").toUpperCase().slice(0, 40);
-    if (zone(e) === "dropTop") { if (visLocal) URL.revokeObjectURL(visLocal); visLocal = url; toast(`✨ TOP SCREEN: ${title} (ONLY ON YOUR SCREEN)`); }
-    else { startMedia({ link: url, title }, 0); toast(`🎬 BIG SCREEN: ${title} (ONLY ON YOUR SCREEN)`); }
+    playLocal(f, zone(e) === "dropTop" ? "top" : "big");
   });
+  // the menu tiles (★ PINKMANE tab): click = pick a file from a folder, or drop a file straight on the tile
+  let pickFor = "big";
+  $("bVidBig").onclick = () => { if (!isBoss()) return; pickFor = "big"; $("vidFile").click(); };
+  $("bVidTop").onclick = () => { if (!isBoss()) return; pickFor = "top"; $("vidFile").click(); };
+  $("vidFile").onchange = () => { const f = $("vidFile").files[0]; $("vidFile").value = ""; if (f) playLocal(f, pickFor); };
+  $("bVidStop").onclick = () => { if (!isBoss()) return; if (visLocal) { URL.revokeObjectURL(visLocal); visLocal = ""; } if (media && media.kind === "mp4" && !(SHOW.ph === "song" && SHOW.song && !String(SHOW.song.link).startsWith("blob:"))) stopMedia(); toast("⏹ VIDEOS STOPPED"); };
+  for (const [id, where] of [["bVidBig", "big"], ["bVidTop", "top"]]) {
+    const t = $(id);
+    t.ondragover = (e) => { if (!isBoss()) return; e.preventDefault(); e.stopPropagation(); t.classList.add("over"); };
+    t.ondragleave = () => t.classList.remove("over");
+    t.ondrop = (e) => { t.classList.remove("over"); if (!isBoss()) return; e.preventDefault(); e.stopPropagation(); dragN = 0; box.classList.add("hidden"); const f = [...(e.dataTransfer?.files || [])].find((x) => /^video\//.test(x.type)); if (f) playLocal(f, where); };
+  }
+}
+function playLocal(f, where) {   // a video from your computer: plays straight away, only on your screen
+  if (!/^video\//.test(f.type)) { toast("THAT'S NOT A VIDEO FILE"); return; }
+  const url = URL.createObjectURL(f), title = f.name.replace(/\.[^.]+$/, "").toUpperCase().slice(0, 40);
+  if (where === "top") { if (visLocal) URL.revokeObjectURL(visLocal); visLocal = url; toast(`✨ TOP SCREEN: ${title} (ONLY ON YOUR SCREEN)`); }
+  else { startMedia({ link: url, title }, 0); toast(`🎬 BIG SCREEN: ${title} (ONLY ON YOUR SCREEN)`); }
 }
 function visStep(t) {
   const box = $("vscreen");
@@ -2777,7 +2809,7 @@ function likeStep() {
 $("likeBtn").onclick = () => {
   const b = $("likeBtn"), link = b.dataset.link; if (!link || LIKED.has(link)) return;
   if (!(ACC && ACC.user && ACC.user.sc)) {   // not connected: connect SoundCloud (if it's set up), otherwise just open the song
-    if (ACC && ACC.soundcloud) { if (confirm("Connect your SoundCloud to like songs from here? (You'll come straight back.)")) location.href = "/api/auth/soundcloud?next=/games/pink-world"; }
+    if (ACC && ACC.soundcloud) { window.open("/api/auth/soundcloud?next=/connected", "_blank", "noopener"); toast("🎧 CONNECT SOUNDCLOUD IN THE NEW TAB, THEN COME BACK HERE"); }
     else window.open(link, "_blank", "noopener");
     return;
   }
@@ -2826,6 +2858,7 @@ $("hVid").onclick = () => { if (!amHost) return; SHOW.vid = !SHOW.vid; $("hVid")
   vp.innerHTML = VIDEOS.length ? VIDEOS.map((v, i) => `<option value="${i}">${String(v.title || v.file).replace(/</g, "")}</option>`).join("") : "<option>(NO VIDEOS YET · PUT MP4s IN public/videos)</option>";
   sp.innerHTML = `<option value="-1">LIVE PINK TUNNEL (MOVES WITH THE MUSIC)</option>` + VISUALS.map((v, i) => `<option value="${i}">${String(v.title || v.file).replace(/</g, "")}</option>`).join("");
   $("hVidPlay").onclick = () => { const v = VIDEOS[Number(vp.value)]; if (!amHost || !v) return; SHOW.song = { id: myId(), name: "PINKMANE", link: v.file, title: v.title || "VIDEO" }; SHOW.ph = "song"; SHOW.t0 = showNow(); sendShow(); };
+  $("hVidPc").onclick = () => $("bVidBig").click();
   sp.onchange = () => { if (!amHost) return; vjSend({ vis: Number(sp.value) }); };
 }
 $("hEnd").onclick = () => { if (!amHost) return; SHOW.ph = "off"; SHOW.song = null; SHOW.q = []; sendShow(); };
