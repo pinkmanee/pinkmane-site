@@ -983,6 +983,7 @@ export default function KongGame({ actionSignal, fontFamily, muted, touch = fals
       s.pops = s.pops.filter((q) => q.life > 0);
 
       if (s.mode === "running" || s.mode === "dying" || s.mode === "clear") s.playT += dt;
+      if (s.mode === "running") boardRef.current?.live(Math.floor(s.score), s.playT); // (a SCORE ATTACK round counts your score even while you're still alive)
       updateKong(dt);
       if (s.mode === "dying") {
         updateSpeakers(dt);

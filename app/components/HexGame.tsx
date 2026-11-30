@@ -418,6 +418,7 @@ export default function HexGame({ actionSignal, spinRef, fontFamily, muted, touc
       }
 
       s.time += dt;
+      boardRef.current?.live(scoreNow(), s.time); // (a SCORE ATTACK round counts your score even while you're still alive)
       // Your turning: click wheel, keyboard, touch
       const wheel = (spinRef.current * Math.PI) / 180;
       spinRef.current = 0;

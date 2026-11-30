@@ -76,18 +76,66 @@ export function attackReport(game: string, score: number, runTime: number): Prom
     .catch(async () => ({ top: await board(), error: "COULD NOT REACH THE SCOREBOARD" }));
 }
 
+// THE SCORE SO FAR, while you're still playing: games call this every frame. During a round it's sent in about every
+// 5 seconds (only when it went up), and once more the moment the clock hits 0, so a long run counts without dying.
+const liveMem = { game: "", score: 0, runTime: 0, sentAt: 0, sentScore: 0, id: "" };
+function liveSend() {
+  const note = readNote();
+  if (!note || note.game !== liveMem.game || liveMem.score <= liveMem.sentScore || liveMem.score < 1) return;
+  liveMem.sentAt = Date.now();
+  liveMem.sentScore = liveMem.score;
+  let device = "";
+  let owner = "";
+  try {
+    owner = localStorage.getItem("pinkrun-owner") || "";
+    device = localStorage.getItem(DEVICE_KEY) || "";
+  } catch {}
+  if (!device) {
+    device = typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36);
+    try {
+      localStorage.setItem(DEVICE_KEY, device);
+    } catch {}
+  }
+  fetch("/api/attack", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ act: "score", id: note.id, name: note.name, link: note.link, score: liveMem.score, runTime: liveMem.runTime, device, owner }) })
+    .then((r) => r.json().then((j) => ({ ok: r.ok, j })))
+    .then(({ ok, j }) => listeners.forEach((f) => (ok ? f(Number(j.best) || 0, Array.isArray(j.top) ? j.top : null, "") : f(0, null, String(j.error || "").toUpperCase()))))
+    .catch(() => {});
+}
+export function attackLive(game: string, score: number, runTime: number) {
+  if (liveMem.game !== game || score < liveMem.score) {
+    // a new run (or another game): start counting again
+    liveMem.game = game;
+    liveMem.sentScore = Math.min(liveMem.sentScore, score);
+  }
+  liveMem.score = Math.floor(score);
+  liveMem.runTime = runTime;
+  if (Date.now() - liveMem.sentAt > 5000 && liveMem.score > liveMem.sentScore) liveSend();
+}
+
 // came here from PINKMANE WORLD (a portal, or a JOIN / PLAY NOW button on the show's banner)
 export function cameFromWorld() {
   try {
-    return localStorage.getItem("pw-kart-from") === "1" || !!sessionStorage.getItem("pw-from-world");
+    return localStorage.getItem("pw-kart-from") === "1" || !!sessionStorage.getItem("pw-from-world") || new URLSearchParams(location.search).has("hosttab");
   } catch {
     return false;
   }
 }
 export function goBackToWorld() {
+  // PINKMANE's own game tab (opened from the host panel): the world is still running in the other tab, so this one just closes
+  if (new URLSearchParams(location.search).has("hosttab")) {
+    try {
+      localStorage.removeItem(KEY);
+    } catch {}
+    window.close();
+    window.setTimeout(() => {
+      document.body.innerHTML = '<div style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#12041c;color:#ff8ce0;font:16px monospace;text-align:center;padding:20px">YOU CAN CLOSE THIS TAB · PINKMANE WORLD IS STILL OPEN IN YOUR OTHER TAB</div>';
+    }, 400);
+    return;
+  }
   try {
     localStorage.removeItem(KEY);
-    if (localStorage.getItem("pw-kart-from") === "1") localStorage.setItem("pw-spawn", "stage");
+    localStorage.setItem("pw-spawn", "stage"); // you land at the stage (the winner's song is about to play)
+    localStorage.setItem("pw-return", "1"); // ...and walk straight back in under the same nickname
     localStorage.removeItem("pw-kart-from");
     sessionStorage.removeItem("pw-from-world");
   } catch {}
@@ -143,6 +191,7 @@ export function ScoreAttackHud({ game, fontFamily, format }: { game: string; fon
   const [backIn, setBackIn] = useState(-1);
   const offset = useRef(0); // the server's clock minus this device's clock
   const sawRound = useRef(false);
+  const flushed = useRef("");
 
   useEffect(() => {
     const n = readNote();
@@ -271,11 +320,16 @@ export function ScoreAttackHud({ game, fontFamily, format }: { game: string; fon
   }
   const r = round!;
   const waiting = now < r.start;
-  const last = now > r.end; // the clock is at 0: only the run you're in still counts
+  const last = now > r.end; // the clock is at 0: your score right now is what counts
+  if (last && flushed.current !== r.id) {
+    flushed.current = r.id;
+    liveMem.sentAt = 0;
+    liveSend();
+  }
   return createPortal(
     <div style={box}>
       <span style={gold}>🎯 SCORE ATTACK </span>
-      {waiting ? <b>GET READY · STARTS IN {mmss(r.start - now)}</b> : last ? <b style={{ color: "#ff6060" }}>TIME! FINISH THIS RUN NOW ({mmss(r.end + (st.grace || 15000) - now)})</b> : <b>{mmss(r.end - now)} LEFT</b>}
+      {waiting ? <b>GET READY · STARTS IN {mmss(r.start - now)}</b> : last ? <b style={{ color: "#ff6060" }}>TIME! COUNTING THE SCORES...</b> : <b>{mmss(r.end - now)} LEFT</b>}
       <span>
         {" "}
         · YOUR BEST {best ? format(best) : "-"}

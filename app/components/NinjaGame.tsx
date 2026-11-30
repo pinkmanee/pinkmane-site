@@ -1303,6 +1303,7 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       clock += dt;
       s.t += dt;
       if (s.mode === "running") s.runT += dt;
+      if (s.mode === "running") boardRef.current?.live(s.score, s.runT); // (a SCORE ATTACK round counts your score even while you're still alive)
       if (s.shake > 0) s.shake -= dt;
       if (s.flash > 0) s.flash -= dt * 2;
 

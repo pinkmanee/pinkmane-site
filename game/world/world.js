@@ -1761,6 +1761,7 @@ const BG = { el: null, order: [], i: 0, on: true, started: false, routed: false 
 try { BG.on = localStorage.getItem("pw-bg") !== "0"; } catch {}
 function bgNext() {
   if (!SONGS.length) return;
+  if (radioLive() && RADIO.on) return;   // (PINKMANE's radio is on: his next song comes by itself)
   if (!BG.order.length) { BG.order = SONGS.map((_, i) => i).sort(() => Math.random() - 0.5); BG.i = 0; }
   const s = SONGS[BG.order[BG.i++ % BG.order.length]];
   if (BG.dead) return;
@@ -1772,8 +1773,49 @@ function bgNext() {
   }
   BG.el.src = s.file; BG.title = s.title; BG.sc = s.sc || "";
   // (the background music is only sound: it doesn't shake the picture or change its colours. Only PINKMANE's own file and the VJ do that.)
-  BG.el.play().then(() => toast(`♪ ${s.title} · PINKMANE`)).catch(() => {});
+  BG.el.play().then(() => { toast(`♪ ${s.title} · PINKMANE`); radioTell(true); }).catch(() => {});
 }
+// ---- PINKMANE'S RADIO: when PINKMANE is online, everybody hears HIS background music: the same song at the same spot,
+// in the world and in the games (app/api/radio/route.ts keeps the note for the games). His ♪ MUSIC box (play / stop / skip)
+// is the remote for all of it. With no PINKMANE around, everyone's world plays its own shuffle like before.
+const RADIO = { file: "", title: "", sc: "", on: false, at: 0, got: 0 };   // at = when that song started (this device's clock), got = when we last heard from PINKMANE
+let radioPosted = "", radioSent = 0;
+function radioTell(changed) {
+  if (!amHost || !online || !BG.el || !BG.el.src) return;
+  const st = { file: new URL(BG.el.src, location.href).pathname, title: BG.title || "", sc: BG.sc || "", pos: Math.round(BG.el.currentTime * 10) / 10, on: BG.on };
+  radioSent = performance.now();
+  online.wire.send("radio", st, { latest: true });
+  const key = st.file + "|" + st.on;
+  if (changed || key !== radioPosted) {   // (the games only need to know when the song or play / stop changes)
+    radioPosted = key;
+    fetch("/api/radio", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ owner: $("netOwner").value.trim() }, st)) }).catch(() => {});
+  }
+}
+function onRadio(d) {
+  if (!d || typeof d.file !== "string" || !/^\/music\/[^"<>]{1,140}$/.test(d.file)) return;
+  RADIO.file = d.file; RADIO.title = String(d.title || "").replace(/[<>]/g, "").slice(0, 80); RADIO.sc = typeof d.sc === "string" && d.sc.startsWith("https://soundcloud.com/") ? d.sc.slice(0, 160) : "";
+  RADIO.on = d.on !== false; RADIO.at = Date.now() - (Number(d.pos) || 0) * 1000; RADIO.got = performance.now();
+}
+const radioIv = setInterval(() => { if (BG.dead) { clearInterval(radioIv); return; } if (amHost && online) radioTell(false); }, 6000);   // (a timer, not the frame loop: it keeps going when PINKMANE's tab is in the background)
+const radioLive = () => !amHost && !!online && RADIO.got > 0 && performance.now() - RADIO.got < 20000;
+function radioFollow() {   // (not PINKMANE) play what PINKMANE plays
+  if (!BG.el) { BG.el = new Audio(); BG.el.volume = 0.55; BG.el.addEventListener("ended", () => { if (!radioLive()) bgNext(); }); try { if (window.__pwBgStop) window.__pwBgStop(); } catch {} window.__pwBgStop = bgStop; }
+  const url = new URL(RADIO.file, location.href).href, want = (Date.now() - RADIO.at) / 1000;
+  if (BG.el.src !== url) {
+    BG.el.src = url; BG.title = RADIO.title; BG.sc = RADIO.sc;
+    BG.el.onloadedmetadata = () => { const w = (Date.now() - RADIO.at) / 1000; if (w > 0 && w < BG.el.duration - 1) BG.el.currentTime = w; };
+    toast(`♪ ${RADIO.title} · PINKMANE`);
+  } else if (BG.el.readyState >= 1 && isFinite(BG.el.duration) && want < BG.el.duration - 1 && Math.abs(BG.el.currentTime - want) > 2.5 && performance.now() - (RADIO.jump || 0) > 6000) { RADIO.jump = performance.now(); BG.el.currentTime = Math.max(0, want); }
+}
+try {   // PINKMANE's own game tab (a score attack or a ghost race in another tab) has two small buttons that work THIS tab's music
+  const rbc = new BroadcastChannel("pinkmane-radio");
+  rbc.onmessage = (e) => {
+    if (!amHost || !e.data) return;
+    if (e.data.cmd === "skip") { BG.started = true; if (!BG.on) BG.on = true; bgNext(); }
+    if (e.data.cmd === "toggle") { bgToggle(); if (BG.el) { if (BG.on) BG.el.play().catch(() => {}); else BG.el.pause(); } radioTell(true); }
+  };
+  addEventListener("pagehide", () => rbc.close());
+} catch {}
 function bgStop() {   // leaving the world: the music stops for good
   BG.dead = true; clearTimeout(BG.errT);
   if (BG.el) { try { BG.el.pause(); BG.el.removeAttribute("src"); BG.el.load(); } catch {} }
@@ -1782,17 +1824,19 @@ function bgStop() {   // leaving the world: the music stops for good
 function bgStep() {   // quiet while the stage plays a song, while PINKMANE plays his own file, or when you turned it off
   if (!BG.started) return;
   if (BG.dead) return;
-  const want = BG.on && !document.hidden && !(media && media.kind !== "none") && !(audioEl && !audioEl.paused);   // (also quiet while the tab is in the background)
+  const follow = radioLive();
+  if (follow && RADIO.on && BG.on) radioFollow();
+  const want = BG.on && (!follow || RADIO.on) && !document.hidden && !(media && media.kind !== "none") && !(audioEl && !audioEl.paused);   // (also quiet while the tab is in the background)
   if (want && BG.el && BG.el.paused && BG.el.src) { if (actx) actx.resume(); BG.el.play().catch(() => {}); }
   if (!want && BG.el && !BG.el.paused) BG.el.pause();
 }
 const bgKick = () => { if (BG.started || !SONGS.length) return; BG.started = true; if (BG.on) bgNext(); };   // (browsers only allow sound after your first click or key)
 on(window, "pagehide", bgStop);
-on(window, "visibilitychange", () => { if (document.hidden && BG.el && !BG.el.paused) BG.el.pause(); });   // (phones: the frame loop stops in the background, so pause here)
+on(window, "visibilitychange", () => { if (document.hidden && BG.el && !BG.el.paused && !amHost) BG.el.pause(); });   // (PINKMANE's tab keeps playing in the background: it's the radio)   // (phones: the frame loop stops in the background, so pause here)
 on(window, "pointerdown", bgKick);
 on(window, "keydown", bgKick);
 function bgSkip() { if (!isBoss() || !SONGS.length) return; if (!BG.on) { bgToggle(); return; } BG.started = true; bgNext(); }   // PINKMANE only: next track
-function bgToggle() { BG.on = !BG.on; try { localStorage.setItem("pw-bg", BG.on ? "1" : "0"); } catch {} if (BG.on && BG.el && !BG.el.src) bgNext(); if (BG.on && !BG.el) { BG.started = true; bgNext(); } status(BG.on ? "music on" : "music off"); }
+function bgToggle() { BG.on = !BG.on; try { localStorage.setItem("pw-bg", BG.on ? "1" : "0"); } catch {} if (BG.on && BG.el && !BG.el.src) bgNext(); if (BG.on && !BG.el) { BG.started = true; bgNext(); } status(BG.on ? "music on" : "music off"); radioTell(true); }
 $("bMusic").onclick = () => { if (isBoss()) $("file").click(); };
 $("file").onchange = (e) => {
   const f = e.target.files[0]; if (!f) return;
@@ -2155,6 +2199,7 @@ function onPacket(p) {
   if (p.n === "vj") { if (isHostName(p.from) && p.d) applyVj(p.d); return; }
   if (p.n === "mods") { if (isHostName(p.from) && p.d && Array.isArray(p.d.ids)) { MODS.clear(); for (const id of p.d.ids.slice(0, 50)) if (typeof id === "string") MODS.add(id.slice(0, 60)); if (!amHost) { CHAT.muted = new Set(Array.isArray(p.d.muted) ? p.d.muted.slice(0, 50).map(String) : []); CHAT.on = p.d.chat !== false; } } return; }
   if (p.n === "c") { chatIn(p); return; }
+  if (p.n === "radio") { if (isHostName(p.from)) onRadio(p.d); return; }
   if (p.n === "kart") { if (isHostName(p.from) && p.d && kartFromNet) kartFromNet(p.d); return; }
   if (p.n !== "s") return;
   const d = p.d;
@@ -2417,7 +2462,8 @@ if (NETAPI) {
     const W = $("welcome"), wn = $("wName"), wm = $("wMsg");
     try { wn.value = localStorage.getItem("pw-name") || ""; } catch {}
     let back = false;
-    try { back = sessionStorage.getItem("pw-in") === "1" && !!wn.value && wn.value !== "PINKMANE"; } catch {}
+    // (pw-return: you pressed BACK TO PINKMANE WORLD in a game, also when that game was in another tab)
+    try { back = (sessionStorage.getItem("pw-in") === "1" || localStorage.getItem("pw-return") === "1") && !!wn.value && wn.value !== "PINKMANE"; localStorage.removeItem("pw-return"); } catch {}
     if (back) {   // you were in a moment ago (a game portal, a refresh): straight back in under the same nickname
       $("netName").value = wn.value;
       setTimeout(() => {   // (once the whole world has started up)
@@ -2516,7 +2562,7 @@ const ATTACK_GAMES = [
   { id: "hex", name: "PINK HEXAGON", col: "#d63cc8", time: true },
   { id: "jet", name: "PINK JETPACK", col: "#2a7fd6" },
 ];
-const ATK_SPIN = 6000, ATK_GRACE = 15000;   // the wheel turns this long; after the clock, this long to finish the run you're in
+const ATK_SPIN = 6000, ATK_GRACE = 6000;   // the wheel turns this long; after the clock, this long to finish the run you're in
 const atkGame = (id) => ATTACK_GAMES.find((g) => g.id === id);
 const atkPts = (g, n) => (g && g.time ? (n / 100).toFixed(2) + " s" : String(Math.floor(n)));
 const mmss = (ms) => { const x = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(x / 60) + ":" + String(x % 60).padStart(2, "0"); };   // ph "ok" = a winner's song waits for PINKMANE's APPROVE
@@ -2959,6 +3005,7 @@ function showHud() {
 on(root.ownerDocument || document, "click", (e) => {
   if (!e.target || !e.target.closest || !e.target.closest("#joinKart, #joinLudo, #joinAtk, #joinRace")) return;
   if (e.target.closest("#joinAtk") && SHOW.atk) {   // SCORE ATTACK: the game needs to know the round, your nickname and your song
+    if (amHost) { e.preventDefault(); window.open("/?play=" + SHOW.atk.game + "&hosttab=1", "_blank"); }   // (your own game tab: its BACK button just closes it, this tab keeps running the show)
     try { localStorage.setItem("pw-attack", JSON.stringify({ id: SHOW.atk.id, game: SHOW.atk.game, name: online ? online.name : "PLAYER", link: mySong || "" })); if (!amHost) localStorage.setItem("pw-kart-from", "1"); const oc = $("netOwner").value.trim(); if (amHost && oc) localStorage.setItem("pinkrun-owner", oc); } catch {}   // (your code, so the round takes the name PINKMANE)
     return;
   }
@@ -2999,7 +3046,7 @@ $("hAtkGo").onclick = atkStart;
 $("hRaceOpen").onclick = () => {   // your own ghost race lobby, in a new tab (this tab keeps running the show)
   if (!amHost) return;
   try { localStorage.setItem("pinkkart-name", "PINKMANE"); const oc = $("netOwner").value.trim(); if (oc) localStorage.setItem("pinkrun-owner", oc); localStorage.removeItem("pw-kart-from"); } catch {}
-  window.open("/?play=" + $("hRaceGame").value + "&race=new", "_blank");
+  window.open("/?play=" + $("hRaceGame").value + "&race=new&hosttab=1", "_blank");
   toast("👻 YOUR LOBBY OPENED IN A NEW TAB · THE JOIN BUTTON SHOWS ON THE BANNER HERE");
 };
 $("hEnd").onclick = () => {

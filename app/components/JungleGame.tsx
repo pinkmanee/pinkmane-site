@@ -2720,6 +2720,7 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
         // (no new obstacles while BEARMANPIG is coming or fighting: the fight happens on a clear path)
         if (s.boss.stage === "off") generate(s.dist + FAR + 5);
         raceRef.current?.report(s.dist, s.px, s.jumpY, true);
+        boardRef.current?.live(Math.floor(s.dist) + s.gems * 5, s.runT); // (a SCORE ATTACK round counts your score even while you're still alive)
         // MUSIC: one move per beat counts, the meter slowly empties if you stop moving on the beat
         if (beatKick() < BEAT_WINDOW) s.beatUsed = false;
         if (s.fever > 0) s.fever -= dt;

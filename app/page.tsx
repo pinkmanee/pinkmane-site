@@ -35,6 +35,7 @@ import { SNIPPETS, unlockedSnippets } from "./components/Snippets";
 import LiveDot from "./components/LiveDot"; // the red LIVE on the iPod while you're streaming on Twitch
 import GamepadBridge from "./components/GamepadBridge"; // game controllers: they press the same keys as the keyboard
 import DropAlert from "./components/DropAlert";
+import WorldRadio from "./components/WorldRadio"; // PINKMANE WORLD's music in the games (when you came from the world)
 import BackToWorld from "./components/BackToWorld"; // "◀ PINKMANE WORLD" when you came in through a portal // the NOTIFY ME card (iPod: Socials > Drop Alerts)
 
 const pixelFont = Press_Start_2P({
@@ -1381,9 +1382,11 @@ export default function Home() {
   // Once the music runs through the sound engine, its volume knob does it (the only thing an iPhone listens to) and the
   // song itself stays at full; before that, the song's own volume does it. Muting also mutes the song itself, and a
   // game's level song (PINKMANE VOID) is told too.
+  // PINKMANE'S RADIO (you came from PINKMANE WORLD): the world's song plays instead, so the iPod's own music stays quiet
+  const worldRadioRef = useRef(false);
   const applyLoudness = () => {
     const audio = songRef.current, knob = volGainRef.current;
-    const vol = volumeRef.current, muted = mutedRef.current;
+    const vol = volumeRef.current, muted = mutedRef.current || worldRadioRef.current;
     if (audio) {
       audio.muted = muted;
       audio.volume = knob ? 1 : vol;
@@ -2853,6 +2856,15 @@ activeGame === "rush" ? (
       } as React.CSSProperties}
     >
       <BackToWorld />
+      <WorldRadio
+        muted={isMuted}
+        fontFamily={pixelFont.style.fontFamily}
+        onActive={(live) => {
+          if (worldRadioRef.current === live) return;
+          worldRadioRef.current = live;
+          applyLoudness();
+        }}
+      />
       {/* THE INTRO: code rain prints PINKMANE in glowing characters, then a vortex opens the site (once per visit) */}
       <AsciiIntro />
       {/* The background picture, on its own layer so it can wiggle and shake */}

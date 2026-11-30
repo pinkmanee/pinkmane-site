@@ -1392,6 +1392,7 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
 
         generate(s.scroll + W + 40);
         raceRef.current?.report(s.scroll / 10, 0, s.y, true);
+        boardRef.current?.live(meters() + s.gems * 5, s.runT); // (a SCORE ATTACK round counts your score even while you're still alive)
 
         // the part of Pinkmane that can be hit
         const hx = PX + HB.x;

@@ -1344,6 +1344,7 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
 
       if (s.mode !== "play") return;
       s.runT += dt;
+      boardRef.current?.live(s.score, s.runT); // (a SCORE ATTACK round counts your score even while you're still alive)
 
       // weapon wheel on the handheld
       if (Math.abs(spinRef.current) > 40) {

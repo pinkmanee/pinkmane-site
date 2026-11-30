@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 // the games a round can be on (the same ids as the Top 10s). To add one: put its id here and in ATTACK_GAMES in the world.
 const ALLOWED = ["ninja", "hell", "jungle", "kong", "hex", "jet", "snake", "bird", "bomber", "vortex", "maze"];
 const LEAD_MS = 9000; // the wheel spins and "GET READY" before the clock starts
-const GRACE_MS = 15000; // after the clock: this long to finish the run you're in
+const GRACE_MS = 6000; // after the clock: a few seconds for the last scores to come in
 const KEY = "attack:now";
 
 type Round = { id: string; game: string; start: number; end: number };
