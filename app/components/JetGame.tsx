@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { ScorePanel, type ScoreApi } from "./Scoreboard";
+import { useGhostRace } from "./GhostRace"; // GHOST RACE: everybody flies the same city, the others as ghosts (?race=CODE)
 import {
   type ShopRow,
   type ShopHooks,
@@ -246,6 +247,9 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
   const puffRef = useRef<(() => void) | null>(null);
   const lastSignal = useRef(actionSignal);
   const boardRef = useRef<ScoreApi | null>(null); // the online Top 10 box (Scoreboard.tsx), board id "jet"
+  // GHOST RACE (the page was opened with ?race=...): raceRef.current is null when there's no race on this page
+  const race = useGhostRace("jet", "PINK JETPACK", fontFamily);
+  const raceRef = race.api;
   // a click / tap on the game picture, in game pixels. Returns true if it hit the speaker icon or the slider.
   const fxTapRef = useRef<((x: number, y: number) => boolean) | null>(null);
   const fxDragRef = useRef<((y: number) => void) | null>(null);
@@ -492,6 +496,8 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
 
     let runId = 0; // goes up every run, so a late Top 10 box never opens in the middle of a new run
     const reset = () => {
+      dice = raceRef.current ? seededDice(raceRef.current.seed()) : Math.random;
+      pigDice = raceRef.current ? seededDice(raceRef.current.seed() + 7919) : Math.random;
       boardRef.current?.hide();
       runId++;
       s.mode = "running";
@@ -631,6 +637,7 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
         return;
       }
       if (boardRef.current?.busy()) return; // the Top 10 / name box is open: close it first (OK)
+      if (raceRef.current?.blocked()) return; // a ghost race: the lobby's START (and 3 2 1) starts everybody's run
       if (s.mode === "ready") reset();
       else if (s.mode === "dead" && s.t > 0.8) reset(); // (wait a moment so you don't skip the game over screen by accident)
     };
@@ -650,8 +657,19 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
         });
     };
 
+    let dice: () => number = Math.random;
+    let pigDice: () => number = Math.random;
+    const seededDice = (seed: number) => {
+      let n = seed >>> 0;
+      return () => {
+        n = (Math.imul(n, 1664525) + 1013904223) >>> 0;
+        return n / 4294967296;
+      };
+    };
     // ---------- building the city ahead ----------
-    const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+    // The city's dice. Normally just luck; in a GHOST RACE everybody's city is built from the same seed number,
+    // so everyone gets exactly the same lasers, gems and piglets.
+    const rnd = (a: number, b: number) => a + dice() * (b - a);
     const gemLine = (x: number, y: number, n: number) => {
       for (let i = 0; i < n; i++) s.gemList.push({ x: x + i * 11, y, taken: false });
     };
@@ -666,7 +684,7 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
         const x = s.nextAt;
         const m = x / 10;
         const gap = Math.max(GAP_MIN, GAP_START - m * 0.05) * rnd(0.85, 1.25);
-        const r = Math.random();
+        const r = dice();
         const rocketsOn = m > ROCKETS_FROM;
         if (rocketsOn && r < 0.2 && s.rockets.length < (m > 700 ? 2 : 1)) {
           // a rocket: the ! shows up at the right edge and follows you
@@ -674,30 +692,30 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
           sfx.warn();
         } else if (r < 0.42) {
           // just gems
-          const kind = Math.random();
-          if (kind < 0.4) gemLine(x, rnd(CEIL + 16, FLOOR - 16), 6 + Math.floor(Math.random() * 5));
+          const kind = dice();
+          if (kind < 0.4) gemLine(x, rnd(CEIL + 16, FLOOR - 16), 6 + Math.floor(dice() * 5));
           else if (kind < 0.75) gemWave(x, rnd(CEIL + 34, FLOOR - 34), 10);
           else gemBlock(x, rnd(CEIL + 14, FLOOR - 40));
         } else {
           // a zapper: flat, upright, slanted, or (later) spinning
-          const kind = Math.random();
+          const kind = dice();
           let ang = 0;
           let spin = 0;
           let len = rnd(34, 50);
           if (m > SPIN_FROM && kind < 0.22) {
-            spin = (Math.random() < 0.5 ? -1 : 1) * rnd(1.2, 2);
+            spin = (dice() < 0.5 ? -1 : 1) * rnd(1.2, 2);
             len = rnd(32, 42);
           } else if (kind < 0.5) ang = 0;
           else if (kind < 0.78) {
             ang = Math.PI / 2;
             len = rnd(30, 44);
-          } else ang = (Math.random() < 0.5 ? -1 : 1) * (Math.PI / 4);
+          } else ang = (dice() < 0.5 ? -1 : 1) * (Math.PI / 4);
           // (keep the whole bar between the ceiling and the ground, whichever way it points or spins)
           const reach = spin ? len / 2 : Math.abs(Math.sin(ang)) * (len / 2);
           const y = rnd(CEIL + 8 + reach, FLOOR - 8 - reach);
           s.zaps.push({ x: x + 30, y, len, ang, spin });
           // often some gems right after it, on the other half of the screen
-          if (Math.random() < 0.5) {
+          if (dice() < 0.5) {
             const mid = (CEIL + FLOOR) / 2;
             gemLine(x + 62, y < mid ? rnd(mid + 14, FLOOR - 14) : rnd(CEIL + 14, mid - 14), 5);
           }
@@ -706,8 +724,9 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
       }
       // piglets walking on the ground
       while (s.nextPig < limit) {
-        s.pigs.push({ x: s.nextPig, dir: Math.random() < 0.7 ? -1 : 1, dead: false });
-        s.nextPig += PIG_EVERY * rnd(0.6, 1.5);
+        // (the piglets have their own dice, so the lasers and the piglets never mix up their order)
+        s.pigs.push({ x: s.nextPig, dir: pigDice() < 0.7 ? -1 : 1, dead: false });
+        s.nextPig += PIG_EVERY * (0.6 + pigDice() * 0.9);
       }
     };
 
@@ -750,6 +769,11 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
         try {
           localStorage.setItem(BEST_KEY, String(best));
         } catch {}
+      }
+      // GHOST RACE: you're out. The others see where you fell; the race panel shows the results when everybody is out.
+      if (raceRef.current) {
+        raceRef.current.report(s.scroll / 10, 0, s.y, false);
+        return;
       }
       // ONLINE TOP 10: after the crash, the name box (good score) or the Top 10 pops up
       const myRun = runId;
@@ -1157,6 +1181,37 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
       }
     };
 
+    // GHOST RACE: the other flyers, see-through, with their names (where they are in the same city)
+    const raceStart = () => {
+      pause.on = false;
+      reset();
+    };
+    const drawGhosts = () => {
+      const R = raceRef.current;
+      if (!R) return;
+      if (R.start !== raceStart) R.start = raceStart;
+      if (s.mode === "ready") return;
+      for (const g of R.ghosts()) {
+        const x = Math.round(PX + (g.d * 10 - s.scroll));
+        if (x < -SW || x > W + 4) continue;
+        const y = Math.round(Math.max(CEIL, Math.min(FLOOR - SH, g.y)));
+        ctx.save();
+        ctx.globalAlpha = (g.alive ? 0.5 : 0.25) * (Math.abs(x - PX) < 10 ? 0.6 : 1);
+        const frame = g.alive && y >= FLOOR - SH - 0.5 ? Math.floor((g.d * 10) / 9) % 2 : 0;
+        ctx.drawImage(drawnDude[frame], x, y);
+        ctx.globalAlpha = 0.9;
+        ctx.font = `5px ${fontFamily}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "bottom";
+        const label = (g.alive ? "" : "x ") + g.name.slice(0, 8);
+        ctx.fillStyle = "#000";
+        ctx.fillText(label, x + SW / 2 + 1, y);
+        ctx.fillStyle = `hsl(${g.hue}, 100%, 75%)`;
+        ctx.fillText(label, x + SW / 2, y - 1);
+        ctx.restore();
+      }
+    };
+
     const drawPlayer = (t: number) => {
       const onGround = s.y >= FLOOR - SH - 0.5;
       // shadow on the ground (smaller the higher you are)
@@ -1336,6 +1391,7 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
         } else s.leafT = 0;
 
         generate(s.scroll + W + 40);
+        raceRef.current?.report(s.scroll / 10, 0, s.y, true);
 
         // the part of Pinkmane that can be hit
         const hx = PX + HB.x;
@@ -1488,6 +1544,7 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
         if (x > -14 && x < W + 4) drawPig(p, t);
       }
       for (const l of s.leaves) ctx.drawImage(l.pic, Math.round(l.x) - 3, Math.round(l.y) - 3);
+      drawGhosts();
       drawPlayer(t);
       for (const r of s.rockets) drawRocket(r, t);
       for (const p of s.parts) {
@@ -1722,6 +1779,7 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
       }}
     />
     <ScorePanel game="jet" title="PINK JETPACK" apiRef={boardRef} fontFamily={fontFamily} accent={PINK} />
+    {race.ui}
     </>
   );
 }

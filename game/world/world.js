@@ -139,6 +139,7 @@ export function startWorld(root, opts = {}) {
   #wheelText { font-size: clamp(16px, 3.4vh, 30px); font-weight: bold; color: #ffd84a; text-shadow: 3px 3px 0 #000, 0 0 18px #ff46c8; text-align: center; background: rgba(10, 4, 20, 0.8); padding: 6px 16px; border: 2px solid #ff46c8; }
   #hNow { font-size: 11px; color: #ffe6f7; margin: 2px 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #hMusicRow { display: flex; gap: 4px; flex-wrap: wrap; }
+  #hRaceRow { display: flex; gap: 4px; margin: 4px 0; } #hRaceRow select { flex: 1; min-width: 0; font: inherit; font-size: 10px; background: #12041c; color: #fff; border: 1px solid #ff46c8; }
   #hAtkRow { display: flex; gap: 4px; margin: 4px 0; } #hAtkRow select { flex: 1; min-width: 0; font: inherit; font-size: 10px; background: #12041c; color: #fff; border: 1px solid #ff46c8; }
   #hVidRow, #hVisRow { display: flex; gap: 4px; margin: 4px 0; } #hVidRow select, #hVisRow select { flex: 1; min-width: 0; font: inherit; font-size: 10px; background: #12041c; color: #fff; border: 1px solid #ff46c8; }
   #drop { position: absolute; inset: 0; z-index: 60; display: flex; gap: 14px; padding: 14px; background: rgba(10, 2, 18, 0.7); }
@@ -274,6 +275,8 @@ export function startWorld(root, opts = {}) {
     <div class="nsl">♪ MUSIC · THE ONE PLACE FOR SONGS</div>
     <div id="hNow">NOTHING PLAYING</div>
     <div id="hMusicRow"><button id="hPlay">▶ PLAY</button><button id="hSkip">⏭ SKIP</button><button id="hRace" title="one of your songs, on the stage, for everyone">🎤 MINE ON STAGE</button></div>
+    <div class="nsl">👻 GHOST RACE · SAME TRACK, EVERYONE AT ONCE, TOP 2 GET PLAYED</div>
+    <div id="hRaceRow"><select id="hRaceGame"><option value="jungle">PINK JUNGLE</option><option value="jet">PINK JETPACK</option></select><button id="hRaceOpen" title="opens the game in a new tab with your lobby">OPEN MY LOBBY ↗</button></div>
     <div class="nsl">🎯 SCORE ATTACK · EVERYONE PLAYS ONE GAME, TOP 2 GET PLAYED</div>
     <div id="hAtkRow"><select id="hAtkGame"></select><select id="hAtkSecs"><option value="60">1 MIN</option><option value="120" selected>2 MIN</option><option value="180">3 MIN</option></select><button id="hAtkGo">▶ START</button></div>
     <div class="nsl">🎬 BIG SCREEN · YOUR VIDEOS (WITH SOUND)</div>
@@ -2501,7 +2504,8 @@ function vjStep(dt) {
   VJ.flash = Math.max(0, VJ.flash - dt * 2.2);
   lightT += dt * (0.4 + VJS.lights * 2.6);
 }
-const SHOW = { ph: "off", t0: 0, song: null, q: [], res: [], cap: false, kart: "", ludo: "", vid: true, atk: null };
+const SHOW = { ph: "off", t0: 0, song: null, q: [], res: [], cap: false, kart: "", ludo: "", race: null, vid: true, atk: null };
+const RACE_GAMES = { jungle: "PINK JUNGLE", jet: "PINK JETPACK" };   // the games with a GHOST RACE (same track for everyone, the others as ghosts)
 // SCORE ATTACK: one of these games, everyone at the same time, best score in the time wins (app/api/attack/route.ts keeps the scores).
 // To add a game: its Top 10 id (and the same id in ALLOWED in that file), its name, and time: true when its score is a time.
 const ATTACK_GAMES = [
@@ -2840,6 +2844,11 @@ try {
     if (m.kind === "kart-lobby" && typeof m.code === "string" && m.code.slice(0, 4) !== SHOW.kart) { SHOW.kart = m.code.slice(0, 4); $("hKart").value = SHOW.kart; if (SHOW.ph !== "off") sendShow(); }
     // PINK LUDO works the same way: a lobby you host as PINKMANE tells the world its code, and each game's winners (with their songs)
     if (m.kind === "ludo-lobby" && typeof m.code === "string" && m.code.slice(0, 4) !== SHOW.ludo) { SHOW.ludo = m.code.replace(/[^A-Z]/g, "").slice(0, 4); $("hLudo").value = SHOW.ludo; if (SHOW.ph !== "off") sendShow(); }
+    // GHOST RACE lobbies (Pink Jungle, Pink Jetpack) work the same way; their results arrive as "ludo-results" too
+    if (m.kind === "race-lobby" && typeof m.code === "string" && RACE_GAMES[m.game]) {
+      const code = m.code.replace(/[^A-Z]/g, "").slice(0, 4), was = SHOW.race ? SHOW.race.game + SHOW.race.code : "";
+      if ((code ? m.game + code : "") !== was && (code || (SHOW.race && SHOW.race.game === m.game))) { SHOW.race = code ? { game: m.game, code } : null; if (SHOW.ph !== "off") sendShow(); }
+    }
     if (m.kind === "ludo-results" && Array.isArray(m.top) && SHOW.ph !== "off" && m.at !== lastKartAt) {
       lastKartAt = m.at;
       const top = m.top.filter((t) => t && typeof t.name === "string").slice(0, 2);
@@ -2863,7 +2872,7 @@ try {
 } catch {}
 function sendShow() {
   showSentT = showNow();
-  online.wire.send("show", { ph: SHOW.ph, t0: SHOW.t0, now: showNow(), song: SHOW.song, q: SHOW.q, res: SHOW.res, cap: SHOW.cap, kart: SHOW.kart, ludo: SHOW.ludo, vid: SHOW.vid, atk: SHOW.atk }, { latest: true });
+  online.wire.send("show", { ph: SHOW.ph, t0: SHOW.t0, now: showNow(), song: SHOW.song, q: SHOW.q, res: SHOW.res, cap: SHOW.cap, kart: SHOW.kart, ludo: SHOW.ludo, race: SHOW.race, vid: SHOW.vid, atk: SHOW.atk }, { latest: true });
   enterPhase();
 }
 function onShowPacket(p) {
@@ -2882,6 +2891,7 @@ function onShowPacket(p) {
   SHOW.vid = d.vid !== false;
   SHOW.kart = typeof d.kart === "string" ? d.kart.replace(/[^A-Z]/g, "").slice(0, 4) : "";
   SHOW.ludo = typeof d.ludo === "string" ? d.ludo.replace(/[^A-Z]/g, "").slice(0, 4) : "";
+  SHOW.race = d.race && RACE_GAMES[d.race.game] && typeof d.race.code === "string" && /^[A-Z]{4}$/.test(d.race.code) ? { game: d.race.game, code: d.race.code } : null;
   SHOW.t0 = d.t0; SHOW.song = clean(d.song); SHOW.q = Array.isArray(d.q) ? d.q.map(clean).filter(Boolean).slice(0, 3) : []; SHOW.res = Array.isArray(d.res) ? d.res.slice(0, 3).map((r) => ({ name: txt(r && r.name, 12), ms: r && typeof r.ms === "number" ? r.ms : 0, pts: txt(r && r.pts, 10) })) : []; SHOW.cap = !!d.cap;
   enterPhase();
 }
@@ -2929,7 +2939,8 @@ function showHud() {
   else if (SHOW.ph === "kart") {   // between songs: the games you can join (whichever lobbies PINKMANE has open)
     const k = SHOW.kart ? `<b>🏁 PINK KART</b> <span>· LOBBY ${SHOW.kart}</span> <a href="/games/pink-kart?join=${SHOW.kart}" id="joinKart">JOIN THE RACE ▶</a>` : "";
     const l = SHOW.ludo ? `<b>🎲 PINK LUDO</b> <span>· LOBBY ${SHOW.ludo}</span> <a href="/games/pink-ludo?join=${SHOW.ludo}" id="joinLudo">JOIN THE GAME ▶</a>` : "";
-    h = k || l ? [k, l].filter(Boolean).join(` <span>·</span> `) + ` <span>· WINNERS GET PLAYED ON STAGE</span>` : `<b>🎮 NEXT: A GAME</b> <span>· WAITING FOR PINKMANE'S LOBBY</span>`;
+    const r = SHOW.race ? `<b>👻 GHOST RACE: ${RACE_GAMES[SHOW.race.game]}</b> <span>· LOBBY ${SHOW.race.code}</span> <a href="/?play=${SHOW.race.game}&race=${SHOW.race.code}" id="joinRace">JOIN THE RACE ▶</a>` : "";
+    h = k || l || r ? [k, r, l].filter(Boolean).join(` <span>·</span> `) + ` <span>· WINNERS GET PLAYED ON STAGE</span>` : `<b>🎮 NEXT: A GAME</b> <span>· WAITING FOR PINKMANE'S LOBBY</span>`;
   }
   else if (SHOW.ph === "atk" && SHOW.atk) {
     const A = SHOW.atk, g = atkGame(A.game), now = showNow(), lead = A.top && A.top[0];
@@ -2946,9 +2957,9 @@ function showHud() {
   }
 }
 on(root.ownerDocument || document, "click", (e) => {
-  if (!e.target || !e.target.closest || !e.target.closest("#joinKart, #joinLudo, #joinAtk")) return;
+  if (!e.target || !e.target.closest || !e.target.closest("#joinKart, #joinLudo, #joinAtk, #joinRace")) return;
   if (e.target.closest("#joinAtk") && SHOW.atk) {   // SCORE ATTACK: the game needs to know the round, your nickname and your song
-    try { localStorage.setItem("pw-attack", JSON.stringify({ id: SHOW.atk.id, game: SHOW.atk.game, name: online ? online.name : "PLAYER", link: mySong || "" })); if (!amHost) localStorage.setItem("pw-kart-from", "1"); } catch {}
+    try { localStorage.setItem("pw-attack", JSON.stringify({ id: SHOW.atk.id, game: SHOW.atk.game, name: online ? online.name : "PLAYER", link: mySong || "" })); if (!amHost) localStorage.setItem("pw-kart-from", "1"); const oc = $("netOwner").value.trim(); if (amHost && oc) localStorage.setItem("pinkrun-owner", oc); } catch {}   // (your code, so the round takes the name PINKMANE)
     return;
   }
   try { if (online) localStorage.setItem("pinkkart-name", online.name); if (mySong) localStorage.setItem("pinkkart-link", mySong); localStorage.setItem("pw-kart-from", "1"); } catch {}   // (Pink Kart shows "BACK TO PINKMANE WORLD" after the race)
@@ -2985,6 +2996,12 @@ $("hVid").onclick = () => { if (!amHost) return; SHOW.vid = !SHOW.vid; $("hVid")
 }
 $("hAtkGame").innerHTML = `<option value="spin">🎡 SPIN THE WHEEL</option>` + ATTACK_GAMES.map((g) => `<option value="${g.id}">${g.name}</option>`).join("");
 $("hAtkGo").onclick = atkStart;
+$("hRaceOpen").onclick = () => {   // your own ghost race lobby, in a new tab (this tab keeps running the show)
+  if (!amHost) return;
+  try { localStorage.setItem("pinkkart-name", "PINKMANE"); const oc = $("netOwner").value.trim(); if (oc) localStorage.setItem("pinkrun-owner", oc); localStorage.removeItem("pw-kart-from"); } catch {}
+  window.open("/?play=" + $("hRaceGame").value + "&race=new", "_blank");
+  toast("👻 YOUR LOBBY OPENED IN A NEW TAB · THE JOIN BUTTON SHOWS ON THE BANNER HERE");
+};
 $("hEnd").onclick = () => {
   if (!amHost) return;
   if (SHOW.atk) fetch("/api/attack", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ act: "stop", owner: $("netOwner").value.trim() }) }).catch(() => {});

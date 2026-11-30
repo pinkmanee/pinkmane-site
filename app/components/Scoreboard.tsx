@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { reportScore } from "./Snippets"; // unreleased snippets: a run that beats the target score unlocks one
 import { buzz } from "../../game/buzz"; // the phone buzz on a hit (game/buzz.ts)
-import { ScoreAttackHud, attackReport } from "./ScoreAttack"; // the stage show's SCORE ATTACK rounds (every run is sent in while one is on)
+import { BackToWorldBig, ScoreAttackHud, attackReport } from "./ScoreAttack"; // the stage show's SCORE ATTACK rounds (every run is sent in while one is on)
 
 // ONLINE TOP 10 for the mini games. It looks exactly like PINKMANE VOID's Top 10:
 // pale green screen, GOLD 1st, SILVER 2nd, BRONZE 3rd, every row wiggles a little, a shine sweeps over the gold one,
@@ -130,6 +130,8 @@ export function ScorePanel({
   const topRef = useRef<ScoreEntry | null>(null);
   const run = useRef({ score: 0, runTime: 0 });
   const viewOnly = useRef(false); // opened with show(): no "YOU" line
+  const attack = useRef(false); // a SCORE ATTACK round is on: the box shows the ROUND's board, not the all-time Top 10
+  const attackErr = useRef("");
   const phaseRef = useRef<Phase>("hidden");
   const closedAt = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -159,11 +161,27 @@ export function ScorePanel({
     gameOver: (score, runTime) => {
       run.current = { score: Math.floor(score), runTime };
       reportScore(game, Math.floor(score));
-      attackReport(game, Math.floor(score), runTime);
       buzz("end"); // the run is over: the long buzz (every mini game ends through here)
       viewOnly.current = false;
       setMessage("");
       go("loading");
+      // PINKMANE WORLD's SCORE ATTACK: this run goes to the round, under your world nickname (no name box), and the box
+      // shows the round's own scoreboard. The all-time Top 10 is left alone.
+      const round = attackReport(game, Math.floor(score), runTime);
+      attack.current = !!round;
+      attackErr.current = "";
+      if (round) {
+        try {
+          myName.current = JSON.parse(localStorage.getItem("pw-attack") || "{}").name || "";
+        } catch {}
+        round.then((r) => {
+          if (phaseRef.current !== "loading") return;
+          scores.current = r.top;
+          attackErr.current = r.error;
+          go("board");
+        });
+        return;
+      }
       fetchBoard(game).then((list) => {
         if (phaseRef.current !== "loading") return; // a new run started meanwhile
         if (!list) return go("offline");
@@ -178,6 +196,7 @@ export function ScorePanel({
     },
     hide: () => go("hidden"),
     show: () => {
+      attack.current = false;
       viewOnly.current = true;
       myName.current = cleanName(readLocal(NAME_KEY));
       setMessage("");
@@ -259,9 +278,9 @@ export function ScorePanel({
         ctx.fillText(format(run.current.score), W / 2, by);
         ctx.font = `8px ${fontFamily}`;
       } else {
-        ctx.fillText(`TOP 10 · ${title}`, W / 2, ROW_Y - 14);
+        ctx.fillText(attack.current ? `SCORE ATTACK · ${title}` : `TOP 10 · ${title}`, W / 2, ROW_Y - 14);
         const b = scores.current;
-        if (b.length === 0) ctx.fillText("NO SCORES YET - BE THE FIRST!", W / 2, 60);
+        if (b.length === 0) ctx.fillText(attack.current ? "NO SCORES IN THIS ROUND YET" : "NO SCORES YET - BE THE FIRST!", W / 2, 60);
         b.slice(0, 10).forEach((e, i) => {
           const y = ROW_Y + i * ROW_DY;
           // every row wiggles a little, like an old screen
@@ -295,7 +314,7 @@ export function ScorePanel({
           ctx.restore();
         });
         ctx.textAlign = "center";
-        if (!viewOnly.current) ctx.fillText(`YOU ${format(run.current.score)}`, W / 2, H - 26);
+        if (!viewOnly.current) ctx.fillText(attack.current && attackErr.current ? attackErr.current.slice(0, 34) : `YOU ${format(run.current.score)}`, W / 2, H - 26);
         if (blink) ctx.fillText("OK TO CONTINUE", W / 2, H - 12);
       }
 
@@ -371,6 +390,8 @@ export function ScorePanel({
   return (
     <div style={{ position: "absolute", inset: 0, zIndex: 2 }} onPointerDown={(e) => e.stopPropagation()}>
       {attackHud}
+      {/* a run is over: the big way back to PINKMANE WORLD (only when you came from there) */}
+      <BackToWorldBig fontFamily={fontFamily} />
       <canvas
         ref={canvasRef}
         width={width}

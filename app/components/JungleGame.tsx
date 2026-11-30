@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { ScorePanel, type ScoreApi } from "./Scoreboard";
+import { useGhostRace } from "./GhostRace"; // GHOST RACE: everybody on the same track, the others as ghosts (?race=CODE)
 import {
   KIT,
   PAUSE_ROWS,
@@ -810,6 +811,9 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
   } | null>(null);
   const fxDrag = useRef(-1); // -1 = not dragging the slider, -2 = dragging with the mouse, otherwise the finger's id
   const boardRef = useRef<ScoreApi | null>(null); // the online Top 10 box (Scoreboard.tsx), board id "jungle"
+  // GHOST RACE (the page was opened with ?race=...): raceRef.current is null when there's no race on this page
+  const race = useGhostRace("jungle", GAME_TITLE, fontFamily);
+  const raceRef = race.api;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
@@ -1273,6 +1277,7 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
     };
 
     const reset = () => {
+      rnd = raceRef.current ? seeded(raceRef.current.seed()) : Math.random;
       boardRef.current?.hide();
       runId++;
       s.mode = "running";
@@ -1318,7 +1323,10 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
     };
 
     const speed = () => (START_SPEED + Math.min(MAX_EXTRA_SPEED, s.dist / SPEED_RAMP)) * s.speedMul * (s.boost > 0 ? BOOST_SPEED : 1);
-    const rndLane = () => Math.floor(Math.random() * 3) - 1;
+    // The path's dice. Normally just luck; in a GHOST RACE everybody's path is built from the same seed number,
+    // so everyone gets exactly the same rocks, roots, gems and spells.
+    let rnd: () => number = Math.random;
+    const rndLane = () => Math.floor(rnd() * 3) - 1;
 
     // Builds the path ahead. The farther you are, the more kinds of obstacles and the closer together.
     const generate = (limit: number) => {
@@ -1326,7 +1334,7 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
         const d = s.nextAt;
         const tier = d < 250 ? 1 : d < 550 ? 2 : d < 900 ? 3 : 4;
         const gap = Math.max(6.5, 15 - d / 110);
-        const r = Math.random();
+        const r = rnd();
         let kind: Obstacle["kind"] = "rock";
         let lanes: number[] = [];
         if (tier === 1) kind = "rock";
@@ -1335,7 +1343,7 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
         else kind = r < 0.5 ? "rock" : r < 0.75 ? "root" : "branch";
         if (kind === "rock") {
           // from tier 3 on, sometimes two lanes are blocked
-          if (tier >= 3 && Math.random() < (tier === 4 ? 0.55 : 0.3)) {
+          if (tier >= 3 && rnd() < (tier === 4 ? 0.55 : 0.3)) {
             const free = rndLane();
             lanes = [-1, 0, 1].filter((l) => l !== free);
           } else lanes = [rndLane()];
@@ -1345,21 +1353,21 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
         // a spell every now and then, a few steps after the obstacle
         if (d >= s.nextSpell) {
           const kinds: SpellKind[] = ["magnet", "shield", "boost", "double"];
-          s.spells.push({ at: d + 3.2, lane: rndLane(), kind: kinds[Math.floor(Math.random() * kinds.length)], taken: false });
-          s.nextSpell = d + SPELL_EVERY * (0.8 + Math.random() * 0.5);
+          s.spells.push({ at: d + 3.2, lane: rndLane(), kind: kinds[Math.floor(rnd() * kinds.length)], taken: false });
+          s.nextSpell = d + SPELL_EVERY * (0.8 + rnd() * 0.5);
         }
 
         // gems after the obstacle, in a lane that's free
-        if (Math.random() < 0.7) {
+        if (rnd() < 0.7) {
           const free = [-1, 0, 1].filter((l) => !lanes.includes(l) || kind !== "rock");
-          const lane = free[Math.floor(Math.random() * free.length)];
-          const n = 4 + Math.floor(Math.random() * 4);
+          const lane = free[Math.floor(rnd() * free.length)];
+          const n = 4 + Math.floor(rnd() * 4);
           for (let i = 0; i < n; i++) {
             const at = d + 2 + i * 1.2;
             if (at < d + gap * 0.85 - 1.5) s.gemList.push({ at, lane, taken: false });
           }
         }
-        s.nextAt += gap * (0.85 + Math.random() * 0.4);
+        s.nextAt += gap * (0.85 + rnd() * 0.4);
       }
     };
 
@@ -1432,6 +1440,11 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
           localStorage.setItem(BEST_KEY, String(best));
         } catch {}
       }
+      // GHOST RACE: you're out. The others see where you fell; the race panel shows the results when everybody is out.
+      if (raceRef.current) {
+        raceRef.current.report(s.dist, 0, 0, false);
+        return;
+      }
       // ONLINE TOP 10: after the GOT YOU moment, the name box (good score) or the Top 10 pops up
       const myRun = runId;
       const score = s.score;
@@ -1498,8 +1511,9 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
             saveShop();
             saveMissions();
           }
-          if (pick === "RESTART") reset();
-          else leaveToGameMenu();
+          if (pick === "RESTART") {
+            if (!raceRef.current?.blocked()) reset(); // (in a ghost race the lobby starts the runs)
+          } else leaveToGameMenu();
         }
         return;
       }
@@ -1520,6 +1534,7 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
         // start / restart (after game over wait a moment so you don't skip the screen by accident)
         if (a === "go" || a === "jump") {
           if (s.mode === "caught" && s.t < 0.9) return;
+          if (raceRef.current?.blocked()) return; // a ghost race: the lobby's START (and 3 2 1) starts everybody's run
           reset();
         }
         // DOWN = open the shop
@@ -1611,7 +1626,7 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
       if (b.n === BOSS_CHARGES - 1) {
         // the last charge takes two lanes: only one is safe
         const others = [-1, 0, 1].filter((l) => l !== s.lane);
-        b.lanes.push(others[Math.floor(Math.random() * others.length)]);
+        b.lanes.push(others[Math.floor(Math.random() * others.length)]); // (boss fights never happen in a ghost race)
       }
       sfx.warn();
     };
@@ -2362,7 +2377,9 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
       // everything farther than the player, then the player, then nearer things
       let i = 0;
       for (; i < items.length && items[i].z >= PZ; i++) items[i].draw();
+      drawGhosts(t, true);
       drawPlayer(t);
+      drawGhosts(t, false);
       for (; i < items.length; i++) items[i].draw();
     };
 
@@ -2426,6 +2443,52 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
           ctx.fillRect(Math.round(p.x + Math.cos(a) * 17), Math.round(p.y - 18 - lift + Math.sin(a) * 23), 2, 2);
         }
       }
+    };
+
+    // GHOST RACE: the other runners, see-through, with their names. front = the ones ahead of you (drawn before you),
+    // otherwise the ones between you and the camera.
+    const drawGhosts = (t: number, front: boolean) => {
+      const R = raceRef.current;
+      if (!R) return;
+      if (R.start !== raceStart) R.start = raceStart;
+      if (s.mode !== "running" && s.mode !== "caught") return;
+      const list = R.ghosts()
+        .map((g) => ({ g, z: PZ + (g.d - s.dist) }))
+        .filter((o) => o.z > 0.9 && o.z < FAR && (front ? o.z >= PZ : o.z < PZ))
+        .sort((a, b) => b.z - a.z);
+      for (const { g, z } of list) {
+        const p = proj(g.x, z);
+        const k = p.s / (F / PZ); // how big compared to you
+        const w = Math.max(3, Math.round(24 * k));
+        const h = Math.max(4, Math.round(36 * k));
+        const lift = Math.round(g.y * p.s);
+        const fit = fitNow(0);
+        const img = !g.alive || g.y > 0.001 ? fit.stand : fit.run[Math.floor(g.d * 2.4) % 2];
+        ctx.save();
+        // (the ones right next to you or between you and the camera are fainter, so they never hide the path)
+        ctx.globalAlpha = (g.alive ? 0.6 : 0.3) * (1 - fogAt(z) * 0.7) * (z < PZ + 1.2 ? 0.45 : 1);
+        ctx.drawImage(img, Math.round(p.x - w / 2), Math.round(p.y - h - lift), w, h);
+        ctx.restore();
+        if (k > 0.3) {
+          ctx.save();
+          ctx.globalAlpha = 0.9;
+          ctx.font = `5px ${fontFamily}`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "bottom";
+          const label = (g.alive ? "" : "x ") + g.name.slice(0, 8);
+          ctx.fillStyle = "#000";
+          ctx.fillText(label, Math.round(p.x) + 1, Math.round(p.y - h - lift) - 1);
+          ctx.fillStyle = `hsl(${g.hue}, 100%, 75%)`;
+          ctx.fillText(label, Math.round(p.x), Math.round(p.y - h - lift) - 2);
+          ctx.restore();
+        }
+      }
+      void t;
+    };
+    const raceStart = () => {
+      pause.on = false;
+      if (s.mode === "shop" || s.mode === "missions") s.mode = "ready";
+      reset();
     };
 
     const drawMonster = (t: number) => {
@@ -2656,6 +2719,7 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
 
         // (no new obstacles while BEARMANPIG is coming or fighting: the fight happens on a clear path)
         if (s.boss.stage === "off") generate(s.dist + FAR + 5);
+        raceRef.current?.report(s.dist, s.px, s.jumpY, true);
         // MUSIC: one move per beat counts, the meter slowly empties if you stop moving on the beat
         if (beatKick() < BEAT_WINDOW) s.beatUsed = false;
         if (s.fever > 0) s.fever -= dt;
@@ -2734,7 +2798,7 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
           s.pops.push({ x: W / 2, y: 46, text: THEMES[ti].name, life: 2.2, color: THEMES[ti].title });
           sfx.zone();
           // BOSS: BEARMANPIG attacks right where the new world begins (once the obstacles already on the path are behind you)
-          if (s.boss.stage === "off") {
+          if (s.boss.stage === "off" && !raceRef.current) {   // (no boss fights in a ghost race: they'd make everyone's path different)
             s.boss.stage = "wait";
             s.boss.at = s.dist + FAR + 7;
             s.boss.zone = zone;
@@ -3141,6 +3205,7 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
       }}
     />
     <ScorePanel game="jungle" title="PINK JUNGLE" apiRef={boardRef} fontFamily={fontFamily} accent="#3ee05a" />
+    {race.ui}
     </>
   );
 }
