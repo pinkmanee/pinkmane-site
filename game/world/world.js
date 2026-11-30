@@ -130,6 +130,14 @@ export function startWorld(root, opts = {}) {
   #vscreen { position: absolute; background: #000; border: 2px solid #ff46c8; box-shadow: 0 0 30px rgba(255, 70, 200, 0.5); overflow: hidden; pointer-events: none; }
   #vscreen canvas, #vscreen video { width: 100%; height: 100%; display: block; object-fit: cover; image-rendering: pixelated; }
   #screen video { width: 100%; height: 100%; display: block; object-fit: contain; background: #000; }
+  #wheelBox { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 7; display: flex; flex-direction: column; align-items: center; gap: 14px; pointer-events: none; }
+  #wheelBox.hidden { display: none; }
+  #wheelWrap { position: relative; width: min(56vh, 70vw, 420px); aspect-ratio: 1; filter: drop-shadow(0 0 30px rgba(255, 70, 200, 0.8)); }
+  #wheel { position: absolute; inset: 0; border-radius: 50%; border: 6px solid #fff; overflow: hidden; }
+  #wheel span { position: absolute; left: 50%; top: 50%; width: 46%; transform-origin: 0 50%; font-size: clamp(9px, 1.7vh, 14px); font-weight: bold; color: #fff; text-shadow: 2px 2px 0 #000; text-align: right; white-space: nowrap; padding-right: 8%; box-sizing: border-box; }
+  #wheelPin { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); width: 0; height: 0; border: 16px solid transparent; border-top: 28px solid #ffd84a; z-index: 2; filter: drop-shadow(0 3px 0 #000); }
+  #wheelText { font-size: clamp(16px, 3.4vh, 30px); font-weight: bold; color: #ffd84a; text-shadow: 3px 3px 0 #000, 0 0 18px #ff46c8; text-align: center; background: rgba(10, 4, 20, 0.8); padding: 6px 16px; border: 2px solid #ff46c8; }
+  #hAtkRow { display: flex; gap: 4px; margin: 4px 0; } #hAtkRow select { flex: 1; min-width: 0; font: inherit; font-size: 10px; background: #12041c; color: #fff; border: 1px solid #ff46c8; }
   #hVidRow, #hVisRow { display: flex; gap: 4px; margin: 4px 0; } #hVidRow select, #hVisRow select { flex: 1; min-width: 0; font: inherit; font-size: 10px; background: #12041c; color: #fff; border: 1px solid #ff46c8; }
   #drop { position: absolute; inset: 0; z-index: 60; display: flex; gap: 14px; padding: 14px; background: rgba(10, 2, 18, 0.7); }
   #drop.hidden { display: none; }
@@ -263,6 +271,8 @@ export function startWorld(root, opts = {}) {
   <div id="netSongMsg"></div>
   </div>
   <div id="showHost" class="hidden"><div class="nsl">THE SHOW (YOU'RE THE HOST)</div><input id="hKart" maxlength="4" placeholder="PINK KART LOBBY CODE (FILLS IN BY ITSELF)" autocomplete="off"><input id="hLudo" maxlength="4" placeholder="PINK LUDO LOBBY CODE (FILLS IN BY ITSELF)" autocomplete="off"><button id="hStart">START SHOW</button><button id="hRace">PLAY ONE OF MINE</button><button id="hSkip">SKIP SONG</button><button id="hCap">90 s SONGS</button><button id="hVid">VIDEO: ON</button><button id="hChat">CHAT: ON</button><button id="hEnd">END SHOW</button>
+    <div class="nsl">🎯 SCORE ATTACK · EVERYONE PLAYS ONE GAME, TOP 2 GET PLAYED</div>
+    <div id="hAtkRow"><select id="hAtkGame"></select><select id="hAtkSecs"><option value="60">1 MIN</option><option value="120" selected>2 MIN</option><option value="180">3 MIN</option></select><button id="hAtkGo">▶ START</button></div>
     <div class="nsl">🎬 BIG SCREEN · YOUR VIDEOS (WITH SOUND)</div>
     <div id="hVidRow"><select id="hVidPick"></select><button id="hVidPlay">▶ PLAY</button><button id="hVidPc" title="pick a video from your computer · only on your screen">📂 PC</button></div>
     <div class="nsl">✨ TOP SCREEN · VISUALS</div>
@@ -287,6 +297,7 @@ export function startWorld(root, opts = {}) {
 <button id="chatBtn" class="hidden">💬</button>
 <div id="screen" class="hidden"></div>
 <div id="likeBox" class="hidden"><span id="likeTitle"></span><button id="likeBtn">♥ LIKE</button></div>
+<div id="wheelBox" class="hidden"><div id="wheelWrap"><div id="wheelPin"></div><div id="wheel"></div></div><div id="wheelText"></div></div>
 <div id="drop" class="hidden"><div id="dropBig">🎬 BIG SCREEN<span>DROP HERE · PLAYS WITH SOUND</span></div><div id="dropTop">✨ TOP SCREEN<span>DROP HERE · LOOPS, NO SOUND</span></div></div>
 <div id="vscreen" class="hidden"><canvas id="vsCanvas" width="256" height="120"></canvas></div>
 <div id="rec">● REC</div>
@@ -2487,7 +2498,21 @@ function vjStep(dt) {
   VJ.flash = Math.max(0, VJ.flash - dt * 2.2);
   lightT += dt * (0.4 + VJS.lights * 2.6);
 }
-const SHOW = { ph: "off", t0: 0, song: null, q: [], res: [], cap: false, kart: "", ludo: "", vid: true };   // ph "ok" = a winner's song waits for PINKMANE's APPROVE
+const SHOW = { ph: "off", t0: 0, song: null, q: [], res: [], cap: false, kart: "", ludo: "", vid: true, atk: null };
+// SCORE ATTACK: one of these games, everyone at the same time, best score in the time wins (app/api/attack/route.ts keeps the scores).
+// To add a game: its Top 10 id (and the same id in ALLOWED in that file), its name, and time: true when its score is a time.
+const ATTACK_GAMES = [
+  { id: "ninja", name: "WEED NINJA", col: "#39b54a" },
+  { id: "hell", name: "PINK HELL", col: "#d6281e" },
+  { id: "jungle", name: "PINK JUNGLE", col: "#1f9d6a" },
+  { id: "kong", name: "KONG BONG", col: "#b0641a" },
+  { id: "hex", name: "PINK HEXAGON", col: "#d63cc8", time: true },
+  { id: "jet", name: "PINK JETPACK", col: "#2a7fd6" },
+];
+const ATK_SPIN = 6000, ATK_GRACE = 15000;   // the wheel turns this long; after the clock, this long to finish the run you're in
+const atkGame = (id) => ATTACK_GAMES.find((g) => g.id === id);
+const atkPts = (g, n) => (g && g.time ? (n / 100).toFixed(2) + " s" : String(Math.floor(n)));
+const mmss = (ms) => { const x = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(x / 60) + ":" + String(x % 60).padStart(2, "0"); };   // ph "ok" = a winner's song waits for PINKMANE's APPROVE
 let showOff = 0;                       // how far my clock is from the host's (ms)
 const showNow = () => Date.now() + showOff;
 let amHost = false, showSentT = 0, songEnded = false, fins = new Map(), ringIdx = 0, raceDone = false, raceMs = 0, lastPh = "off", lastSongKey = "";
@@ -2689,7 +2714,8 @@ function enterPhase() {
   const changed = ph !== lastPh || (ph === "song" && songKey !== lastSongKey);
   if (!changed) return;
   lastPh = ph; lastSongKey = songKey;
-  if (ph === "res" && SHOW.res.length) { burst("win"); toast(`🏆 ${SHOW.res[0].name} WON THE RACE`); }
+  if (ph === "res" && SHOW.res.length) { burst("win"); toast(`🏆 ${SHOW.res[0].name} WON`); }
+  if (ph === "atk") toast("🎯 SCORE ATTACK · PRESS PLAY NOW ON THE BANNER WHEN THE WHEEL STOPS");
   if ((ph === "res" || ph === "ok") && SHOW.q.length && online && !amHost) {   // the next one up waits on the stage, everyone else in front of it
     if (SHOW.q[0].name.toUpperCase() === online.name.toUpperCase()) { placeMe(STG.perform[0], STG.perform[1], -Math.PI / 2, 0); toast("🎤 YOU'RE UP NEXT · YOU'RE ON STAGE"); }
     else if (ph === "ok" && Math.hypot(me.x - 130, me.z - 15) > 40) placeCrowd();
@@ -2748,7 +2774,58 @@ function hostStep() {
       else go("kart");
     }
   }
+  else if (SHOW.ph === "atk" && SHOW.atk) atkHostStep(now);
   if (moved || now - showSentT > 3000) sendShow();
+}
+// the host asks the site for the standings every 4 s, and for the final scores when time is up (then: results, and the winners' songs)
+let atkAsked = 0, atkBusy = false;
+function atkHostStep(now) {
+  const A = SHOW.atk, done = now > A.end + ATK_GRACE + 1500;
+  if (atkBusy || (!done && now - atkAsked < 4000)) return;
+  atkAsked = now; atkBusy = true;
+  fetch("/api/attack", { cache: "no-store" }).then((r) => r.json()).then((j) => {
+    atkBusy = false;
+    if (SHOW.ph !== "atk" || !SHOW.atk || SHOW.atk.id !== A.id) return;
+    const top = j.round && j.round.id === A.id && Array.isArray(j.top) ? j.top : [], g = atkGame(A.game);
+    A.top = top.slice(0, 3).map((t) => ({ name: String(t.name).slice(0, 12), score: Number(t.score) || 0 }));
+    if (!done) return;
+    const two = top.slice(0, 2);
+    SHOW.res = two.map((t) => ({ name: String(t.name).slice(0, 12), ms: 0, pts: atkPts(g, Number(t.score) || 0) }));
+    SHOW.q = two.filter((t) => typeof t.link === "string" && t.link).map((t) => ({ id: "atk:" + t.name, name: String(t.name).slice(0, 12), link: t.link.slice(0, 300) }));
+    SHOW.song = null; SHOW.atk = null; SHOW.ph = "res"; SHOW.t0 = showNow(); sendShow();
+  }).catch(() => { atkBusy = false; });
+}
+function atkStart() {
+  if (!amHost) return;
+  let id = $("hAtkGame").value; if (id === "spin") id = ATTACK_GAMES[Math.floor(Math.random() * ATTACK_GAMES.length)].id;
+  $("hAtkGo").disabled = true;
+  fetch("/api/attack", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ act: "start", game: id, secs: Number($("hAtkSecs").value) || 120, owner: $("netOwner").value.trim() }) })
+    .then((r) => r.json().then((j) => [r.ok, j])).then(([ok, j]) => {
+      $("hAtkGo").disabled = false;
+      if (!ok || !j.round) { toast(j && j.error ? String(j.error).toUpperCase() : "COULDN'T START THE ROUND"); return; }
+      const off = j.now - Date.now();   // (the site's clock minus this computer's)
+      SHOW.atk = { id: j.round.id, game: id, t0: j.round.start - off, end: j.round.end - off, top: [] };
+      SHOW.q = []; SHOW.song = null; SHOW.res = []; SHOW.ph = "atk"; SHOW.t0 = showNow(); atkAsked = 0; sendShow();
+    }).catch(() => { $("hAtkGo").disabled = false; toast("SCORE ATTACK NEEDS THE LIVE SITE"); });
+}
+// THE WHEEL: everyone sees the same spin (it's worked out from the clock), landing on the game the host's click picked
+let wheelBuilt = false;
+function wheelStep() {
+  const box = $("wheelBox"), A = SHOW.ph === "atk" ? SHOW.atk : null, now = showNow();
+  if (!A || now > A.t0 + 400) { box.classList.add("hidden"); return; }
+  if (!wheelBuilt) {
+    wheelBuilt = true;
+    const n = ATTACK_GAMES.length, step = 360 / n;
+    $("wheel").style.background = "conic-gradient(" + ATTACK_GAMES.map((g, i) => `${g.col} ${i * step}deg ${(i + 1) * step}deg`).join(", ") + ")";
+    $("wheel").innerHTML = ATTACK_GAMES.map((g, i) => `<span style="transform: translateY(-50%) rotate(${(i + 0.5) * step - 90}deg)">${g.name}</span>`).join("");
+  }
+  box.classList.remove("hidden");
+  const n = ATTACK_GAMES.length, step = 360 / n, gi = Math.max(0, ATTACK_GAMES.findIndex((g) => g.id === A.game));
+  const p = Math.min(1, Math.max(0, (now - SHOW.t0) / ATK_SPIN)), e = 1 - Math.pow(1 - p, 3);
+  $("wheel").style.transform = `rotate(${-(gi + 0.5) * step - (1 - e) * 360 * 6}deg)`;   // (the picked slice ends up under the pin at the top)
+  const g = atkGame(A.game), txt = p < 1 ? "🎡 WHICH GAME?" : `🎯 ${g ? g.name : ""} · GO IN ${Math.max(0, Math.ceil((A.t0 - now) / 1000))}`;
+  if ($("wheelText").textContent !== txt) { $("wheelText").textContent = txt; if (p >= 1 && !box.dataset.hit) { box.dataset.hit = "1"; burst("win"); } }
+  if (p < 1) box.dataset.hit = "";
 }
 let kartFromNet = null, lastKartAt = 0;
 // your Pink Kart tab (a STREAM lobby you host: in this same browser, or anywhere else when you host it as PINKMANE) tells the world its code and each race's top 2
@@ -2783,7 +2860,7 @@ try {
 } catch {}
 function sendShow() {
   showSentT = showNow();
-  online.wire.send("show", { ph: SHOW.ph, t0: SHOW.t0, now: showNow(), song: SHOW.song, q: SHOW.q, res: SHOW.res, cap: SHOW.cap, kart: SHOW.kart, ludo: SHOW.ludo, vid: SHOW.vid }, { latest: true });
+  online.wire.send("show", { ph: SHOW.ph, t0: SHOW.t0, now: showNow(), song: SHOW.song, q: SHOW.q, res: SHOW.res, cap: SHOW.cap, kart: SHOW.kart, ludo: SHOW.ludo, vid: SHOW.vid, atk: SHOW.atk }, { latest: true });
   enterPhase();
 }
 function onShowPacket(p) {
@@ -2794,11 +2871,15 @@ function onShowPacket(p) {
   if (typeof d.now === "number") { const o = d.now - Date.now(); showOff = Math.abs(o - showOff) > 1500 || !showOff ? o : showOff * 0.8 + o * 0.2; }
   const txt = (v, n) => String(v ?? "").replace(/[^A-Za-z0-9 _.\-()/&',!]/g, "").slice(0, n);   // (plain text only, whatever arrives)
   const clean = (s) => s && typeof s.link === "string" && typeof s.name === "string" ? { id: String(s.id || "").slice(0, 60), name: txt(s.name, 12), link: s.link.replace(/["'<>\s]/g, "").slice(0, 300), title: txt(s.title, 60) } : null;
-  SHOW.ph = ["off", "kart", "res", "ok", "song"].includes(d.ph) ? d.ph : "off";
+  SHOW.ph = ["off", "kart", "res", "ok", "song", "atk"].includes(d.ph) ? d.ph : "off";
+  const a = d.atk;
+  SHOW.atk = a && typeof a.id === "string" && /^[a-z0-9]{4,24}$/.test(a.id) && atkGame(a.game) && typeof a.t0 === "number" && typeof a.end === "number"
+    ? { id: a.id, game: a.game, t0: a.t0, end: a.end, top: Array.isArray(a.top) ? a.top.slice(0, 3).map((t) => ({ name: txt(t && t.name, 12), score: t && typeof t.score === "number" ? t.score : 0 })) : [] } : null;
+  if (SHOW.ph === "atk" && !SHOW.atk) SHOW.ph = "kart";
   SHOW.vid = d.vid !== false;
   SHOW.kart = typeof d.kart === "string" ? d.kart.replace(/[^A-Z]/g, "").slice(0, 4) : "";
   SHOW.ludo = typeof d.ludo === "string" ? d.ludo.replace(/[^A-Z]/g, "").slice(0, 4) : "";
-  SHOW.t0 = d.t0; SHOW.song = clean(d.song); SHOW.q = Array.isArray(d.q) ? d.q.map(clean).filter(Boolean).slice(0, 3) : []; SHOW.res = Array.isArray(d.res) ? d.res.slice(0, 3).map((r) => ({ name: txt(r && r.name, 12), ms: r && typeof r.ms === "number" ? r.ms : 0 })) : []; SHOW.cap = !!d.cap;
+  SHOW.t0 = d.t0; SHOW.song = clean(d.song); SHOW.q = Array.isArray(d.q) ? d.q.map(clean).filter(Boolean).slice(0, 3) : []; SHOW.res = Array.isArray(d.res) ? d.res.slice(0, 3).map((r) => ({ name: txt(r && r.name, 12), ms: r && typeof r.ms === "number" ? r.ms : 0, pts: txt(r && r.pts, 10) })) : []; SHOW.cap = !!d.cap;
   enterPhase();
 }
 // ---- ♥ LIKE: the song playing right now (when it's one of PINKMANE's on SoundCloud), liked on YOUR SoundCloud when you press it.
@@ -2847,7 +2928,12 @@ function showHud() {
     const l = SHOW.ludo ? `<b>🎲 PINK LUDO</b> <span>· LOBBY ${SHOW.ludo}</span> <a href="/games/pink-ludo?join=${SHOW.ludo}" id="joinLudo">JOIN THE GAME ▶</a>` : "";
     h = k || l ? [k, l].filter(Boolean).join(` <span>·</span> `) + ` <span>· WINNERS GET PLAYED ON STAGE</span>` : `<b>🎮 NEXT: A GAME</b> <span>· WAITING FOR PINKMANE'S LOBBY</span>`;
   }
-  else if (SHOW.ph === "res") h = SHOW.res.length ? `<b>RESULTS</b> ${SHOW.res.map((r, i) => `<span>${i + 1}. ${r.name}${r.ms ? ` (${(r.ms > 1000 ? r.ms / 1000 : r.ms).toFixed(1)} s)` : ""}</span>`).join(" ")}` : `<b>NO WINNER THIS TIME</b> <span>· PINKMANE PLAYS ONE</span>`;
+  else if (SHOW.ph === "atk" && SHOW.atk) {
+    const A = SHOW.atk, g = atkGame(A.game), now = showNow(), lead = A.top && A.top[0];
+    if (now < SHOW.t0 + ATK_SPIN) h = `<b>🎡 SCORE ATTACK</b> <span>· THE WHEEL PICKS THE GAME...</span>`;
+    else h = `<b>🎯 SCORE ATTACK: ${g.name}</b> <span>· ${now < A.t0 ? "STARTS IN " + Math.ceil((A.t0 - now) / 1000) : now < A.end ? mmss(A.end - now) + " LEFT" : "TIME! COUNTING THE SCORES..."}${lead ? ` · #1 ${lead.name} ${atkPts(g, lead.score)}` : ""} · TOP 2 GET PLAYED</span>${now < A.end ? ` <a href="/?play=${A.game}" id="joinAtk"${amHost ? ' target="_blank" rel="noopener"' : ""}>PLAY NOW ▶</a>` : ""}`;
+  }
+  else if (SHOW.ph === "res") h = SHOW.res.length ? `<b>RESULTS</b> ${SHOW.res.map((r, i) => `<span>${i + 1}. ${r.name}${r.pts ? ` (${r.pts})` : ""}${r.ms ? ` (${(r.ms > 1000 ? r.ms / 1000 : r.ms).toFixed(1)} s)` : ""}</span>`).join(" ")}` : `<b>NO WINNER THIS TIME</b> <span>· PINKMANE PLAYS ONE</span>`;
   else if (SHOW.ph === "ok") h = SHOW.q.length ? `<b>🎤 UP NEXT: ${SHOW.q[0].name}</b> <span>· ${amHost ? "CHECK THE SONG IN YOUR PANEL: APPROVE OR SKIP" : "PINKMANE IS CHECKING THE SONG"}</span>` : "";
   if (bar.dataset.h !== h) { bar.innerHTML = h; bar.dataset.h = h; }
   $("screen").classList.toggle("novid", !SHOW.vid);
@@ -2857,7 +2943,11 @@ function showHud() {
   }
 }
 on(root.ownerDocument || document, "click", (e) => {
-  if (!e.target || !e.target.closest || !e.target.closest("#joinKart, #joinLudo")) return;
+  if (!e.target || !e.target.closest || !e.target.closest("#joinKart, #joinLudo, #joinAtk")) return;
+  if (e.target.closest("#joinAtk") && SHOW.atk) {   // SCORE ATTACK: the game needs to know the round, your nickname and your song
+    try { localStorage.setItem("pw-attack", JSON.stringify({ id: SHOW.atk.id, game: SHOW.atk.game, name: online ? online.name : "PLAYER", link: mySong || "" })); if (!amHost) localStorage.setItem("pw-kart-from", "1"); } catch {}
+    return;
+  }
   try { if (online) localStorage.setItem("pinkkart-name", online.name); if (mySong) localStorage.setItem("pinkkart-link", mySong); localStorage.setItem("pw-kart-from", "1"); } catch {}   // (Pink Kart shows "BACK TO PINKMANE WORLD" after the race)
 });
 // ---- the host's buttons (only for PINKMANE)
@@ -2877,7 +2967,13 @@ $("hVid").onclick = () => { if (!amHost) return; SHOW.vid = !SHOW.vid; $("hVid")
   $("hVidPc").onclick = () => $("bVidBig").click();
   sp.onchange = () => { if (!amHost) return; vjSend({ vis: Number(sp.value) }); };
 }
-$("hEnd").onclick = () => { if (!amHost) return; SHOW.ph = "off"; SHOW.song = null; SHOW.q = []; sendShow(); };
+$("hAtkGame").innerHTML = `<option value="spin">🎡 SPIN THE WHEEL</option>` + ATTACK_GAMES.map((g) => `<option value="${g.id}">${g.name}</option>`).join("");
+$("hAtkGo").onclick = atkStart;
+$("hEnd").onclick = () => {
+  if (!amHost) return;
+  if (SHOW.atk) fetch("/api/attack", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ act: "stop", owner: $("netOwner").value.trim() }) }).catch(() => {});
+  SHOW.ph = "off"; SHOW.song = null; SHOW.q = []; SHOW.atk = null; sendShow();
+};
 $("hStage").onclick = () => placeCrowd();
 // VJ sliders (host only): changes apply here straight away and go out to everyone, at most ~8 times a second
 let vjSendT = 0, vjQueued = null;
@@ -3089,7 +3185,7 @@ function frame(now) {
     draw(BM.m, chain(T(bx, terrainH(bx, bz) - (1 - bmp.peek) * 0.35, bz, bmp.yaw), M4.rz(Math.sin(t * 2) * 0.03 * bmp.peek)));
   }
 
-  drawStageBits(t, pulse); visPulse = pulse; visStep(t);
+  drawStageBits(t, pulse); visPulse = pulse; visStep(t); wheelStep();
   // ---- YOU (your character, what you ride) and the deck
   const base = T(me.x, me.y, me.z, me.yaw);
   drawAvatar({ av: AV, x: me.x, y: me.y, z: me.z, yaw: me.yaw, walk: me.walk, moving, speed: me.speed, ride, item, hitK, lean: me.lean, emote, armL, armR, exhale: exhaleNow, hidden: fp }, t, dt, pulse);

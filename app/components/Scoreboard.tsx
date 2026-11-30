@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { reportScore } from "./Snippets"; // unreleased snippets: a run that beats the target score unlocks one
 import { buzz } from "../../game/buzz"; // the phone buzz on a hit (game/buzz.ts)
+import { ScoreAttackHud, attackReport } from "./ScoreAttack"; // the stage show's SCORE ATTACK rounds (every run is sent in while one is on)
 
 // ONLINE TOP 10 for the mini games. It looks exactly like PINKMANE VOID's Top 10:
 // pale green screen, GOLD 1st, SILVER 2nd, BRONZE 3rd, every row wiggles a little, a shine sweeps over the gold one,
@@ -158,6 +159,7 @@ export function ScorePanel({
     gameOver: (score, runTime) => {
       run.current = { score: Math.floor(score), runTime };
       reportScore(game, Math.floor(score));
+      attackReport(game, Math.floor(score), runTime);
       buzz("end"); // the run is over: the long buzz (every mini game ends through here)
       viewOnly.current = false;
       setMessage("");
@@ -354,7 +356,8 @@ export function ScorePanel({
     }
   };
 
-  if (phase === "hidden" || phase === "loading") return null;
+  const attackHud = <ScoreAttackHud game={game} fontFamily={fontFamily} format={format} />;
+  if (phase === "hidden" || phase === "loading") return attackHud;
 
   const btn: React.CSSProperties = {
     fontFamily,
@@ -367,6 +370,7 @@ export function ScorePanel({
 
   return (
     <div style={{ position: "absolute", inset: 0, zIndex: 2 }} onPointerDown={(e) => e.stopPropagation()}>
+      {attackHud}
       <canvas
         ref={canvasRef}
         width={width}

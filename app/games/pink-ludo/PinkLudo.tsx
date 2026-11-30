@@ -10,7 +10,7 @@
 // The board is drawn on a canvas; everything you read and tap around it is normal page text.
 //
 // THE LOOK: the board sits in the middle, every player has a name plate with their own dice at their corner (yours is
-// always bottom right: the board is turned so your colour is there), and behind it all is the site's own background with
+// always bottom left: the board is turned so your colour is there), and behind it all is the site's own background with
 // its 3 MODES (the same pictures and the same remembered choice as the home page). The bases are filled with moving
 // pixel plasma in each player's colour.
 //
@@ -102,7 +102,7 @@ function plasmaStep(t: number) {
 // ---------------------------------------------------------------- drawing the board
 type Disp = { x: number; y: number; p: number }; // a token's shown position (grid units) and shown progress
 
-// THE BOARD IS TURNED so your colour sits bottom right. q = how many quarter turns (clockwise).
+// THE BOARD IS TURNED so your colour sits bottom left. q = how many quarter turns (clockwise).
 // A point on the board (row y, column x, 0-15) -> where it is on the screen after q quarter turns.
 function turned(y: number, x: number, q: number): [number, number] {
   for (let i = 0; i < q; i++) [y, x] = [x, 15 - y];
@@ -679,8 +679,8 @@ function Play({ view, s, now, onLeave, fromWorld, backToWorld }: { view: View; s
   const optsRef = useRef(opts);
   optsRef.current = opts;
   const mine = s.mySeats();
-  // the board is turned so YOUR colour is bottom right (watching, or nobody yours: pink is top left as usual)
-  const q = mine.length ? (2 - mine[0] + 4) % 4 : 0;
+  // the board is turned so YOUR colour is bottom left (watching, or nobody yours: pink is top left as usual)
+  const q = mine.length ? (3 - mine[0] + 4) % 4 : 0;
   const qRef = useRef(q);
   qRef.current = q;
   const [faces, setFaces] = useState<number[]>([0, 0, 0, 0]); // the number showing on each player's dice
@@ -912,7 +912,7 @@ function Play({ view, s, now, onLeave, fromWorld, backToWorld }: { view: View; s
             : "MOVING..."
         : `${nameOf(g.turn)}'S TURN`;
 
-  // one player's plate: who they are, how many blobs are home, and THEIR dice (yours is the big one, bottom right)
+  // one player's plate: who they are, how many blobs are home, and THEIR dice (yours is the big one, bottom left)
   const plate = (corner: number) => {
     const i = (corner - q + 4) % 4;
     const seat = g.seats[i];
