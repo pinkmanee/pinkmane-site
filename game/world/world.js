@@ -130,12 +130,19 @@ export function startWorld(root, opts = {}) {
   #vscreen { position: absolute; background: #000; border: 2px solid #ff46c8; box-shadow: 0 0 30px rgba(255, 70, 200, 0.5); overflow: hidden; pointer-events: none; }
   #vscreen canvas, #vscreen video { width: 100%; height: 100%; display: block; object-fit: cover; image-rendering: pixelated; }
   #screen video { width: 100%; height: 100%; display: block; object-fit: contain; background: #000; }
-  #wheelBox { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 7; display: flex; flex-direction: column; align-items: center; gap: 14px; pointer-events: none; }
+  #wheelBox { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 7; display: flex; flex-direction: column; align-items: center; gap: 14px; pointer-events: none; }
   #wheelBox.hidden { display: none; }
-  #wheelWrap { position: relative; width: min(56vh, 70vw, 420px); aspect-ratio: 1; filter: drop-shadow(0 0 30px rgba(255, 70, 200, 0.8)); }
+  #wheelWrap { position: relative; width: min(44vh, 70vw, 380px); aspect-ratio: 1; filter: drop-shadow(0 0 30px rgba(255, 70, 200, 0.8)); }
   #wheel { position: absolute; inset: 0; border-radius: 50%; border: 6px solid #fff; overflow: hidden; }
   #wheel span { position: absolute; left: 50%; top: 50%; width: 46%; transform-origin: 0 50%; font-size: clamp(9px, 1.7vh, 14px); font-weight: bold; color: #fff; text-shadow: 2px 2px 0 #000; text-align: right; white-space: nowrap; padding-right: 8%; box-sizing: border-box; }
   #wheelPin { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); width: 0; height: 0; border: 16px solid transparent; border-top: 28px solid #ffd84a; z-index: 2; filter: drop-shadow(0 3px 0 #000); }
+  #scrWrap { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  #sboard { position: absolute; border: 2px solid #ffd84a; box-shadow: 0 0 30px rgba(255, 216, 74, 0.5); }
+  #showBar { z-index: 5; } #labels { z-index: 1; }
+  #atkCard { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 8; width: min(520px, 92vw); display: flex; flex-direction: column; gap: 7px; padding: 12px 14px; background: rgba(10, 4, 20, 0.93); border: 3px solid #ffd84a; box-shadow: 0 0 30px rgba(255, 70, 200, 0.6); text-align: center; }
+  #atkCard b { color: #ffd84a; font-size: 16px; letter-spacing: 1px; } #atkCardMsg { color: #9fe8ff; font-size: 12px; min-height: 14px; }
+  #atkCard input { font: inherit; font-size: 14px; padding: 9px; background: #1a0a2a; color: #fff; border: 2px solid #ff46c8; text-align: center; }
+  #atkCardRow { display: flex; gap: 8px; justify-content: center; } #atkCard button { font: inherit; font-weight: bold; font-size: 15px; padding: 9px 16px; border: 0; cursor: pointer; background: #ff46c8; color: #fff; } #atkCard #atkCardNo { background: #33204a; font-size: 12px; }
   #wheelText { font-size: clamp(16px, 3.4vh, 30px); font-weight: bold; color: #ffd84a; text-shadow: 3px 3px 0 #000, 0 0 18px #ff46c8; text-align: center; background: rgba(10, 4, 20, 0.8); padding: 6px 16px; border: 2px solid #ff46c8; }
   #hNow { font-size: 11px; color: #ffe6f7; margin: 2px 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #hMusicRow { display: flex; gap: 4px; flex-wrap: wrap; }
@@ -301,11 +308,11 @@ export function startWorld(root, opts = {}) {
 </div>
 <div id="chat" class="hidden"><div id="chatLog"></div><div id="chatRow"><input id="chatIn" maxlength="80" placeholder="ENTER = CHAT" autocomplete="off" spellcheck="false"><button id="chatGo">▶</button></div></div>
 <button id="chatBtn" class="hidden">💬</button>
-<div id="screen" class="hidden"></div>
+<div id="scrWrap"><canvas id="sboard" class="hidden" width="640" height="353"></canvas><div id="screen" class="hidden"></div><div id="vscreen" class="hidden"><canvas id="vsCanvas" width="256" height="120"></canvas></div></div>
+<div id="atkCard" class="hidden"><b id="atkCardT"></b><input id="atkSong" maxlength="300" placeholder="PASTE YOUR SONG LINK (SOUNDCLOUD / YOUTUBE / SPOTIFY)" autocomplete="off" spellcheck="false"><div id="atkCardMsg"></div><div id="atkCardRow"><button id="atkCardGo">▶ PLAY</button><button id="atkCardNo">JUST WATCH</button></div></div>
 <div id="likeBox" class="hidden"><span id="likeTitle"></span><button id="likeBtn">♥ LIKE</button></div>
 <div id="wheelBox" class="hidden"><div id="wheelWrap"><div id="wheelPin"></div><div id="wheel"></div></div><div id="wheelText"></div></div>
 <div id="drop" class="hidden"><div id="dropBig">🎬 BIG SCREEN<span>DROP HERE · PLAYS WITH SOUND</span></div><div id="dropTop">✨ TOP SCREEN<span>DROP HERE · LOOPS, NO SOUND</span></div></div>
-<div id="vscreen" class="hidden"><canvas id="vsCanvas" width="256" height="120"></canvas></div>
 <div id="rec">● REC</div>
 <div id="hint">click the picture to start</div>
 <div id="pad">
@@ -2652,25 +2659,62 @@ function startMedia(song, offsetSec) {
   }
 }
 // keep the screen glued over the stage's big screen (it's a real player window on top of the picture)
-function placeScreen() { placeBox($("screen"), STG.screen, 640, 353, placeScreen); placeBox($("vscreen"), STG.vscreen, 640, 286, placeVScreen); }
-function placeVScreen() {}
-function placeBox(box, S, SW, SH, memo) {
+function placeScreen() { placeBox($("sboard"), STG.screen, 640, 353); placeBox($("screen"), STG.screen, 640, 353); placeBox($("vscreen"), STG.vscreen, 640, 286); screenHoles(); }
+function projectAny(p) {   // like project(), but also for points off the edge of the picture (null only when it's behind you)
+  const v = M4.mul(PROJ, M4.mul(VIEW, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, p[0], p[1], p[2], 1])).slice(12, 16);
+  if (v[3] <= 0.3) return null;
+  const nx = v[0] / v[3], ny = v[1] / v[3], r = C.getBoundingClientRect(), asp = C.width / C.height;
+  let w = r.width, h = r.height;
+  if (w / h > asp) w = h * asp; else h = w / asp;
+  return [r.left + (r.width - w) / 2 + (nx * 0.5 + 0.5) * w, r.top + (r.height - h) / 2 + (0.5 - ny * 0.5) * h];
+}
+// The player window is pinned to the four corners of the 3D screen, in real perspective, every frame: it never slides,
+// never changes size by itself and never leaves its frame.
+function placeBox(box, S, SW, SH) {
+  box.dataset.on = "";
   if (box.classList.contains("hidden")) return;
-  const c = [[S.x, S.y0, S.z0], [S.x, S.y1, S.z0], [S.x, S.y0, S.z1], [S.x, S.y1, S.z1]].map(project);
-  if (c.some((p) => !p)) { box.style.opacity = "0"; box.style.pointerEvents = "none"; return; }
-  const xs = c.map((p) => p[0]), ys = c.map((p) => p[1]);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  if (x1 - x0 < 40) { box.style.opacity = "0"; return; }
+  const tl = projectAny([S.x, S.y1, S.z0]), tr = projectAny([S.x, S.y1, S.z1]), br = projectAny([S.x, S.y0, S.z1]), bl = projectAny([S.x, S.y0, S.z0]);
+  const hide = () => { box.style.opacity = "0"; box.style.pointerEvents = "none"; };
+  if (!tl || !tr || !br || !bl || camPos[0] > S.x - 0.3) return hide();   // (behind you, or you're behind the screen)
+  const xs = [tl[0], tr[0], br[0], bl[0]], ys = [tl[1], tr[1], br[1], bl[1]];
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), r = C.getBoundingClientRect();
+  if (x1 - x0 < 40 || x1 < r.left || x0 > r.right || y1 < r.top || y0 > r.bottom || x1 - x0 > 9000) return hide();
+  // the 4-corner (perspective) mapping of a SW x SH box
+  const dx1 = tr[0] - br[0], dx2 = bl[0] - br[0], sx = tl[0] - tr[0] + br[0] - bl[0], dy1 = tr[1] - br[1], dy2 = bl[1] - br[1], sy = tl[1] - tr[1] + br[1] - bl[1];
+  const den = dx1 * dy2 - dx2 * dy1; if (Math.abs(den) < 1e-6) return hide();
+  const g = (sx * dy2 - dx2 * sy) / den, h = (dx1 * sy - sx * dy1) / den;
+  const a = tr[0] - tl[0] + g * tr[0], b = bl[0] - tl[0] + h * bl[0], d = tr[1] - tl[1] + g * tr[1], e = bl[1] - tl[1] + h * bl[1];
   box.style.opacity = "1"; if (box.id === "screen") box.style.pointerEvents = "auto";
-  // The player inside always stays the same size and never re-arranges itself: the whole box is only moved
-  // and scaled to sit on the 3D screen, kept straight (no stretching), and glides so it doesn't jitter when you look around.
-  const k = Math.min((x1 - x0) / SW, (y1 - y0) / SH);
-  const tx = (x0 + x1) / 2 - (SW * k) / 2, ty = (y0 + y1) / 2 - (SH * k) / 2;
-  const P = memo.p || (memo.p = { x: tx, y: ty, k });
-  const jump = Math.abs(tx - P.x) > 200 || Math.abs(ty - P.y) > 200, e = jump ? 1 : 0.4;
-  P.x += (tx - P.x) * e; P.y += (ty - P.y) * e; P.k += (k - P.k) * e;
-  box.style.left = "0"; box.style.top = "0"; box.style.width = SW + "px"; box.style.height = SH + "px";
-  box.style.transformOrigin = "0 0"; box.style.transform = `translate(${P.x.toFixed(1)}px, ${P.y.toFixed(1)}px) scale(${P.k.toFixed(4)})`;
+  box.style.left = "0"; box.style.top = "0"; box.style.width = SW + "px"; box.style.height = SH + "px"; box.style.transformOrigin = "0 0";
+  box.style.transform = `matrix3d(${a / SW},${d / SW},0,${g / SW},${b / SH},${e / SH},0,${h / SH},0,0,1,0,${tl[0]},${tl[1]},0,1)`;
+  box.dataset.on = "1"; box.dataset.r = [x0, y0, x1, y1].join(",");
+}
+// Characters standing between you and the screens are cut out of the player window, so they're IN FRONT of the video
+// (the window is a real web player on top of the picture: without this it would cover their heads).
+let myBody = null, holeKey = "";
+const camPos = [0, 0, 0];   // where the camera is (set every frame)
+function screenHoles() {
+  const wrap = $("scrWrap"), boxes = [$("sboard"), $("screen"), $("vscreen")].filter((b) => b.dataset.on === "1");
+  let key = "";
+  if (boxes.length) {
+    const rects = boxes.map((b) => b.dataset.r.split(",").map(Number)), list = [];
+    const add = (x, y, z, head) => {
+      if (!head || x > STG.screen.x - 0.2) return;
+      const f = projectAny([x, y, z]), hd = projectAny([head[0], head[1] + 0.45, head[2]]);
+      if (!f || !hd) return;
+      const cx = (f[0] + hd[0]) / 2, cy = (f[1] + hd[1]) / 2, ry = Math.abs(f[1] - hd[1]) / 2 * 1.06 + 4, rx = Math.max(ry * 0.5, Math.abs(f[0] - hd[0]) / 2 + ry * 0.4);
+      if (ry < 6 || !rects.some((q) => cx + rx > q[0] && cx - rx < q[2] && cy + ry > q[1] && cy - ry < q[3])) return;
+      list.push([Math.hypot(x - camPos[0], z - camPos[2]), cx, cy, rx, ry]);
+    };
+    if (myBody) add(myBody.x, myBody.y, myBody.z, myBody.headPos);
+    for (const pl of players.values()) if (!pl.far && pl.headPos) add(pl.x, pl.y, pl.z, pl.headPos);
+    list.sort((p, q) => p[0] - q[0]);
+    key = list.slice(0, 8).map((o) => `radial-gradient(ellipse ${o[3].toFixed(0)}px ${o[4].toFixed(0)}px at ${o[1].toFixed(0)}px ${o[2].toFixed(0)}px, transparent 0 88%, #000 100%)`).join(", ");
+  }
+  if (key === holeKey) return;
+  holeKey = key;
+  wrap.style.webkitMaskImage = wrap.style.maskImage = key || "none";
+  wrap.style.webkitMaskComposite = "source-in"; wrap.style.maskComposite = "intersect";
 }
 
 // ---- THE TOP SCREEN: visuals. -1 = drawn live (pink tunnel that moves with the music and the VJ), 0.. = one of VISUALS (looping mp4)
@@ -2714,13 +2758,37 @@ function playLocal(f, where) {   // a video from your computer: plays straight a
   if (where === "top") { if (visLocal) URL.revokeObjectURL(visLocal); visLocal = url; toast(`✨ TOP SCREEN: ${title} (ONLY ON YOUR SCREEN)`); }
   else { startMedia({ link: url, title }, 0); toast(`🎬 BIG SCREEN: ${title} (ONLY ON YOUR SCREEN)`); }
 }
+function drawBoard(cv, brd) {   // the scoreboard, on a stage screen
+  const g = cv.getContext("2d"), W = cv.width, H = cv.height, k = W / 256, top = H * 0.17;
+  g.fillStyle = "#12041c"; g.fillRect(0, 0, W, H);
+  g.textAlign = "center"; g.fillStyle = "#ffd84a"; g.font = `bold ${15 * k}px monospace`; g.fillText(brd.title, W / 2, top);
+  g.fillStyle = "#ff46c8"; g.fillRect(20 * k, top + 7 * k, W - 40 * k, 2 * k);
+  if (!brd.rows.length) { g.fillStyle = "#9fe8ff"; g.font = `bold ${12 * k}px monospace`; g.fillText(brd.empty, W / 2, H * 0.6); }
+  const gap = (H - top - 24 * k) / Math.max(2, brd.rows.length);
+  brd.rows.forEach((r, i) => {
+    const y = top + 14 * k + gap * (i + 0.62);
+    g.font = `bold ${(i === 0 ? 20 : 16) * k}px monospace`; g.fillStyle = i === 0 ? "#ffd84a" : i === 1 ? "#e8e8ff" : "#ff9ae0";
+    g.textAlign = "left"; g.fillText(`${i + 1}. ${r.name}`, 22 * k, y); g.textAlign = "right"; g.fillText(r.pts, W - 22 * k, y);
+  });
+}
+function scoreLines() {
+  if (!online) return null;
+  const now = showNow(), A = SHOW.atk;
+  if (SHOW.ph === "atk" && A && now >= A.t0) { const g = atkGame(A.game); return { title: "🎯 " + (g ? g.name : "SCORE ATTACK"), empty: "ONE LIFE EACH · WHO'S #1?", rows: (A.top || []).slice(0, 3).map((t) => ({ name: t.name, pts: g ? String(atkPts(g, t.score)) : String(t.score) })) }; }
+  if ((SHOW.ph === "res" || SHOW.ph === "ok") && SHOW.res.length) return { title: "🏆 THE WINNERS", empty: "", rows: SHOW.res.slice(0, 2).map((r) => ({ name: r.name, pts: r.pts || (r.ms ? (r.ms / 1000).toFixed(2) + "s" : "") })) };
+  return null;
+}
 function visStep(t) {
   const box = $("vscreen");
   // only when you're anywhere near the stage (it costs nothing the rest of the time)
   const near = Math.hypot(me.x - 140, me.z - 15) < 170;
   box.classList.toggle("hidden", !near);
-  if (!near) { if (visShown >= 0) { box.innerHTML = '<canvas id="vsCanvas" width="256" height="120"></canvas>'; visShown = -2; } return; }
-  const want = visLocal ? "L" + visLocal : VIS;
+  if (!near) { $("sboard").classList.add("hidden"); if (visShown >= 0) { box.innerHTML = '<canvas id="vsCanvas" width="256" height="120"></canvas>'; visShown = -2; } return; }
+  const brd = scoreLines();   // SCORE ATTACK / the winners: the top screen is the scoreboard
+  const want = brd ? -1 : visLocal ? "L" + visLocal : VIS;
+  // ...and the big screen too, whenever nothing is playing on it
+  const sb = $("sboard"), sbOn = !!brd && near && $("screen").classList.contains("hidden");
+  sb.classList.toggle("hidden", !sbOn); if (sbOn) drawBoard(sb, brd);
   if (want !== visShown) {
     visShown = want;
     if (visLocal) box.innerHTML = `<video src="${visLocal}" autoplay muted loop playsinline></video>`;
@@ -2728,8 +2796,9 @@ function visStep(t) {
     else box.innerHTML = '<canvas id="vsCanvas" width="256" height="120"></canvas>';
     const v = box.querySelector("video"); if (v) v.play().catch(() => {});
   }
-  if (VIS >= 0 || visLocal) return;
+  if (!brd && (VIS >= 0 || visLocal)) return;
   const cv = $("vsCanvas"); if (!cv || box.style.opacity === "0") return;
+  if (brd) { drawBoard(cv, brd); return; }
   const g = cv.getContext("2d"), W = cv.width, H = cv.height, hue = (300 + VJS.hue * 360 + BURST.hue * 360) % 360;
   g.fillStyle = `rgba(10, 2, 18, ${0.35 - VJS.trip * 0.2})`; g.fillRect(0, 0, W, H);   // (a little trail)
   const beat = visPulse, warp = VJS.warp + BURST.warp;
@@ -2768,7 +2837,7 @@ function enterPhase() {
   if (!changed) return;
   lastPh = ph; lastSongKey = songKey;
   if (ph === "res" && SHOW.res.length) { burst("win"); toast(`🏆 ${SHOW.res[0].name} WON`); }
-  if (ph === "atk") toast("🎯 SCORE ATTACK · PRESS PLAY NOW ON THE BANNER WHEN THE WHEEL STOPS");
+  if (ph === "atk") toast(amHost ? "🎯 SCORE ATTACK · PRESS PLAY WHEN THE WHEEL STOPS" : "🎯 SCORE ATTACK · YOU GO IN WHEN THE WHEEL STOPS");
   if ((ph === "res" || ph === "ok") && SHOW.q.length && online && !amHost) {   // the next one up waits on the stage, everyone else in front of it
     if (SHOW.q[0].name.toUpperCase() === online.name.toUpperCase()) { placeMe(STG.perform[0], STG.perform[1], -Math.PI / 2, 0); toast("🎤 YOU'RE UP NEXT · YOU'RE ON STAGE"); }
     else if (ph === "ok" && Math.hypot(me.x - 130, me.z - 15) > 40) placeCrowd();
@@ -3013,12 +3082,51 @@ function showHud() {
 on(root.ownerDocument || document, "click", (e) => {
   if (!e.target || !e.target.closest || !e.target.closest("#joinKart, #joinLudo, #joinAtk, #joinRace")) return;
   if (e.target.closest("#joinAtk") && SHOW.atk) {   // SCORE ATTACK: the game needs to know the round, your nickname and your song
+    if (!amHost && !mySong) { e.preventDefault(); atkWatch = ""; toast("🎵 PASTE YOUR SONG LINK FIRST"); return; }
     if (amHost) { e.preventDefault(); window.open("/?play=" + SHOW.atk.game + "&hosttab=1", "_blank"); }   // (your own game tab: its BACK button just closes it, this tab keeps running the show)
-    try { localStorage.setItem("pw-attack", JSON.stringify({ id: SHOW.atk.id, game: SHOW.atk.game, name: online ? online.name : "PLAYER", link: mySong || "" })); if (!amHost) localStorage.setItem("pw-kart-from", "1"); const oc = $("netOwner").value.trim(); if (amHost && oc) localStorage.setItem("pinkrun-owner", oc); } catch {}   // (your code, so the round takes the name PINKMANE)
+    atkNote();
     return;
   }
   try { if (online) localStorage.setItem("pinkkart-name", online.name); if (mySong) localStorage.setItem("pinkkart-link", mySong); localStorage.setItem("pw-kart-from", "1"); } catch {}   // (Pink Kart shows "BACK TO PINKMANE WORLD" after the race)
 });
+function atkNote() {   // what the game needs to know: the round, your nickname, your song (and that you came from here)
+  try { localStorage.setItem("pw-attack", JSON.stringify({ id: SHOW.atk.id, game: SHOW.atk.game, name: online ? online.name : "PLAYER", link: mySong || "", host: !!amHost })); if (!amHost) localStorage.setItem("pw-kart-from", "1"); const oc = $("netOwner").value.trim(); if (amHost && oc) localStorage.setItem("pinkrun-owner", oc); sessionStorage.setItem("pw-atk-went", SHOW.atk.id); } catch {}   // (your code, so the round takes the name PINKMANE)
+}
+// THE CARD: your song link, then you're taken into the game by itself when the wheel stops (PINKMANE gets a PLAY button:
+// his world tab has to stay open, so his game opens in a new tab)
+let atkWatch = "", atkGoAt = 0;
+function atkCardStep() {
+  const card = $("atkCard"), A = online && SHOW.ph === "atk" ? SHOW.atk : null, now = showNow();
+  let went = ""; try { went = sessionStorage.getItem("pw-atk-went") || ""; } catch {}
+  if (!A || now > A.end || went === A.id || atkWatch === A.id) { card.classList.add("hidden"); atkGoAt = 0; return; }
+  card.classList.remove("hidden");
+  const g = atkGame(A.game), landed = now >= SHOW.t0 + ATK_SPIN, open = now >= A.t0 - 300, inp = $("atkSong"), name = landed && g ? g.name : "SCORE ATTACK";
+  if (document.activeElement !== inp && inp.value !== $("netSong").value) inp.value = $("netSong").value;
+  inp.classList.toggle("hidden", !!amHost); $("atkCardNo").classList.toggle("hidden", !!amHost);
+  const typed = inp.value.trim();
+  let t = "", msg = "", go = false;
+  if (amHost) { t = `🎯 ${name}`; msg = open ? "YOUR GAME OPENS IN A NEW TAB · THIS TAB KEEPS RUNNING THE SHOW" : "EVERYONE GOES IN WHEN THE WHEEL STOPS"; go = open; }
+  else if (!mySong) { t = "🎵 YOUR SONG FOR THE STAGE"; msg = typed ? "THAT ISN'T A SOUNDCLOUD, YOUTUBE OR SPOTIFY LINK" : "PASTE YOUR SONG LINK TO PLAY · THE TOP 2 GET PLAYED"; atkGoAt = 0; }
+  else if (!open) { t = `🎯 ${name}`; msg = "✓ YOUR SONG IS IN · YOU GO IN WHEN THE WHEEL STOPS"; atkGoAt = 0; }
+  else {
+    if (!atkGoAt) atkGoAt = Math.max(now + 3000, A.t0);
+    const left = Math.ceil((atkGoAt - now) / 1000);
+    t = `🎯 ${name} · GOING IN ${Math.max(0, left)}`; msg = "✓ YOUR SONG IS IN · ONE LIFE · MAKE IT COUNT"; go = true;
+    if (now >= atkGoAt) { atkNote(); atkGoAt = 0; location.href = "/?play=" + A.game; return; }
+  }
+  if ($("atkCardT").textContent !== t) $("atkCardT").textContent = t;
+  if ($("atkCardMsg").textContent !== msg) $("atkCardMsg").textContent = msg;
+  $("atkCardGo").classList.toggle("hidden", !go);
+}
+on($("atkSong"), "input", () => { const b = $("netSong"); b.value = $("atkSong").value; b.dispatchEvent(new Event("input")); });
+on($("atkSong"), "keydown", (e) => e.stopPropagation());
+on($("atkSong"), "keyup", (e) => e.stopPropagation());
+$("atkCardNo").onclick = () => { if (SHOW.atk) atkWatch = SHOW.atk.id; toast("👀 WATCHING THIS ROUND · PLAY NOW ON THE BANNER IF YOU CHANGE YOUR MIND"); };
+$("atkCardGo").onclick = () => {
+  if (!SHOW.atk) return;
+  if (amHost) { window.open("/?play=" + SHOW.atk.game + "&hosttab=1", "_blank"); atkNote(); return; }
+  atkNote(); location.href = "/?play=" + SHOW.atk.game;
+};
 // ---- the host's buttons (only for PINKMANE)
 function showHostPanel() { $("showHost").classList.toggle("hidden", !amHost); }
 // THE ONE MUSIC BOX (host panel): what's playing right now, and PLAY / STOP / SKIP for it.
@@ -3223,7 +3331,7 @@ function frame(now) {
   vjStep(dt);
   trip += (Math.max(tripOn ? 1 : 0, VJS.trip, BURST.trip) - trip) * Math.min(1, dt * (VJ.on ? 3 : 0.8));
   const fov = portrait ? 1.2 : 1.0;
-  VIEW = chain(M4.rz(-me.lean * (fp ? 1 : cine ? 0 : 0.4)), M4.rx(-pitch), M4.ry(Math.PI - yaw), M4.tr(-cx, -cy, -cz));
+  VIEW = chain(M4.rz(-me.lean * (fp ? 1 : cine ? 0 : 0.4)), M4.rx(-pitch), M4.ry(Math.PI - yaw), M4.tr(-cx, -cy, -cz)); camPos[0] = cx; camPos[1] = cy; camPos[2] = cz;
   PROJ = M4.persp(fov, RW / RH, 0.08, 600);
   let fog = [0.42 + 0.22 * pulse, 0.14, 0.4 + 0.12 * Math.sin(t * 0.2)];
   if (trip > 0.01) { const hc = hsv((t * 0.05) % 1); fog = fog.map((v, i) => v * (1 - trip * 0.6) + hc[i] * 0.5 * trip * 0.6); }
@@ -3274,10 +3382,11 @@ function frame(now) {
     draw(BM.m, chain(T(bx, terrainH(bx, bz) - (1 - bmp.peek) * 0.35, bz, bmp.yaw), M4.rz(Math.sin(t * 2) * 0.03 * bmp.peek)));
   }
 
-  drawStageBits(t, pulse); visPulse = pulse; visStep(t); wheelStep(); musicBoxStep();
+  drawStageBits(t, pulse); visPulse = pulse; visStep(t); wheelStep(); atkCardStep(); musicBoxStep();
   // ---- YOU (your character, what you ride) and the deck
   const base = T(me.x, me.y, me.z, me.yaw);
-  drawAvatar({ av: AV, x: me.x, y: me.y, z: me.z, yaw: me.yaw, walk: me.walk, moving, speed: me.speed, ride, item, hitK, lean: me.lean, emote, armL, armR, exhale: exhaleNow, hidden: fp }, t, dt, pulse);
+  const mine = { av: AV, x: me.x, y: me.y, z: me.z, yaw: me.yaw, walk: me.walk, moving, speed: me.speed, ride, item, hitK, lean: me.lean, emote, armL, armR, exhale: exhaleNow, hidden: fp };
+  drawAvatar(mine, t, dt, pulse); myBody = fp ? null : mine;   // (the stage screens are cut out around you)
   drawPlayers(t, dt, pulse);   // everyone else online
   drawArcade(t);
   { // the DJ deck: yours, and the deck of anyone else who's DJing (PINKMANE, his mods)

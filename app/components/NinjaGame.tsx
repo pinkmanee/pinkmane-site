@@ -524,7 +524,7 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
         localStorage.setItem(SHOP_KEY, JSON.stringify({ owned, lv, blade }));
       } catch {}
     };
-    const maxLives = () => (fair ? 1 : START_LIVES + lv.life);
+    const maxLives = () => (fair ? 2 : START_LIVES + lv.life);
 
     // ---------- game state ----------
     const pause = { on: false, row: 0 };
@@ -1345,7 +1345,7 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
             buzz();
             s.misses.push({ x: Math.max(8, Math.min(W - 8, t.x)), life: 1.2 });
             sfx.miss();
-            if (s.lives <= 0) gameOver("DROPPED 3!");
+            if (s.lives <= 0) gameOver(`DROPPED ${maxLives()}!`);
           }
         }
       }

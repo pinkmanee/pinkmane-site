@@ -113,19 +113,29 @@ export function attackLive(game: string, score: number, runTime: number) {
   if (Date.now() - liveMem.sentAt > 5000 && liveMem.score > liveMem.sentScore) liveSend();
 }
 
+// PINKMANE's own game tab (opened from his host panel: the world keeps running in his other tab)
+function isHostTab() {
+  try {
+    if (new URLSearchParams(location.search).has("hosttab")) sessionStorage.setItem("pw-hosttab", "1"); // (remembered: the address can change)
+    return sessionStorage.getItem("pw-hosttab") === "1" || JSON.parse(localStorage.getItem(KEY) || "null")?.host === true;
+  } catch {
+    return false;
+  }
+}
 // came here from PINKMANE WORLD (a portal, or a JOIN / PLAY NOW button on the show's banner)
 export function cameFromWorld() {
   try {
-    return localStorage.getItem("pw-kart-from") === "1" || !!sessionStorage.getItem("pw-from-world") || new URLSearchParams(location.search).has("hosttab");
+    return localStorage.getItem("pw-kart-from") === "1" || !!sessionStorage.getItem("pw-from-world") || isHostTab();
   } catch {
     return false;
   }
 }
 export function goBackToWorld() {
   // PINKMANE's own game tab (opened from the host panel): the world is still running in the other tab, so this one just closes
-  if (new URLSearchParams(location.search).has("hosttab")) {
+  if (isHostTab()) {
     try {
       localStorage.removeItem(KEY);
+      sessionStorage.removeItem("pw-hosttab");
     } catch {}
     window.close();
     window.setTimeout(() => {
@@ -257,7 +267,7 @@ export function ScoreAttackHud({ game, fontFamily, format }: { game: string; fon
   const over = !!st && (!round || now > round.end + (st.grace || 15000));
   const fromWorld = (() => {
     try {
-      return localStorage.getItem("pw-kart-from") === "1";
+      return localStorage.getItem("pw-kart-from") === "1" || isHostTab();
     } catch {
       return false;
     }
