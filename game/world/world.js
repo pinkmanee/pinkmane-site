@@ -2636,6 +2636,7 @@ function startMedia(song, offsetSec) {
     media = { kind: "yt", stop() { dead = true; try { player && player.destroy(); } catch {} } };
   } else if (k.kind === "sc") {
     const f = document.createElement("iframe");
+    if (onPhone()) f.setAttribute("sandbox", "allow-scripts allow-same-origin allow-presentation");   // (phones: the player can play, but it can never open SoundCloud or take the page away)
     f.allow = "autoplay"; f.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(song.link)}&auto_play=true&visual=true&hide_related=true&show_comments=false&show_teaser=false`;
     holder.appendChild(f);
     loadScript("https://w.soundcloud.com/player/api.js").then(() => {
