@@ -265,24 +265,43 @@ function drawToken(ctx: CanvasRenderingContext2D, x: number, y: number, r: numbe
     ctx.lineWidth = Math.max(2, r * 0.18);
     ctx.stroke();
   }
-  // body: a round little blob with a tuft
+  // body: a little weed leaf with a face (7 pointed fingers fanning out of the bottom, the middle one the tallest)
+  const bx = x, by = y + r * 0.62; // where the fingers meet
+  const fingers: [number, number][] = [[-1.5, 0.78], [-0.98, 1.22], [-0.48, 1.55], [0, 1.82], [0.48, 1.55], [0.98, 1.22], [1.5, 0.78]];
+  const leaf = () => {
+    ctx.beginPath();
+    for (const [ang, len] of fingers) {
+      const L = len * r, w = L * 0.2, dx = Math.sin(ang), dy = -Math.cos(ang);
+      ctx.moveTo(bx, by);
+      ctx.quadraticCurveTo(bx + dx * L * 0.5 - dy * w, by + dy * L * 0.5 + dx * w, bx + dx * L, by + dy * L);
+      ctx.quadraticCurveTo(bx + dx * L * 0.5 + dy * w, by + dy * L * 0.5 - dx * w, bx, by);
+    }
+  };
+  // stem
+  ctx.strokeStyle = col.dark;
+  ctx.lineWidth = Math.max(2, r * 0.22);
+  ctx.lineCap = "round";
   ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fillStyle = col.main;
-  ctx.fill();
-  ctx.lineWidth = Math.max(1.5, r * 0.14);
+  ctx.moveTo(bx, by);
+  ctx.lineTo(bx + r * 0.12, by + r * 0.42);
+  ctx.stroke();
+  leaf();
+  ctx.lineJoin = "round";
+  ctx.lineWidth = Math.max(2.5, r * 0.3);
   ctx.strokeStyle = col.dark;
   ctx.stroke();
+  ctx.fillStyle = col.main;
+  ctx.fill();
+  // the face sits on a round middle, with a little shine
   ctx.beginPath();
-  ctx.ellipse(x - r * 0.35, y - r * 0.45, r * 0.28, r * 0.18, -0.6, 0, Math.PI * 2);
+  ctx.arc(x, y + r * 0.05, r * 0.62, 0, Math.PI * 2);
+  ctx.fillStyle = col.main;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(x - r * 0.28, y - r * 0.3, r * 0.2, r * 0.12, -0.6, 0, Math.PI * 2);
   ctx.fillStyle = col.light;
   ctx.fill();
-  ctx.fillStyle = col.dark;
-  ctx.beginPath();
-  ctx.moveTo(x - r * 0.2, y - r * 0.92);
-  ctx.lineTo(x + r * 0.05, y - r * 1.45);
-  ctx.lineTo(x + r * 0.25, y - r * 0.9);
-  ctx.fill();
+  y += r * 0.1;
   // eyes
   const blink = (t + s * 700) % 3200 < 120;
   for (const ex of [-0.33, 0.33]) {
@@ -498,7 +517,7 @@ export default function PinkLudo({ pixelFont }: { pixelFont: string }) {
 
       {screen === "menu" && (
         <div className="pl-panel pl-menu">
-          <p className="pl-sub">roll · race your 4 blobs home · knock the others back to base</p>
+          <p className="pl-sub">roll · race your 4 leaves home · knock the others back to base</p>
           <label className="pl-label">YOUR NAME</label>
           <input className="pl-input" value={name} maxLength={12} onChange={(e) => setName(e.target.value.toUpperCase())} placeholder="NAME" autoComplete="off" />
           {isPinkmane && <input className="pl-input" type="password" autoComplete="new-password" data-lpignore="true" data-1p-ignore="true" value={owner} onChange={(e) => setOwner(e.target.value)} placeholder="OWNER CODE (NOT NEEDED IF YOU'RE LOGGED IN)" />}
@@ -532,11 +551,11 @@ export default function PinkLudo({ pixelFont }: { pixelFont: string }) {
           <details className="pl-rules">
             <summary>HOW TO PLAY</summary>
             <ul>
-              <li>roll a 6 to bring a blob out of your base</li>
+              <li>roll a 6 to bring a leaf out of your base</li>
               <li>a 6 = roll again (three 6s in a row and your turn is over)</li>
               <li>land on someone and they go back to their base, and you roll again</li>
               <li>leaf squares and start squares are safe: nobody can knock you out there</li>
-              <li>you need the exact number to get home. first with every blob home wins</li>
+              <li>you need the exact number to get home. first with every leaf home wins</li>
             </ul>
           </details>
         </div>
@@ -644,7 +663,7 @@ function Lobby({ view, s, onLeave, copied, onCopy }: { view: View; s: LudoSessio
       </div>
       {online && watchers.length > 0 && <div className="pl-dim">watching: {watchers.map(([, n]) => n).join(", ")}</div>}
       <div className="pl-row">
-        <span className="pl-label">BLOBS EACH</span>
+        <span className="pl-label">LEAVES EACH</span>
         {[4, 2].map((n) => (
           <button key={n} className={`pl-btn pl-tiny ${view.per === n ? "pl-picked" : ""}`} disabled={!view.isHost} onClick={() => s.setPer(n)}>
             {n === 4 ? "4 · CLASSIC" : "2 · QUICK"}
@@ -908,7 +927,7 @@ function Play({ view, s, now, onLeave, fromWorld, backToWorld }: { view: View; s
             ? `${turnSeat.name} · ROLL`
             : "YOUR TURN · ROLL"
           : opts.length > 1
-            ? "TAP A GLOWING BLOB"
+            ? "TAP A GLOWING LEAF"
             : "MOVING..."
         : `${nameOf(g.turn)}'S TURN`;
 
@@ -1068,7 +1087,7 @@ function Chat({ view, s, text, setText, side }: { view: View; s: LudoSession; te
 }
 
 const CSS = `
-.pl { position: relative; min-height: 100vh; min-height: 100dvh; background: #0a0410; color: #f6e6ff; padding: 10px; box-sizing: border-box; overflow-x: hidden; }
+.pl { position: relative; min-height: 100vh; min-height: 100dvh; background: #0a0410; color: #f6e6ff; padding: 10px; padding: calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left)); box-sizing: border-box; overflow-x: hidden; }
 .pl * { box-sizing: border-box; }
 .pl > *:not(style) { position: relative; z-index: 2; }
 .pl-crt { position: fixed !important; inset: 0; z-index: 1 !important; pointer-events: none; background-image: repeating-linear-gradient(to bottom, rgba(0,0,0,0.12) 0px, rgba(0,0,0,0.12) 1px, transparent 1px, transparent 3px); box-shadow: inset 0 0 120px rgba(0,0,0,0.6); }
