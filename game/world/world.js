@@ -72,7 +72,7 @@ export function startWorld(root, opts = {}) {
   #wLoginSc, #wScConnect { display: block; width: 100%; box-sizing: border-box; text-align: center; font-size: 14px; font-weight: bold; letter-spacing: 1px; padding: 10px; color: #fff; background: #ff5500; text-decoration: none; }
   #wLoginSc:hover, #wScConnect:hover { background: #ff7a33; } #wScConnect { font-size: 11px; padding: 7px; }
   #likeBox { position: absolute; right: 14px; top: 14px; z-index: 3; display: flex; align-items: center; gap: 6px; max-width: 46vw; font-size: 11px; color: #ffe6f7; background: rgba(18, 4, 28, 0.75); border: 1px solid rgba(255, 70, 200, 0.5); padding: 4px 6px; }
-  #likeBox.hidden { display: none; } .touch #likeBox { top: 62px; right: auto; left: 10px; max-width: calc(100% - 20px); } .portrait #likeBox { top: 62px; } #likeBox span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #likeBox.hidden { display: none; } #likeBox.lower { top: 64px; } .touch #likeBox.lower { top: 112px; } .touch #likeBox { top: 62px; right: auto; left: 10px; max-width: calc(100% - 20px); } .portrait #likeBox { top: 62px; } #likeBox span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #likeBox button { font-family: var(--pw-font, monospace); font-size: 11px; padding: 3px 7px; cursor: pointer; background: #ff5500; color: #fff; border: 0; white-space: nowrap; } #likeBox button.done { background: #3a1c4c; color: #ff8ce0; }
   #wAccNote { color: rgba(255, 230, 247, 0.7); text-align: center; }
   #wAccIn { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; color: #7dff6a; font-size: 12px; }
@@ -91,7 +91,7 @@ export function startWorld(root, opts = {}) {
   #net .vj label { display: flex; align-items: center; justify-content: space-between; font-size: 10px; gap: 6px; }
   #net .vj input[type=range] { display: inline-block; width: 150px; margin: 2px 0; padding: 0; border: none; background: none; accent-color: #ff46c8; }
   #hStage { background: #2a1438 !important; color: #fff !important; border: 1px solid #3ce8f0 !important; }
-  #showBar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); background: rgba(10, 4, 20, 0.85); border: 2px solid #ff46c8; padding: 8px 14px; font-size: 13px; color: #fff; white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis; }
+  #showBar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); background: rgba(10, 4, 20, 0.85); border: 2px solid #ff46c8; padding: 8px 14px; font-size: 13px; color: #fff; text-align: center; line-height: 1.6; width: max-content; max-width: min(92%, 760px); }
   #showBar b { color: #ffd84a; } #showBar span { opacity: 0.8; margin-left: 6px; } #showBar a { color: #3ce8f0; }
   #toast { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); font-size: 15px; font-weight: bold; color: #fff; text-shadow: 0 0 10px #ff46c8, 0 2px 0 #4a1447; pointer-events: none; white-space: nowrap; opacity: 0; transition: opacity 0.3s; z-index: 4; }
   #toast.on { opacity: 1; }
@@ -262,7 +262,7 @@ export function startWorld(root, opts = {}) {
   <input id="netSong" maxlength="300" placeholder="SOUNDCLOUD / YOUTUBE / SPOTIFY LINK" autocomplete="off">
   <div id="netSongMsg"></div>
   </div>
-  <div id="showHost" class="hidden"><div class="nsl">THE SHOW (YOU'RE THE HOST)</div><input id="hKart" maxlength="4" placeholder="PINK KART LOBBY CODE (FILLS IN BY ITSELF)" autocomplete="off"><button id="hStart">START SHOW</button><button id="hRace">PLAY ONE OF MINE</button><button id="hSkip">SKIP SONG</button><button id="hCap">90 s SONGS</button><button id="hVid">VIDEO: ON</button><button id="hChat">CHAT: ON</button><button id="hEnd">END SHOW</button>
+  <div id="showHost" class="hidden"><div class="nsl">THE SHOW (YOU'RE THE HOST)</div><input id="hKart" maxlength="4" placeholder="PINK KART LOBBY CODE (FILLS IN BY ITSELF)" autocomplete="off"><input id="hLudo" maxlength="4" placeholder="PINK LUDO LOBBY CODE (FILLS IN BY ITSELF)" autocomplete="off"><button id="hStart">START SHOW</button><button id="hRace">PLAY ONE OF MINE</button><button id="hSkip">SKIP SONG</button><button id="hCap">90 s SONGS</button><button id="hVid">VIDEO: ON</button><button id="hChat">CHAT: ON</button><button id="hEnd">END SHOW</button>
     <div class="nsl">🎬 BIG SCREEN · YOUR VIDEOS (WITH SOUND)</div>
     <div id="hVidRow"><select id="hVidPick"></select><button id="hVidPlay">▶ PLAY</button><button id="hVidPc" title="pick a video from your computer · only on your screen">📂 PC</button></div>
     <div class="nsl">✨ TOP SCREEN · VISUALS</div>
@@ -2487,7 +2487,7 @@ function vjStep(dt) {
   VJ.flash = Math.max(0, VJ.flash - dt * 2.2);
   lightT += dt * (0.4 + VJS.lights * 2.6);
 }
-const SHOW = { ph: "off", t0: 0, song: null, q: [], res: [], cap: false, kart: "", vid: true };   // ph "ok" = a winner's song waits for PINKMANE's APPROVE
+const SHOW = { ph: "off", t0: 0, song: null, q: [], res: [], cap: false, kart: "", ludo: "", vid: true };   // ph "ok" = a winner's song waits for PINKMANE's APPROVE
 let showOff = 0;                       // how far my clock is from the host's (ms)
 const showNow = () => Date.now() + showOff;
 let amHost = false, showSentT = 0, songEnded = false, fins = new Map(), ringIdx = 0, raceDone = false, raceMs = 0, lastPh = "off", lastSongKey = "";
@@ -2758,6 +2758,15 @@ try {
   function onKart(m) {
     if (!amHost) return;
     if (m.kind === "kart-lobby" && typeof m.code === "string" && m.code.slice(0, 4) !== SHOW.kart) { SHOW.kart = m.code.slice(0, 4); $("hKart").value = SHOW.kart; if (SHOW.ph !== "off") sendShow(); }
+    // PINK LUDO works the same way: a lobby you host as PINKMANE tells the world its code, and each game's winners (with their songs)
+    if (m.kind === "ludo-lobby" && typeof m.code === "string" && m.code.slice(0, 4) !== SHOW.ludo) { SHOW.ludo = m.code.replace(/[^A-Z]/g, "").slice(0, 4); $("hLudo").value = SHOW.ludo; if (SHOW.ph !== "off") sendShow(); }
+    if (m.kind === "ludo-results" && Array.isArray(m.top) && SHOW.ph !== "off" && m.at !== lastKartAt) {
+      lastKartAt = m.at;
+      const top = m.top.filter((t) => t && typeof t.name === "string").slice(0, 2);
+      SHOW.res = top.map((t) => ({ name: t.name.slice(0, 12), ms: 0 }));
+      SHOW.q = top.filter((t) => typeof t.link === "string" && t.link).map((t) => ({ id: "ludo:" + t.name, name: t.name.slice(0, 12), link: t.link.slice(0, 300) }));
+      SHOW.song = null; SHOW.ph = "res"; SHOW.t0 = showNow(); sendShow();
+    }
     if (m.kind === "kart-results" && Array.isArray(m.top) && SHOW.ph !== "off" && m.at !== lastKartAt) {
       lastKartAt = m.at;   // (it can arrive twice: from this browser and over the internet)
       const top = m.top.filter((t) => t && typeof t.name === "string" && typeof t.link === "string").slice(0, 2);
@@ -2770,10 +2779,11 @@ try {
   on(window, "pagehide", () => kartBc.close());
   setTimeout(() => kartBc.postMessage({ kind: "ask" }), 800);
   $("hKart").addEventListener("input", (e) => { SHOW.kart = e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4); e.target.value = SHOW.kart; if (amHost && SHOW.ph !== "off") sendShow(); });
+  $("hLudo").addEventListener("input", (e) => { SHOW.ludo = e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4); e.target.value = SHOW.ludo; if (amHost && SHOW.ph !== "off") sendShow(); });
 } catch {}
 function sendShow() {
   showSentT = showNow();
-  online.wire.send("show", { ph: SHOW.ph, t0: SHOW.t0, now: showNow(), song: SHOW.song, q: SHOW.q, res: SHOW.res, cap: SHOW.cap, kart: SHOW.kart, vid: SHOW.vid }, { latest: true });
+  online.wire.send("show", { ph: SHOW.ph, t0: SHOW.t0, now: showNow(), song: SHOW.song, q: SHOW.q, res: SHOW.res, cap: SHOW.cap, kart: SHOW.kart, ludo: SHOW.ludo, vid: SHOW.vid }, { latest: true });
   enterPhase();
 }
 function onShowPacket(p) {
@@ -2787,6 +2797,7 @@ function onShowPacket(p) {
   SHOW.ph = ["off", "kart", "res", "ok", "song"].includes(d.ph) ? d.ph : "off";
   SHOW.vid = d.vid !== false;
   SHOW.kart = typeof d.kart === "string" ? d.kart.replace(/[^A-Z]/g, "").slice(0, 4) : "";
+  SHOW.ludo = typeof d.ludo === "string" ? d.ludo.replace(/[^A-Z]/g, "").slice(0, 4) : "";
   SHOW.t0 = d.t0; SHOW.song = clean(d.song); SHOW.q = Array.isArray(d.q) ? d.q.map(clean).filter(Boolean).slice(0, 3) : []; SHOW.res = Array.isArray(d.res) ? d.res.slice(0, 3).map((r) => ({ name: txt(r && r.name, 12), ms: r && typeof r.ms === "number" ? r.ms : 0 })) : []; SHOW.cap = !!d.cap;
   enterPhase();
 }
@@ -2824,14 +2835,19 @@ $("likeBtn").onclick = () => {
 function showHud() {
   likeStep();
   const bar = $("showBar");
+  $("likeBox").classList.toggle("lower", !!online && SHOW.ph !== "off");   // (the show banner is up there: the like box moves under it)
   if (!online || SHOW.ph === "off") { bar.classList.add("hidden"); return; }
   bar.classList.remove("hidden");
   const el = (showNow() - SHOW.t0) / 1000;
   const site = (l) => (/youtu/.test(l) ? "YOUTUBE" : /spotify/.test(l) ? "SPOTIFY" : /soundcloud/.test(l) ? "SOUNDCLOUD" : "");
   let h = "";
-  if (SHOW.ph === "song" && SHOW.song) h = `<b>♪ NOW PLAYING</b> ${SHOW.song.name}${site(SHOW.song.link) ? ` <a href="${SHOW.song.link}" target="_blank" rel="noopener noreferrer">${site(SHOW.song.link)} ↗</a>` : ""}${SHOW.q.length ? `<span> · UP NEXT: ${SHOW.q[0].name}</span>` : `<span> · THEN: THE NEXT RACE</span>`}`;
-  else if (SHOW.ph === "kart") h = SHOW.kart ? `<b>🏁 RACE IN PINK KART</b> <span>· LOBBY ${SHOW.kart} · TOP 2 GET PLAYED ON STAGE</span> <a href="/games/pink-kart?join=${SHOW.kart}" id="joinKart">JOIN THE RACE ▶</a>` : `<b>🏁 NEXT: A PINK KART RACE</b> <span>· WAITING FOR PINKMANE'S LOBBY</span>`;
-  else if (SHOW.ph === "res") h = SHOW.res.length ? `<b>RESULTS</b> ${SHOW.res.map((r, i) => `<span>${i + 1}. ${r.name}${r.ms ? ` (${(r.ms > 1000 ? r.ms / 1000 : r.ms).toFixed(1)} s)` : ""}</span>`).join(" ")}` : `<b>NOBODY FINISHED</b> <span>· PINKMANE PLAYS ONE</span>`;
+  if (SHOW.ph === "song" && SHOW.song) h = `<b>♪ NOW PLAYING</b> ${SHOW.song.name}${site(SHOW.song.link) ? ` <a href="${SHOW.song.link}" target="_blank" rel="noopener noreferrer">${site(SHOW.song.link)} ↗</a>` : ""}${SHOW.q.length ? `<span> · UP NEXT: ${SHOW.q[0].name}</span>` : `<span> · THEN: THE NEXT GAME</span>`}`;
+  else if (SHOW.ph === "kart") {   // between songs: the games you can join (whichever lobbies PINKMANE has open)
+    const k = SHOW.kart ? `<b>🏁 PINK KART</b> <span>· LOBBY ${SHOW.kart}</span> <a href="/games/pink-kart?join=${SHOW.kart}" id="joinKart">JOIN THE RACE ▶</a>` : "";
+    const l = SHOW.ludo ? `<b>🎲 PINK LUDO</b> <span>· LOBBY ${SHOW.ludo}</span> <a href="/games/pink-ludo?join=${SHOW.ludo}" id="joinLudo">JOIN THE GAME ▶</a>` : "";
+    h = k || l ? [k, l].filter(Boolean).join(` <span>·</span> `) + ` <span>· WINNERS GET PLAYED ON STAGE</span>` : `<b>🎮 NEXT: A GAME</b> <span>· WAITING FOR PINKMANE'S LOBBY</span>`;
+  }
+  else if (SHOW.ph === "res") h = SHOW.res.length ? `<b>RESULTS</b> ${SHOW.res.map((r, i) => `<span>${i + 1}. ${r.name}${r.ms ? ` (${(r.ms > 1000 ? r.ms / 1000 : r.ms).toFixed(1)} s)` : ""}</span>`).join(" ")}` : `<b>NO WINNER THIS TIME</b> <span>· PINKMANE PLAYS ONE</span>`;
   else if (SHOW.ph === "ok") h = SHOW.q.length ? `<b>🎤 UP NEXT: ${SHOW.q[0].name}</b> <span>· ${amHost ? "CHECK THE SONG IN YOUR PANEL: APPROVE OR SKIP" : "PINKMANE IS CHECKING THE SONG"}</span>` : "";
   if (bar.dataset.h !== h) { bar.innerHTML = h; bar.dataset.h = h; }
   $("screen").classList.toggle("novid", !SHOW.vid);
@@ -2841,7 +2857,7 @@ function showHud() {
   }
 }
 on(root.ownerDocument || document, "click", (e) => {
-  if (!e.target || !e.target.closest || !e.target.closest("#joinKart")) return;
+  if (!e.target || !e.target.closest || !e.target.closest("#joinKart, #joinLudo")) return;
   try { if (online) localStorage.setItem("pinkkart-name", online.name); if (mySong) localStorage.setItem("pinkkart-link", mySong); localStorage.setItem("pw-kart-from", "1"); } catch {}   // (Pink Kart shows "BACK TO PINKMANE WORLD" after the race)
 });
 // ---- the host's buttons (only for PINKMANE)

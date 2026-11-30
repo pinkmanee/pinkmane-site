@@ -110,6 +110,7 @@ export type Game = {
   turn: number;
   dice: number; // 0 = not rolled yet
   rolls: number; // how many dice rolls so far (so the page knows a new roll happened, even the same number)
+  roller: number; // the seat that made the last roll (the page shows the number on that player's dice)
   sixes: number;
   phase: Phase;
   places: number[]; // seats in the order they finished
@@ -130,6 +131,7 @@ export function newGame(seats: Seat[], per: number): Game {
     turn: Math.max(0, first),
     dice: 0,
     rolls: 0,
+    roller: Math.max(0, first),
     sixes: 0,
     phase: "roll",
     places: [],
@@ -175,6 +177,7 @@ export function roll(g0: Game, r: number): Game {
   if (g.phase !== "roll") return g0;
   g.dice = r;
   g.rolls++;
+  g.roller = g.turn;
   g.note = "";
   if (r === 6) g.sixes++;
   if (g.sixes >= 3) {

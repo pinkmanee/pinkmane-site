@@ -11,6 +11,7 @@
 //   bye  {}               someone closes the page
 //   roll {}  pick {t}     a player's turn
 //   c    {text}           chat
+//   e    {i}              an emoji reaction (which one of EMOJIS)
 //   st   {...}            the host: the whole lobby / game (after every change, and every 5 s)
 //
 // Message use: a 4-player game is roughly 500 moves, so about 2,000-3,000 Ably messages. Fine for the free plan.
@@ -20,13 +21,17 @@
 
 import { AblyWire, LocalWire, Pass, type Packet, type Wire } from "../kart/net";
 import { cleanChat } from "../kart/online";
-import { cleanRacerName } from "../kart/links";
+import { cleanMusicLink, cleanRacerName } from "../kart/links";
+import { toWorld } from "../kart/toworld";
 import { COLORS, cpuPick, move, newGame, roll, seatLeft, SEATS, type Game, type Seat } from "./rules";
 
 export const TURN_SECONDS = 30; // online: after this the host plays your turn for you (so nobody can stall the game)
 const CPU_ROLL_MS = 650;
 const STEP_MS = 120; // one square of a token's walk (the page animates at this speed)
 
+// the reactions you can throw while you play
+export const EMOJIS = ["😂", "😡", "😭", "🔥", "💀", "👏", "🍃", "💗"];
+export type Reaction = { id: number; seat: number; emoji: string; at: number };
 export type ChatLine = { name: string; text: string; seat: number; at: number };
 export type View = {
   mode: "offline" | "online";
@@ -42,6 +47,7 @@ export type View = {
   people: Record<string, string>; // id -> name, everyone in the lobby (players and watchers)
   turnEnds: number; // online: when the current turn runs out (Date.now() time), 0 = no timer
   chat: ChatLine[];
+  reactions: Reaction[]; // the last few emoji reactions (the page floats them up from that player's corner)
   error: string;
 };
 
@@ -68,7 +74,8 @@ const stepsOf = (g: Game) => {
   return l.from < 0 ? 1 : l.to - l.from;
 };
 
-export type OpenOptions = { mode: "create" | "join" | "offline"; name: string; code?: string; owner?: string; local?: boolean };
+// link: your song (SoundCloud / YouTube / Spotify). Only used in PINKMANE's stage show: the winner's song gets played in PINKMANE WORLD.
+export type OpenOptions = { mode: "create" | "join" | "offline"; name: string; code?: string; owner?: string; local?: boolean; link?: string };
 
 export class LudoSession {
   view: View;
@@ -81,15 +88,21 @@ export class LudoSession {
   private botTimer = 0;
   private closed = false;
   private ticks = 0;
+  private links = new Map<string, string>(); // host: everyone's song link (for the stage show)
+  private myLink = "";
+  private lastEmoji = 0;
+  private emojiN = 0;
+  private toldWorld = 0; // host: the game (by its move count) whose results were sent to the world
   private onUnload = () => this.close();
 
   static async open(o: OpenOptions): Promise<LudoSession> {
     const id = newId();
     const name = cleanRacerName(o.name) || "PLAYER";
-    if (o.mode === "offline") return new LudoSession(id, name, "", true, id, null, false, true);
+    const link = cleanMusicLink(o.link ?? "") ?? "";
+    if (o.mode === "offline") return new LudoSession(id, name, "", true, id, null, false, true, "");
     if (o.local) {
       const code = o.mode === "create" ? Array.from({ length: 4 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ"[Math.floor(Math.random() * 24)]).join("") : (o.code ?? "").toUpperCase();
-      return new LudoSession(id, name, code, o.mode === "create", o.mode === "create" ? id : "", null, true, false);
+      return new LudoSession(id, name, code, o.mode === "create", o.mode === "create" ? id : "", null, true, false, link);
     }
     const ask = async (action: string, extra: Record<string, unknown>) => {
       const res = await fetch("/api/ludo/token", {
@@ -106,11 +119,13 @@ export class LudoSession {
     };
     const j = await ask(o.mode, { code: o.code });
     const pass = new Pass(j.token, j.expires, () => ask("renew", { code: j.code }));
-    return new LudoSession(id, j.name || name, j.code, j.host === id, j.host, pass, false, false);
+    return new LudoSession(id, j.name || name, j.code, j.host === id, j.host, pass, false, false, link);
   }
 
-  private constructor(me: string, name: string, code: string, isHost: boolean, hostId: string, pass: Pass | null, local: boolean, offline: boolean) {
+  private constructor(me: string, name: string, code: string, isHost: boolean, hostId: string, pass: Pass | null, local: boolean, offline: boolean, link: string) {
     this.hostId = hostId;
+    this.myLink = link;
+    if (link) this.links.set(me, link);
     const seats = [0, 1, 2, 3].map(() => off());
     if (isHost) seats[0] = { kind: "human", id: me, name };
     if (offline) seats[2] = { kind: "cpu", id: "cpu2", name: "CPU" };
@@ -128,6 +143,7 @@ export class LudoSession {
       people: { [me]: name },
       turnEnds: 0,
       chat: [],
+      reactions: [],
       error: "",
     };
     if (!offline) {
@@ -135,7 +151,7 @@ export class LudoSession {
       this.wire = local ? new LocalWire(ch, me) : new AblyWire(ch, me, pass!);
       this.wire.onPacket = (p) => this.packet(p);
       this.wire.onStatus = (live) => this.set({ live });
-      if (!isHost) window.setTimeout(() => this.send("hi", { name }), 300);
+      if (!isHost) window.setTimeout(() => this.send("hi", { name, link }), 300);
       this.timer = window.setInterval(() => this.tick(), 1000);
       window.addEventListener("pagehide", this.onUnload);
     }
@@ -211,6 +227,13 @@ export class LudoSession {
     clearTimeout(this.botTimer);
     // people who left mid-game lose their seat; the computer players stay
     const seats = (this.view.game?.seats ?? this.view.seats).map((s) => (s.left ? off() : { ...s, left: undefined }));
+    // people who were watching get the free seats
+    for (const [id, name] of Object.entries(this.view.people)) {
+      if (seats.some((s) => s.kind === "human" && s.id === id)) continue;
+      const free = seats.findIndex((s) => s.kind === "off");
+      if (free < 0) break;
+      seats[free] = { kind: "human", id, name };
+    }
     this.hostSet({ phase: "lobby", game: null, seats, turnEnds: 0 });
   }
   roll() {
@@ -228,6 +251,22 @@ export class LudoSession {
     if (!t || this.view.mode === "offline") return;
     this.addChat(this.view.me, t);
     this.send("c", { text: t });
+  }
+  // throw an emoji (everyone sees it float up from your corner). At most one every 0.6 s.
+  react(i: number) {
+    if (!EMOJIS[i] || Date.now() - this.lastEmoji < 600) return;
+    this.lastEmoji = Date.now();
+    this.addReaction(this.view.me, i);
+    if (this.view.mode === "online") this.send("e", { i });
+  }
+  private addReaction(id: string, i: number) {
+    const g = this.view.game;
+    const seats = g ? g.seats : this.view.seats;
+    let seat = seats.findIndex((s) => s.kind === "human" && s.id === id);
+    // friends on one screen: it comes from whoever's turn it is
+    if (this.view.mode === "offline" && g && g.seats[g.turn].kind === "human") seat = g.turn;
+    const now = Date.now();
+    this.set({ reactions: [...this.view.reactions.filter((r) => now - r.at < 2500), { id: ++this.emojiN, seat, emoji: EMOJIS[i], at: now }].slice(-12) });
   }
   close() {
     if (this.closed) return;
@@ -270,6 +309,15 @@ export class LudoSession {
     const g = this.view.game;
     if (!g || g.phase === "over") {
       if (this.view.turnEnds) this.hostSet({ turnEnds: 0 });
+      // PINKMANE WORLD's stage show: tell the world who won (and their songs, which PINKMANE approves before they play)
+      if (g && this.view.mode === "online" && this.toldWorld !== g.moves) {
+        this.toldWorld = g.moves;
+        const top = g.places
+          .filter((s) => g.seats[s].kind === "human")
+          .slice(0, 2)
+          .map((s) => ({ name: g.seats[s].name, link: this.links.get(g.seats[s].id) ?? "" }));
+        toWorld({ kind: "ludo-results", code: this.view.code, top });
+      }
       return;
     }
     const seat = g.seats[g.turn];
@@ -308,6 +356,11 @@ export class LudoSession {
       if (this.view.isHost) this.seen.set(p.from, Date.now());
       return;
     }
+    if (p.n === "e") {
+      if (Number.isInteger(d.i) && p.from !== this.view.me) this.addReaction(p.from, d.i);
+      if (this.view.isHost) this.seen.set(p.from, Date.now());
+      return;
+    }
     if (this.view.isHost) return this.hostPacket(p, d);
     // everyone else only listens to the host (local test mode: whoever sends the board first is the host)
     if (!this.hostId && p.n === "st") this.hostId = p.from;
@@ -331,6 +384,9 @@ export class LudoSession {
     this.seen.set(from, Date.now());
     if (p.n === "hi") {
       const name = cleanRacerName(d.name) || "PLAYER";
+      const link = cleanMusicLink(typeof d.link === "string" ? d.link : "");
+      if (link) this.links.set(from, link);
+      else this.links.delete(from);
       const people = { ...this.view.people, [from]: name };
       let seats = this.view.seats;
       // a free seat (in the lobby), otherwise they watch
