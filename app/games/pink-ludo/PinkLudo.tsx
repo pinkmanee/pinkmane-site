@@ -250,96 +250,128 @@ function drawBoard(ctx: CanvasRenderingContext2D, S: number, t: number, empty: b
   ctx.restore();
 }
 
-// 💋 GLAM look (the 4th button): the pieces are glossy hearts with long lashes and big shiny lips
+// 💋 GLAM look (the 4th button): the pieces are cute little chihuahuas, with huge ears, big shiny eyes and a bow
 let GLAM = false;
 const GLAM_KEY = "pinkludo-glam";
 function drawGlam(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, s: number, t: number) {
   const col = COLORS[s];
-  const R = r * 1.25;
-  // the heart
-  ctx.beginPath();
-  ctx.moveTo(x, y + R * 0.95);
-  ctx.bezierCurveTo(x - R * 1.5, y - R * 0.05, x - R * 0.85, y - R * 1.25, x, y - R * 0.5);
-  ctx.bezierCurveTo(x + R * 0.85, y - R * 1.25, x + R * 1.5, y - R * 0.05, x, y + R * 0.95);
-  ctx.closePath();
+  const R = r * 1.15;
+  const hy = y + R * 0.18; // the middle of the head
   ctx.lineJoin = "round";
-  ctx.lineWidth = Math.max(2.5, r * 0.3);
+  ctx.lineCap = "round";
+  const edge = Math.max(2.2, r * 0.26);
+  // the huge ears (they wiggle a little)
+  const wig = Math.sin(t / 300 + s) * 0.06;
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.translate(x + side * R * 0.66, hy - R * 0.18);
+    ctx.rotate(side * (0.98 + wig));
+    ctx.beginPath();
+    ctx.moveTo(-R * 0.42, R * 0.1);
+    ctx.quadraticCurveTo(-R * 0.62, -R * 0.7, 0, -R * 1.2);
+    ctx.quadraticCurveTo(R * 0.62, -R * 0.7, R * 0.42, R * 0.1);
+    ctx.closePath();
+    ctx.lineWidth = edge;
+    ctx.strokeStyle = col.dark;
+    ctx.stroke();
+    ctx.fillStyle = col.main;
+    ctx.fill();
+    ctx.beginPath(); // the pink inside
+    ctx.moveTo(-R * 0.2, R * 0.02);
+    ctx.quadraticCurveTo(-R * 0.34, -R * 0.52, 0, -R * 0.88);
+    ctx.quadraticCurveTo(R * 0.34, -R * 0.52, R * 0.2, R * 0.02);
+    ctx.closePath();
+    ctx.fillStyle = "#ffc2dd";
+    ctx.fill();
+    ctx.restore();
+  }
+  // the round little head
+  ctx.beginPath();
+  ctx.ellipse(x, hy, R * 0.88, R * 0.78, 0, 0, Math.PI * 2);
+  ctx.lineWidth = edge;
   ctx.strokeStyle = col.dark;
   ctx.stroke();
   ctx.fillStyle = col.main;
   ctx.fill();
+  // the light muzzle and the stripe up the forehead
+  ctx.fillStyle = col.light;
   ctx.beginPath();
-  ctx.ellipse(x - R * 0.52, y - R * 0.5, R * 0.2, R * 0.11, -0.7, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(255,255,255,0.85)";
+  ctx.ellipse(x, hy + R * 0.38, R * 0.5, R * 0.36, 0, 0, Math.PI * 2);
   ctx.fill();
-  // sleepy eyes: a shimmery lid, a dark lash line with a wing, 3 lashes
+  ctx.beginPath();
+  ctx.ellipse(x, hy - R * 0.3, R * 0.12, R * 0.4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // big shiny eyes (they blink), with lashes
   const blink = (t + s * 700) % 3400 < 130;
   for (const side of [-1, 1]) {
-    const ex = x + side * R * 0.36, ey = y - R * 0.2, w = R * 0.26;
-    if (!blink) {
-      ctx.fillStyle = "#fff";
+    const ex = x + side * R * 0.42, ey = hy - R * 0.02, er = R * 0.25;
+    ctx.strokeStyle = "#1a0a22";
+    ctx.lineWidth = Math.max(1.2, r * 0.11);
+    if (blink) {
       ctx.beginPath();
-      ctx.ellipse(ex, ey + w * 0.25, w, w * 0.62, 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(ex - er, ey);
+      ctx.quadraticCurveTo(ex, ey + er * 0.6, ex + er, ey);
+      ctx.stroke();
+    } else {
       ctx.fillStyle = "#1a0a22";
       ctx.beginPath();
-      ctx.arc(ex + side * w * 0.12, ey + w * 0.32, w * 0.5, 0, Math.PI * 2);
+      ctx.arc(ex, ey, er, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#fff";
       ctx.beginPath();
-      ctx.arc(ex + side * w * 0.3, ey + w * 0.12, w * 0.17, 0, Math.PI * 2);
+      ctx.arc(ex - er * 0.3, ey - er * 0.35, er * 0.38, 0, Math.PI * 2);
+      ctx.arc(ex + er * 0.35, ey + er * 0.35, er * 0.18, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = col.light; // the lid
-      ctx.beginPath();
-      ctx.ellipse(ex, ey + w * 0.25, w * 1.04, w * 0.66, 0, Math.PI, Math.PI * 2);
-      ctx.lineTo(ex + w * 1.04, ey + w * 0.02);
-      ctx.lineTo(ex - w * 1.04, ey + w * 0.02);
-      ctx.fill();
+      ctx.beginPath(); // lashes
+      ctx.moveTo(ex + side * er * 0.75, ey - er * 0.7);
+      ctx.lineTo(ex + side * er * 1.35, ey - er * 1.2);
+      ctx.moveTo(ex + side * er * 1.0, ey - er * 0.25);
+      ctx.lineTo(ex + side * er * 1.6, ey - er * 0.5);
+      ctx.stroke();
     }
-    ctx.strokeStyle = "#1a0a22";
-    ctx.lineCap = "round";
-    ctx.lineWidth = Math.max(1.3, r * 0.13);
+  }
+  // the nose, the smile and a tiny tongue
+  ctx.fillStyle = "#1a0a22";
+  ctx.beginPath();
+  ctx.ellipse(x, hy + R * 0.22, R * 0.17, R * 0.12, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ff5f9e";
+  ctx.beginPath();
+  ctx.ellipse(x, hy + R * 0.52, R * 0.09, R * 0.11, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#1a0a22";
+  ctx.lineWidth = Math.max(1, r * 0.09);
+  ctx.beginPath();
+  ctx.moveTo(x - R * 0.2, hy + R * 0.4);
+  ctx.quadraticCurveTo(x - R * 0.08, hy + R * 0.5, x, hy + R * 0.34);
+  ctx.quadraticCurveTo(x + R * 0.08, hy + R * 0.5, x + R * 0.2, hy + R * 0.4);
+  ctx.stroke();
+  // rosy cheeks
+  ctx.fillStyle = "rgba(255, 95, 158, 0.45)";
+  for (const side of [-1, 1]) {
     ctx.beginPath();
-    ctx.moveTo(ex - side * w * 1.05, ey + w * 0.1);
-    ctx.lineTo(ex + side * w * 1.05, ey + w * 0.02);
-    ctx.lineTo(ex + side * w * 1.6, ey - w * 0.5); // the wing
-    for (const k of [0.1, 0.55]) {
-      ctx.moveTo(ex + side * w * k, ey + w * 0.04);
-      ctx.lineTo(ex + side * w * (k + 0.3), ey - w * 0.6);
-    }
+    ctx.ellipse(x + side * R * 0.6, hy + R * 0.3, R * 0.14, R * 0.09, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // a bow by one ear
+  const bx = x, by = hy - R * 0.72, bw = R * 0.3;
+  ctx.fillStyle = "#ff4fb8";
+  ctx.strokeStyle = "#7a0f52";
+  ctx.lineWidth = Math.max(1, r * 0.08);
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.lineTo(bx + side * bw, by - bw * 0.6);
+    ctx.lineTo(bx + side * bw, by + bw * 0.6);
+    ctx.closePath();
+    ctx.fill();
     ctx.stroke();
   }
-  // big glossy lips
-  const lx = x, ly = y + R * 0.38, lw = R * 0.5, lh = R * 0.3;
-  ctx.fillStyle = s === 0 ? "#b0126e" : "#ff3d9a";
-  ctx.strokeStyle = "#5a0a3a";
-  ctx.lineWidth = Math.max(1, r * 0.09);
-  ctx.beginPath(); // top lip: two bumps
-  ctx.moveTo(lx - lw, ly);
-  ctx.quadraticCurveTo(lx - lw * 0.5, ly - lh * 1.25, lx, ly - lh * 0.5);
-  ctx.quadraticCurveTo(lx + lw * 0.5, ly - lh * 1.25, lx + lw, ly);
-  ctx.quadraticCurveTo(lx, ly + lh * 1.7, lx - lw, ly); // bottom lip
+  ctx.beginPath();
+  ctx.arc(bx, by, bw * 0.28, 0, Math.PI * 2);
+  ctx.fillStyle = "#fff";
   ctx.fill();
   ctx.stroke();
-  ctx.beginPath(); // the line between them
-  ctx.moveTo(lx - lw * 0.8, ly);
-  ctx.quadraticCurveTo(lx, ly + lh * 0.3, lx + lw * 0.8, ly);
-  ctx.stroke();
-  ctx.fillStyle = "rgba(255,255,255,0.9)"; // the shine
-  ctx.beginPath();
-  ctx.ellipse(lx + lw * 0.25, ly + lh * 0.42, lw * 0.26, lh * 0.16, -0.2, 0, Math.PI * 2);
-  ctx.fill();
-  // a little sparkle
-  const tw = 0.5 + 0.5 * Math.sin(t / 260 + s * 2);
-  ctx.fillStyle = `rgba(255,255,255,${0.35 + 0.65 * tw})`;
-  const sx = x + R * 0.95, sy = y - R * 0.85, sr = R * 0.24 * (0.7 + 0.3 * tw);
-  ctx.beginPath();
-  ctx.moveTo(sx, sy - sr);
-  ctx.quadraticCurveTo(sx, sy, sx + sr, sy);
-  ctx.quadraticCurveTo(sx, sy, sx, sy + sr);
-  ctx.quadraticCurveTo(sx, sy, sx - sr, sy);
-  ctx.quadraticCurveTo(sx, sy, sx, sy - sr);
-  ctx.fill();
 }
 
 function drawToken(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, s: number, t: number, glow: boolean, bob: number) {
