@@ -96,15 +96,36 @@ export function startWorld(root, opts = {}) {
   #toast { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); font-size: 15px; font-weight: bold; color: #fff; text-shadow: 0 0 10px #ff46c8, 0 2px 0 #4a1447; pointer-events: none; white-space: nowrap; opacity: 0; transition: opacity 0.3s; z-index: 4; }
   #toast.on { opacity: 1; }
   /* ---- the arcade machine by the dance floor: play the games without leaving the world (the stage's song keeps playing) */
-  #arcade { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; background: rgba(8, 2, 16, 0.92); }
-  #arcade .arBar { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 2px solid #ff46c8; font-size: 14px; }
-  #arcade .arBar b { color: #ff8ce0; font-size: 17px; letter-spacing: 2px; } #arcade .arBar span { flex: 1; color: #c9a8ff; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #arcade .arBar button { font-family: var(--pw-font, monospace); font-size: 13px; font-weight: bold; padding: 8px 12px; cursor: pointer; border: none; background: #ff46c8; color: #12041c; } #arBack { background: #3ce8f0 !important; }
-  #arPick { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; padding: 18px; align-content: start; }
-  #arPick button { font-family: var(--pw-font, monospace); color: #fff; background: rgba(255, 255, 255, 0.06); border: 2px solid rgba(255, 70, 200, 0.55); border-radius: 12px; padding: 8px; cursor: pointer; display: flex; flex-direction: column; gap: 8px; font-size: 15px; font-weight: bold; letter-spacing: 1px; transition: transform 0.1s, box-shadow 0.15s; }
-  #arPick button:hover { transform: translateY(-3px); box-shadow: 0 0 18px rgba(255, 70, 200, 0.7); border-color: #fff; }
-  #arPick img { width: 100%; aspect-ratio: 32 / 15; object-fit: cover; border-radius: 8px; background: #000; }
-  #arFrame { flex: 1; width: 100%; border: 0; background: #000; }
+  /* the overlay is an ARCADE CABINET standing in front of you: the world stays visible all around it, the games play on its screen */
+  #arcade { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 10px; box-sizing: border-box; background: radial-gradient(ellipse at center, rgba(8, 2, 16, 0.55), rgba(8, 2, 16, 0.25) 70%); backdrop-filter: blur(1.5px); -webkit-backdrop-filter: blur(1.5px); }
+  .arCab { position: relative; width: min(1060px, 96vw, 132vh); height: min(96vh, 760px); display: flex; flex-direction: column; background: linear-gradient(90deg, #2a0a46, #4a1678 12%, #3a1060 50%, #4a1678 88%, #2a0a46); border: 4px solid #12041c; border-radius: 26px 26px 14px 14px; box-shadow: 0 0 0 3px #ff46c8, 0 0 60px rgba(255, 70, 200, 0.55), inset 0 0 40px rgba(0, 0, 0, 0.5); padding: 0 22px; box-sizing: border-box; }
+  .arCab::before, .arCab::after { content: ""; position: absolute; top: 70px; bottom: 90px; width: 5px; background: linear-gradient(#ff46c8, #3ce8f0, #ffd84a, #ff46c8); background-size: 100% 300%; animation: arStripe 3s linear infinite; border-radius: 3px; box-shadow: 0 0 12px #ff46c8; }
+  .arCab::before { left: 7px; } .arCab::after { right: 7px; }
+  @keyframes arStripe { to { background-position: 0 300%; } }
+  .arMarq { margin: 10px 0 8px; height: 50px; flex: none; display: flex; align-items: center; justify-content: center; gap: 14px; border-radius: 14px; background: linear-gradient(180deg, #ff8ce0, #ff46c8 55%, #b0127e); border: 3px solid #12041c; box-shadow: 0 0 24px rgba(255, 70, 200, 0.8), inset 0 2px 0 rgba(255, 255, 255, 0.6); }
+  .arMarq b { font-size: clamp(16px, 3.2vw, 28px); letter-spacing: 4px; color: #fff; text-shadow: 3px 3px 0 #5a0a3a, 0 0 14px #fff; }
+  .arMarq i { font-style: normal; font-size: clamp(14px, 2.4vw, 22px); filter: drop-shadow(0 0 6px #fff); animation: arBlink 1.2s steps(2) infinite; }
+  @keyframes arBlink { 50% { opacity: 0.35; } }
+  .arBezel { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #0a0410; border: 3px solid #12041c; border-radius: 16px; padding: 12px; box-shadow: inset 0 0 0 4px #24103a, inset 0 0 30px #000; }
+  .arScreen { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; border-radius: 10px; overflow: hidden; background: radial-gradient(ellipse at center, #1a0830, #06020c); box-shadow: inset 0 0 40px rgba(60, 232, 240, 0.25), 0 0 18px rgba(60, 232, 240, 0.25); }
+  .arScreen::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 60%, rgba(0, 0, 0, 0.45)); border-radius: 10px; }
+  #arcade .arBar { display: flex; align-items: center; gap: 10px; padding: 7px 10px; font-size: 13px; background: rgba(0, 0, 0, 0.35); flex: none; }
+  #arcade .arBar span { flex: 1; color: #9ff8ff; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 0 8px #3ce8f0; }
+  #arPick { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 40%), 1fr)); gap: 12px; padding: 14px; align-content: start; }
+  #arPick button { font-family: var(--pw-font, monospace); color: #fff; background: rgba(255, 255, 255, 0.05); border: 2px solid rgba(60, 232, 240, 0.45); border-radius: 8px; padding: 6px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: bold; letter-spacing: 1px; transition: transform 0.1s, box-shadow 0.15s; }
+  #arPick button:hover, #arPick button:focus-visible { transform: translateY(-3px) scale(1.02); box-shadow: 0 0 18px rgba(60, 232, 240, 0.8); border-color: #fff; outline: none; }
+  #arPick img { width: 100%; aspect-ratio: 32 / 15; object-fit: cover; border-radius: 5px; background: #000; }
+  #arFrame { flex: 1; width: 100%; min-height: 0; border: 0; background: #000; }
+  .arPanel { flex: none; height: 84px; margin: 10px -10px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 22px; background: linear-gradient(180deg, #5a1a8a, #2a0a46); border: 3px solid #12041c; border-radius: 10px 10px 18px 18px; box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.18), 0 6px 0 #12041c; }
+  .arStick { position: relative; width: 54px; height: 54px; flex: none; }
+  .arStick::before { content: ""; position: absolute; left: 50%; bottom: 6px; width: 46px; height: 14px; margin-left: -23px; border-radius: 50%; background: #12041c; }
+  .arStick::after { content: ""; position: absolute; left: 50%; bottom: 12px; width: 8px; height: 34px; margin-left: -4px; background: #d8d0e8; border-radius: 4px; box-shadow: 0 -16px 0 6px #ff3b5c, -2px -19px 0 2px #ff9aac; }
+  .arBtns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+  #arcade .arBtns button { font-family: var(--pw-font, monospace); font-size: 13px; font-weight: bold; padding: 10px 16px; cursor: pointer; border: 3px solid #12041c; border-radius: 999px; background: #ff46c8; color: #fff; text-shadow: 1px 1px 0 #5a0a3a; box-shadow: 0 5px 0 #7a0f52, 0 0 14px rgba(255, 70, 200, 0.6); }
+  #arcade .arBtns button:active { transform: translateY(4px); box-shadow: 0 1px 0 #7a0f52; }
+  #arcade #arBack { background: #3ce8f0; color: #12041c; text-shadow: none; box-shadow: 0 5px 0 #127a80, 0 0 14px rgba(60, 232, 240, 0.6); }
+  .arDots { display: flex; gap: 8px; } .arDots i { width: 22px; height: 22px; border-radius: 50%; border: 3px solid #12041c; box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.3); }
+  @media (max-width: 700px), (max-height: 520px) { .arCab { padding: 0 10px; border-radius: 16px; } .arMarq { height: 36px; margin: 6px 0; } .arBezel { padding: 6px; } .arPanel { height: 58px; margin: 6px -4px 8px; padding: 0 10px; } .arStick, .arDots { display: none; } .arCab::before, .arCab::after { display: none; } }
   .arlabel { position: absolute; left: 0; top: 0; pointer-events: auto; cursor: pointer; font-size: 14px; font-weight: bold; color: #12041c; background: #ffd84a; border: 2px solid #fff; border-radius: 10px; padding: 6px 12px; white-space: nowrap; box-shadow: 0 0 16px rgba(255, 216, 74, 0.8); }
   /* ---- the chat (bottom left; on phones it opens with the 💬 button) */
   #chat { position: absolute; left: 12px; bottom: 54px; width: 300px; z-index: 3; font-size: 12px; }
@@ -301,11 +322,15 @@ export function startWorld(root, opts = {}) {
 </div>
 <div id="showBar" class="hidden"></div>
 <div id="toast"></div>
-<div id="arcade" class="hidden">
-  <div class="arBar"><b>🕹 THE ARCADE</b><span id="arNow">PICK A GAME · THE SHOW KEEPS PLAYING</span><button id="arBack" class="hidden">◀ GAMES</button><button id="arClose">✕ BACK TO THE WORLD</button></div>
-  <div id="arPick"></div>
-  <iframe id="arFrame" class="hidden" title="arcade game" allow="autoplay; fullscreen; gamepad"></iframe>
-</div>
+<div id="arcade" class="hidden"><div class="arCab">
+  <div class="arMarq"><i>★</i><b>PINKMANE ARCADE</b><i>★</i></div>
+  <div class="arBezel"><div class="arScreen">
+    <div class="arBar"><span id="arNow">PICK A GAME · THE SHOW KEEPS PLAYING</span></div>
+    <div id="arPick"></div>
+    <iframe id="arFrame" class="hidden" title="arcade game" allow="autoplay; fullscreen; gamepad"></iframe>
+  </div></div>
+  <div class="arPanel"><div class="arStick"></div><div class="arDots"><i style="background:#ffd84a"></i><i style="background:#3ce8f0"></i><i style="background:#42e08a"></i></div><div class="arBtns"><button id="arBack" class="hidden">◀ GAMES</button><button id="arClose">✕ BACK TO THE WORLD</button></div></div>
+</div></div>
 <div id="chat" class="hidden"><div id="chatLog"></div><div id="chatRow"><input id="chatIn" maxlength="80" placeholder="ENTER = CHAT" autocomplete="off" spellcheck="false"><button id="chatGo">▶</button></div></div>
 <button id="chatBtn" class="hidden">💬</button>
 <div id="scrWrap"><canvas id="sboard" class="hidden" width="640" height="353"></canvas><div id="screen" class="hidden"></div><div id="vscreen" class="hidden"><canvas id="vsCanvas" width="256" height="120"></canvas></div></div>
@@ -2034,6 +2059,7 @@ function arcadeBuild() {
   $("arPick").innerHTML = GAME_PORTALS.map((g, i) => `<button data-g="${i}"><img alt="" loading="lazy" src="${SITE}/previews/${g.pv}.webp"><span>${g.name}</span></button>`).join("");
   $("arPick").addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-g]"); if (b) arcadePlay(GAME_PORTALS[+b.dataset.g]); });
   $("arClose").addEventListener("click", () => arcadeOpen(false));
+  $("arcade").addEventListener("click", (e) => { if (e.target.id === "arcade") arcadeOpen(false); });   // (a click on the world around the cabinet)
   $("arBack").addEventListener("click", () => arcadePlay(null));
 }
 function arcadePlay(g) {
