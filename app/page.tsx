@@ -1208,6 +1208,13 @@ export default function Home() {
     setArcadeMode(true);
     document.documentElement.classList.add("pm-arcade");
   }, []);
+  // in the arcade, leaving the game (its menu, or GAME MENU in pause) goes back to the cabinet's own game list
+  const arcadeWasPlaying = useRef(false);
+  useEffect(() => {
+    if (!arcadeMode) return;
+    if (playing) { arcadeWasPlaying.current = true; return; }
+    if (arcadeWasPlaying.current) { arcadeWasPlaying.current = false; window.parent.postMessage({ pwArcade: "back" }, "*"); }
+  }, [arcadeMode, playing]);
   useHasMouse(); // puts "has-mouse" on the page when there's a mouse / touchpad (the CSS uses it)
   // True while the phone game covers the screen. The iPod behind it can't be seen then, so its beat-driven visuals aren't redrawn
   // (that was wasted work on a phone, every frame).
@@ -4296,7 +4303,7 @@ activeGame === "rush" ? (
         fontFamily={pixelFont.style.fontFamily}
       />
       {/* THE GUN (computers only): the mouse is an aim, clicks are shots. Off inside the games and on phones. */}
-      <GunCursor active={!playing && !isTouch && !fsc.isFullscreen && !dropOpen} muted={isMuted} font={pixelFont.style.fontFamily} />
+      <GunCursor active={!playing && !isTouch && !fsc.isFullscreen && !dropOpen && !arcadeMode} muted={isMuted} font={pixelFont.style.fontFamily} />
       {/* DAILY REWARD: a card once a day after CLICK TO START (components/DailyReward.tsx) */}
       <DailyReward
         show={entered && !playing && !handheld}
@@ -5802,6 +5809,12 @@ activeGame === "rush" ? (
           filter: none !important;
           transform: none !important;
           animation: none !important;
+        }
+        /* only the game: no bass quake bar, no buttons, no menus, no background around it */
+        html.pm-arcade .hh-overlay > *:not(.hh-device),
+        html.pm-arcade .hh-device > *:not(.hh-screen),
+        html.pm-arcade .quake {
+          display: none !important;
         }
         html.pm-arcade .hh-screen {
           position: fixed !important;

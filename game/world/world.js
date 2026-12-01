@@ -1312,6 +1312,8 @@ for (let i = 0; i < 4200; i++) {
     world.dome(T(tp[0], tp[1], tp[2]), R, R * 0.5, R, 24, 9, cap, 0.05, spots);
     glass.cyl(T(tp[0], tp[1] - R * 0.16, tp[2]), sr, R * 0.99, R * 0.16, 24, gl2, TILE.none, 1.1, 1, false);   // glowing gills underneath
     world.sway = undefined; glass.sway = undefined;
+    for (let k = 0; k < 7; k++) solidBox((pts[k][0] + pts[k + 1][0]) / 2, (pts[k][2] + pts[k + 1][2]) / 2, sr * 2.2, sr * 2.2, pts[k][1] - 0.3, pts[k + 1][1] + 0.1);   // solid: the stem...
+    solidEgg(tp[0], tp[1] + R * 0.08, tp[2], R * 0.95, R * 0.45, R * 0.95);                                       // ...and the cap (you can land on it)
     for (let k = 0; k < 7; k++) {                                                                                  // a ring of tiny glowing ones at its foot
       const b = rnd() * 6.28, rr = sr * 1.6 + rnd() * 1.4, qx = x + Math.cos(b) * rr, qz = z + Math.sin(b) * rr, qh = terrainH(qx, qz), sz = 0.15 + rnd() * 0.25;
       glass.cyl(T(qx, qh - 0.05, qz), sz * 0.25, sz * 0.2, sz * 1.2, 6, [0.9, 0.95, 1], TILE.none, 0.4);
@@ -2454,6 +2456,8 @@ function arcadeBuild() {
   $("arClose").addEventListener("click", () => arcadeOpen(false));
   $("arcade").addEventListener("click", (e) => { if (e.target.id === "arcade") arcadeOpen(false); });   // (a click on the world around the cabinet)
   $("arBack").addEventListener("click", () => arcadePlay(null));
+  // the game inside says "I left the game" (its menu, or GAME MENU in pause): back to the cabinet's own game list
+  addEventListener("message", (e) => { const f = $("arFrame"); if (ARC.open && e.source === f.contentWindow && e.data && e.data.pwArcade === "back") arcadePlay(null); });
 }
 function arcadePlay(g) {
   const f = $("arFrame");
