@@ -422,7 +422,8 @@ function fxSpeedNext() {
 }
 function fxLabel() { const e = $("mFx"); if (e) e.textContent = `VISUALS ${FX.speed}×`; const z = $("mZoom"); if (z) z.textContent = FX.lock ? "ZOOM: ON" : "ZOOM"; }
 const SET = { outW: 1280, outH: 720, fogNear: 30, fogFar: 215, bloom: 0.9 };
-let emote = 0;   // 7 dance, 8 wave, 9 sit, 0 stop (walking stops it too)
+let emote = 0;   // 7 dance, 9 sit, 0 stop (walking stops it too)
+let waveT = 0;    // 8 WAVE: on its own, so you can wave while you sit, skate or fly the carpet (it stops by itself after a few seconds)
 let cine = 0 /* 0 off, 1 orbit, 2 push-in, 3 drone, 4 low side */, cineT0 = 0, cineInit = false, tripOn = false, trip = 0;
 const cs = [0, 0, 0];
 let portrait = false, cam = 0 /* 0 behind, 1 first person, 2 in front */, ride = 0 /* 0 walk 1 skate 2 horse */, item = 0 /* 0 joint 1 potion 2 none */, deckOn = false;
@@ -2377,7 +2378,7 @@ on(window, "keydown", (e) => {
   if (e.code === "KeyQ") { if (canDeck()) { deckOn = !deckOn; netT = 99; } else toast("🎧 THE DJ DECK IS FOR PINKMANE AND HIS MODS"); }
   if (e.code === "KeyV") cam = (cam + 1) % 3;
   if (e.code === "KeyO") openCreator(!crOpen);
-  if (e.code === "Digit7") emote = emote === 1 ? 0 : 1; if (e.code === "Digit8") emote = emote === 2 ? 0 : 2; if (e.code === "Digit9") emote = emote === 3 ? 0 : 3; if (e.code === "Digit0") emote = 0;
+  if (e.code === "Digit7") emote = emote === 1 ? 0 : 1; if (e.code === "Digit8") { waveT = waveT > 0 ? 0 : 5; if (emote === 2) emote = 0; } if (e.code === "Digit9") emote = emote === 3 ? 0 : 3; if (e.code === "Digit0") emote = 0;
   if ((e.code === "KeyK" || e.code === "KeyP" || e.code === "KeyT" || e.code === "KeyR" || e.code === "KeyM") && !isBoss()) return;   // (PINKMANE's: cinematic camera, phone format, teleport, recording)
   if (e.code === "KeyK") { cine = (cine + 1) % 5; cineT0 = performance.now() / 1000; cineInit = false; status(["camera: normal", "cinematic: orbit around him", "cinematic: slow push-in to his face", "cinematic: drone shot", "cinematic: low side tracking"][cine]); }
   if (e.code === "KeyM") { tripOn = !tripOn; status(tripOn ? "TRIP MODE ON" : "trip mode off"); }
@@ -2450,7 +2451,7 @@ for (const b of document.querySelectorAll("#ui .mgrid button, #hot button")) {
 let menuT = 0;
 function menuStep(dt) {   // lights up what's on (hotbar and menu), and shows PINKMANE's / the mods' tab to them only
   menuT += dt; if (menuT < 0.2) return; menuT = 0;
-  const on = { r0: ride === 0, r1: ride === 1, r2: ride === 2, r3: ride === 3, cr: crOpen, e1: emote === 1, e2: emote === 2, e3: emote === 3, trip: tripOn, bg: BG.on, deck: deckOn, cine: cine > 0, port: portrait };
+  const on = { r0: ride === 0, r1: ride === 1, r2: ride === 2, r3: ride === 3, cr: crOpen, e1: emote === 1, e2: waveT > 0, e3: emote === 3, trip: tripOn, bg: BG.on, deck: deckOn, cine: cine > 0, port: portrait };
   for (const b of $("hot").querySelectorAll("[data-on]")) b.classList.toggle("on", !!on[b.dataset.on]);
   { const hr = $("hRide"), fly = ride === 3; hr.querySelector("span").textContent = fly ? "WALK" : "CARPET"; hr.querySelector("i").textContent = fly ? "🚶" : "🧞"; hr.querySelector("kbd").textContent = fly ? "1" : "4"; hr.classList.remove("on"); }
   const ui = $("ui"); if (ui.classList.contains("hidden")) return;
@@ -2743,7 +2744,7 @@ function onPacket(p) {
   pl.ride = [0, 1, 3].includes(d.r) ? d.r : 0;
   pl.deck = d.q === 1 && (isHostName(p.from) || MODS.has(p.from));
   pl.item = [0, 1, 2].includes(d.i) ? d.i : 2;
-  pl.emote = [0, 1, 2, 3].includes(d.e) ? d.e : 0;
+  pl.emote = [0, 1, 2, 3].includes(d.e % 10) ? d.e % 10 : 0; pl.wave = d.e >= 10;
   pl.thitK = typeof d.h === "number" ? cl(d.h, 1) : 0;
   pl.lean = typeof d.w === "number" ? cl(d.w, 0.5) : 0;
   pl.orb = [1, 2].includes(d.o) ? d.o : 0;
@@ -2939,7 +2940,7 @@ function netStep(dt) {
   const busy = Math.abs(me.speed) > 0.3 || Math.abs(me.vy) > 0.01 || hitK > 0.01 || (ride === 3 && (keys.Space || keys.KeyC));
   if (netT >= (busy ? 0.6 : 3) || (wasBusy && !busy && netT > 0.15)) {
     netT = 0; wasBusy = busy;
-    online.wire.send("s", { x: r2(me.x), y: r2(me.y), z: r2(me.z), a: r2(me.yaw), s: r2(me.speed), r: ride, i: item, e: emote, h: r2(hitK), w: r2(me.lean), f: me.flip > 0 ? 1 : 0, l: AV.code, k: mySong, o: myOrb, q: deckOn ? 1 : 0 }, { latest: true });
+    online.wire.send("s", { x: r2(me.x), y: r2(me.y), z: r2(me.z), a: r2(me.yaw), s: r2(me.speed), r: ride, i: item, e: emote + (waveT > 0 ? 10 : 0), h: r2(hitK), w: r2(me.lean), f: me.flip > 0 ? 1 : 0, l: AV.code, k: mySong, o: myOrb, q: deckOn ? 1 : 0 }, { latest: true });
   }
   if (netCountT > 1) { netCountT = 0; $("netWho").textContent = `● ${online.room === "PUBLIC" ? "PUBLIC WORLD" : "ROOM " + online.room} · ${players.size + 1} HERE`; }
 }
@@ -3846,8 +3847,9 @@ function drawAvatar(P, t, dt, pulse) {
   const wig = (0.07 + 0.05 * moving) * (1 - armK * 0.55) + pulse * 0.08 * (1 - armK * 0.7);
   draw(wiggleArm(P.armL, emo === 1 ? ARM_UP_L : ARM_L, tS, 0, false, wig * (emo === 1 ? 2 : 1.3), false, AVt), chain(torso, M4.tr(-0.2, 0.55, 0), M4.rx(-sw * 0.35), M4.rz(-(ride === 1 ? 0.5 : ride === 3 ? 0.15 : 0) * armK)));
   const head = chain(torso, M4.tr(0, 1.02, 0.02), M4.ry(-SK * 0.85), M4.rx(Math.sin(t * 1.1) * 0.04 - hitK * 0.12), M4.ry(Math.sin(t * 0.6) * 0.08 * (1 - hitK)));
-  const armM = chain(torso, M4.tr(0.2, 0.55, 0), M4.rz((emo === 2 ? Math.sin(t * 9) * 0.35 : 0) + (ride === 1 ? 0.3 : 0) * armK));
-  const dk = P.drink || 0, armPts = emo === 1 || emo === 2 ? ARM_UP_R : item === 0 ? lerpPts(ARM_HOLD, ARM_HIT, hitK) : item === 1 ? (dk > 0 ? lerpPts(ARM_R, ARM_HIT, dk) : ARM_R) : ARM_FREE;
+  const waving = emo === 2 || !!P.wave;
+  const armM = chain(torso, M4.tr(0.2, 0.55, 0), M4.rz((waving ? Math.sin(t * 9) * 0.35 : 0) + (ride === 1 ? 0.3 : 0) * armK));
+  const dk = P.drink || 0, armPts = emo === 1 || waving ? ARM_UP_R : item === 0 ? lerpPts(ARM_HOLD, ARM_HIT, hitK) : item === 1 ? (dk > 0 ? lerpPts(ARM_R, ARM_HIT, dk) : ARM_R) : ARM_FREE;
   draw(wiggleArm(P.armR, armPts, tS, 2.1, item !== 2, item === 2 ? wig * 1.3 : wig * (1 - hitK * 0.8), item === 0, AVt), armM);
   draw(swimming ? AVt.swimHead || (AVt.swimHead = buildHead({ ...AVt.look, acc: 8 })) : AVt.head, head);
   P.headPos = apply(head, 0, 0.9, 0);   // (for the name over their head)
@@ -3969,6 +3971,7 @@ function frame(now) {
   raceStep();
   portalStep();
   if (Math.abs(me.speed) > 1 || ride !== 0) emote = 0;
+  waveT = Math.max(0, waveT - dt);
   me.lean += ((((keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0) - joy.x) * (ride === 1 ? 0.14 : ride === 2 ? 0.05 : ride === 3 ? 0.16 : 0)) - me.lean) * Math.min(1, dt * 3);
   const moving = Math.min(1, Math.abs(me.speed) / 4);
 
@@ -4070,7 +4073,7 @@ function frame(now) {
   drawStageBits(t, pulse); visPulse = pulse; visStep(t); wheelStep(); atkCardStep(); musicBoxStep();
   // ---- YOU (your character, what you ride) and the deck
   const base = T(me.x, me.y, me.z, me.yaw);
-  const mine = mineRef; Object.assign(mine, { tilt: me.tilt || 0, drink: DRINK.t >= 0 && DRINK.t < 1.1 ? Math.min(1, DRINK.t / 0.35) : 0, flip: me.flip, av: AV, x: me.x, y: me.y, z: me.z, yaw: me.yaw, walk: me.walk, moving, speed: me.speed, ride, item, hitK, lean: me.lean, emote, armL, armR, exhale: exhaleNow, hidden: fp });
+  const mine = mineRef; Object.assign(mine, { wave: waveT > 0, tilt: me.tilt || 0, drink: DRINK.t >= 0 && DRINK.t < 1.1 ? Math.min(1, DRINK.t / 0.35) : 0, flip: me.flip, av: AV, x: me.x, y: me.y, z: me.z, yaw: me.yaw, walk: me.walk, moving, speed: me.speed, ride, item, hitK, lean: me.lean, emote, armL, armR, exhale: exhaleNow, hidden: fp });
   if (!(SHOT && SHOT.hideMe)) drawAvatar(mine, t, dt, pulse); myBody = fp ? null : mine;   // (the stage screens are cut out around you)
   drawPlayers(t, dt, pulse);   // everyone else online
   drawArcade(t); zipStep(); drawMuseum(); museumStep();
