@@ -161,6 +161,21 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
       try {
         if (localStorage.getItem("pinkkart-link")) setNeedLink(true);
       } catch {}
+      if (q.has("auto")) setAuto("join"); // (PINKMANE WORLD's wheel sent you: straight into the lobby)
+    }
+    // PINKMANE WORLD's wheel landed on PINK KART: PINKMANE's stream lobby is made right away, on a map picked at random
+    if (q.has("hoststream")) {
+      try {
+        setName("PINKMANE");
+        setOwner(localStorage.getItem("pinkrun-owner") ?? "");
+      } catch {}
+      setStream(true);
+      setBots(false);
+      const t = Math.floor(Math.random() * TRACKS.length);
+      setTrack(t);
+      game.setTrack(t);
+      setScreen("create");
+      setAuto("create");
     }
     return () => {
       sessionRef.current?.leave();
@@ -217,6 +232,16 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
       setBusy(false);
     }
   };
+
+  // sent here by PINKMANE WORLD: the lobby is made / joined by itself, once the form above is filled in
+  const [auto, setAuto] = useState<"" | "create" | "join">("");
+  useEffect(() => {
+    if (!auto || busy || !name) return;
+    if (auto === "join" && (cleanCode(code).length !== 4 || !link || !(needLink || local))) return;
+    if (auto === "create" && !stream) return;
+    setAuto("");
+    void openSession(auto);
+  }, [auto, name, code, link, stream, owner, needLink, busy]);
 
   const leave = () => {
     sessionRef.current?.leave();

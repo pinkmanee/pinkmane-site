@@ -2557,7 +2557,7 @@ function vjStep(dt) {
   VJ.flash = Math.max(0, VJ.flash - dt * 2.2);
   lightT += dt * (0.4 + VJS.lights * 2.6);
 }
-const SHOW = { ph: "off", t0: 0, song: null, q: [], res: [], cap: false, kart: "", ludo: "", race: null, vid: true, atk: null };
+const SHOW = { ph: "off", t0: 0, song: null, q: [], res: [], cap: false, kart: "", ludo: "", race: null, vid: true, atk: null, pull: "" };   // pull = the wheel picked PINK KART: everyone is taken into the lobby
 const RACE_GAMES = { jungle: "PINK JUNGLE", jet: "PINK JETPACK" };   // the games with a GHOST RACE (same track for everyone, the others as ghosts)
 // SCORE ATTACK: one of these games, everyone at the same time, best score in the time wins (app/api/attack/route.ts keeps the scores).
 // To add a game: its Top 10 id (and the same id in ALLOWED in that file), its name, and time: true when its score is a time.
@@ -2570,7 +2570,9 @@ const ATTACK_GAMES = [
   { id: "jet", name: "PINK JETPACK", col: "#2a7fd6" },
 ];
 const ATK_SPIN = 6000, ATK_GRACE = 6000;   // the wheel turns this long; after the clock, this long to finish the run you're in
-const atkGame = (id) => ATTACK_GAMES.find((g) => g.id === id);
+// what the wheel can land on: the score attack games, and PINK KART (a real race: PINKMANE's stream lobby opens, everyone is taken into it)
+const WHEEL_GAMES = [...ATTACK_GAMES, { id: "kart", name: "PINK KART", col: "#ff46c8" }];
+const atkGame = (id) => WHEEL_GAMES.find((g) => g.id === id);
 const atkPts = (g, n) => (g && g.time ? (n / 100).toFixed(2) + " s" : String(Math.floor(n)));
 const mmss = (ms) => { const x = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(x / 60) + ":" + String(x % 60).padStart(2, "0"); };   // ph "ok" = a winner's song waits for PINKMANE's APPROVE
 let showOff = 0;                       // how far my clock is from the host's (ms)
@@ -2882,6 +2884,7 @@ function drawStageBits(t, pulse) {
 // ---- the host's side: runs the show and tells everyone
 let vjBeatSent = 0;
 function hostStep() {
+  if (SHOW.ph === "res" || SHOW.ph === "ok" || SHOW.ph === "song" || SHOW.ph === "off") SHOW.pull = "";   // (the kart race is over: nobody else gets pulled into it)
   if (amHost && (VJ.on || VIS >= 0) && online && performance.now() - vjBeatSent > 4000) { vjBeatSent = performance.now(); online.wire.send("vj", { trip: VJ.trip, hue: VJ.hue, warp: VJ.warp, lights: VJ.lights, vis: VIS }); }   // (so people who just arrived get it too)
   if (!amHost || SHOW.ph === "off") return;
   const now = showNow(), el = (now - SHOW.t0) / 1000;
@@ -2905,6 +2908,10 @@ function hostStep() {
 // the host asks the site for the standings every 4 s, and for the final scores when time is up (then: results, and the winners' songs)
 let atkAsked = 0, atkBusy = false;
 function atkHostStep(now) {
+  if (SHOW.atk.game === "kart") {   // the wheel landed on PINK KART: the join banner comes up, and everyone is pulled into the lobby
+    if (now >= SHOW.atk.t0) { SHOW.pull = SHOW.atk.id; SHOW.atk = null; SHOW.ph = "kart"; SHOW.t0 = now; sendShow(); }
+    return;
+  }
   const A = SHOW.atk, done = now > A.end + ATK_GRACE + 1500;   // (A.end = the latest the round can go; it's pulled forward when everybody is finished)
   if (atkBusy || (!done && now - atkAsked < 4000)) return;
   atkAsked = now; atkBusy = true;
@@ -2930,7 +2937,16 @@ function atkEnd() {   // the round is over now: tell the site (so the games stop
 }
 function atkStart() {
   if (!amHost) return;
-  let id = $("hAtkGame").value; if (id === "spin") id = ATTACK_GAMES[Math.floor(Math.random() * ATTACK_GAMES.length)].id;
+  let id = $("hAtkGame").value; if (id === "spin") id = WHEEL_GAMES[Math.floor(Math.random() * WHEEL_GAMES.length)].id;
+  if (id === "kart") {   // PINK KART: your stream lobby opens in a new tab (this tab keeps running the show); the wheel spins, then everyone is taken in
+    try { localStorage.setItem("pinkkart-name", "PINKMANE"); const oc = $("netOwner").value.trim(); if (oc) localStorage.setItem("pinkrun-owner", oc); localStorage.removeItem("pw-kart-from"); } catch {}
+    window.open("/games/pink-kart?hoststream=1", "_blank");
+    const t = showNow();
+    SHOW.kart = ""; $("hKart").value = ""; SHOW.pull = "";
+    SHOW.atk = { id: "kart" + Math.floor(t), game: "kart", t0: t + ATK_SPIN + 3000, end: t + ATK_SPIN + 3000, top: [] };
+    SHOW.q = []; SHOW.song = null; SHOW.res = []; SHOW.ph = "atk"; SHOW.t0 = t; sendShow();
+    return;
+  }
   $("hAtkGo").disabled = true;
   fetch("/api/attack", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ act: "start", game: id, secs: 480, owner: $("netOwner").value.trim() }) })
     .then((r) => r.json().then((j) => [r.ok, j])).then(([ok, j]) => {
@@ -2948,15 +2964,15 @@ function wheelStep() {
   if (!A || now > A.t0 + 400) { box.classList.add("hidden"); return; }
   if (!wheelBuilt) {
     wheelBuilt = true;
-    const n = ATTACK_GAMES.length, step = 360 / n;
-    $("wheel").style.background = "conic-gradient(" + ATTACK_GAMES.map((g, i) => `${g.col} ${i * step}deg ${(i + 1) * step}deg`).join(", ") + ")";
-    $("wheel").innerHTML = ATTACK_GAMES.map((g, i) => `<span style="transform: translateY(-50%) rotate(${(i + 0.5) * step - 90}deg)">${g.name}</span>`).join("");
+    const n = WHEEL_GAMES.length, step = 360 / n;
+    $("wheel").style.background = "conic-gradient(" + WHEEL_GAMES.map((g, i) => `${g.col} ${i * step}deg ${(i + 1) * step}deg`).join(", ") + ")";
+    $("wheel").innerHTML = WHEEL_GAMES.map((g, i) => `<span style="transform: translateY(-50%) rotate(${(i + 0.5) * step - 90}deg)">${g.name}</span>`).join("");
   }
   box.classList.remove("hidden");
-  const n = ATTACK_GAMES.length, step = 360 / n, gi = Math.max(0, ATTACK_GAMES.findIndex((g) => g.id === A.game));
+  const n = WHEEL_GAMES.length, step = 360 / n, gi = Math.max(0, WHEEL_GAMES.findIndex((g) => g.id === A.game));
   const p = Math.min(1, Math.max(0, (now - SHOW.t0) / ATK_SPIN)), e = 1 - Math.pow(1 - p, 3);
   $("wheel").style.transform = `rotate(${-(gi + 0.5) * step - (1 - e) * 360 * 6}deg)`;   // (the picked slice ends up under the pin at the top)
-  const g = atkGame(A.game), txt = p < 1 ? "🎡 WHICH GAME?" : `🎯 ${g ? g.name : ""} · GO IN ${Math.max(0, Math.ceil((A.t0 - now) / 1000))}`;
+  const g = atkGame(A.game), txt = p < 1 ? "🎡 WHICH GAME?" : `${A.game === "kart" ? "🏁" : "🎯"} ${g ? g.name : ""} · GO IN ${Math.max(0, Math.ceil((A.t0 - now) / 1000))}`;
   if ($("wheelText").textContent !== txt) { $("wheelText").textContent = txt; if (p >= 1 && !box.dataset.hit) { box.dataset.hit = "1"; burst("win"); } }
   if (p < 1) box.dataset.hit = "";
 }
@@ -2998,7 +3014,7 @@ try {
 } catch {}
 function sendShow() {
   showSentT = showNow();
-  online.wire.send("show", { ph: SHOW.ph, t0: SHOW.t0, now: showNow(), song: SHOW.song, q: SHOW.q, res: SHOW.res, cap: SHOW.cap, kart: SHOW.kart, ludo: SHOW.ludo, race: SHOW.race, vid: SHOW.vid, atk: SHOW.atk }, { latest: true });
+  online.wire.send("show", { ph: SHOW.ph, t0: SHOW.t0, now: showNow(), song: SHOW.song, q: SHOW.q, res: SHOW.res, cap: SHOW.cap, kart: SHOW.kart, ludo: SHOW.ludo, race: SHOW.race, vid: SHOW.vid, atk: SHOW.atk, pull: SHOW.ph === "kart" ? SHOW.pull : "" }, { latest: true });
   enterPhase();
 }
 function onShowPacket(p) {
@@ -3014,6 +3030,7 @@ function onShowPacket(p) {
   SHOW.atk = a && typeof a.id === "string" && /^[a-z0-9]{4,24}$/.test(a.id) && atkGame(a.game) && typeof a.t0 === "number" && typeof a.end === "number"
     ? { id: a.id, game: a.game, t0: a.t0, end: a.end, top: Array.isArray(a.top) ? a.top.slice(0, 3).map((t) => ({ name: txt(t && t.name, 12), score: t && typeof t.score === "number" ? t.score : 0 })) : [], playing: Number(a.playing) || 0, fin: Number(a.fin) || 0 } : null;
   if (SHOW.ph === "atk" && !SHOW.atk) SHOW.ph = "kart";
+  SHOW.pull = typeof d.pull === "string" ? d.pull.replace(/[^a-z0-9]/g, "").slice(0, 24) : "";
   SHOW.vid = d.vid !== false;
   SHOW.kart = typeof d.kart === "string" ? d.kart.replace(/[^A-Z]/g, "").slice(0, 4) : "";
   SHOW.ludo = typeof d.ludo === "string" ? d.ludo.replace(/[^A-Z]/g, "").slice(0, 4) : "";
@@ -3070,7 +3087,8 @@ function showHud() {
   }
   else if (SHOW.ph === "atk" && SHOW.atk) {
     const A = SHOW.atk, g = atkGame(A.game), now = showNow(), lead = A.top && A.top[0];
-    if (now < SHOW.t0 + ATK_SPIN) h = `<b>🎡 SCORE ATTACK</b> <span>· THE WHEEL PICKS THE GAME...</span>`;
+    if (now < SHOW.t0 + ATK_SPIN) h = `<b>🎡 NEXT GAME</b> <span>· THE WHEEL PICKS THE GAME...</span>`;
+    else if (A.game === "kart") h = `<b>🏁 PINK KART</b> <span>· THE LOBBY OPENS IN ${Math.max(0, Math.ceil((A.t0 - now) / 1000))} · TOP 2 GET PLAYED</span>`;
     else h = `<b>🎯 SCORE ATTACK: ${g.name}</b> <span>· ${now < A.t0 ? "STARTS IN " + Math.ceil((A.t0 - now) / 1000) : now < A.end ? "ONE LIFE EACH" + (A.playing ? " · " + A.playing + " PLAYING" : "") + (A.fin ? " · " + A.fin + " DONE" : "") + (A.end - now < 60000 ? " · " + mmss(A.end - now) + " LEFT" : "") : "ROUND OVER! COUNTING THE SCORES..."}${lead ? ` · #1 ${lead.name} ${atkPts(g, lead.score)}` : ""} · TOP 2 GET PLAYED</span>${now < A.end ? ` <a href="/?play=${A.game}" id="joinAtk"${amHost ? ' target="_blank" rel="noopener"' : ""}>PLAY NOW ▶</a>` : ""}`;
   }
   else if (SHOW.ph === "res") h = SHOW.res.length ? `<b>RESULTS</b> ${SHOW.res.map((r, i) => `<span>${i + 1}. ${r.name}${r.pts ? ` (${r.pts})` : ""}${r.ms ? ` (${(r.ms > 1000 ? r.ms / 1000 : r.ms).toFixed(1)} s)` : ""}</span>`).join(" ")}` : `<b>NO WINNER THIS TIME</b> <span>· PINKMANE PLAYS ONE</span>`;
@@ -3098,9 +3116,29 @@ function atkNote() {   // what the game needs to know: the round, your nickname,
 // THE CARD: your song link, then you're taken into the game by itself when the wheel stops (PINKMANE gets a PLAY button:
 // his world tab has to stay open, so his game opens in a new tab)
 let atkWatch = "", atkGoAt = 0;
+function kartGo() {   // into PINKMANE's kart lobby, with your nickname and your song
+  try { localStorage.setItem("pinkkart-name", online ? online.name : "PLAYER"); if (mySong) localStorage.setItem("pinkkart-link", mySong); localStorage.setItem("pw-kart-from", "1"); localStorage.setItem("pw-kart-from-t", String(Date.now())); sessionStorage.setItem("pw-atk-went", SHOW.pull); } catch {}
+  location.href = "/games/pink-kart?join=" + SHOW.kart + "&auto=1";
+}
 function atkCardStep() {
   const card = $("atkCard"), A = online && SHOW.ph === "atk" ? SHOW.atk : null, now = showNow();
   let went = ""; try { went = sessionStorage.getItem("pw-atk-went") || ""; } catch {}
+  // THE WHEEL PICKED PINK KART and the lobby is open: you're taken in (your song link first)
+  if (online && !amHost && SHOW.ph === "kart" && SHOW.pull && SHOW.kart && went !== SHOW.pull && atkWatch !== SHOW.pull) {
+    card.classList.remove("hidden");
+    const inp = $("atkSong"); inp.classList.remove("hidden"); $("atkCardNo").classList.remove("hidden");
+    if (document.activeElement !== inp && inp.value !== $("netSong").value) inp.value = $("netSong").value;
+    let t = "🏁 PINK KART · YOUR SONG FOR THE STAGE", msg = inp.value.trim() ? "THAT ISN'T A SOUNDCLOUD, YOUTUBE OR SPOTIFY LINK" : "PASTE YOUR SONG LINK TO RACE · THE TOP 2 GET PLAYED";
+    if (mySong) {
+      if (!atkGoAt) atkGoAt = now + 3000;
+      t = `🏁 PINK KART · GOING IN ${Math.max(0, Math.ceil((atkGoAt - now) / 1000))}`; msg = "✓ YOUR SONG IS IN · LOBBY " + SHOW.kart;
+      if (now >= atkGoAt) { atkGoAt = 0; kartGo(); return; }
+    } else atkGoAt = 0;
+    if ($("atkCardT").textContent !== t) $("atkCardT").textContent = t;
+    if ($("atkCardMsg").textContent !== msg) $("atkCardMsg").textContent = msg;
+    $("atkCardGo").classList.toggle("hidden", !mySong);
+    return;
+  }
   if (!A || now > A.end || went === A.id || atkWatch === A.id) { card.classList.add("hidden"); atkGoAt = 0; return; }
   card.classList.remove("hidden");
   const g = atkGame(A.game), landed = now >= SHOW.t0 + ATK_SPIN, open = now >= A.t0 - 300, inp = $("atkSong"), name = landed && g ? g.name : "SCORE ATTACK";
@@ -3108,7 +3146,8 @@ function atkCardStep() {
   inp.classList.toggle("hidden", !!amHost); $("atkCardNo").classList.toggle("hidden", !!amHost);
   const typed = inp.value.trim();
   let t = "", msg = "", go = false;
-  if (amHost) { t = `🎯 ${name}`; msg = open ? "YOUR GAME OPENS IN A NEW TAB · THIS TAB KEEPS RUNNING THE SHOW" : "EVERYONE GOES IN WHEN THE WHEEL STOPS"; go = open; }
+  if (A.game === "kart") { t = landed ? "🏁 PINK KART" : "🎡 NEXT GAME"; msg = amHost ? "YOUR KART LOBBY OPENED IN A NEW TAB · PRESS START RACE THERE WHEN EVERYONE IS IN" : mySong ? "✓ YOUR SONG IS IN · YOU GO IN WHEN THE LOBBY OPENS" : "PASTE YOUR SONG LINK TO PLAY · THE TOP 2 GET PLAYED"; atkGoAt = 0; }
+  else if (amHost) { t = `🎯 ${name}`; msg = open ? "YOUR GAME OPENS IN A NEW TAB · THIS TAB KEEPS RUNNING THE SHOW" : "EVERYONE GOES IN WHEN THE WHEEL STOPS"; go = open; }
   else if (!mySong) { t = "🎵 YOUR SONG FOR THE STAGE"; msg = typed ? "THAT ISN'T A SOUNDCLOUD, YOUTUBE OR SPOTIFY LINK" : "PASTE YOUR SONG LINK TO PLAY · THE TOP 2 GET PLAYED"; atkGoAt = 0; }
   else if (!open) { t = `🎯 ${name}`; msg = "✓ YOUR SONG IS IN · YOU GO IN WHEN THE WHEEL STOPS"; atkGoAt = 0; }
   else {
@@ -3124,9 +3163,10 @@ function atkCardStep() {
 on($("atkSong"), "input", () => { const b = $("netSong"); b.value = $("atkSong").value; b.dispatchEvent(new Event("input")); });
 on($("atkSong"), "keydown", (e) => e.stopPropagation());
 on($("atkSong"), "keyup", (e) => e.stopPropagation());
-$("atkCardNo").onclick = () => { if (SHOW.atk) atkWatch = SHOW.atk.id; toast("👀 WATCHING THIS ROUND · PLAY NOW ON THE BANNER IF YOU CHANGE YOUR MIND"); };
+$("atkCardNo").onclick = () => { if (SHOW.atk) atkWatch = SHOW.atk.id; else if (SHOW.pull) atkWatch = SHOW.pull; toast("👀 WATCHING THIS ROUND · PLAY NOW ON THE BANNER IF YOU CHANGE YOUR MIND"); };
 $("atkCardGo").onclick = () => {
-  if (!SHOW.atk) return;
+  if (!SHOW.atk && SHOW.ph === "kart" && SHOW.pull && SHOW.kart && !amHost) return kartGo();
+  if (!SHOW.atk || SHOW.atk.game === "kart") return;
   if (amHost) { window.open("/?play=" + SHOW.atk.game + "&hosttab=1", "_blank"); atkNote(); return; }
   atkNote(); location.href = "/?play=" + SHOW.atk.game;
 };
@@ -3160,7 +3200,7 @@ $("hVid").onclick = () => { if (!amHost) return; SHOW.vid = !SHOW.vid; $("hVid")
   $("hVidPc").onclick = () => $("bVidBig").click();
   sp.onchange = () => { if (!amHost) return; vjSend({ vis: Number(sp.value) }); };
 }
-$("hAtkGame").innerHTML = `<option value="spin">🎡 SPIN THE WHEEL</option>` + ATTACK_GAMES.map((g) => `<option value="${g.id}">${g.name}</option>`).join("");
+$("hAtkGame").innerHTML = `<option value="spin">🎡 SPIN THE WHEEL</option>` + WHEEL_GAMES.map((g) => `<option value="${g.id}">${g.name}</option>`).join("");
 $("hAtkGo").onclick = atkStart;
 $("hAtkEnd").onclick = atkEnd;
 $("hRaceOpen").onclick = () => {   // your own ghost race lobby, in a new tab (this tab keeps running the show)
