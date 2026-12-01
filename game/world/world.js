@@ -316,6 +316,7 @@ export function startWorld(root, opts = {}) {
     <div id="hMods" style="display:flex;flex-wrap:wrap;gap:4px;font-size:10px"></div>
     <div class="nsl">VJ · EVERYONE SEES THIS</div>
     <div class="vj"><label>TRIP<input type="range" id="vjTrip" min="0" max="1" step="0.01" value="0"></label><label>COLOUR<input type="range" id="vjHue" min="0" max="1" step="0.01" value="0"></label><label>MELT<input type="range" id="vjWarp" min="0" max="1" step="0.01" value="0"></label><label>LIGHTS<input type="range" id="vjLights" min="0" max="1" step="0.01" value="0.5"></label></div>
+    <div class="vj" style="display:flex;align-items:center;gap:6px;margin:6px 0"><label style="display:flex;align-items:center;gap:6px">🎨 STAGE COLOUR<input type="color" id="vjStage" value="#7df9ff" style="width:44px;height:26px;padding:0;border:2px solid #fff;background:none;cursor:pointer"></label><button id="vjRainbow">🌈 RAINBOW</button></div>
     <button id="vjFlash">⚡ FLASH</button><button id="vjReset">RESET VJ</button></div>
   <button id="hStage">GO TO THE STAGE</button>
   <div id="netMsg"></div>
@@ -430,7 +431,7 @@ void main(){
 }`;
 const FS = `precision highp float;
 varying vec3 vCol; varying vec3 vN; varying vec3 vW; varying vec2 vUv; varying vec2 vTile; varying float vEm; varying vec4 vWt; varying float vD;
-uniform sampler2D uAtlas; uniform vec3 uSun, uSunCol, uSkyCol, uGndCol, uFog, uCamPos; uniform float uFogN, uFogF, uTerrain, uWater, uTime, uPulse, uFlat, uTrip, uSolid, uLightK, uLightT;
+uniform vec4 uTint; uniform sampler2D uAtlas; uniform vec3 uSun, uSunCol, uSkyCol, uGndCol, uFog, uCamPos; uniform float uFogN, uFogF, uTerrain, uWater, uTime, uPulse, uFlat, uTrip, uSolid, uLightK, uLightT;
 vec3 hueRot(vec3 c, float a){ const vec3 k = vec3(0.57735); float ca = cos(a); return c * ca + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - ca); }
 vec4 tile(vec2 t, vec2 uv){ return texture2D(uAtlas, (t + 0.02 + fract(uv) * 0.96) / 4.0); }
 vec3 palF(float t){ return 0.5 + 0.5 * cos(6.2832 * (t + vec3(0.0, 0.33, 0.67))); }
@@ -455,6 +456,7 @@ void main(){
   else tex = tile(vTile, uvC);
   if (tex.a < 0.5) discard;
   vec3 base = tex.rgb * vCol;
+  if (uTint.a > 0.0) { base = uTint.rgb; em = max(em, uTint.a); }   // (the disco floor and the flames get their colour per frame)
   vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;
   vec3 vdir = normalize(uCamPos - vW);
   float dif = max(dot(n, uSun), 0.0);
@@ -497,8 +499,17 @@ void main(){
     c += base * lc * exp(-d2 / 600.0) * 0.42 * uLightK * (1.0 + uPulse * 0.6);
   }
   if (uTrip > 0.001) c = mix(c, hueRot(c, uTime * 0.8 + (vW.x + vW.z) * 0.04 + sin(vW.y * 0.3 + uTime) * 1.5), uTrip * 0.75);   // TRIP: colour waves wash over everything
+  // THE SEA FLOOR is trippy: neon waves and rings crawl over the ground down there (you see them when you dive)
+  if (uTerrain > 0.5 && vW.y < -1.6) {
+    float dK = smoothstep(-1.6, -4.5, vW.y);
+    vec2 q = vW.xz * 0.12;
+    float kk = sin(q.x * 3.0 + uTime * 0.7 + sin(q.y * 2.0 + uTime * 0.5) * 2.0) + sin(length(q * 2.3) * 2.0 - uTime * 1.3);
+    vec3 neon = palF(kk * 0.25 + uTime * 0.05 + vW.y * 0.03);
+    c = mix(c, neon * (0.45 + 0.35 * sin(kk * 3.0)), dK * 0.7);
+    c += neon * smoothstep(0.82, 1.0, sin(kk * 6.0)) * 0.7 * dK;
+  }
   float f = smoothstep(uFogN, uFogF, vD);
-  f = max(f, smoothstep(9.0, -1.5, vW.y) * smoothstep(45.0, 170.0, vD) * 0.55);   // a low mist over the sea and the shore, far away (hides the edge of the world)
+  f = max(f, smoothstep(9.0, -1.5, vW.y) * smoothstep(45.0, 170.0, vD) * 0.55 * step(-0.6, uCamPos.y));   // a low mist over the sea and the shore, far away (hides the edge of the world)
   c = mix(c, uFog, f * 0.92);
   gl_FragColor = vec4(c, 1.0);
 }`;
@@ -606,11 +617,12 @@ void main(){ vec3 c = texture2D(uTex, vUv).rgb * 0.227;
   c += (texture2D(uTex, vUv + uDir * 1.38).rgb + texture2D(uTex, vUv - uDir * 1.38).rgb) * 0.316;
   c += (texture2D(uTex, vUv + uDir * 3.23).rgb + texture2D(uTex, vUv - uDir * 3.23).rgb) * 0.07;
   gl_FragColor = vec4(c, 1.0); }`;
-const COMP_FS = `precision mediump float; varying vec2 vUv; uniform sampler2D uTex, uBloom; uniform float uBloomK, uTime, uShake, uTrip, uHue, uFlash, uWarp;
+const COMP_FS = `precision mediump float; varying vec2 vUv; uniform sampler2D uTex, uBloom; uniform float uBloomK, uTime, uShake, uTrip, uHue, uFlash, uWarp, uUnder;
 vec3 hueRot(vec3 c, float a){ const vec3 k = vec3(0.57735); float ca = cos(a); return c * ca + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - ca); }
 void main(){
   vec2 uv = vUv + vec2(uShake * 0.003, 0.0);
   uv += vec2(sin(uv.y * 18.0 + uTime * 2.0), cos(uv.x * 14.0 + uTime * 1.6)) * (0.003 * uTrip + 0.009 * uWarp);   // TRIP: the picture breathes (VJ WARP: a lot)
+  uv += vec2(sin(uv.y * 30.0 + uTime * 2.5), cos(uv.x * 24.0 + uTime * 2.0)) * 0.004 * uUnder;                       // UNDERWATER: everything wobbles
   float ab = 0.0012 * (1.0 + uTrip * 2.5);
   vec3 c = vec3(texture2D(uTex, uv + vec2(ab, 0.0)).r, texture2D(uTex, uv).g, texture2D(uTex, uv - vec2(ab, 0.0)).b);
   if (uTrip > 0.01) {
@@ -621,6 +633,14 @@ void main(){
   }
   c += texture2D(uBloom, uv).rgb * uBloomK;
   if (uHue > 0.001) c = hueRot(c, uHue * 6.2832);                       // VJ: shift every colour
+  if (uUnder > 0.01) {   // UNDERWATER: blue-green, light rays from above, and the edge of your goggles
+    c = mix(c, c * vec3(0.5, 0.95, 1.1) + vec3(0.0, 0.03, 0.08), uUnder * 0.75);
+    float ray = pow(max(0.0, sin(vUv.x * 38.0 + uTime * 0.6 + sin(vUv.x * 7.0 + uTime) * 2.0)), 10.0) * smoothstep(0.35, 1.0, vUv.y);
+    c += vec3(0.3, 0.75, 0.85) * ray * 0.22 * uUnder;
+    vec2 g1 = (vUv - vec2(0.3, 0.52)) * vec2(1.0, 1.35), g2 = (vUv - vec2(0.7, 0.52)) * vec2(1.0, 1.35);
+    float lens = min(length(g1), length(g2));
+    c *= mix(1.0, 0.45 + 0.55 * smoothstep(0.5, 0.4, lens), uUnder * 0.8);   // (soft: you still see down to the floor)
+  }
   c = mix(c, vec3(1.0, 0.72, 0.95), uFlash * 0.65);                    // VJ: FLASH
   c = c / (1.0 + c * 0.18);                                   // soft highlights
   c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.18);      // a touch more colour
@@ -829,14 +849,16 @@ const GAME_PORTALS = [
   { name: "PINK HELL", url: "/?play=hell", icon: "pinkhell", pv: "hell-maps", a: 215, col: [1, 0.25, 0.15] },
   { name: "KONG BONG", url: "/?play=kong", icon: "kongbong", pv: "kong-levels", a: 245, col: [1, 0.75, 0.2] },
   { name: "WEED NINJA", url: "/?play=ninja", icon: "pinkninja", pv: "ninja", a: 295, col: [0.6, 1, 0.3] },
-  { name: "PINK DIVE", url: "/games/pink-dive", icon: "pinkdive", pv: "pinkdive", a: 325, col: [0.3, 0.6, 1] },
+  { name: "PINK DIVE", url: "/games/pink-dive", icon: "pinkdive", pv: "pinkdive", a: 335, col: [0.3, 0.6, 1] },
 ].map((g) => {
   const r = (g.a * Math.PI) / 180, dx = Math.cos(r), dz = Math.sin(r);
   const A = [dx * 72, dz * 72], B = [dx * 116, dz * 116], P = [dx * 122, dz * 122];
-  const hA = terrainH(A[0], A[1]) + 0.15, hB = Math.max(WATER + 1.0, terrainH(B[0], B[1]) + 0.25);
+  const hA = terrainH(A[0], A[1]) + 0.15, hB = Math.max(WATER + 1.8, terrainH(B[0], B[1]) + 0.25);   // (well above the waves)
   return { ...g, dx, dz, A, B, P, hA, hB, len: 44, ry: Math.atan2(-dx, -dz) };
 });
 const ROAD_W = 2.6, PAD_R = 6;
+// is this spot on (or right next to) a road out to a game portal? Nothing grows there, so the way in is always clear
+const onPortalPath = (x, z, pad = 0) => GAME_PORTALS.some((g) => { const t = x * g.dx + z * g.dz, p = Math.abs(x * g.dz - z * g.dx); return t > 50 && t < 140 && p < 8 + pad; });
 // the road's deck height t (0 = island end, 1 = the portal pad): it follows the ground on land and slopes down over the sea
 const roadDeck = (g, t) => Math.max(terrainH(g.A[0] + g.dx * g.len * t, g.A[1] + g.dz * g.len * t) + 0.15, g.hA + (g.hB - g.hA) * Math.min(1, t * 1.15));
 function roadH(x, z) {
@@ -862,6 +884,7 @@ function extraH(x, z) {
   return h;
 }
 const groundH = (x, z) => Math.max(terrainH(x, z), extraH(x, z), WATER + 0.2);
+const floorAt = (x, z) => Math.max(terrainH(x, z), extraH(x, z));   // the real ground (also under the sea)
 // how much of each texture the ground gets: grass, sand, rock, lava (+ a colour tint)
 function groundMix(x, z, h, slope) {
   const dl = Math.hypot(x - SPOTS.lava[0], z - SPOTS.lava[1]);
@@ -957,7 +980,7 @@ const ground = new Mesh();
 seed = 23;
 for (let i = 0; i < 300; i++) {
   const x = (rnd() - 0.5) * 250, z = (rnd() - 0.5) * 250, h = terrainH(x, z);
-  if (h < 0.5 || Math.hypot(x, z) < 24 || Math.hypot(x - SPOTS.lava[0], z - SPOTS.lava[1]) < 54 || Math.hypot(x - SPOTS.shrooms[0], z - SPOTS.shrooms[1]) < 38 || Math.hypot(x - BMP_TREE[0], z - BMP_TREE[1]) < 7 || z < -100 || (Math.abs(x - 10) < 8 && z > 70)) continue;
+  if (h < 0.5 || onPortalPath(x, z, 2) || Math.hypot(x, z) < 24 || Math.hypot(x - SPOTS.lava[0], z - SPOTS.lava[1]) < 54 || Math.hypot(x - SPOTS.shrooms[0], z - SPOTS.shrooms[1]) < 38 || Math.hypot(x - BMP_TREE[0], z - BMP_TREE[1]) < 7 || z < -100 || (Math.abs(x - 10) < 8 && z > 70)) continue;
   const s = 0.8 + rnd() * 1.1;
   world.sway = h;
   if (Math.hypot(x - SPOTS.houses[0], z - SPOTS.houses[1]) < 50) {
@@ -974,7 +997,7 @@ for (let i = 0; i < 300; i++) {
 seed = 29;
 for (let i = 0; i < 160; i++) {
   const x = (rnd() - 0.5) * 240, z = (rnd() - 0.5) * 240, h = terrainH(x, z), s = 0.3 + rnd() * 1.2;
-  if (h < WATER + 0.3) continue;
+  if (h < WATER + 0.3 || onPortalPath(x, z)) continue;
   world.sphere(T(x, h - 0.15 * s, z, rnd() * 6), 0.9 * s, 0.6 * s, 0.8 * s, 7, 5, [0.9, 0.88, 0.92], TILE.rock, 0, 1.5, 0.45);
 }
 // ---- GRASS: tufts of crossed blades that sway in the wind (on the green parts only)
@@ -1070,7 +1093,7 @@ for (let i = 0; i < 4200; i++) {
   const GILLS = [[0.4, 1, 1], [1, 0.45, 1], [0.75, 1, 0.35], [1, 0.8, 0.3]];
   for (let i = 0; i < 26; i++) {
     const a = rnd() * 6.283, r = i === 0 ? 0 : 5 + rnd() * 25, x = mx + Math.cos(a) * r, z = mz + Math.sin(a) * r, h = terrainH(x, z);
-    if (h < WATER + 0.6) continue;
+    if (h < WATER + 0.6 || (i > 0 && onPortalPath(x, z, 6))) continue;
     const H = i === 0 ? 22 : 4 + rnd() * 13, R = H * (0.34 + rnd() * 0.14), sr = 0.22 + H * 0.045, cap = CAPS[i % 5], gl2 = GILLS[i % 4];
     const bend = (rnd() - 0.5) * 0.6, bd = rnd() * 6.28, pts = [];
     for (let k = 0; k <= 7; k++) { const f = k / 7, o = Math.sin(f * 1.57) * bend * H * 0.3; pts.push([x + Math.cos(bd) * o, h - 0.4 + f * H, z + Math.sin(bd) * o]); }
@@ -1088,7 +1111,7 @@ for (let i = 0; i < 4200; i++) {
   }
   for (let i = 0; i < 170; i++) {   // little glowing mushrooms all over the forest floor
     const a = rnd() * 6.283, r = rnd() * 32, x = mx + Math.cos(a) * r, z = mz + Math.sin(a) * r, h = terrainH(x, z), sz = 0.2 + rnd() * 0.45;
-    if (h < WATER + 0.5) continue;
+    if (h < WATER + 0.5 || onPortalPath(x, z, -4)) continue;
     glass.cyl(T(x, h - 0.05, z, 0, (rnd() - 0.5) * 0.4), sz * 0.22, sz * 0.18, sz * 1.3, 6, [0.9, 0.95, 1], TILE.none, 0.4);
     glass.dome(T(x, h + sz * 1.25, z), sz, sz * 0.55, sz, 10, 4, GILLS[i % 4], 1.5);
   }
@@ -1156,7 +1179,7 @@ for (const g of GAME_PORTALS) {
     const t = (i + 0.5) / n, x = g.A[0] + g.dx * g.len * t, z = g.A[1] + g.dz * g.len * t, h = roadDeck(g, t);
     world.box(T(x, h - 0.2, z, g.ry), ROAD_W * 2, 0.4, STEP + 0.05, [1, 0.62, 0.86], TILE.brick, 0, 1.4);
     for (const s of [-1, 1]) world.box(T(x + g.dz * s * (ROAD_W - 0.1), h + 0.06, z - g.dx * s * (ROAD_W - 0.1), g.ry), 0.22, 0.14, STEP + 0.05, glow, TILE.none, 1.8);
-    if (h < WATER + 1.6 && i % 4 === 0) for (const s of [-1, 1]) world.cyl(T(x + g.dz * s * (ROAD_W - 0.5), h - 4.4, z - g.dx * s * (ROAD_W - 0.5)), 0.28, 0.28, 4.2, 8, [0.95, 0.8, 0.95], TILE.stone, 0, 1.5);
+    if (h < WATER + 2.6 && i % 4 === 0) for (const s of [-1, 1]) world.cyl(T(x + g.dz * s * (ROAD_W - 0.5), h - 6.4, z - g.dx * s * (ROAD_W - 0.5)), 0.28, 0.28, 6.2, 8, [0.95, 0.8, 0.95], TILE.stone, 0, 1.5);
     if (i % 7 === 3) for (const s of [-1, 1]) {   // lamps
       const lx = x + g.dz * s * (ROAD_W + 0.3), lz = z - g.dx * s * (ROAD_W + 0.3);
       world.cyl(T(lx, h + 0.7, lz), 0.07, 0.05, 1.4, 6, [0.25, 0.2, 0.3]);
@@ -1181,7 +1204,7 @@ const STG = { booth: [146.5, 15], perform: [148, 15], top: 2.2, screen: { x: 151
   world.box(T(129, 0.78, 15), 16, 0.24, 24, [0.55, 0.48, 0.6], TILE.wood, 0, 2);                                   // dance floor
   for (const x of [122, 136]) for (const z of [4, 15, 26]) world.cyl(T(x, -3.2, z), 0.32, 0.32, 4, 8, [1, 1, 1], TILE.bark, 0, 1.5);
   const TILES = [[1, 0.3, 0.85], [0.25, 0.9, 1], [1, 0.85, 0.25], [0.6, 0.35, 1]];
-  for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) glass.box(T(123 + i * 4, 0.92, 5 + j * 4), 3.6, 0.04, 3.6, TILES[(i + j) % 4], TILE.none, 0.45);
+  // (the dance floor's glowing tiles are drawn every frame, in the stage colour: see drawStageBits)
   world.box(T(145, 1.1, 15), 14, 2.2, 18, [0.36, 0.3, 0.42], TILE.brick, 0, 2);                                    // the stage
   for (const z of [7, 23]) for (const x of [139, 151]) world.cyl(T(x, -3.2, z), 0.4, 0.4, 3.4, 8, [1, 1, 1], TILE.bark, 0, 1.5);
   glass.box(T(138.04, 2.05, 15), 0.1, 0.14, 18, [1, 0.3, 0.85], TILE.none, 1.6);                                    // glowing front edge
@@ -1194,9 +1217,18 @@ const STG = { booth: [146.5, 15], perform: [148, 15], top: 2.2, screen: { x: 151
   glass.box(T(151.76, 22, 15), 0.05, 5.6, 12.6, [0.35, 0.12, 0.3], TILE.none, 0.35);
   world.box(T(152, 13.5, 15), 0.4, 9.8, 16.6, [0.06, 0.05, 0.08]);                                                   // screen frame
   glass.box(T(151.76, 13.5, 15), 0.05, 9.2, 16, [0.12, 0.22, 0.35], TILE.none, 0.35);
-  for (const s of [-1, 1]) world.box(T(142.5, 4.2, 15 + s * 7.5), 2.2, 4, 2.2, [0.08, 0.07, 0.1]);                   // speaker stacks
+  for (const s of [-1, 1]) {                                                                                         // HUGE speaker towers
+    world.box(T(143.6, 1.1, 15 + s * 11.4), 3.6, 2.2, 3.8, [0.36, 0.3, 0.42], TILE.brick, 0, 1);                       // (on their own plinth)
+    world.box(T(143.6, 8.4, 15 + s * 11.4), 3.2, 12.4, 3.4, [0.07, 0.06, 0.09]);
+    for (const y of [2.4, 14.55]) world.box(T(143.6, y, 15 + s * 11.4), 3.3, 0.18, 3.5, [0.2, 0.18, 0.24]);
+    glass.box(T(141.98, 8.4, 15 + s * 11.4 + s * -1.72), 0.05, 12.2, 0.08, [1, 0.27, 0.78], TILE.none, 2);           // glowing trim
+  }
 }
 const SPK_CONE = new Mesh().cyl(M4.rz(Math.PI / 2), 0.7, 0.3, 0.3, 16, [1, 0.3, 0.85], TILE.none, 1.3).upload();
+const DISCO_TILE = new Mesh().box(M4.id(), 3.6, 0.05, 3.6, [1, 1, 1], TILE.none, 1).upload();
+const PIX = new Mesh().box(M4.id(), 0.42, 0.42, 0.42, [1, 1, 1], TILE.none, 1).upload();   // one "pixel" of a flame
+// the stage colour (PINKMANE picks it in his VJ panel: "what colour does this song feel like"), or RAINBOW
+const stageRGB = () => { const v = VJ.stage; if (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v)) return [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16) / 255); return null; };
 const LAMP = new Mesh().sphere(M4.id(), 0.35, 0.35, 0.35, 10, 8, [1, 1, 1], TILE.none, 2.5).upload();
 // ---- THE RACE: 10 glowing rings round the island, a loop that finishes back by the stage
 const RINGS = [[112, 38, 7], [62, 76, 12], [12, 96, 17], [-44, 70, 13], [-84, 24, 21], [-70, -40, 12], [-20, -76, 26], [40, -70, 14], [86, -30, 10], [126, 2, 6]];
@@ -1205,6 +1237,32 @@ const RING_NEXT = (() => { const pts = []; for (let i = 0; i <= 48; i++) { const
 const BEAM = new Mesh().cyl(M4.id(), 0.22, 0.22, 70, 8, [0.3, 1, 1], TILE.none, 1.4, 1, false).upload();
 const ringYaw = (i) => { const a = RINGS[(i + RINGS.length - 1) % RINGS.length], b = RINGS[(i + 1) % RINGS.length]; return Math.atan2(b[0] - a[0], b[1] - a[1]); };
 
+// ---- THE SEA FLOOR: dive in and it's a glowing alien garden down there
+{
+  seed = 77;
+  const NEON = [[1, 0.27, 0.78], [0.24, 0.95, 1], [0.7, 0.35, 1], [0.4, 1, 0.45], [1, 0.85, 0.2]];
+  for (let i = 0; i < 520; i++) {
+    const x = (rnd() - 0.5) * 300, z = (rnd() - 0.5) * 300, h = terrainH(x, z), k = rnd(), c = NEON[Math.floor(rnd() * 5)];
+    if (h > WATER - 2.2 || onPortalPath(x, z, -2)) continue;
+    if (k < 0.3) {   // an anemone: a stalk with a glowing head and wavy arms
+      const s = 0.6 + rnd() * 1.2;
+      glass.cyl(T(x, h - 0.1, z), 0.22 * s, 0.32 * s, 1.2 * s, 8, [0.25, 0.1, 0.35]);
+      glass.sphere(T(x, h + 1.25 * s, z), 0.45 * s, 0.3 * s, 0.45 * s, 10, 6, c, TILE.none, 1.6);
+      for (let a = 0; a < 7; a++) { const b = (a / 7) * Math.PI * 2; glass.cyl(T(x + Math.cos(b) * 0.3 * s, h + 1.3 * s, z + Math.sin(b) * 0.3 * s, 0, Math.cos(b) * 0.7, Math.sin(b) * 0.7), 0.05 * s, 0.02 * s, 0.9 * s, 4, c, TILE.none, 2); }
+    } else if (k < 0.55) {   // crystal spires
+      const n = 2 + Math.floor(rnd() * 4);
+      for (let j = 0; j < n; j++) { const s = 0.6 + rnd() * 1.6; glass.cyl(T(x + (rnd() - 0.5) * 1.6, h - 0.2, z + (rnd() - 0.5) * 1.6, 0, (rnd() - 0.5) * 0.6, (rnd() - 0.5) * 0.6), 0.35 * s, 0.02, 2.6 * s, 5, c, TILE.none, 1.4); }
+    } else if (k < 0.75) {   // tube coral
+      for (let j = 0; j < 5; j++) { const s = 0.5 + rnd() * 1.1, ox = (rnd() - 0.5) * 1.4, oz = (rnd() - 0.5) * 1.4; glass.cyl(T(x + ox, h - 0.1, z + oz), 0.22 * s, 0.3 * s, 1.6 * s, 7, [0.95, 0.5, 0.85]); glass.cyl(T(x + ox, h + 1.5 * s, z + oz), 0.24 * s, 0.24 * s, 0.08, 7, c, TILE.none, 2.2); }
+    } else if (k < 0.9) {   // a giant glowing shell
+      const s = 0.8 + rnd() * 1.2;
+      glass.sphere(T(x, h + 0.2 * s, z, rnd() * 6), 1.2 * s, 0.45 * s, 1.0 * s, 10, 6, [0.95, 0.75, 0.95], TILE.none, 0.3);
+      glass.sphere(T(x, h + 0.55 * s, z), 0.3 * s, 0.3 * s, 0.3 * s, 10, 8, [1, 1, 1], TILE.none, 2.4);
+    } else {   // a field of little glowing dots
+      for (let j = 0; j < 9; j++) glass.sphere(T(x + (rnd() - 0.5) * 5, h + 0.1, z + (rnd() - 0.5) * 5), 0.14, 0.14, 0.14, 6, 4, c, TILE.none, 2.6);
+    }
+  }
+}
 world.upload(); water.upload(); grass.upload(); glass.upload(); ground.upload();
 
 // ---------------------------------------------------------------- PINKMANE (from the drawing), in parts so he can move
@@ -1375,6 +1433,11 @@ function buildHead(L) {
     const pts = []; for (let i = 0; i <= 40; i++) { const a = (i / 40) * Math.PI * 2; pts.push(apply(S, Math.cos(a) * 0.255, 0.27, Math.sin(a) * 0.24)); }
     h.tube(pts, 0.025, 6, DARK);
     for (const s of [-1, 1]) { h.cyl(at(s * 0.1, 0.29, 0.22, 0, Math.PI / 2), 0.075, 0.075, 0.07, 14, [0.12, 0.12, 0.14]); h.sphere(at(s * 0.1, 0.29, 0.295), 0.06, 0.06, 0.015, 12, 6, [0.3, 0.9, 1], TILE.none, 0.6); }
+  } else if (L.acc === 8) {   // SWIM GOGGLES over the eyes (put on by themselves when you swim)
+    const pts = []; for (let i = 0; i <= 40; i++) { const a = (i / 40) * Math.PI * 2; pts.push(apply(S, Math.cos(a) * 0.3, 0.14, Math.sin(a) * 0.29)); }
+    h.tube(pts, 0.03, 6, [1, 0.27, 0.78]);
+    for (const s of [-1, 1]) { h.cyl(at(s * 0.13 + 0.03, 0.14, 0.33, 0, Math.PI / 2), 0.11, 0.11, 0.08, 14, [1, 0.27, 0.78]); h.sphere(at(s * 0.13 + 0.03, 0.14, 0.375), 0.095, 0.095, 0.02, 12, 6, [0.4, 0.95, 1], TILE.none, 1.2); }
+    h.box(at(0.03, 0.15, 0.36), 0.08, 0.03, 0.03, [1, 0.27, 0.78]);
   } else if (L.acc === 4) {   // halo (floating above whatever hair you have)
     const HY = [1.12, 1.02, 1.18, 0.6, 0.7, 0.6][L.hair];
     const pts = []; for (let i = 0; i <= 40; i++) { const a = (i / 40) * Math.PI * 2; pts.push(apply(S, Math.cos(a) * 0.22, HY, Math.sin(a) * 0.22)); }
@@ -1435,7 +1498,7 @@ function buildLeg(L) {
 
 function freeMesh(m) { if (m && m.buf) gl.deleteBuffer(m.buf); }
 function buildAvatar(L, old) {
-  if (old) { freeMesh(old.head); freeMesh(old.body); freeMesh(old.leg); }
+  if (old) { freeMesh(old.head); freeMesh(old.body); freeMesh(old.leg); if (old.swimHead) freeMesh(old.swimHead); }
   return { look: L, code: lookCode(L), head: buildHead(L), body: buildBody(L), leg: buildLeg(L), skin: hx(L.skin), sleeve: hx(L.shirt) };
 }
 
@@ -1943,8 +2006,9 @@ function toggleRec() {
 $("bRec").onclick = () => { if (isBoss()) toggleRec(); };
 
 // ---------------------------------------------------------------- moving around
-const me = { x: 0, z: 22, y: 0, vy: 0, fly: 2, yaw: 0, look: 0, pitch: -0.08, walk: 0, speed: 0, lean: 0 };
+const me = { x: 0, z: 22, y: 0, vy: 0, fly: 2, yaw: 0, look: 0, pitch: -0.08, walk: 0, speed: 0, lean: 0, swim: false, dive: 0, flip: 0 };   // swim: in deep water · dive: how far under · flip: a kickflip going on (0..1)
 me.y = groundH(me.x, me.z);
+try { if (new URLSearchParams(location.search).has("local")) window.__pw = { me }; } catch {}   // (local test mode only: lets a test script move you)
 const keys = {};
 let locked = false, lastSpot = SPOTS.stones;
 on(window, "keydown", (e) => {
@@ -1972,7 +2036,10 @@ on(window, "keydown", (e) => {
   if (e.code === "KeyB") bgSkip();
   if (e.code === "KeyR") toggleRec();
   if (e.code === "KeyT") { const l = Object.values(SPOTS), s = l[(l.indexOf(lastSpot) + 1) % l.length]; lastSpot = s; me.x = s[0] + 6; me.z = s[1] + 16; me.yaw = Math.atan2(s[0] - me.x, s[1] - me.z); me.y = groundH(me.x, me.z); }
-  if (e.code === "Space" && ride !== 3 && me.y <= groundH(me.x, me.z) + 0.01) me.vy = ride === 1 ? 6.5 : 5.5;
+  const onGround = me.y <= floorAt(me.x, me.z) + 0.01;
+  if (e.code === "Space" && ride !== 3 && !me.swim && onGround) me.vy = ride === 1 ? 6.5 : 5.5;
+  else if (e.code === "Space" && ride === 1 && !me.swim && !onGround && !(me.flip > 0)) kickflip();   // SKATE: jump, then SPACE again in the air = KICKFLIP
+  if (e.code === "KeyX" && ride === 1 && !me.swim && !(me.flip > 0)) { if (onGround) me.vy = 6.5; kickflip(); }   // (or X: jump + kickflip in one)
   if (["Space", "ArrowUp", "ArrowDown"].includes(e.code)) e.preventDefault();
 });
 on(window, "keyup", (e) => (keys[e.code] = false));
@@ -1990,6 +2057,7 @@ C.addEventListener("touchstart", (e) => { const t = e.targetTouches[0]; touchX =
 C.addEventListener("touchmove", (e) => { const t = e.targetTouches[0]; if (!t) return; if (crOpen) { crDrag -= (t.clientX - touchX) * 0.012; } else { me.yaw -= (t.clientX - touchX) * 0.006; me.pitch = Math.max(-1.1, Math.min(PMAX, me.pitch - (t.clientY - touchY) * 0.005)); } touchX = t.clientX; touchY = t.clientY; e.preventDefault(); }, { passive: false });
 
 // ---------------------------------------------------------------- THE MENU (H): tiles you click, or their keys
+function kickflip() { me.flip = 0.001; toast("🛹 KICKFLIP!"); }
 function toggleMenu(open) {
   const ui = $("ui");
   const show = open === undefined ? ui.classList.contains("hidden") : open;
@@ -2184,11 +2252,12 @@ on(window, "pointerdown", goMouse);
   tap("pNet", () => $("net").classList.toggle("shut"));
 }
 let padRide = -1;
-function padStep() {   // the ride button says what you're on, and the carpet gets an UP / DOWN pair
-  if (ride === padRide) return; padRide = ride;
+function padStep() {   // the ride button says what you're on, and the carpet (and swimming) get an UP / DOWN pair
+  const key = ride + (me.swim ? 10 : 0);
+  if (key === padRide) return; padRide = key;
   $("pRide").textContent = ["WALK", "SKATE", "HORSE", "CARPET"][ride];
-  $("pJump").textContent = ride === 3 ? "▲ UP" : "JUMP";
-  $("pDown").classList.toggle("hidden", ride !== 3);
+  $("pJump").textContent = ride === 3 || me.swim ? "▲ UP" : "JUMP";
+  $("pDown").classList.toggle("hidden", ride !== 3 && !me.swim);
 }
 
 // ---------------------------------------------------------------- THE CHARACTER CREATOR (O)
@@ -2292,6 +2361,7 @@ function onPacket(p) {
   }
   const cl = (v, a) => Math.max(-a, Math.min(a, v));
   pl.tx = cl(d.x, 400); pl.ty = cl(d.y, 200); pl.tz = cl(d.z, 400); pl.ta = d.a;
+  if (d.f === 1 && !(pl.flip > 0) && performance.now() - (pl.flipAt || 0) > 700) { pl.flip = 0.001; pl.flipAt = performance.now(); }   // (they kickflipped)
   pl.speed = typeof d.s === "number" ? cl(d.s, 60) : 0;
   pl.ride = [0, 1, 2, 3].includes(d.r) ? d.r : 0;
   pl.deck = d.q === 1 && (isHostName(p.from) || MODS.has(p.from));
@@ -2323,6 +2393,7 @@ function drawPlayers(t, dt, pulse) {
     if (now - pl.last < 900) { pl.tx += Math.sin(pl.ta) * pl.speed * dt; pl.tz += Math.cos(pl.ta) * pl.speed * dt; }   // (they keep gliding the way they were going between updates)
     pl.x += (pl.tx - pl.x) * k; pl.y += (pl.ty - pl.y) * k; pl.z += (pl.tz - pl.z) * k; pl.yaw = angLerp(pl.yaw, pl.ta, k);
     pl.walk += Math.abs(pl.speed) * dt;
+    if (pl.flip > 0) { pl.flip += dt / 0.5; if (pl.flip >= 1) pl.flip = 0; }
     pl.moving = Math.min(1, Math.abs(pl.speed) / 4);
     pl.hitK += (pl.thitK - pl.hitK) * Math.min(1, dt * 10);
     pl.exhale = false;
@@ -2490,7 +2561,7 @@ function netStep(dt) {
   const busy = Math.abs(me.speed) > 0.3 || Math.abs(me.vy) > 0.01 || hitK > 0.01 || (ride === 3 && (keys.Space || keys.KeyC));
   if (netT >= (busy ? 0.6 : 3) || (wasBusy && !busy && netT > 0.15)) {
     netT = 0; wasBusy = busy;
-    online.wire.send("s", { x: r2(me.x), y: r2(me.y), z: r2(me.z), a: r2(me.yaw), s: r2(me.speed), r: ride, i: item, e: emote, h: r2(hitK), w: r2(me.lean), l: AV.code, k: mySong, o: myOrb, q: deckOn ? 1 : 0 }, { latest: true });
+    online.wire.send("s", { x: r2(me.x), y: r2(me.y), z: r2(me.z), a: r2(me.yaw), s: r2(me.speed), r: ride, i: item, e: emote, h: r2(hitK), w: r2(me.lean), f: me.flip > 0 ? 1 : 0, l: AV.code, k: mySong, o: myOrb, q: deckOn ? 1 : 0 }, { latest: true });
   }
   if (netCountT > 1) { netCountT = 0; $("netWho").textContent = `● ${online.room === "PUBLIC" ? "PUBLIC WORLD" : "ROOM " + online.room} · ${players.size + 1} HERE`; }
 }
@@ -2592,7 +2663,7 @@ if (NETAPI) {
 // ---- VJ: PINKMANE plays with everyone's picture live (the host's sliders, or TouchDesigner sending "vj" messages)
 //   trip 0..1 (everyone trips), hue 0..1 (shift all colours), warp 0..1 (the picture melts), lights 0..1 (spotlights
 //   brighter and faster), flash (a pink-white flash), beat 0..1 (the music's level from TouchDesigner: everything pulses to it)
-const VJ = { trip: 0, hue: 0, warp: 0, lights: 0.5, flash: 0, beat: 0, beatT: 0, on: false };
+const VJ = { trip: 0, hue: 0, warp: 0, lights: 0.5, flash: 0, beat: 0, beatT: 0, on: false, stage: "#7df9ff" };   // stage = the stage colour ("#rrggbb", or "rainbow")
 const VJS = { trip: 0, hue: 0, warp: 0, lights: 0.5 };   // smoothed, so changes glide
 let lightT = 0;
 // chat / winner effects: short bursts on top of the VJ that fade by themselves
@@ -2624,6 +2695,7 @@ function applyVj(d) {
   if (d.flash) VJ.flash = 1;
   const b = n(d.beat); if (b !== null) { VJ.beat = b; VJ.beatT = performance.now(); }
   if (typeof d.vis === "number") setVis(d.vis);
+  if (typeof d.stage === "string" && /^(#[0-9a-f]{6}|rainbow)$/i.test(d.stage)) { VJ.stage = d.stage.toLowerCase(); const el = $("vjStage"); if (el && VJ.stage[0] === "#") el.value = VJ.stage; }
   VJ.on = true;
 }
 function vjStep(dt) {
@@ -2773,6 +2845,7 @@ function placeBox(box, S, SW, SH) {
 // (the window is a real web player on top of the picture: without this it would cover their heads).
 let myBody = null, holeKey = "";
 const camPos = [0, 0, 0];   // where the camera is (set every frame)
+let underK = 0;   // 0 = above the sea, 1 = the camera is under the water
 function screenHoles() {
   const wrap = $("scrWrap"), boxes = [$("sboard"), $("screen"), $("vscreen")].filter((b) => b.dataset.on === "1");
   let key = "";
@@ -2951,8 +3024,25 @@ function drawRace(t) {
   }
 }
 function drawStageBits(t, pulse) {
-  const k = 1 + pulse * 0.35;
-  for (const s of [-1, 1]) for (const y of [3.2, 5.2]) draw(SPK_CONE, chain(T(141.36, y, 15 + s * 7.5), M4.sc(1, k, k)), { vis: true });
+  const k = 1 + pulse * 0.35, base = stageRGB(), rainbow = !base;
+  const colAt = (h) => (rainbow ? hsv(h % 1) : base);
+  // the speaker cones: 4 big ones up each tower, all thumping on the bass
+  for (const s of [-1, 1]) for (const y of [4.2, 7.0, 9.8, 12.6]) draw(SPK_CONE, chain(T(141.98, y, 15 + s * 11.4), M4.sc(1, 1.8 * k, 1.8 * k)), { vis: true });
+  // THE DISCO FLOOR: every tile in the stage colour, in waves and flashes on the beat
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) {
+    const w = 0.5 + 0.5 * Math.sin(t * 2.2 + i * 1.3 + j * 0.9), hit = ((i * 7 + j * 3 + Math.floor(t * 4)) % 5 === 0 ? pulse : 0);
+    const c = colAt(t * 0.08 + (i + j) * 0.09), b = 0.25 + 0.75 * Math.max(w * w, hit * 1.4);
+    draw(DISCO_TILE, T(123 + i * 4, 0.92, 5 + j * 4), { flat: true, tint: [c[0] * b * 0.8, c[1] * b * 0.8, c[2] * b * 0.8, 0.35 + b * 0.45] });
+  }
+  // PIXEL FLAMES along the front of the stage: stacks of glowing cubes that flicker up with the music
+  for (let f = 0; f < 12; f++) {
+    const z = 6.9 + f * 1.47, hgt = 2 + Math.floor((0.5 + 0.5 * Math.sin(t * 5.3 + f * 2.7) * Math.sin(t * 3.1 + f)) * 3 + pulse * 3);
+    for (let y = 0; y < hgt; y++) {
+      const c = colAt(t * 0.1 + f * 0.05 + y * 0.04), fade = 1 - y / (hgt + 1), wob = Math.round(Math.sin(t * 9 + f + y) * 0.6) * 0.42;
+      const hot = y === 0 ? 1 : 0;   // (the bottom of each flame is nearly white)
+      draw(PIX, T(138.3, 2.45 + y * 0.42, z + wob * (y > 0 ? 1 : 0)), { flat: true, tint: [Math.min(1, c[0] * (0.35 + 0.65 * fade) + hot * 0.4), Math.min(1, c[1] * (0.35 + 0.65 * fade) + hot * 0.4), Math.min(1, c[2] * (0.35 + 0.65 * fade) + hot * 0.4), 0.45 + fade * 0.5] });
+    }
+  }
   for (let i = 0; i < 6; i++) draw(LAMP, T(149.5 + Math.sin(t * 1.5 + i) * 0.3, 25.5, 7 + i * 3.2), { vis: true });
 }
 
@@ -2960,7 +3050,7 @@ function drawStageBits(t, pulse) {
 let vjBeatSent = 0;
 function hostStep() {
   if (SHOW.ph === "res" || SHOW.ph === "ok" || SHOW.ph === "song" || SHOW.ph === "off") SHOW.pull = "";   // (the kart race is over: nobody else gets pulled into it)
-  if (amHost && (VJ.on || VIS >= 0) && online && performance.now() - vjBeatSent > 4000) { vjBeatSent = performance.now(); online.wire.send("vj", { trip: VJ.trip, hue: VJ.hue, warp: VJ.warp, lights: VJ.lights, vis: VIS }); }   // (so people who just arrived get it too)
+  if (amHost && (VJ.on || VIS >= 0) && online && performance.now() - vjBeatSent > 4000) { vjBeatSent = performance.now(); online.wire.send("vj", { trip: VJ.trip, hue: VJ.hue, warp: VJ.warp, lights: VJ.lights, vis: VIS, stage: VJ.stage }); }   // (so people who just arrived get it too)
   if (!amHost || SHOW.ph === "off") return;
   const now = showNow(), el = (now - SHOW.t0) / 1000;
   let moved = false;
@@ -3302,6 +3392,10 @@ function vjSend(d) {
 }
 for (const [id, k] of [["vjTrip", "trip"], ["vjHue", "hue"], ["vjWarp", "warp"], ["vjLights", "lights"]]) $(id).addEventListener("input", (e) => vjSend({ [k]: Number(e.target.value) }));
 $("vjFlash").onclick = () => vjSend({ flash: 1 });
+// the stage colour: the colour this song feels like (the floor and the flames take it, for everyone)
+$("vjStage").addEventListener("input", (e) => { vjSend({ stage: e.target.value }); try { localStorage.setItem("pw-stagecol", e.target.value); } catch {} });
+$("vjRainbow").onclick = () => { vjSend({ stage: "rainbow" }); try { localStorage.setItem("pw-stagecol", "rainbow"); } catch {} };
+try { const sc = localStorage.getItem("pw-stagecol"); if (sc) applyVj({ stage: sc }); } catch {}
 $("vjReset").onclick = () => { for (const [id, v] of [["vjTrip", 0], ["vjHue", 0], ["vjWarp", 0], ["vjLights", 0.5]]) $(id).value = v; vjSend({ trip: 0, hue: 0, warp: 0, lights: 0.5 }); };
 
 // ---------------------------------------------------------------- DRAWING A CHARACTER (you, and everyone else online)
@@ -3310,7 +3404,10 @@ function drawAvatar(P, t, dt, pulse) {
   const ride = P.ride, item = P.item, hitK = P.hitK, AVt = P.av, moving = P.moving;
   const seat = ride === 2 ? 2.15 : ride === 1 ? 0.18 : ride === 3 ? -0.62 : 0;
   const bob = ride === 2 ? Math.abs(Math.sin(P.walk * 1.1)) * 0.14 * moving : ride === 0 ? Math.abs(Math.sin(P.walk * 1.7)) * 0.05 * moving : 0;
-  const base = T(P.x, P.y, P.z, P.yaw), fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
+  const swimming = P.y < WATER - 0.4 && ride !== 3;   // (anyone this low is in the sea)
+  let base = T(P.x, P.y, P.z, P.yaw);
+  if (swimming) base = chain(base, M4.tr(0, 1.3, 0), M4.rx(1.15 * moving), M4.tr(0, -1.3, 0));   // swimming along: lying forward in the water
+  const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
   const sw = ride === 0 ? Math.sin(P.walk * 1.7) * moving : 0;   // (arms only swing with your steps when you walk)
   // riding (skate / carpet / horse): the arms float, slow and smooth, a bit out for balance on the skate
   const AS = P.armL;   // (kept between frames: how "riding" the arms are, and their own slow clock)
@@ -3321,13 +3418,13 @@ function drawAvatar(P, t, dt, pulse) {
     draw(HZ.body, chain(base, M4.tr(0, bob * 0.6, 0)));
     for (const [s, f] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) draw(HZ.leg, chain(base, M4.tr(s * 0.28, 1.35 + bob * 0.6, f * 0.8), M4.rx(Math.sin(P.walk * 1.1 + (s * f > 0 ? 0 : Math.PI)) * 0.55 * moving)));
   }
-  if (ride === 1) draw(skate, chain(base, M4.rz(P.lean * 2)));
+  if (ride === 1) draw(skate, chain(base, M4.rz(P.lean * 2), M4.tr(0, 0.15, 0), M4.rz((P.flip || 0) * 6.2832), M4.tr(0, -0.15, 0)));   // (KICKFLIP: the board spins once under your feet)
   if (ride === 3) draw(buildCarpet(t, P.speed), chain(base, M4.rz(P.lean * 1.5), M4.rx(-P.speed * 0.006)));
   if (P.hidden) return;
   const emo = ride === 0 ? P.emote : 0;   // 1 dance, 2 wave, 3 sit
   const SK = ride === 1 ? -1.35 : 0;   // on the skate the body turns sideways
   const body = chain(base, M4.tr(0, seat + bob * 0.6 + (emo === 1 ? Math.abs(Math.sin(t * 6)) * 0.12 : 0) + (emo === 3 ? -0.62 : 0), ride === 2 ? -0.05 : 0), M4.rz(ride === 3 ? P.lean * 1.5 : 0), M4.ry(SK), M4.rx(ride === 1 ? P.lean * 1.4 : 0), M4.ry(emo === 1 ? Math.sin(t * 3) * 0.35 : 0));
-  const legSw = ride === 0 ? sw * 0.55 : 0;
+  const legSw = swimming ? Math.sin(t * 9) * 0.35 : ride === 0 ? sw * 0.55 : 0;   // (swimming: little kicks)
   if (ride === 3 || emo === 3) for (const s of [-1, 1]) draw(AVt.leg, chain(body, M4.tr(s * 0.14, 1.0, 0), M4.ry(-s * 0.5), M4.rx(-1.45)));
   else if (ride === 2) for (const s of [-1, 1]) draw(AVt.leg, chain(body, M4.tr(s * 0.42, 1.0, 0.1), M4.rz(s * 0.9), M4.rx(-0.4)));
   else if (ride === 1) for (const s of [-1, 1]) draw(AVt.leg, chain(body, M4.tr(s * 0.24, 1.0, 0), M4.rz(s * 0.16), M4.rx(0.05)));   // feet apart along the board, knees a bit out
@@ -3340,7 +3437,7 @@ function drawAvatar(P, t, dt, pulse) {
   const armM = chain(torso, M4.tr(0.2, 0.55, 0), M4.rz((emo === 2 ? Math.sin(t * 9) * 0.35 : 0) + (ride === 1 ? 0.3 : 0) * armK));
   const armPts = emo === 1 || emo === 2 ? ARM_UP_R : item === 0 ? lerpPts(ARM_HOLD, ARM_HIT, hitK) : item === 1 ? ARM_R : ARM_FREE;
   draw(wiggleArm(P.armR, armPts, tS, 2.1, item !== 2, item === 2 ? wig * 1.3 : wig * (1 - hitK * 0.8), item === 0, AVt), armM);
-  draw(AVt.head, head);
+  draw(swimming ? AVt.swimHead || (AVt.swimHead = buildHead({ ...AVt.look, acc: 8 })) : AVt.head, head);
   P.headPos = apply(head, 0, 0.9, 0);   // (for the name over their head)
   if (item === 0) {
     const hB = apply(armM, ...P.armR.jB), hD = applyN(armM, ...P.armR.jD), mouth = apply(head, 0.05, -0.13, 0.31);
@@ -3362,6 +3459,7 @@ function draw(mesh, model = M4.id(), o = {}) {
   gl.uniform1f(P.u.uSolid, o.terrain || o.melt || o.water || o.wob || o.vis ? 0 : 1);
   gl.uniform1f(P.u.uMelt, o.melt ? 1 : 0); gl.uniform1f(P.u.uWob, o.wob || o.melt ? 1 : 0);
   gl.uniformMatrix4fv(P.u.uM, false, model); gl.uniformMatrix3fv(P.u.uN, false, norm3(model));
+  const tn = o.tint; gl.uniform4f(P.u.uTint, tn ? tn[0] : 0, tn ? tn[1] : 0, tn ? tn[2] : 0, tn ? tn[3] : 0);
   gl.uniform1f(P.u.uWater, o.water ? 1 : 0); gl.uniform1f(P.u.uTerrain, o.terrain ? 1 : 0); gl.uniform1f(P.u.uWind, o.wind ? 1 : 0); gl.uniform1f(P.u.uFlat, o.flat ? 1 : 0);
   gl.bindBuffer(gl.ARRAY_BUFFER, mesh.buf);
   for (const [n, s, off] of ATTRS) { const a = P.a(n); if (a < 0) continue; gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, s, gl.FLOAT, false, STRIDE * 4, off * 4); }
@@ -3389,7 +3487,7 @@ function frame(now) {
   if (!isBoss() && tripOn) tripOn = false;
   if (!isBoss() && (cine || portrait)) { cine = 0; cineInit = false; if (portrait) { portrait = false; makeTargets(); } }
   if (deckOn && !canDeck()) deckOn = false;
-  const top = [6, 13, 18, 16][ride] * (keys.ShiftLeft || keys.ShiftRight || Math.hypot(joy.x, joy.y) > 0.94 ? 1.7 : 1);
+  const top = [6, 13, 18, 16][ride] * (me.swim ? 0.6 : 1) * (keys.ShiftLeft || keys.ShiftRight || Math.hypot(joy.x, joy.y) > 0.94 ? 1.7 : 1);
   let fwd = Math.max(-1, Math.min(1, (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.y)), side = Math.max(-1, Math.min(1, (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + joy.x));
   if (keys.ArrowLeft) me.yaw += 1.8 * dt; if (keys.ArrowRight) me.yaw -= 1.8 * dt;
   if (crOpen || (racing() && SHOW.ph === "count")) { fwd = 0; side = 0; }
@@ -3399,12 +3497,23 @@ function frame(now) {
   const fx = Math.sin(me.yaw), fz = Math.cos(me.yaw);
   me.x += (fx * me.speed + fz * side * top) * dt; me.z += (fz * me.speed - fx * side * top) * dt;
   me.x = Math.max(-HALF + 5, Math.min(HALF - 5, me.x)); me.z = Math.max(-HALF + 5, Math.min(HALF - 5, me.z));
-  const gh = groundH(me.x, me.z);
-  if (ride === 3) {   // the carpet floats: SPACE flies up, C comes down; it never touches the ground or the sea
+  // SWIMMING: in water deeper than your chest you swim (no more walking on the sea). C / ▼ dives, SPACE / ▲ comes up.
+  const floor = floorAt(me.x, me.z), deep = WATER - floor;
+  me.swim = ride !== 3 && deep > 1.3;
+  if (me.swim && (ride === 1 || ride === 2)) ride = 0;   // (the skate and the horse stay on land)
+  if (me.swim && !me.wasSwim) toast("🥽 SWIMMING · C or ▼ = DIVE · SPACE or ▲ = UP");
+  me.wasSwim = me.swim;
+  const gh = ride === 3 ? groundH(me.x, me.z) : floor;
+  if (me.flip > 0) { me.flip += dt / 0.5; if (me.flip >= 1) me.flip = 0; }
+  if (me.swim) {
+    me.dive = Math.max(0, Math.min(Math.max(0, deep - 2.4), me.dive + ((keys.KeyC || keys.ControlLeft ? 1 : 0) - (keys.Space ? 1 : 0)) * 4 * dt));
+    const want = WATER - 1.65 - me.dive + (me.dive < 0.1 ? Math.sin(t * 2) * 0.06 : 0);
+    me.y += (want - me.y) * Math.min(1, dt * 4); me.vy = 0;
+  } else if (ride === 3) {   // the carpet floats: SPACE flies up, C comes down; it never touches the ground or the sea
     me.fly = Math.max(0, Math.min(45, me.fly + ((keys.Space ? 1 : 0) - (keys.KeyC || keys.ControlLeft ? 1 : 0)) * 7 * dt));
     const want = Math.max(gh, WATER + 0.3) + 0.9 + me.fly + Math.sin(t * 1.5) * 0.15;
     me.y += (want - me.y) * Math.min(1, dt * 3); me.vy = 0;
-  } else { me.vy -= 14 * dt; me.y += me.vy * dt; if (me.y < gh) { me.y = gh; me.vy = 0; } }
+  } else { me.dive = 0; me.vy -= 14 * dt; me.y += me.vy * dt; if (me.y < gh) { me.y = gh; me.vy = 0; if (me.flip > 0.7) me.flip = 0; } }
   me.walk += Math.abs(me.speed) * dt;
   me.idle = Math.abs(me.speed) < 0.6 && me.y <= gh + 0.05 ? (me.idle || 0) + dt : 0;
   hitStep(dt);
@@ -3422,7 +3531,7 @@ function frame(now) {
   else {
     const back = cam === 0 ? (ride === 2 ? 7.5 : ride === 3 ? 6.2 : 5.2) : -4.2;   // behind him, or in front looking back at him
     cx = me.x - fx * back * Math.cos(pitch * 0.6); cz = me.z - fz * back * Math.cos(pitch * 0.6);
-    cy = me.y + seat + 2.2 + back * Math.sin(-pitch * 0.6) * 0.8 + 0.6; cy = Math.max(cy, groundH(cx, cz) + 0.8);
+    cy = me.y + seat + 2.2 + back * Math.sin(-pitch * 0.6) * 0.8 + 0.6; cy = Math.max(cy, (me.swim ? floorAt(cx, cz) : groundH(cx, cz)) + 0.8);
     if (cam === 2) yaw = me.yaw + Math.PI;
   }
   if (cine > 0) {   // CINEMATIC CAMERA: smooth film shots of PINKMANE while you keep steering
@@ -3452,7 +3561,9 @@ function frame(now) {
   VIEW = chain(M4.rz(-me.lean * (fp ? 1 : cine ? 0 : 0.4)), M4.rx(-pitch), M4.ry(Math.PI - yaw), M4.tr(-cx, -cy, -cz)); camPos[0] = cx; camPos[1] = cy; camPos[2] = cz;
   PROJ = M4.persp(fov, RW / RH, 0.08, 600);
   let fog = [0.42 + 0.22 * pulse, 0.14, 0.4 + 0.12 * Math.sin(t * 0.2)];
+  underK += ((camPos[1] < WATER - 0.15 ? 1 : 0) - underK) * Math.min(1, dt * 6);   // the camera is under the sea
   if (trip > 0.01) { const hc = hsv((t * 0.05) % 1); fog = fog.map((v, i) => v * (1 - trip * 0.6) + hc[i] * 0.5 * trip * 0.6); }
+  if (underK > 0.01) { const uc = [0.03, 0.22 + 0.05 * Math.sin(t * 0.7), 0.34]; fog = fog.map((v, i) => v + (uc[i] - v) * underK); }
   const sunDir = (() => { const az = 0.6, el = 0.22, v = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)]; return v; })();
 
   // ---- the scene
@@ -3465,7 +3576,7 @@ function frame(now) {
   gl.enable(gl.DEPTH_TEST); gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.useProgram(P.p);
   gl.uniformMatrix4fv(P.u.uP, false, PROJ); gl.uniformMatrix4fv(P.u.uV, false, VIEW);
-  gl.uniform1f(P.u.uTrip, trip); gl.uniform1f(P.u.uLightK, 0.5 + VJS.lights * 1.6); gl.uniform1f(P.u.uLightT, lightT); gl.uniform1f(P.u.uTime, t); gl.uniform1f(P.u.uPulse, pulse); gl.uniform1f(P.u.uFogN, SET.fogNear); gl.uniform1f(P.u.uFogF, SET.fogFar);
+  gl.uniform1f(P.u.uTrip, trip); gl.uniform1f(P.u.uLightK, 0.5 + VJS.lights * 1.6); gl.uniform1f(P.u.uLightT, lightT); gl.uniform1f(P.u.uTime, t); gl.uniform1f(P.u.uPulse, pulse); gl.uniform1f(P.u.uFogN, SET.fogNear * (1 - underK) + 8 * underK); gl.uniform1f(P.u.uFogF, SET.fogFar * (1 - underK) + 85 * underK);
   gl.uniform3fv(P.u.uFog, fog); gl.uniform3fv(P.u.uSun, sunDir); gl.uniform3fv(P.u.uSunCol, [1.15, 0.62, 0.38]);
   gl.uniform3fv(P.u.uSkyCol, [0.55, 0.42, 0.75]); gl.uniform3fv(P.u.uGndCol, [0.3, 0.2, 0.22]); gl.uniform3fv(P.u.uCamPos, [cx, cy, cz]);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlasTex); gl.uniform1i(P.u.uAtlas, 0);
@@ -3503,7 +3614,7 @@ function frame(now) {
   drawStageBits(t, pulse); visPulse = pulse; visStep(t); wheelStep(); atkCardStep(); musicBoxStep();
   // ---- YOU (your character, what you ride) and the deck
   const base = T(me.x, me.y, me.z, me.yaw);
-  const mine = { av: AV, x: me.x, y: me.y, z: me.z, yaw: me.yaw, walk: me.walk, moving, speed: me.speed, ride, item, hitK, lean: me.lean, emote, armL, armR, exhale: exhaleNow, hidden: fp };
+  const mine = { flip: me.flip, av: AV, x: me.x, y: me.y, z: me.z, yaw: me.yaw, walk: me.walk, moving, speed: me.speed, ride, item, hitK, lean: me.lean, emote, armL, armR, exhale: exhaleNow, hidden: fp };
   drawAvatar(mine, t, dt, pulse); myBody = fp ? null : mine;   // (the stage screens are cut out around you)
   drawPlayers(t, dt, pulse);   // everyone else online
   drawArcade(t);
@@ -3607,7 +3718,7 @@ function frame(now) {
   gl.useProgram(COMP.p);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, scene.tex); gl.uniform1i(COMP.u.uTex, 0);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, bloomA.tex); gl.uniform1i(COMP.u.uBloom, 1);
-  gl.uniform1f(COMP.u.uTrip, trip); gl.uniform1f(COMP.u.uHue, (VJS.hue + BURST.hue) % 1); gl.uniform1f(COMP.u.uFlash, VJ.flash); gl.uniform1f(COMP.u.uWarp, Math.min(1, VJS.warp + BURST.warp)); gl.uniform1f(COMP.u.uBloomK, SET.bloom * (1 + pulse + trip * 0.2 + VJ.flash * 2)); gl.uniform1f(COMP.u.uTime, t); gl.uniform1f(COMP.u.uShake, pulse > 0.25 ? Math.sin(t * 90) * pulse : 0);
+  gl.uniform1f(COMP.u.uUnder, underK); gl.uniform1f(COMP.u.uTrip, trip); gl.uniform1f(COMP.u.uHue, (VJS.hue + BURST.hue) % 1); gl.uniform1f(COMP.u.uFlash, VJ.flash); gl.uniform1f(COMP.u.uWarp, Math.min(1, VJS.warp + BURST.warp)); gl.uniform1f(COMP.u.uBloomK, SET.bloom * (1 + pulse + trip * 0.2 + VJ.flash * 2)); gl.uniform1f(COMP.u.uTime, t); gl.uniform1f(COMP.u.uShake, pulse > 0.25 ? Math.sin(t * 90) * pulse : 0);
   fullscreen(COMP);
   gl.activeTexture(gl.TEXTURE0);
   menuStep(dt);   // (these run even before you click in)
