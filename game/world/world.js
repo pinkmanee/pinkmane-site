@@ -157,6 +157,13 @@ export function startWorld(root, opts = {}) {
   #wheel { position: absolute; inset: 0; border-radius: 50%; border: 6px solid #fff; overflow: hidden; }
   #wheel span { position: absolute; left: 50%; top: 50%; width: 46%; transform-origin: 0 50%; font-size: clamp(9px, 1.7vh, 14px); font-weight: bold; color: #fff; text-shadow: 2px 2px 0 #000; text-align: right; white-space: nowrap; padding-right: 8%; box-sizing: border-box; }
   #wheelPin { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); width: 0; height: 0; border: 16px solid transparent; border-top: 28px solid #ffd84a; z-index: 2; filter: drop-shadow(0 3px 0 #000); }
+  .muslabel { position: absolute; left: 0; top: 0; pointer-events: auto; cursor: pointer; text-align: center; background: rgba(255, 250, 240, 0.95); color: #2a1838; border: 2px solid #2a1838; padding: 7px 12px; max-width: 280px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4); }
+  .muslabel b { display: block; font: bold 15px Georgia, serif; } .muslabel span { display: block; font: 12px Georgia, serif; margin-top: 3px; color: #5a4a62; } .muslabel i { display: block; font-style: normal; font-size: 10px; margin-top: 5px; color: #b0127e; font-weight: bold; }
+  #musView { position: absolute; inset: 0; z-index: 31; background: rgba(10, 6, 16, 0.88); display: flex; align-items: center; justify-content: center; padding: 14px; box-sizing: border-box; }
+  #musView .mvIn { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 100%; max-height: 100%; }
+  #musView img { max-width: 94vw; max-height: 76vh; object-fit: contain; border: 12px solid #3a2a20; box-shadow: 0 0 0 3px #c9a86a, 0 10px 40px #000; background: #222; }
+  #musView .mvCap { text-align: center; color: #fff6e0; } #musView .mvCap b { display: block; font: bold 20px Georgia, serif; } #musView .mvCap span { font: 14px Georgia, serif; color: #d8c8b0; }
+  #musView .mvBtns { display: flex; gap: 10px; } #musView button { font: bold 14px Georgia, serif; padding: 9px 16px; cursor: pointer; border: 2px solid #c9a86a; background: #2a1838; color: #fff6e0; }
   #scrWrap { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
   #sboard { position: absolute; border: 2px solid #ffd84a; box-shadow: 0 0 30px rgba(255, 216, 74, 0.5); }
   #showBar { z-index: 5; } #labels { z-index: 1; }
@@ -202,6 +209,7 @@ export function startWorld(root, opts = {}) {
   #pDown { right: 92px; bottom: 0; width: 62px; height: 62px; font-size: 18px; }
   #pRide { right: 0; bottom: 94px; width: 62px; height: 62px; font-size: 10px; }
   #pDance { right: 80px; bottom: 76px; width: 56px; height: 56px; font-size: 20px; }
+  #pDrink { right: 150px; bottom: 76px; width: 56px; height: 56px; font-size: 22px; }
   #pCam { right: 118px; bottom: 136px; width: 46px; height: 46px; font-size: 16px; }
   #topBtns { position: absolute; right: 10px; top: 10px; z-index: 4; display: flex; gap: 6px; }
   #topBtns button { position: static; width: 42px; height: 42px; font-size: 17px; border-color: #3ce8f0; }
@@ -335,6 +343,7 @@ export function startWorld(root, opts = {}) {
 <div id="chat" class="hidden"><div id="chatLog"></div><div id="chatRow"><input id="chatIn" maxlength="80" placeholder="ENTER = CHAT" autocomplete="off" spellcheck="false"><button id="chatGo">▶</button></div></div>
 <button id="chatBtn" class="hidden">💬</button>
 <div id="scrWrap"><canvas id="sboard" class="hidden" width="640" height="353"></canvas><div id="screen" class="hidden"></div><div id="vscreen" class="hidden"><canvas id="vsCanvas" width="256" height="120"></canvas></div></div>
+<div id="musView" class="hidden"><div class="mvIn"><img alt=""><div class="mvCap"><b></b><span></span></div><div class="mvBtns"><button data-mv="-1">◀</button><button data-mv="0">✕ CLOSE</button><button data-mv="1">▶</button></div></div></div>
 <div id="atkCard" class="hidden"><b id="atkCardT"></b><input id="atkSong" maxlength="300" placeholder="PASTE YOUR SONG LINK (SOUNDCLOUD / YOUTUBE / SPOTIFY)" autocomplete="off" spellcheck="false"><div id="atkCardMsg"></div><div id="atkCardRow"><button id="atkCardGo">▶ PLAY</button><button id="atkCardNo">JUST WATCH</button></div></div>
 <div id="likeBox" class="hidden"><span id="likeTitle"></span><button id="likeBtn">♥ LIKE</button></div>
 <div id="wheelBox" class="hidden"><div id="wheelWrap"><div id="wheelPin"></div><div id="wheel"></div></div><div id="wheelText"></div></div>
@@ -349,6 +358,7 @@ export function startWorld(root, opts = {}) {
     <button id="pRide">WALK</button>
     <button id="pDance">💃</button>
     <button id="pCam" data-key="KeyV">🎥</button>
+    <button id="pDrink" class="hidden">🧪</button>
   </div>
   <div id="topBtns"><button id="pHelp">?</button><button id="pChar">✎</button><button id="pNet" class="hidden">🌐</button></div>
 </div>
@@ -826,6 +836,10 @@ const SIZE = 320, HALF = SIZE / 2, WATER = -0.6;
 // wooded low down, grey rock higher up, snow in the gullies, with a mountain lake at its foot and a gorge the big
 // stairway climbs through. MT = the summit at its front where the zipline starts.
 const MT = [47, 88];
+// DEDKOVA GALÉRIA: grandad's museum (his paintings of the Tatras). A white gallery hall east of the stone circle,
+// 20 wide (x) by 34 long (z), its door in the middle of the west wall, facing the stone circle.
+const MUS = [32, -12], MUS_W = 20, MUS_L = 34, MUS_WALL = 7;
+const inMuseum = (x, z, pad = 0) => Math.abs(x - MUS[0]) < MUS_W / 2 + pad && Math.abs(z - MUS[1]) < MUS_L / 2 + pad;
 const LAKE = [26, 52];   // the mountain lake at the foot (you can swim in it)
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 function rangeK(x, z) {   // how much of the range is here (0..1), and its height
@@ -846,10 +860,18 @@ const mtTop = () => (mtTopV === null ? (mtTopV = terrainH(MT[0], MT[1]) + 0.3) :
 const SPAWN = [0, 22];   // where everyone arrives (the round stone platform in the mushroom ring)
 let spawnTopV = null;
 const spawnTop = () => { if (spawnTopV === null) { let m = -99; for (let a = 0; a < 6.3; a += 0.5) for (const r of [0, 1.5, 3.2]) m = Math.max(m, terrainH(SPAWN[0] + Math.cos(a) * r, SPAWN[1] + Math.sin(a) * r)); spawnTopV = m + 0.35; } return spawnTopV; };
-const SPOTS = { peak: [44, 82], stones: [0, 0], lava: [0, -85], houses: [-85, 10], shrooms: [62, -52], pier: [92, 15], portal: [10, 110] };
+const SPOTS = { museum: [14, -12], peak: [44, 82], stones: [0, 0], lava: [0, -85], houses: [-85, 10], shrooms: [62, -52], pier: [92, 15], portal: [10, 110] };
 let HEAD_EMBER = [0, 0, 0];   // where the temple head's joint glows (it smokes)
 const BMP_TREE = [-40, -38];   // BEARMANPIG hides behind the big pine here
-function terrainH(x, z) {
+let musH = null;
+function terrainH(x, z) {   // the ground (made flat under the museum)
+  const h = terrainRaw(x, z), d = Math.hypot(Math.max(0, Math.abs(x - MUS[0]) - MUS_W / 2), Math.max(0, Math.abs(z - MUS[1]) - MUS_L / 2));
+  if (d >= 12) return h;
+  if (musH === null) musH = Math.max(1.2, terrainRaw(MUS[0], MUS[1]));
+  const t = d <= 3 ? 0 : (() => { const u = (d - 3) / 9; return u * u * (3 - 2 * u); })();
+  return musH * (1 - t) + h * t;
+}
+function terrainRaw(x, z) {
   let h = (noise(x * 0.022, z * 0.022) - 0.5) * 16 + (noise(x * 0.07, z * 0.07) - 0.5) * 3.5 + (noise(x * 0.2, z * 0.2) - 0.5) * 0.6;
   const r = Math.hypot(x, z);
   h += 6 * Math.exp(-(r * r) / 900);
@@ -968,6 +990,145 @@ const ground = new Mesh();
   }
 }
 
+// ---- SOLID THINGS: the temple, the flying houses, the stone circle, the speaker towers... you can't walk through
+// them any more, and you can land on top of them. Each one is a box (turned by yaw) or an egg shape.
+const SOLIDS = [];
+const solidBox = (x, z, w, d, y0, y1, yaw = 0) => SOLIDS.push({ b: 1, x, z, hw: w / 2, hd: d / 2, y0, y1, c: Math.cos(yaw), s: Math.sin(yaw) });
+const solidEgg = (x, y, z, rx, ry, rz) => SOLIDS.push({ b: 0, x, y, z, rx, ry, rz });
+function solidSpans(x, z, out) {   // every solid piece of thing straight above / below this spot: [bottom, top]
+  for (const o of SOLIDS) {
+    const dx = x - o.x, dz = z - o.z;
+    if (o.b) { const lx = dx * o.c - dz * o.s, lz = dx * o.s + dz * o.c; if (Math.abs(lx) < o.hw && Math.abs(lz) < o.hd) out.push(o.y0, o.y1); }
+    else { const q = (dx / o.rx) ** 2 + (dz / o.rz) ** 2; if (q < 1) { const hh = o.ry * Math.sqrt(1 - q); out.push(o.y - hh, o.y + hh); } }
+  }
+  for (const h of houses) {   // (the flying houses bob, so they're worked out from where they are right now)
+    const dx = x - h.x, dz = z - h.z, c = Math.cos(h.ryNow), sn = Math.sin(h.ryNow), lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+    const R2 = h.R * 0.707;
+    if (Math.abs(lx) < R2 && Math.abs(lz) < R2) {
+      const top = h.yNow + h.h / 2, roof = top + 3.8 * Math.max(0, 1 - Math.max(Math.abs(lx), Math.abs(lz)) / R2);
+      const inWall = Math.abs(lx) < h.w / 2 && Math.abs(lz) < h.d / 2;
+      out.push(inWall ? h.yNow - h.h / 2 - 2.4 : top - 0.1, roof);
+    }
+  }
+  return out;
+}
+const SPAN = [];
+// can you stand at (x, z) with your feet at y? -> the height to stand on there (or null if a solid thing is in the way)
+function solidStand(x, z, y, bodyH, step) {
+  SPAN.length = 0; solidSpans(x, z, SPAN);
+  let stand = -999;
+  for (let i = 0; i < SPAN.length; i += 2) {
+    const b = SPAN[i], tp = SPAN[i + 1];
+    if (tp <= y + step) { if (tp > stand) stand = tp; continue; }   // below your feet (or a small step up): you can stand on it
+    if (b < y + bodyH) return null;                                   // in the way
+  }
+  return stand;
+}
+// ---- DEDKOVA GALÉRIA: the building (white walls, a wooden floor, a roof you can stand on, a sign over the door)
+const MUSEUM = [{"f": "1.webp", "t": "Jarný Kriváň", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4545}, {"f": "2.webp", "t": "Kriváň", "y": "", "m": "olej na sololite", "w": 70, "h": 50, "a": 1.4159}, {"f": "3.webp", "t": "Gerlach a Stredohrot", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4545}, {"f": "4.webp", "t": "Vysoká a Rysy", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4447}, {"f": "5.webp", "t": "Studená dolina", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4496}, {"f": "6.webp", "t": "Hmlisté hrebene Tatier", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4562}, {"f": "7.webp", "t": "Ganek", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4447}, {"f": "8.webp", "t": "Veľká Studená dolina (a Žltá veža, Stredohrot)", "y": "", "m": "olej na lepenke", "w": 70, "h": 50, "a": 1.4112}, {"f": "9.webp", "t": "Západné Tatry", "y": "", "m": "olej na lepenke", "w": 70, "h": 50, "a": 1.4159}, {"f": "10.webp", "t": "Zimný les", "y": "1990", "m": "olej na lepenke", "w": 70, "h": 50, "a": 1.4191}, {"f": "11.webp", "t": "Jarný les", "y": "", "m": "olej na lepenke", "w": 50, "h": 35, "a": 1.4529}, {"f": "12.webp", "t": "Zimný les neskoro večer", "y": "", "m": "olej na lepenke", "w": 50, "h": 35, "a": 1.4545}, {"f": "13.webp", "t": "Cesta životom", "y": "", "m": "olej", "w": 50, "h": 35, "a": 1.3763}, {"f": "13a.webp", "t": "Žltý javor", "y": "2003", "m": "olej", "w": 150, "h": 110, "a": 1.4097}, {"f": "13c.webp", "t": "Jesenný motív", "y": "1967", "m": "olej na sololite", "w": 30, "h": 50, "a": 0.6125}, {"f": "14.webp", "t": "Oráčina (Deň)", "y": "", "m": "olej na plátne", "w": 85, "h": 85, "a": 0.9977}, {"f": "14a.webp", "t": "Noc", "y": "1980", "m": "olej na plátne", "w": 85, "h": 85, "a": 1.0111}, {"f": "15.webp", "t": "Červený Kriváň (Večer)", "y": "", "m": "olej na plátne", "w": 85, "h": 85, "a": 1.0016}, {"f": "16.webp", "t": "Kriváň ráno", "y": "", "m": "olej na plátne", "w": 85, "h": 85, "a": 1.0031}, {"f": "17.webp", "t": "Javorové štíty", "y": "", "m": "olej na plátne", "w": 80, "h": 140, "a": 0.5914}];
+const MUS_HANG = [], musM = new Mesh(), musG = new Mesh();   // (its own shapes: they stay still in LIQUID mode, so the paintings stay on the walls)   // where each painting hangs: { p (the painting), x, y, z, yaw, w, h }
+{
+  const [mx, mz] = MUS, fl = terrainH(mx, mz), W2 = MUS_W / 2, L2 = MUS_L / 2, H = MUS_WALL, T2 = 0.5, DOOR = 5;
+  const WALL = [0.96, 0.95, 0.98], TRIM = [0.25, 0.2, 0.3];
+  musM.box(T(mx, fl - 0.3, mz), MUS_W + 2, 0.6, MUS_L + 2, [0.88, 0.85, 0.9], TILE.stone, 0, 3); solidBox(mx, mz, MUS_W + 2, MUS_L + 2, fl - 2, fl);   // the base
+  musM.box(T(mx, fl + 0.02, mz), MUS_W - 1, 0.04, MUS_L - 1, [1, 1, 1], TILE.wood, 0, 4);   // the wooden floor
+  const wall = (x, z, sx, sz) => { musM.box(T(x, fl + H / 2, z), sx, H, sz, WALL, TILE.none); solidBox(x, z, sx, sz, fl, fl + H); };
+  wall(mx + W2, mz, T2, MUS_L); wall(mx, mz + L2, MUS_W, T2); wall(mx, mz - L2, MUS_W, T2);                                       // east, north, south
+  const side = (L2 - DOOR / 2); wall(mx - W2, mz + DOOR / 2 + side / 2, T2, side); wall(mx - W2, mz - DOOR / 2 - side / 2, T2, side);   // west, either side of the door
+  musM.box(T(mx - W2, fl + H - 0.9, mz), T2, 1.8, DOOR, WALL, TILE.none); solidBox(mx - W2, mz, T2, DOOR, fl + H - 1.8, fl + H);       // over the door
+  musM.box(T(mx, fl + H + 0.3, mz), MUS_W + 1.2, 0.6, MUS_L + 1.2, [0.9, 0.88, 0.92], TILE.stone, 0, 3); solidBox(mx, mz, MUS_W + 1.2, MUS_L + 1.2, fl + H, fl + H + 0.6);   // the flat roof
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) musM.box(T(mx + sx * W2, fl + H / 2, mz + sz * L2), 0.9, H + 0.3, 0.9, TRIM, TILE.none);   // dark corners
+  for (const sz of [-1, 1]) musM.cyl(T(mx - W2 - 0.9, fl, mz + sz * (DOOR / 2 + 0.8)), 0.35, 0.35, H - 0.3, 12, WALL, TILE.none);   // two columns by the door
+  for (let k = 0; k < 3; k++) { musM.box(T(mx - W2 - 1.6 - k * 0.8, fl - 0.15 - k * 0.3, mz), 0.8, 0.3, DOOR + 2, [0.88, 0.85, 0.9], TILE.stone, 0, 1); solidBox(mx - W2 - 1.6 - k * 0.8, mz, 0.8, DOOR + 2, fl - 2, fl - k * 0.3); }   // steps
+  // where the paintings hang: round the walls, inside, in order, starting left of the door
+  const segs = [   // [x0, z0, x1, z1, yaw the painting faces]
+    [mx - W2 + 0.3, mz - DOOR / 2 - 1, mx - W2 + 0.3, mz - L2 + 1, Math.PI / 2],
+    [mx - W2 + 1, mz - L2 + 0.3, mx + W2 - 1, mz - L2 + 0.3, 0],
+    [mx + W2 - 0.3, mz - L2 + 1, mx + W2 - 0.3, mz + L2 - 1, -Math.PI / 2],
+    [mx + W2 - 1, mz + L2 - 0.3, mx - W2 + 1, mz + L2 - 0.3, Math.PI],
+    [mx - W2 + 0.3, mz + L2 - 1, mx - W2 + 0.3, mz + DOOR / 2 + 1, Math.PI / 2],
+  ];
+  const K = 0.024, GAP = 1.5, sizes = MUSEUM.map((p) => { const h = p.h * K * (p.w * p.h > 6000 ? 1 : 1.25), w = h * p.a; return { p, w, h }; });   // (the small ones a bit bigger, so you can see them)
+  let si = 0, used = 0, group = [];
+  const flush = () => {
+    const [x0, z0, x1, z1, yaw] = segs[si], len = Math.hypot(x1 - x0, z1 - z0), tot = group.reduce((a, g) => a + g.w, 0), gap = (len - tot) / (group.length + 1);
+    let at = gap;
+    for (const g of group) { const u = (at + g.w / 2) / len; MUS_HANG.push({ ...g, x: x0 + (x1 - x0) * u, z: z0 + (z1 - z0) * u, y: fl + 3.1, yaw }); at += g.w + gap; }
+    group = []; used = 0; si++;
+  };
+  for (const g of sizes) {
+    const len = Math.hypot(segs[si][2] - segs[si][0], segs[si][3] - segs[si][1]);
+    if (group.length && used + g.w + GAP > len - GAP) flush();
+    group.push(g); used += g.w + GAP;
+  }
+  if (group.length) flush();
+  for (const g of MUS_HANG) {   // a dark wooden frame and a small lamp over each
+    const nx = Math.sin(g.yaw), nz = Math.cos(g.yaw);
+    musM.box(T(g.x - nx * 0.02, g.y, g.z - nz * 0.02, g.yaw), g.w + 0.36, g.h + 0.36, 0.1, [0.32, 0.22, 0.16], TILE.wood, 0, 0.5);
+    musG.box(T(g.x + nx * 0.35, g.y + g.h / 2 + 0.55, g.z + nz * 0.35, g.yaw), 0.7, 0.1, 0.2, [1, 0.92, 0.7], TILE.none, 2.2);
+  }
+}
+const musTex = new Map();   // the paintings' pictures (loaded when you come near)
+let musSign = null, musQuad = null;
+function musTexFor(src, make) {
+  let e = musTex.get(src); if (e) return e.ready ? e.tex : null;
+  e = { tex: gl.createTexture(), ready: false }; musTex.set(src, e);
+  const done = (img) => { gl.bindTexture(gl.TEXTURE_2D, e.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.bindTexture(gl.TEXTURE_2D, atlasTex); e.ready = true; };
+  if (make) done(make()); else { const img = new Image(); img.crossOrigin = "anonymous"; img.onload = () => done(img); img.src = src; }
+  return null;
+}
+const MUS_LOOK = { near: -1, label: null, open: false };
+function drawMuseum() {
+  const d = Math.hypot(camPos[0] - MUS[0], camPos[2] - MUS[1]);
+  if (!musM.up) { musM.upload(); musG.upload(); musM.up = true; }
+  if (d < 220) { draw(musM, M4.id()); draw(musG, M4.id()); }
+  if (!musQuad) { musQuad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, musQuad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5, -0.5, 0, 0, 1, 0.5, -0.5, 0, 1, 1, 0.5, 0.5, 0, 1, 0, -0.5, -0.5, 0, 0, 1, 0.5, 0.5, 0, 1, 0, -0.5, 0.5, 0, 0, 0]), gl.STATIC_DRAW); }
+  const quads = [];
+  if (d < 80) for (const g of MUS_HANG) { const tx = musTexFor(SITE + "/museum/" + g.p.f); if (tx) quads.push([tx, chain(T(g.x + Math.sin(g.yaw) * 0.06, g.y, g.z + Math.cos(g.yaw) * 0.06, g.yaw), M4.sc(g.w, g.h, 1))]); }
+  if (d < 140) {   // the sign over the door
+    const tx = musTexFor("sign", () => { const c = document.createElement("canvas"); c.width = 1024; c.height = 160; const x = c.getContext("2d"); x.fillStyle = "#2a1838"; x.fillRect(0, 0, 1024, 160); x.strokeStyle = "#ffd84a"; x.lineWidth = 8; x.strokeRect(8, 8, 1008, 144); x.fillStyle = "#fff6e0"; x.font = "bold 74px Georgia, serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("DEDKOVA GALÉRIA", 512, 84); return c; });
+    if (tx) quads.push([tx, chain(T(MUS[0] - MUS_W / 2 - 0.3, terrainH(MUS[0], MUS[1]) + MUS_WALL - 0.9, MUS[1], -Math.PI / 2), M4.sc(8, 1.25, 1))]);
+  }
+  if (!quads.length) return;
+  gl.useProgram(TEX.p);
+  gl.uniformMatrix4fv(TEX.u.uP, false, PROJ); gl.uniformMatrix4fv(TEX.u.uV, false, VIEW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, musQuad);
+  for (let i = 0; i < 8; i++) gl.disableVertexAttribArray(i);
+  const tp = TEX.a("aPos"), tu = TEX.a("aUv");
+  gl.enableVertexAttribArray(tp); gl.vertexAttribPointer(tp, 3, gl.FLOAT, false, 20, 0);
+  gl.enableVertexAttribArray(tu); gl.vertexAttribPointer(tu, 2, gl.FLOAT, false, 20, 12);
+  for (const [tx, m] of quads) { gl.bindTexture(gl.TEXTURE_2D, tx); gl.uniform1i(TEX.u.uTex, 0); gl.uniformMatrix4fv(TEX.u.uM, false, m); gl.drawArrays(gl.TRIANGLES, 0, 6); }
+  for (let i = 0; i < 8; i++) gl.disableVertexAttribArray(i);
+  gl.useProgram(P.p); gl.bindTexture(gl.TEXTURE_2D, atlasTex);
+}
+// walk up to a painting: its name shows; F (or tap) = see it big
+function museumStep() {
+  if (!MUS_LOOK.label) {
+    const el = document.createElement("div"); el.className = "muslabel"; el.style.display = "none";
+    el.addEventListener("click", () => museumOpen(MUS_LOOK.near)); el.addEventListener("pointerdown", (e) => e.stopPropagation());
+    $("labels").appendChild(el); MUS_LOOK.label = el;
+  }
+  let best = -1, bd = 4.2;
+  if (!MUS_LOOK.open && inMuseum(me.x, me.z)) MUS_HANG.forEach((g, i) => { const dd = Math.hypot(me.x - g.x, me.z - g.z); if (dd < bd) { bd = dd; best = i; } });
+  MUS_LOOK.near = best;
+  const g = MUS_HANG[best], s = g ? project([g.x + Math.sin(g.yaw) * 0.2, g.y - g.h / 2 - 0.35, g.z + Math.cos(g.yaw) * 0.2]) : null;
+  MUS_LOOK.label.style.display = s ? "block" : "none";
+  if (s) {
+    const txt = `<b>${g.p.t}</b><span>${[g.p.y, g.p.m, g.p.w + " × " + g.p.h + " cm"].filter(Boolean).join(" · ")}</span><i>${$("pad").parentNode.classList.contains("touch") ? "TAP TO SEE IT BIG" : "F · SEE IT BIG"}</i>`;
+    if (MUS_LOOK.label.dataset.h !== txt) { MUS_LOOK.label.innerHTML = txt; MUS_LOOK.label.dataset.h = txt; }
+    MUS_LOOK.label.style.transform = `translate(${s[0]}px, ${s[1]}px) translate(-50%, 0)`;
+  }
+}
+function museumOpen(i) {
+  const g = MUS_HANG[i], box = $("musView");
+  if (!g) { box.classList.add("hidden"); MUS_LOOK.open = false; return; }
+  if (document.pointerLockElement) document.exitPointerLock();
+  MUS_LOOK.open = true; box.classList.remove("hidden");
+  box.querySelector("img").src = SITE + "/museum/" + g.p.f;
+  box.querySelector("b").textContent = g.p.t;
+  box.querySelector("span").textContent = [g.p.y, g.p.m, g.p.w + " × " + g.p.h + " cm"].filter(Boolean).join(" · ");
+  box.dataset.i = i;
+}
 // ---- THE SPAWN: where everyone arrives. A round stone platform with a glowing pink rune on it, in a ring of
 // glowing mushrooms, with a soft beam of light going up (so from anywhere you can see where the start is).
 {
@@ -992,13 +1153,14 @@ const ground = new Mesh();
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2, x = sx + Math.cos(a) * 15, z = sz + Math.sin(a) * 15, h = terrainH(x, z);
     world.sphere(T(x, h + 2.5, z, -a), 1.0, 3.0, 0.75, 9, 7, [0.95, 0.92, 0.95], TILE.stone, 0, 2, 0.25);
-    if (i % 2 === 0) { const b = a + Math.PI / 12, x2 = sx + Math.cos(b) * 15, z2 = sz + Math.sin(b) * 15; world.sphere(T((x + x2) / 2, h + 5.7, (z + z2) / 2, -b), 0.7, 0.55, 2.4, 8, 5, [0.9, 0.88, 0.9], TILE.stone, 0, 2, 0.2); }
+    solidEgg(x, h + 2.5, z, 0.95, 3.0, 0.95);
+    if (i % 2 === 0) { const b = a + Math.PI / 12, x2 = sx + Math.cos(b) * 15, z2 = sz + Math.sin(b) * 15; world.sphere(T((x + x2) / 2, h + 5.7, (z + z2) / 2, -b), 0.7, 0.55, 2.4, 8, 5, [0.9, 0.88, 0.9], TILE.stone, 0, 2, 0.2); solidBox((x + x2) / 2, (z + z2) / 2, 1.3, 4.6, h + 5.15, h + 6.25, b); }
   }
   world.sphere(T(sx, terrainH(sx, sz) + 0.3, sz, 0.3), 2.2, 0.8, 1.2, 10, 6, [0.85, 0.82, 0.86], TILE.stone, 0, 2, 0.15);
   seed = 11;
   for (let i = 0; i < 46; i++) {
     const a = rnd() * Math.PI * 2, r = 4 + rnd() * 28, x = sx + Math.cos(a) * r, z = sz + Math.sin(a) * r, h = terrainH(x, z), s = 0.45 + rnd() * 0.9;
-    if (Math.hypot(x - SPAWN[0], z - SPAWN[1]) < 5.5) continue;   // (keep the spawn ring clear)
+    if (Math.hypot(x - SPAWN[0], z - SPAWN[1]) < 5.5 || inMuseum(x, z, 2)) continue;   // (keep the spawn ring and the museum clear)
     world.cyl(T(x, h - 0.05, z), 0.16 * s, 0.12 * s, 0.6 * s, 8, [0.96, 0.93, 0.86]);
     world.sphere(T(x, h + 0.62 * s, z), 0.55 * s, 0.32 * s, 0.55 * s, 12, 6, [0.95, 0.1, 0.08], TILE.none, 0.35, 1, 0, (i2, j2) => (j2 < 3 && (i2 * 7 + j2 * 3) % 5 === 0 ? [1, 1, 1] : [0.95, 0.1, 0.08]));
   }
@@ -1007,7 +1169,7 @@ const ground = new Mesh();
 seed = 23;
 for (let i = 0; i < 300; i++) {
   const x = (rnd() - 0.5) * 250, z = (rnd() - 0.5) * 250, h = terrainH(x, z);
-  if (h < 0.5 || (h > 20 && rangeK(x, z) > 2) || onPortalPath(x, z, 2) || Math.hypot(x, z) < 24 || Math.hypot(x - SPOTS.lava[0], z - SPOTS.lava[1]) < 54 || Math.hypot(x - SPOTS.shrooms[0], z - SPOTS.shrooms[1]) < 38 || Math.hypot(x - BMP_TREE[0], z - BMP_TREE[1]) < 7 || z < -100 || (Math.abs(x - 10) < 8 && z > 70)) continue;
+  if (h < 0.5 || inMuseum(x, z, 4) || (h > 20 && rangeK(x, z) > 2) || onPortalPath(x, z, 2) || Math.hypot(x, z) < 24 || Math.hypot(x - SPOTS.lava[0], z - SPOTS.lava[1]) < 54 || Math.hypot(x - SPOTS.shrooms[0], z - SPOTS.shrooms[1]) < 38 || Math.hypot(x - BMP_TREE[0], z - BMP_TREE[1]) < 7 || z < -100 || (Math.abs(x - 10) < 8 && z > 70)) continue;
   const s = 0.8 + rnd() * 1.1;
   world.sway = h;
   if (Math.hypot(x - SPOTS.houses[0], z - SPOTS.houses[1]) < 50) {
@@ -1041,14 +1203,14 @@ for (let i = 0; i < 120; i++) {
 seed = 29;
 for (let i = 0; i < 160; i++) {
   const x = (rnd() - 0.5) * 240, z = (rnd() - 0.5) * 240, h = terrainH(x, z), s = 0.3 + rnd() * 1.2;
-  if (h < WATER + 0.3 || onPortalPath(x, z)) continue;
+  if (h < WATER + 0.3 || onPortalPath(x, z) || inMuseum(x, z, 3)) continue;
   world.sphere(T(x, h - 0.15 * s, z, rnd() * 6), 0.9 * s, 0.6 * s, 0.8 * s, 7, 5, [0.9, 0.88, 0.92], TILE.rock, 0, 1.5, 0.45);
 }
 // ---- GRASS: tufts of crossed blades that sway in the wind (on the green parts only)
 seed = 37;
 for (let i = 0; i < 4200; i++) {
   const x = (rnd() - 0.5) * 230, z = (rnd() - 0.5) * 230, h = terrainH(x, z);
-  if (h < WATER + 1.2 || (h > 23 && rangeK(x, z) > 2) || Math.hypot(x - LAKE[0], z - LAKE[1]) < 14 || Math.hypot(x - SPOTS.lava[0], z - SPOTS.lava[1]) < 56 || Math.hypot(x - SPOTS.shrooms[0], z - SPOTS.shrooms[1]) < 30 || z < -100 || Math.hypot(x - SPOTS.houses[0], z - SPOTS.houses[1]) < 40) continue;
+  if (h < WATER + 1.2 || inMuseum(x, z, 1.5) || (h > 23 && rangeK(x, z) > 2) || Math.hypot(x - LAKE[0], z - LAKE[1]) < 14 || Math.hypot(x - SPOTS.lava[0], z - SPOTS.lava[1]) < 56 || Math.hypot(x - SPOTS.shrooms[0], z - SPOTS.shrooms[1]) < 30 || z < -100 || Math.hypot(x - SPOTS.houses[0], z - SPOTS.houses[1]) < 40) continue;
   if (Math.abs(x - 10) < 5 && z > 75) continue;
   const s = 0.6 + rnd() * 0.7, a = rnd() * Math.PI, k = 0.75 + rnd() * 0.4;
   for (const b of [a, a + Math.PI / 2]) {
@@ -1084,7 +1246,10 @@ for (let i = 0; i < 4200; i++) {
   world.box(T(0, fh + 0.4, fz + 1), 34, 3, 29, GOLD, TILE.brick, 0, 3);
   world.box(T(0, fh + 3.1, fz + 1), 27, 2.6, 23, GOLD_D, TILE.brick, 0, 3);
   for (let k = 0; k < 6; k++) world.box(T(0, fh - 3.6 + k * 1.1, fz + 19.5 - k * 0.9), 10, 1.1, 1.8, GOLD, TILE.brick, 0, 2);   // steps up the front
+  solidBox(0, fz + 1, 42, 36, fh - 4.2, fh - 1.0); solidBox(0, fz + 1, 34, 29, fh - 1.1, fh + 1.9); solidBox(0, fz + 1, 27, 23, fh + 1.8, fh + 4.4);   // (solid: you can climb it)
+  for (let k = 0; k < 6; k++) solidBox(0, fz + 19.5 - k * 0.9, 10, 1.8, fh - 4.2, fh - 3.05 + k * 1.1);
   world.sphere(T(0, cy, fz), 14, 15, 12, 30, 20, GOLD, TILE.stone, 0, 4, 0.04);                      // the round head
+  solidEgg(0, cy, fz, 14, 15, 12); for (const sx of [-1, 1]) solidEgg(sx * 13.8, cy - 1, fz, 2.2, 3.2, 2.4);
   for (const sx of [-1, 1]) world.sphere(T(sx * 13.8, cy - 1, fz), 2.2, 3.2, 2.4, 12, 8, GOLD, TILE.stone, 0, 3, 0.1);   // ears
   // a carved band round the forehead, with glyph blocks
   { const pts = []; for (let i = 0; i <= 60; i++) { const an = (i / 60) * Math.PI * 2; pts.push([Math.cos(an) * 12.1, cy + 7.6, fz + Math.sin(an) * 10.4]); } world.tube(pts, 0.75, 8, GOLD_D, TILE.stone, 0); }
@@ -1137,7 +1302,7 @@ for (let i = 0; i < 4200; i++) {
   const GILLS = [[0.4, 1, 1], [1, 0.45, 1], [0.75, 1, 0.35], [1, 0.8, 0.3]];
   for (let i = 0; i < 26; i++) {
     const a = rnd() * 6.283, r = i === 0 ? 0 : 5 + rnd() * 25, x = mx + Math.cos(a) * r, z = mz + Math.sin(a) * r, h = terrainH(x, z);
-    if (h < WATER + 0.6 || (i > 0 && onPortalPath(x, z, 6))) continue;
+    if (h < WATER + 0.6 || (i > 0 && (onPortalPath(x, z, 6) || inMuseum(x, z, 8)))) continue;
     const H = i === 0 ? 22 : 4 + rnd() * 13, R = H * (0.34 + rnd() * 0.14), sr = 0.22 + H * 0.045, cap = CAPS[i % 5], gl2 = GILLS[i % 4];
     const bend = (rnd() - 0.5) * 0.6, bd = rnd() * 6.28, pts = [];
     for (let k = 0; k <= 7; k++) { const f = k / 7, o = Math.sin(f * 1.57) * bend * H * 0.3; pts.push([x + Math.cos(bd) * o, h - 0.4 + f * H, z + Math.sin(bd) * o]); }
@@ -1155,7 +1320,7 @@ for (let i = 0; i < 4200; i++) {
   }
   for (let i = 0; i < 170; i++) {   // little glowing mushrooms all over the forest floor
     const a = rnd() * 6.283, r = rnd() * 32, x = mx + Math.cos(a) * r, z = mz + Math.sin(a) * r, h = terrainH(x, z), sz = 0.2 + rnd() * 0.45;
-    if (h < WATER + 0.5 || onPortalPath(x, z, -4)) continue;
+    if (h < WATER + 0.5 || onPortalPath(x, z, -4) || inMuseum(x, z, 2)) continue;
     glass.cyl(T(x, h - 0.05, z, 0, (rnd() - 0.5) * 0.4), sz * 0.22, sz * 0.18, sz * 1.3, 6, [0.9, 0.95, 1], TILE.none, 0.4);
     glass.dome(T(x, h + sz * 1.25, z), sz, sz * 0.55, sz, 10, 4, GILLS[i % 4], 1.5);
   }
@@ -1182,7 +1347,7 @@ const houses = [];
     for (let k = 0; k < 4; k++) m.box(T((k % 2 ? 1 : -1) * w * 0.25, k < 2 ? 1 : -1.2, d / 2 + 0.06), 0.9, 1.1, 0.08, [1, 0.6, 0.18], TILE.none, 1.6);
     m.box(T(0, -1.6, -d / 2 - 0.06), 1.2, 2, 0.08, [1, 0.55, 0.12], TILE.none, 1.4);
     const [hx, hz] = SPOTS.houses;
-    houses.push({ m: m.upload(), x: hx + (rnd() - 0.5) * 70, z: hz + (rnd() - 0.5) * 70, y: 10 + rnd() * 18, ry: rnd() * 6, tilt: (rnd() - 0.5) * 0.5, ph: rnd() * 6 });
+    houses.push({ m: m.upload(), x: hx + (rnd() - 0.5) * 70, z: hz + (rnd() - 0.5) * 70, y: 10 + rnd() * 18, ry: rnd() * 6, tilt: (rnd() - 0.5) * 0.5, ph: rnd() * 6, w, h, d, R, yNow: 0, ryNow: 0 });
   }
 }
 // ---- THE PIER, with a lantern at its end
@@ -1254,6 +1419,7 @@ const STG = { booth: [146.5, 15], perform: [148, 15], top: 2.2, screen: { x: 151
   glass.box(T(138.04, 2.05, 15), 0.1, 0.14, 18, [1, 0.3, 0.85], TILE.none, 1.6);                                    // glowing front edge
   world.box(T(137.2, 1.25, 15), 1.6, 0.7, 4, [0.36, 0.3, 0.42], TILE.brick, 0, 1);                                   // a step up
   world.box(T(146.5, 2.75, 15), 1.2, 1.1, 4, [0.12, 0.12, 0.15]);                                                    // DJ booth
+  solidBox(146.5, 15, 1.2, 4, 2.2, 3.3);
   glass.box(T(145.88, 2.75, 15), 0.02, 0.9, 3.8, [0.3, 0.9, 1], TILE.none, 0.9);
   for (const z of [6, 24]) world.cyl(T(149.5, 2.2, z), 0.25, 0.25, 24, 8, [0.75, 0.75, 0.8]);                         // truss
   world.box(T(149.5, 26.2, 15), 0.5, 0.5, 18.6, [0.75, 0.75, 0.8]);
@@ -1264,6 +1430,7 @@ const STG = { booth: [146.5, 15], perform: [148, 15], top: 2.2, screen: { x: 151
   for (const s of [-1, 1]) {                                                                                         // HUGE speaker towers
     world.box(T(143.6, 1.1, 15 + s * 11.4), 3.6, 2.2, 3.8, [0.36, 0.3, 0.42], TILE.brick, 0, 1);                       // (on their own plinth)
     world.box(T(143.6, 8.4, 15 + s * 11.4), 3.2, 12.4, 3.4, [0.07, 0.06, 0.09]);
+    solidBox(143.6, 15 + s * 11.4, 3.6, 3.8, 0, 14.65);
     for (const y of [2.4, 14.55]) world.box(T(143.6, y, 15 + s * 11.4), 3.3, 0.18, 3.5, [0.2, 0.18, 0.24]);
     glass.box(T(141.98, 8.4, 15 + s * 11.4 + s * -1.72), 0.05, 12.2, 0.08, [1, 0.27, 0.78], TILE.none, 2);           // glowing trim
   }
@@ -1658,6 +1825,40 @@ function jointAt(B, D, k = 0.85) {
 }
 // THE HIT: stand still and after a moment he lifts the joint to his mouth, holds it (the tip glows), lowers it and blows out a cloud
 let hitK = 0, hitPh = 0, exhaleNow = false;
+const mineRef = {};   // (your own character's drawing info, kept between frames)
+// THE POTION: hold it (E), CLICK (or 🧪 on a phone) to drink it. A gulp, a rumble... and a FLAMING FART launches you into the air.
+const DRINK = { t: -1 };   // t = seconds since you started drinking (-1 = not drinking)
+function drinkPotion() {
+  if (item !== 1 || DRINK.t >= 0 || me.swim || me.zip >= 0 || crOpen) return;
+  DRINK.t = 0; emote = 0;
+}
+function fartAt(x, y, z, yaw, k) {   // the flames and smoke (k = how big; also used for other players' farts)
+  const bx = x - Math.sin(yaw) * 0.45, bz = z - Math.cos(yaw) * 0.45;
+  for (let i = 0; i < 26 * k; i++) {
+    const hot = Math.random();
+    puffs.push({ p: [bx + (Math.random() - 0.5) * 0.4, y + 0.6 + Math.random() * 0.3, bz + (Math.random() - 0.5) * 0.4], v: [(Math.random() - 0.5) * 2.2, -1.5 - Math.random() * 2.5, (Math.random() - 0.5) * 2.2], life: 0.7 + Math.random() * 0.6, s: 0.25 + Math.random() * 0.3, g: 1.4, a: 0.9, col: hot < 0.3 ? [1, 0.95, 0.5] : hot < 0.7 ? [1, 0.5, 0.1] : [1, 0.2, 0.45] });
+  }
+  for (let i = 0; i < 12 * k; i++) puffs.push({ p: [bx, y + 0.5, bz], v: [(Math.random() - 0.5) * 1.6, -0.4 + Math.random() * 0.8, (Math.random() - 0.5) * 1.6], life: 2.2, s: 0.4, g: 0.6, a: 0.35, col: [0.55, 0.75, 0.3] });   // (and a little green cloud)
+}
+function fartSound() {
+  try {
+    ensureAudio(); const a = actx, n = a.createBufferSource(), len = a.sampleRate * 1.1, buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) { const tt = i / a.sampleRate; d[i] = (Math.random() * 2 - 1) * 0.5 + Math.sign(Math.sin(tt * 2 * Math.PI * (95 - tt * 40 + Math.sin(tt * 60) * 12))) * 0.6; }
+    n.buffer = buf; const f = a.createBiquadFilter(); f.type = "lowpass"; f.frequency.setValueAtTime(900, a.currentTime); f.frequency.exponentialRampToValueAtTime(180, a.currentTime + 1);
+    const g = a.createGain(); g.gain.setValueAtTime(0.0001, a.currentTime); g.gain.exponentialRampToValueAtTime(0.45, a.currentTime + 0.04); g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + 1.05);
+    n.connect(f); f.connect(g); g.connect(a.destination); n.start();
+  } catch {}
+}
+function drinkStep(dt) {
+  if (DRINK.t < 0) return;
+  DRINK.t += dt;
+  if (DRINK.t >= 1.0 && DRINK.t - dt < 1.0) {   // the gulp is done: FART
+    me.vy = 13; me.y += 0.1; fartSound(); fartAt(me.x, me.y, me.z, me.yaw, 1.6); toast("💨🔥");
+    if (online) online.wire.send("fart", {});
+  }
+  if (DRINK.t > 1.0 && DRINK.t < 2.0 && Math.random() < dt * 30) fartAt(me.x, me.y, me.z, me.yaw, 0.25);   // (a flame trail on the way up)
+  if (DRINK.t > 2.2) DRINK.t = -1;
+}
 function hitStep(dt) {
   exhaleNow = false;
   if (item !== 0 || me.idle < 1.0) { hitK = Math.max(0, hitK - dt * 3); hitPh = 0; return; }
@@ -2076,6 +2277,7 @@ let locked = false, lastSpot = SPOTS.stones;
 on(window, "keydown", (e) => {
   if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
   if (ARC.open && e.code !== "Escape") return;   // (playing the arcade: the world's keys rest)
+  if (MUS_LOOK.open) { const i = +$("musView").dataset.i; if (e.code === "Escape" || e.code === "KeyF") museumOpen(-1); else if (e.code === "ArrowRight" || e.code === "KeyD") museumOpen((i + 1) % MUS_HANG.length); else if (e.code === "ArrowLeft" || e.code === "KeyA") museumOpen((i + MUS_HANG.length - 1) % MUS_HANG.length); return; }
   keys[e.code] = true;
   const wantRide = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 }[e.code];
   if (wantRide !== undefined) { if (canRide(wantRide)) ride = wantRide; else toast("🛹🐴 THE SKATE AND THE HORSE ARE PINKMANE'S · YOU'VE GOT THE CARPET (4)"); }
@@ -2092,6 +2294,7 @@ on(window, "keydown", (e) => {
   if (e.code === "Enter" && online && !crOpen) { e.preventDefault(); if (document.pointerLockElement) document.exitPointerLock(); $("chat").classList.remove("shut"); $("chatIn").focus(); return; }
   if (e.code === "KeyF" && ARC.near) { arcadeOpen(true); return; }
   if (e.code === "KeyF" && ZIP.near) { zipGo(); return; }
+  if (e.code === "KeyF" && MUS_LOOK.near >= 0) { museumOpen(MUS_LOOK.near); return; }
   if (e.code === "Space" && me.zip >= 0 && me.zip > 0.03) { me.zip = -1; me.vy = 0; toast("YOU LET GO!"); return; }   // (let go of the zipline whenever you like)
   if (e.code === "Escape" && ARC.open) { arcadeOpen(false); return; }
   if (ARC.open) return;
@@ -2101,13 +2304,14 @@ on(window, "keydown", (e) => {
   if (e.code === "KeyR") toggleRec();
   if (e.code === "KeyT") { const l = Object.values(SPOTS), s = l[(l.indexOf(lastSpot) + 1) % l.length]; lastSpot = s; me.x = s[0] + 6; me.z = s[1] + 16; me.yaw = Math.atan2(s[0] - me.x, s[1] - me.z); me.y = groundH(me.x, me.z); }
   const onGround = me.y <= floorAt(me.x, me.z) + 0.01;
-  if (e.code === "Space" && ride !== 3 && !me.swim && onGround) me.vy = ride === 1 ? 6.5 : 5.5;
+  const onThing = me.y <= (solidStand(me.x, me.z, me.y, 1.9, 0.05) ?? -999) + 0.05;
+  if (e.code === "Space" && ride !== 3 && !me.swim && (onGround || onThing)) me.vy = ride === 1 ? 6.5 : 5.5;
   else if (e.code === "Space" && ride === 1 && !me.swim && !onGround && !(me.flip > 0)) kickflip();   // SKATE: jump, then SPACE again in the air = KICKFLIP
   if (e.code === "KeyX" && ride === 1 && !me.swim && !(me.flip > 0)) { if (onGround) me.vy = 6.5; kickflip(); }   // (or X: jump + kickflip in one)
   if (["Space", "ArrowUp", "ArrowDown"].includes(e.code)) e.preventDefault();
 });
 on(window, "keyup", (e) => (keys[e.code] = false));
-C.addEventListener("click", () => { if (!crOpen) C.requestPointerLock?.(); ensureAudio(); actx.resume(); $("hint").classList.add("hidden"); });
+C.addEventListener("click", () => { if (locked && item === 1) { drinkPotion(); return; } if (!crOpen) C.requestPointerLock?.(); ensureAudio(); actx.resume(); $("hint").classList.add("hidden"); });
 on(document, "pointerlockchange", () => (locked = document.pointerLockElement === C));
 const PMAX = 1.45;   // you can look almost straight up at the sky
 let dragging = false;
@@ -2320,6 +2524,7 @@ on(window, "pointerdown", goMouse);
     b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up);
   }
   const tap = (id, fn) => $(id).addEventListener("click", (e) => { fn(); e.preventDefault(); });
+  tap("pDrink", () => drinkPotion());
   tap("pRide", () => { const c = isBoss() ? ["Digit2", "Digit3", "Digit4", "Digit1"][ride] : ride === 3 ? "Digit1" : "Digit4"; pressKey(c, true); pressKey(c, false); });
   tap("pDance", () => { const c = ["Digit7", "Digit8", "Digit9", "Digit0"][emote] || "Digit0"; pressKey(c, true); pressKey(c, false); });
   tap("pHelp", () => { const u = $("ui"); u.classList.remove("hidden"); u.classList.toggle("open"); menuT = 9; });
@@ -2328,6 +2533,7 @@ on(window, "pointerdown", goMouse);
 }
 let padRide = -1;
 function padStep() {   // the ride button says what you're on, and the carpet (and swimming) get an UP / DOWN pair
+  $("pDrink").classList.toggle("hidden", item !== 1);
   const key = ride + (me.swim ? 10 : 0);
   if (key === padRide) return; padRide = key;
   $("pRide").textContent = ["WALK", "SKATE", "HORSE", "CARPET"][ride];
@@ -2422,6 +2628,7 @@ function onPacket(p) {
   if (p.n === "vj") { if (isHostName(p.from) && p.d) applyVj(p.d); return; }
   if (p.n === "mods") { if (isHostName(p.from) && p.d && Array.isArray(p.d.ids)) { MODS.clear(); for (const id of p.d.ids.slice(0, 50)) if (typeof id === "string") MODS.add(id.slice(0, 60)); if (!amHost) { CHAT.muted = new Set(Array.isArray(p.d.muted) ? p.d.muted.slice(0, 50).map(String) : []); CHAT.on = p.d.chat !== false; } } return; }
   if (p.n === "c") { chatIn(p); return; }
+  if (p.n === "fart") { const pl = players.get(p.from); if (pl && performance.now() - (pl.fartAt || 0) > 1500) { pl.fartAt = performance.now(); fartAt(pl.x, pl.y, pl.z, pl.yaw, 1.4); } return; }
   if (p.n === "radio") { if (isHostName(p.from)) onRadio(p.d); return; }
   if (p.n === "kart") { if (isHostName(p.from) && p.d && kartFromNet) kartFromNet(p.d); return; }
   if (p.n !== "s") return;
@@ -2469,6 +2676,7 @@ function drawPlayers(t, dt, pulse) {
     pl.x += (pl.tx - pl.x) * k; pl.y += (pl.ty - pl.y) * k; pl.z += (pl.tz - pl.z) * k; pl.yaw = angLerp(pl.yaw, pl.ta, k);
     pl.walk += Math.abs(pl.speed) * dt;
     if (pl.flip > 0) { pl.flip += dt / 0.5; if (pl.flip >= 1) pl.flip = 0; }
+    if (pl.fartAt && performance.now() - pl.fartAt < 1000 && Math.random() < dt * 30) fartAt(pl.x, pl.y, pl.z, pl.yaw, 0.25);
     pl.moving = Math.min(1, Math.abs(pl.speed) / 4);
     pl.hitK += (pl.thitK - pl.hitK) * Math.min(1, dt * 10);
     pl.exhale = false;
@@ -3467,6 +3675,7 @@ function vjSend(d) {
 }
 for (const [id, k] of [["vjTrip", "trip"], ["vjHue", "hue"], ["vjWarp", "warp"], ["vjLights", "lights"]]) $(id).addEventListener("input", (e) => vjSend({ [k]: Number(e.target.value) }));
 $("vjFlash").onclick = () => vjSend({ flash: 1 });
+$("musView").addEventListener("click", (e) => { const b = e.target.closest("button"), i = +$("musView").dataset.i; if (!b) { if (e.target.id === "musView") museumOpen(-1); return; } const k = +b.dataset.mv; museumOpen(k === 0 ? -1 : (i + k + MUS_HANG.length) % MUS_HANG.length); });
 // the stage colour: the colour this song feels like (the floor and the flames take it, for everyone)
 $("vjStage").addEventListener("input", (e) => { vjSend({ stage: e.target.value }); try { localStorage.setItem("pw-stagecol", e.target.value); } catch {} });
 $("vjRainbow").onclick = () => { vjSend({ stage: "rainbow" }); try { localStorage.setItem("pw-stagecol", "rainbow"); } catch {} };
@@ -3481,6 +3690,12 @@ function drawAvatar(P, t, dt, pulse) {
   const bob = ride === 2 ? Math.abs(Math.sin(P.walk * 1.1)) * 0.14 * moving : ride === 0 ? Math.abs(Math.sin(P.walk * 1.7)) * 0.05 * moving : 0;
   const swimming = P.y < WATER - 0.4 && ride !== 3;   // (anyone this low is in the sea)
   let base = T(P.x, P.y, P.z, P.yaw);
+  if (P.tilt === undefined || P !== mineRef) {   // other players: feel the slope under them too
+    if (ride === 1 || ride === 2) { const L = ride === 1 ? 0.6 : 1.05, sy = Math.sin(P.yaw), cy2 = Math.cos(P.yaw), g1 = floorAt(P.x + sy * L, P.z + cy2 * L), g2 = floorAt(P.x - sy * L, P.z - cy2 * L); P.tiltS = (P.tiltS || 0) + ((P.y <= Math.max(g1, g2) + 0.3 ? Math.atan(Math.max(-1.2, Math.min(1.2, (g1 - g2) / (2 * L)))) : 0) - (P.tiltS || 0)) * Math.min(1, dt * 10); }
+    else P.tiltS = 0;
+  }
+  const tl = P === mineRef ? P.tilt || 0 : P.tiltS || 0;
+  if (Math.abs(tl) > 0.005) base = chain(base, M4.rx(-tl));   // (front up on an uphill)
   if (swimming) base = chain(base, M4.tr(0, 1.3, 0), M4.rx(1.15 * moving), M4.tr(0, -1.3, 0));   // swimming along: lying forward in the water
   const fx = Math.sin(P.yaw), fz = Math.cos(P.yaw);
   const sw = ride === 0 ? Math.sin(P.walk * 1.7) * moving : 0;   // (arms only swing with your steps when you walk)
@@ -3510,7 +3725,7 @@ function drawAvatar(P, t, dt, pulse) {
   draw(wiggleArm(P.armL, emo === 1 ? ARM_UP_L : ARM_L, tS, 0, false, wig * (emo === 1 ? 2 : 1.3), false, AVt), chain(torso, M4.tr(-0.2, 0.55, 0), M4.rx(-sw * 0.35), M4.rz(-(ride === 1 ? 0.5 : ride === 3 ? 0.15 : 0) * armK)));
   const head = chain(torso, M4.tr(0, 1.02, 0.02), M4.ry(-SK * 0.85), M4.rx(Math.sin(t * 1.1) * 0.04 - hitK * 0.12), M4.ry(Math.sin(t * 0.6) * 0.08 * (1 - hitK)));
   const armM = chain(torso, M4.tr(0.2, 0.55, 0), M4.rz((emo === 2 ? Math.sin(t * 9) * 0.35 : 0) + (ride === 1 ? 0.3 : 0) * armK));
-  const armPts = emo === 1 || emo === 2 ? ARM_UP_R : item === 0 ? lerpPts(ARM_HOLD, ARM_HIT, hitK) : item === 1 ? ARM_R : ARM_FREE;
+  const dk = P.drink || 0, armPts = emo === 1 || emo === 2 ? ARM_UP_R : item === 0 ? lerpPts(ARM_HOLD, ARM_HIT, hitK) : item === 1 ? (dk > 0 ? lerpPts(ARM_R, ARM_HIT, dk) : ARM_R) : ARM_FREE;
   draw(wiggleArm(P.armR, armPts, tS, 2.1, item !== 2, item === 2 ? wig * 1.3 : wig * (1 - hitK * 0.8), item === 0, AVt), armM);
   draw(swimming ? AVt.swimHead || (AVt.swimHead = buildHead({ ...AVt.look, acc: 8 })) : AVt.head, head);
   P.headPos = apply(head, 0, 0.9, 0);   // (for the name over their head)
@@ -3525,7 +3740,7 @@ function drawAvatar(P, t, dt, pulse) {
     if (Math.random() < dt * (12 + hitK * 20)) puffs.push({ p: tip, v: [(Math.random() - 0.5) * 0.2, 0.5, (Math.random() - 0.5) * 0.2], life: 2.6, s: 0.05, g: 0.2, a: 0.28, col: [0.76, 0.74, 0.82] });
     if (P.exhale) for (let i = 0; i < 34; i++) puffs.push({ p: [mouth[0], mouth[1], mouth[2]], v: [fx * (0.6 + Math.random()) + (Math.random() - 0.5) * 0.5, 0.25 + Math.random() * 0.35, fz * (0.6 + Math.random()) + (Math.random() - 0.5) * 0.5], life: 3.2, s: 0.07 + Math.random() * 0.05, g: 0.35, a: 0.24, col: [0.7, 0.68, 0.76] });
   }
-  if (item === 1) draw(PM.potion, chain(torso, M4.tr(0.28, 1.12, 0.42)));
+  if (item === 1) draw(PM.potion, chain(torso, M4.tr(0.28 - (P.drink || 0) * 0.2, 1.12 + (P.drink || 0) * 0.35, 0.42), M4.rz((P.drink || 0) * 2.2)));   // (tipped up to the mouth while drinking)
 }
 // ---------------------------------------------------------------- drawing
 const ATTRS = [["aPos", 3, 0], ["aNrm", 3, 3], ["aCol", 3, 6], ["aUv", 2, 9], ["aTile", 2, 11], ["aEm", 1, 13], ["aW", 4, 14]];
@@ -3570,7 +3785,16 @@ function frame(now) {
   else if (fwd !== 0) { me.yaw -= side * 2.2 * dt * Math.sign(fwd); side = 0; }   // walking: A / D steer while you go forward (standing still they step sideways)
   me.speed += (fwd * top - me.speed) * Math.min(1, dt * (ride === 1 ? 1.5 : ride === 2 ? 2.2 : ride === 3 ? 1.2 : 8));
   const fx = Math.sin(me.yaw), fz = Math.cos(me.yaw);
+  for (const h of houses) { h.yNow = h.y + Math.sin(t * 0.7 + h.ph) * 1.5; h.ryNow = h.ry + Math.sin(t * 0.2 + h.ph) * 0.15; }
+  const ox = me.x, oz = me.z, bodyH = ride === 2 ? 3.2 : 1.9, step = ride === 3 ? 1.6 : 1.2;
   me.x += (fx * me.speed + fz * side * top) * dt; me.z += (fz * me.speed - fx * side * top) * dt;
+  const stuckNow = solidStand(ox, oz, me.y, bodyH, step) === null;   // (already inside something, e.g. it moved onto you: never trap you, let you walk out)
+  if (me.zip < 0 && !stuckNow && solidStand(me.x, me.z, me.y, bodyH, step) === null) {   // bumped into something: slide along it
+    if (solidStand(me.x, oz, me.y, bodyH, step) !== null) me.z = oz;
+    else if (solidStand(ox, me.z, me.y, bodyH, step) !== null) me.x = ox;
+    else { me.x = ox; me.z = oz; }
+    me.speed *= 0.6;
+  }
   me.x = Math.max(-HALF + 5, Math.min(HALF - 5, me.x)); me.z = Math.max(-HALF + 5, Math.min(HALF - 5, me.z));
   // SWIMMING: in water deeper than your chest you swim (no more walking on the sea). C / ▼ dives, SPACE / ▲ comes up.
   const floor = floorAt(me.x, me.z), deep = WATER - floor;
@@ -3578,7 +3802,24 @@ function frame(now) {
   if (me.swim && (ride === 1 || ride === 2)) ride = 0;   // (the skate and the horse stay on land)
   if (me.swim && !me.wasSwim) toast("🥽 SWIMMING · C or ▼ = DIVE · SPACE or ▲ = UP");
   me.wasSwim = me.swim;
-  const gh = ride === 3 ? groundH(me.x, me.z) : floor;
+  // THE GROUND UNDER YOU, felt at your feet / the ends of the board / the horse's hooves (not just the middle), so
+  // nothing sinks into a slope; and how steep it is along the way you face (the board and the horse tilt with it)
+  const footL = ride === 1 ? 0.6 : ride === 2 ? 1.05 : ride === 3 ? 1.5 : 0.25, footW = ride === 3 ? 1.0 : 0.22;
+  const gAt = ride === 3 ? groundH : floorAt;
+  const gF = gAt(me.x + fx * footL, me.z + fz * footL), gB = gAt(me.x - fx * footL, me.z - fz * footL);
+  const gL = gAt(me.x + fz * footW, me.z - fx * footW), gR = gAt(me.x - fz * footW, me.z + fx * footW);
+  const slopeF = (gF - gB) / (2 * footL);   // + = uphill ahead
+  if (ride !== 3 && !me.swim && me.zip < 0 && me.y <= Math.max(gF, gB) + 0.4) {
+    const up = slopeF * Math.sign(me.speed || 1);
+    if (up > 1.7) { me.x = ox; me.z = oz; me.speed *= 0.3; }   // a cliff: you can't walk up a wall
+    else if (ride === 1) me.speed = Math.max(-top * 1.6, Math.min(top * 1.6, me.speed - slopeF * 11 * dt));   // SKATE: downhill rolls you faster, uphill slows you
+    else if (up > 0.45) me.speed *= 1 - Math.min(0.5, (up - 0.45) * 1.3) * Math.min(1, dt * 6);   // walking / the horse: steep climbs are slower
+  }
+  me.tilt = (me.tilt || 0) + ((ride === 1 || ride === 2) && !me.swim && me.y <= Math.max(gF, gB) + 0.3 ? Math.atan(Math.max(-1.2, Math.min(1.2, slopeF))) - (me.tilt || 0) : -(me.tilt || 0)) * Math.min(1, dt * 10);
+  const onTop = solidStand(me.x, me.z, me.y, bodyH, step);   // standing on (or landing on) the temple, a house, a speaker...
+  const feet = me.swim ? floor : Math.max(floor, gF, gB, gL, gR) - (ride === 2 || ride === 1 ? Math.abs(slopeF) * footL * 0.85 : 0);   // (when the board tilts with the slope, its middle sits a little lower)
+  const gh = Math.max(ride === 3 ? Math.max(groundH(me.x, me.z), gF, gB, gL, gR) : Math.max(floor, feet), onTop ?? -999);
+  if (onTop !== null && onTop > floor + 0.5) me.swim = false;
   if (me.flip > 0) { me.flip += dt / 0.5; if (me.flip >= 1) me.flip = 0; }
   if (me.swim) {
     me.dive = Math.max(0, Math.min(Math.max(0, deep - 2.4), me.dive + ((keys.KeyC || keys.ControlLeft ? 1 : 0) - (keys.Space ? 1 : 0)) * 4 * dt));
@@ -3598,7 +3839,7 @@ function frame(now) {
   }
   me.walk += Math.abs(me.speed) * dt;
   me.idle = Math.abs(me.speed) < 0.6 && me.y <= gh + 0.05 ? (me.idle || 0) + dt : 0;
-  hitStep(dt);
+  hitStep(dt); drinkStep(dt);
   raceStep();
   portalStep();
   if (Math.abs(me.speed) > 1 || ride !== 0) emote = 0;
@@ -3665,7 +3906,7 @@ function frame(now) {
   draw(ground, M4.id(), { terrain: true });
   draw(world, M4.id(), { melt: true }); draw(glass, M4.id(), { melt: true });
   draw(water, M4.id(), { water: true });
-  for (const h of houses) draw(h.m, T(h.x, h.y + Math.sin(t * 0.7 + h.ph) * 1.5, h.z, h.ry + Math.sin(t * 0.2 + h.ph) * 0.15, h.tilt), { melt: true });
+  for (const h of houses) draw(h.m, T(h.x, h.yNow, h.z, h.ryNow, h.tilt), { melt: true });
   { const k = 1 + pulse * 0.08; draw(portal, chain(T(10, PORTAL_Y, 131.7, 0, 0, t * 0.9), M4.sc(k, k, 1)), { flat: true, vis: true }); }
   for (const g of GAME_PORTALS) if (Math.hypot(g.P[0] - me.x, g.P[1] - me.z) < 190) { const k = 0.5 + pulse * 0.03; draw(portal, chain(T(g.P[0], g.cy, g.P[1], g.ry, 0, -t * 1.4), M4.sc(k, k, 1)), { flat: true, vis: true }); }
   // the grass (uses the wind; the ground height is in the 4th number, see where it's built)
@@ -3696,10 +3937,10 @@ function frame(now) {
   drawStageBits(t, pulse); visPulse = pulse; visStep(t); wheelStep(); atkCardStep(); musicBoxStep();
   // ---- YOU (your character, what you ride) and the deck
   const base = T(me.x, me.y, me.z, me.yaw);
-  const mine = { flip: me.flip, av: AV, x: me.x, y: me.y, z: me.z, yaw: me.yaw, walk: me.walk, moving, speed: me.speed, ride, item, hitK, lean: me.lean, emote, armL, armR, exhale: exhaleNow, hidden: fp };
+  const mine = mineRef; Object.assign(mine, { tilt: me.tilt || 0, drink: DRINK.t >= 0 && DRINK.t < 1.1 ? Math.min(1, DRINK.t / 0.35) : 0, flip: me.flip, av: AV, x: me.x, y: me.y, z: me.z, yaw: me.yaw, walk: me.walk, moving, speed: me.speed, ride, item, hitK, lean: me.lean, emote, armL, armR, exhale: exhaleNow, hidden: fp });
   drawAvatar(mine, t, dt, pulse); myBody = fp ? null : mine;   // (the stage screens are cut out around you)
   drawPlayers(t, dt, pulse);   // everyone else online
-  drawArcade(t); zipStep();
+  drawArcade(t); zipStep(); drawMuseum(); museumStep();
   { // the DJ deck: yours, and the deck of anyone else who's DJing (PINKMANE, his mods)
     const decks = [];
     if (deckOn && !fp) decks.push(chain(base, M4.tr(0, seat + (ride === 2 ? 0.55 : 1.15) + bob * 0.6, ride === 2 ? 0.75 : 0.62), M4.rx(-0.3)));
@@ -3811,7 +4052,7 @@ function frame(now) {
   netStep(dt); hostStep(); showHud(); placeScreen(); if (online) updateLabels(); else portalLabels();
   if (!dead) requestAnimationFrame(frame);
 }
-window.__pw = { terrainH, zipAt: (u) => zipAt(u), me, bmp, bobo, show: () => JSON.parse(JSON.stringify({ ...SHOW, ringIdx, raceDone, amHost })), rings: RINGS, net: () => ({ online: !!online, players: players.size, mine: AV.code, theirs: [...players.values()].map((p) => p.code + " " + p.name), decks: [...players.values()].filter((p) => p.deck).map((p) => p.name), ride, deckOn }), set: (o) => { if ("ride" in o) ride = o.ride; if ("item" in o) item = o.item; if ("deck" in o) deckOn = o.deck; if ("cam" in o) cam = o.cam; if ("cine" in o) { cine = o.cine; cineT0 = performance.now() / 1000 - (o.ct || 0); cineInit = false; } if ("trip" in o) { tripOn = o.trip; trip = o.trip ? 1 : 0; } if ("portrait" in o) { portrait = o.portrait; makeTargets(); } }, SPOTS, groundH };
+window.__pw = { floorAt, groundH, solidStand, ride: () => ride, setRide: (r) => { ride = r; }, terrainH, zipAt: (u) => zipAt(u), item: () => item, drink: DRINK, me, bmp, bobo, show: () => JSON.parse(JSON.stringify({ ...SHOW, ringIdx, raceDone, amHost })), rings: RINGS, net: () => ({ online: !!online, players: players.size, mine: AV.code, theirs: [...players.values()].map((p) => p.code + " " + p.name), decks: [...players.values()].filter((p) => p.deck).map((p) => p.name), ride, deckOn }), set: (o) => { if ("ride" in o) ride = o.ride; if ("item" in o) item = o.item; if ("deck" in o) deckOn = o.deck; if ("cam" in o) cam = o.cam; if ("cine" in o) { cine = o.cine; cineT0 = performance.now() / 1000 - (o.ct || 0); cineInit = false; } if ("trip" in o) { tripOn = o.trip; trip = o.trip ? 1 : 0; } if ("portrait" in o) { portrait = o.portrait; makeTargets(); } }, SPOTS, groundH };
 requestAnimationFrame(frame);
 
   return {

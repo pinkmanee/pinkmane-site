@@ -1201,6 +1201,13 @@ export default function Home() {
   const [tpAOn, setTpAOn] = useState(false);
   const [tpBOn, setTpBOn] = useState(false);
   const fsc = useFullscreen(); // FULL SCREEN (see components/Fullscreen.tsx)
+  // Played inside the arcade cabinet in PINKMANE WORLD (?arcade=1): just the game, filling the cabinet's screen
+  const [arcadeMode, setArcadeMode] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("arcade") === null) return;
+    setArcadeMode(true);
+    document.documentElement.classList.add("pm-arcade");
+  }, []);
   useHasMouse(); // puts "has-mouse" on the page when there's a mouse / touchpad (the CSS uses it)
   // True while the phone game covers the screen. The iPod behind it can't be seen then, so its beat-driven visuals aren't redrawn
   // (that was wasted work on a phone, every frame).
@@ -3585,7 +3592,7 @@ activeGame === "rush" ? (
       {/* PHONES + TABLETS: the game fills the screen, with big see-through thumb buttons on top */}
       {handheld && isTouch && (
         <div
-          className={`tp-overlay ${pixelFont.className} ${fsc.isFullscreen || fsc.isStandalone ? "tp-full" : ""}`}
+          className={`tp-overlay ${pixelFont.className} ${fsc.isFullscreen || fsc.isStandalone || arcadeMode ? "tp-full" : ""}`}
           onContextMenu={(e) => e.preventDefault()}
         >
           {/* Background picture (still, to save battery) */}
@@ -5786,6 +5793,31 @@ activeGame === "rush" ? (
           top: 50%;
           transform: translate(-50%, -50%);
           /* as big as fits, keeping the game's shape (64 x 30) */
+          width: min(100vw, calc(100vh * 64 / 30));
+          height: min(100vh, calc(100vw * 30 / 64));
+        }
+        /* in the arcade cabinet: no handheld, the game fills the whole screen by itself */
+        html.pm-arcade .hh-device,
+        html.pm-arcade .hh-overlay {
+          filter: none !important;
+          transform: none !important;
+          animation: none !important;
+        }
+        html.pm-arcade .hh-screen {
+          position: fixed !important;
+          inset: 0 !important;
+          left: 0 !important;
+          top: 0 !important;
+          width: 100vw !important;
+          height: 100vh !important;
+          z-index: 9999 !important;
+          background: #000 !important;
+        }
+        html.pm-arcade .hh-screen > .hh-game {
+          inset: auto;
+          left: 50%;
+          top: 50%;
+          transform: translate(-50%, -50%);
           width: min(100vw, calc(100vh * 64 / 30));
           height: min(100vh, calc(100vw * 30 / 64));
         }
