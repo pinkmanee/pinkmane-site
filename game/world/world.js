@@ -403,8 +403,8 @@ void main(){
   vec3 n = uN * aNrm;
   if (uWater > 0.5) {
     float a = w.x * 0.11 + uTime * 0.9, b = w.z * 0.09 + uTime * 0.7;
-    w.y += sin(a) * 0.35 + cos(b) * 0.3;
-    n = normalize(vec3(-cos(a) * 0.04, 1.0, sin(b) * 0.03));
+    w.y += (sin(a) * 0.35 + cos(b) * 0.3) * aW.w;                  // (aW.w = how big the waves are here: small by the shore)
+    n = normalize(vec3(-cos(a) * 0.04 * aW.w, 1.0, sin(b) * 0.03 * aW.w));
   }
   if (uTerrain < 0.5 && aW.y > 0.0) {   // trees and mushrooms sway: the higher up the tree, the more; they bounce a little on the bass
     float k = aW.y;
@@ -568,9 +568,17 @@ void main(){
     float pw = 0.009 + 0.004 * sin(uTime * 0.8);
     if (abs(d.x) < pw * (1.0 - abs(d.y) / 0.07) && abs(d.y) < 0.07) c = vec3(0.05, 0.0, 0.0);   // the pupil
   }
-  vec2 g = floor(vec2(az, el) * 140.0);
+  // the stars: little round dots that sit still and glow softly. Now and then, each on its own random clock (every
+  // 15 to 40 seconds), one of them twinkles for about a second. (They used to all blink fast, all the time.)
+  vec2 gp = vec2(az, el) * 140.0, g = floor(gp), gf = fract(gp) - 0.5;
   float h = fract(sin(dot(g, vec2(12.9898, 78.233))) * 43758.5453);
-  if (h > 0.988 && el > 0.15) c += vec3(0.9) * (0.5 + 0.5 * sin(uTime * 3.0 + h * 50.0));
+  if (h > 0.988 && el > 0.15) {
+    float h2 = fract(h * 731.7), h3 = fract(h * 1913.3);
+    float ph = fract(uTime / (15.0 + 25.0 * h2) + h3);
+    float tw = smoothstep(0.0, 0.025, ph) * smoothstep(0.06, 0.025, ph);
+    float dotK = smoothstep(0.42, 0.12, length(gf));
+    c += vec3(0.9, 0.92, 1.0) * dotK * (0.32 + 0.55 * h2 * 0.5 + 0.9 * tw);
+  }
   vec3 kal = kaleido(az, el, 10.0, 1.35, 0.03);
   vec3 dir = vec3(sin(az) * cos(el), sin(el), cos(az) * cos(el));
   vec3 st = dmtStatic(dir);
@@ -794,6 +802,9 @@ const noise3 = (x, y, z) => (noise(x + y * 1.7, z) + noise(z + 3.1, y - x * 0.7)
 
 // ---------------------------------------------------------------- the island
 const SIZE = 320, HALF = SIZE / 2, WATER = -0.6;
+const SPAWN = [0, 22];   // where everyone arrives (the round stone platform in the mushroom ring)
+let spawnTopV = null;
+const spawnTop = () => { if (spawnTopV === null) { let m = -99; for (let a = 0; a < 6.3; a += 0.5) for (const r of [0, 1.5, 3.2]) m = Math.max(m, terrainH(SPAWN[0] + Math.cos(a) * r, SPAWN[1] + Math.sin(a) * r)); spawnTopV = m + 0.35; } return spawnTopV; };
 const SPOTS = { stones: [0, 0], lava: [0, -85], houses: [-85, 10], shrooms: [62, -52], pier: [92, 15], portal: [10, 110] };
 let HEAD_EMBER = [0, 0, 0];   // where the temple head's joint glows (it smokes)
 const BMP_TREE = [-40, -38];   // BEARMANPIG hides behind the big pine here
@@ -847,6 +858,7 @@ function extraH(x, z) {
   if (x >= 136.4 && x < 138 && Math.abs(z - 15) < 2) h = Math.max(h, 1.6);         // the step
   if (x >= 138 && x < 152 && Math.abs(z - 15) < 9) h = Math.max(h, 2.2);           // the stage
   if (Math.hypot(x, z) > 66) h = Math.max(h, roadH(x, z));                          // the roads to the game portals
+  if (Math.hypot(x - SPAWN[0], z - SPAWN[1]) < 3.4) h = Math.max(h, spawnTop());       // the spawn platform
   return h;
 }
 const groundH = (x, z) => Math.max(terrainH(x, z), extraH(x, z), WATER + 0.2);
@@ -886,11 +898,44 @@ const ground = new Mesh();
     for (const q of [a, c, b, a, d, c]) ground.v(q.p, q.n, q.c, q.uv, [0, 0], 0, q.w);
   }
 }
-for (let j = 0; j < 60; j++) for (let i = 0; i < 60; i++) {
-  const s = 600 / 60, x0 = -300 + i * s, z0 = -300 + j * s, col = [0.06, 0.12, 0.32];
-  for (const [x, z] of [[x0, z0], [x0, z0 + s], [x0 + s, z0 + s], [x0, z0], [x0 + s, z0 + s], [x0 + s, z0]]) water.v([x, WATER, z], [0, 1, 0], col, [0, 0], TILE.none, 0);
+// THE SEA: one sheet at WATER. Out at sea the waves are big; near the island they calm right down (how deep the sea
+// is there decides how high the waves go), so the water laps at the beach instead of washing over the sand, and it
+// never pokes up through low ground. Small squares near the island so the waterline follows the shore.
+{
+  const amp = (x, z) => { const h = terrainH(x, z); return h > WATER + 0.3 ? 0 : Math.min(1, Math.max(0.06, (WATER - h) / 4.5)); };
+  const quad = (x0, z0, s) => {
+    for (const [x, z] of [[x0, z0], [x0, z0 + s], [x0 + s, z0 + s], [x0, z0], [x0 + s, z0 + s], [x0 + s, z0]]) water.v([x, WATER, z], [0, 1, 0], [0.06, 0.12, 0.32], [0, 0], TILE.none, 0, [0, 0, 0, amp(x, z)]);
+  };
+  for (let j = 0; j < 60; j++) for (let i = 0; i < 60; i++) {
+    const s = 10, x0 = -300 + i * s, z0 = -300 + j * s;
+    if (x0 >= -190 && x0 < 190 && z0 >= -190 && z0 < 190) continue;   // (the middle gets the small squares below)
+    quad(x0, z0, s);
+  }
+  for (let j = 0; j < 95; j++) for (let i = 0; i < 95; i++) {
+    const x0 = -190 + i * 4, z0 = -190 + j * 4;
+    if (terrainH(x0 + 2, z0 + 2) > 2.5 && terrainH(x0, z0) > 2 && terrainH(x0 + 4, z0 + 4) > 2) continue;   // (high ground: no sea under it at all)
+    quad(x0, z0, 4);
+  }
 }
 
+// ---- THE SPAWN: where everyone arrives. A round stone platform with a glowing pink rune on it, in a ring of
+// glowing mushrooms, with a soft beam of light going up (so from anywhere you can see where the start is).
+{
+  const [x, z] = SPAWN, top = spawnTop();
+  world.cyl(T(x, top - 1.4, z), 3.6, 3.3, 1.4, 22, [0.82, 0.78, 0.86], TILE.stone, 0, 2);                // the platform
+  world.cyl(T(x, top - 0.02, z), 2.6, 2.6, 0.05, 28, [1, 0.27, 0.78], TILE.none, 2.4);                    // the glowing rune: an outer ring...
+  world.cyl(T(x, top - 0.01, z), 2.3, 2.3, 0.05, 28, [0.82, 0.78, 0.86], TILE.stone, 0, 2);
+  world.cyl(T(x, top, z), 1.1, 1.1, 0.05, 20, [0.24, 0.9, 0.95], TILE.none, 2.4);                         // ...a cyan middle...
+  world.cyl(T(x, top + 0.01, z), 0.85, 0.85, 0.05, 20, [0.82, 0.78, 0.86], TILE.stone, 0, 2);
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; world.box(T(x + Math.cos(a) * 1.7, top + 0.01, z + Math.sin(a) * 1.7, -a), 0.7, 0.05, 0.14, [1, 0.85, 0.2], TILE.none, 2.2); }   // ...and 8 golden spokes
+  for (let i = 0; i < 10; i++) {                                                                          // the mushroom ring
+    const a = (i / 10) * Math.PI * 2 + 0.2, mx = x + Math.cos(a) * 4.6, mz = z + Math.sin(a) * 4.6, h = terrainH(mx, mz), s = 0.75 + (i % 3) * 0.25;
+    const col = [[1, 0.27, 0.78], [0.24, 0.9, 0.95], [0.6, 0.35, 1]][i % 3];
+    world.cyl(T(mx, h - 0.05, mz), 0.16 * s, 0.12 * s, 0.75 * s, 8, [0.96, 0.93, 0.86]);
+    world.sphere(T(mx, h + 0.8 * s, mz), 0.6 * s, 0.34 * s, 0.6 * s, 12, 6, col, TILE.none, 1.4);
+  }
+  for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + 0.78; world.sphere(T(x + Math.cos(a) * 3.15, top + 0.25, z + Math.sin(a) * 3.15, a), 0.4, 0.3, 0.35, 7, 5, [0.75, 0.7, 0.8], TILE.stone, 0, 2, 0.2); }   // a few stones on the edge
+}
 // ---- THE STONE CIRCLE (big lumpy stones) and glowing MUSHROOMS
 {
   const [sx, sz] = SPOTS.stones;
@@ -903,6 +948,7 @@ for (let j = 0; j < 60; j++) for (let i = 0; i < 60; i++) {
   seed = 11;
   for (let i = 0; i < 46; i++) {
     const a = rnd() * Math.PI * 2, r = 4 + rnd() * 28, x = sx + Math.cos(a) * r, z = sz + Math.sin(a) * r, h = terrainH(x, z), s = 0.45 + rnd() * 0.9;
+    if (Math.hypot(x - SPAWN[0], z - SPAWN[1]) < 5.5) continue;   // (keep the spawn ring clear)
     world.cyl(T(x, h - 0.05, z), 0.16 * s, 0.12 * s, 0.6 * s, 8, [0.96, 0.93, 0.86]);
     world.sphere(T(x, h + 0.62 * s, z), 0.55 * s, 0.32 * s, 0.55 * s, 12, 6, [0.95, 0.1, 0.08], TILE.none, 0.35, 1, 0, (i2, j2) => (j2 < 3 && (i2 * 7 + j2 * 3) % 5 === 0 ? [1, 1, 1] : [0.95, 0.1, 0.08]));
   }
@@ -1952,7 +1998,7 @@ function toggleMenu(open) {
   if (show && document.pointerLockElement) document.exitPointerLock();   // (the mouse comes back so you can click the tiles)
   try { localStorage.setItem("pw-menu", show ? "1" : "0"); } catch {}
 }
-try { if (localStorage.getItem("pw-menu") === "1") $("ui").classList.remove("hidden"); } catch {}   // (it starts closed: the hotbar has the everyday buttons)
+$("ui").classList.add("hidden");   // the menu always starts CLOSED when you arrive (H or the MENU button opens it)
 for (const tb of document.querySelectorAll("#ui .mtabs button")) tb.addEventListener("click", () => { $("ui").dataset.tab = tb.dataset.tab; menuT = 9; });
 $("hRide").addEventListener("click", () => { const c = ride === 3 ? "Digit1" : "Digit4"; pressKey(c, true); pressKey(c, false); });
 $("bMenu").addEventListener("click", () => toggleMenu());
