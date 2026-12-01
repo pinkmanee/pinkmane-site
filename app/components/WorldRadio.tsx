@@ -44,7 +44,13 @@ export default function WorldRadio({ muted, fontFamily, onActive }: { muted: boo
     let lastJump = 0;
     const audio = isHost ? null : new Audio();
     if (audio) {
-      audio.volume = 0.55;
+      // the same volume as the slider in PINKMANE WORLD (remembered on this device)
+      let v = 0.8;
+      try {
+        const x = parseFloat(localStorage.getItem("pw-vol") || "");
+        if (!isNaN(x)) v = Math.min(1, Math.max(0, x));
+      } catch {}
+      audio.volume = 0.55 * v;
       el.current = audio;
     }
     const sync = () => {

@@ -8,10 +8,12 @@ export function startWorld(root, opts = {}) {
   :root { --pw-font: "Pixelify Sans", monospace; }   /* the blocky pixel font (on the site it comes with the page) */
   .pw-root { margin: 0; height: 100%; background: #000; overflow: hidden; font-family: var(--pw-font, monospace); color: #ffe6f7; }
   #c { position: absolute; inset: 0; margin: auto; width: 100%; height: 100%; object-fit: contain; display: block; }
-  #logo { position: absolute; left: 14px; top: 12px; width: 190px; pointer-events: none; filter: drop-shadow(0 0 8px rgba(255, 70, 200, 0.55)); z-index: 2; }
-  #logo svg { display: block; width: 100%; height: auto; }
+  #logo { position: absolute; left: 14px; top: 10px; pointer-events: none; z-index: 2; display: flex; flex-direction: row; align-items: center; gap: 10px; }
+  #logo img { display: block; height: 78px; width: auto; filter: drop-shadow(0 0 6px rgba(255, 70, 200, 0.8)) drop-shadow(0 0 2px rgba(0, 0, 0, 0.6)); }
+  #volBox { pointer-events: auto; display: flex; align-items: center; gap: 6px; background: rgba(20, 8, 30, 0.7); border: 2px solid #ff4fb8; padding: 3px 8px; cursor: pointer; }
+  #volBox span { font-size: 14px; user-select: none; } #vol { width: 96px; accent-color: #ff4fb8; cursor: pointer; }
   /* ---- the HOTBAR (always there, bottom middle) and the MENU (H) */
-  #bMenu { position: absolute; left: 14px; top: 48px; z-index: 3; font-family: var(--pw-font, monospace); font-weight: bold; font-size: 15px; letter-spacing: 1px; color: #fff; background: rgba(10, 4, 20, 0.85); border: 2px solid #ff46c8; padding: 8px 12px; cursor: pointer; box-shadow: 0 0 10px rgba(255, 70, 200, 0.45); }
+  #bMenu { position: absolute; left: 14px; top: 96px; z-index: 3; font-family: var(--pw-font, monospace); font-weight: bold; font-size: 15px; letter-spacing: 1px; color: #fff; background: rgba(10, 4, 20, 0.85); border: 2px solid #ff46c8; padding: 8px 12px; cursor: pointer; box-shadow: 0 0 10px rgba(255, 70, 200, 0.45); }
   #bMenu.nudge { animation: nudge 1.2s ease-in-out 3; }
   @keyframes nudge { 50% { transform: scale(1.12); box-shadow: 0 0 22px rgba(255, 70, 200, 0.95); } }
   #bMenu kbd, #ui .mh kbd { font-family: var(--pw-font, monospace); font-size: 12px; color: #12041c; background: #ffd84a; border-radius: 3px; padding: 0 5px; margin-left: 5px; }
@@ -24,7 +26,7 @@ export function startWorld(root, opts = {}) {
   #hot button.on, #ui .mgrid button.on { background: #ff46c8; color: #12041c; text-shadow: none; box-shadow: 0 0 14px rgba(255, 70, 200, 0.85); border-color: #fff; }
   .touch #hot { display: none; }
   @media (max-width: 1080px) { #hot button { width: 58px; height: 56px; font-size: 0; } #hot button i { font-size: 24px; } }
-  #ui { position: absolute; left: 12px; top: 92px; z-index: 4; width: 372px; max-height: calc(100% - 190px); overflow-y: auto; font-size: 13px; background: linear-gradient(160deg, rgba(42, 8, 52, 0.95), rgba(10, 4, 20, 0.95)); border: 2px solid #ff46c8; box-shadow: 0 0 24px rgba(255, 70, 200, 0.4); padding: 12px 14px 12px; animation: menuIn 0.22s ease-out; scrollbar-width: thin; }
+  #ui { position: absolute; left: 12px; top: 140px; z-index: 4; width: 372px; max-height: calc(100% - 238px); overflow-y: auto; font-size: 13px; background: linear-gradient(160deg, rgba(42, 8, 52, 0.95), rgba(10, 4, 20, 0.95)); border: 2px solid #ff46c8; box-shadow: 0 0 24px rgba(255, 70, 200, 0.4); padding: 12px 14px 12px; animation: menuIn 0.22s ease-out; scrollbar-width: thin; }
   @keyframes menuIn { from { opacity: 0; transform: translateX(-14px) scale(0.97); } to { opacity: 1; transform: none; } }
   #ui .mh { display: flex; justify-content: space-between; align-items: center; font-size: 17px; font-weight: bold; letter-spacing: 2px; color: #ff8ce0; text-shadow: 0 0 8px rgba(255, 70, 200, 0.8); margin-bottom: 8px; }
   #ui .mh button { background: rgba(255, 70, 200, 0.2); border: 1px solid #ff46c8; color: #fff; font-family: var(--pw-font, monospace); font-size: 13px; font-weight: bold; letter-spacing: 1px; cursor: pointer; padding: 5px 8px; }
@@ -159,11 +161,12 @@ export function startWorld(root, opts = {}) {
   #wheelPin { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); width: 0; height: 0; border: 16px solid transparent; border-top: 28px solid #ffd84a; z-index: 2; filter: drop-shadow(0 3px 0 #000); }
   .muslabel { position: absolute; left: 0; top: 0; pointer-events: auto; cursor: pointer; text-align: center; background: rgba(255, 250, 240, 0.95); color: #2a1838; border: 2px solid #2a1838; padding: 7px 12px; max-width: 280px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4); }
   .muslabel b { display: block; font: bold 15px Georgia, serif; } .muslabel span { display: block; font: 12px Georgia, serif; margin-top: 3px; color: #5a4a62; } .muslabel i { display: block; font-style: normal; font-size: 10px; margin-top: 5px; color: #b0127e; font-weight: bold; }
-  #musView { position: absolute; inset: 0; z-index: 31; background: rgba(10, 6, 16, 0.88); display: flex; align-items: center; justify-content: center; padding: 14px; box-sizing: border-box; }
-  #musView .mvIn { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 100%; max-height: 100%; }
-  #musView img { max-width: 94vw; max-height: 76vh; object-fit: contain; border: 12px solid #3a2a20; box-shadow: 0 0 0 3px #c9a86a, 0 10px 40px #000; background: #222; }
-  #musView .mvCap { text-align: center; color: #fff6e0; } #musView .mvCap b { display: block; font: bold 20px Georgia, serif; } #musView .mvCap span { font: 14px Georgia, serif; color: #d8c8b0; }
-  #musView .mvBtns { display: flex; gap: 10px; } #musView button { font: bold 14px Georgia, serif; padding: 9px 16px; cursor: pointer; border: 2px solid #c9a86a; background: #2a1838; color: #fff6e0; }
+  #musView { position: absolute; inset: 0; z-index: 31; background: #07040b; overflow: hidden; }
+  #musView img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; cursor: zoom-in; transition: transform 0.25s ease-out; }
+  #musView img.zoom { transform: scale(2.8); cursor: zoom-out; transition: transform 0.25s ease-out, transform-origin 0.08s linear; }
+  #musView .mvCap { position: absolute; left: 12px; bottom: 12px; padding: 8px 12px; background: rgba(10, 6, 16, 0.72); color: #fff6e0; max-width: 60vw; pointer-events: none; }
+  #musView .mvCap b { display: block; font: bold 18px Georgia, serif; } #musView .mvCap span { font: 13px Georgia, serif; color: #d8c8b0; } #musView .mvCap i { display: block; font-style: normal; font-size: 10px; margin-top: 4px; color: #ff9ad8; }
+  #musView .mvBtns { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 8px; } #musView button { font: bold 14px Georgia, serif; padding: 8px 14px; cursor: pointer; border: 2px solid #c9a86a; background: rgba(42, 24, 56, 0.85); color: #fff6e0; }
   #scrWrap { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
   #sboard { position: absolute; border: 2px solid #ffd84a; box-shadow: 0 0 30px rgba(255, 216, 74, 0.5); }
   #showBar { z-index: 5; } #labels { z-index: 1; }
@@ -214,14 +217,14 @@ export function startWorld(root, opts = {}) {
   #topBtns { position: absolute; right: 10px; top: 10px; z-index: 4; display: flex; gap: 6px; }
   #topBtns button { position: static; width: 42px; height: 42px; font-size: 17px; border-color: #3ce8f0; }
   .touch #bMenu { display: none; } .touch #ui { display: none; } .touch #ui.open { display: block; top: 60px; max-height: calc(100% - 250px); width: min(372px, calc(100% - 24px)); box-sizing: border-box; }
-  .touch #logo { width: 130px; top: 16px; }
+  .touch #logo { top: 14px; } .touch #logo img { height: 64px; } .touch #vol { width: 74px; }
   .touch #net { top: 60px; bottom: auto; right: 10px; max-height: calc(100% - 270px); overflow-y: auto; z-index: 5; }
   .touch #net.shut { display: none; }
   .touch #showBar { top: 58px; font-size: 11px; white-space: normal; text-align: center; }
   .touch #cr { top: 60px; max-height: calc(100% - 270px); width: 300px; z-index: 5; }
   .touch #hint { top: 46%; bottom: auto; font-size: 15px; }
 </style><canvas id="c"></canvas>
-<div id="logo"><svg viewBox="0 0 55 8" shape-rendering="crispEdges" role="img" aria-label="PINKMANE"><g fill="#d63cc8"><rect x="1" y="1" width="1.02" height="1.02"/><rect x="2" y="1" width="1.02" height="1.02"/><rect x="3" y="1" width="1.02" height="1.02"/><rect x="4" y="1" width="1.02" height="1.02"/><rect x="1" y="2" width="1.02" height="1.02"/><rect x="5" y="2" width="1.02" height="1.02"/><rect x="1" y="3" width="1.02" height="1.02"/><rect x="5" y="3" width="1.02" height="1.02"/><rect x="1" y="4" width="1.02" height="1.02"/><rect x="2" y="4" width="1.02" height="1.02"/><rect x="3" y="4" width="1.02" height="1.02"/><rect x="4" y="4" width="1.02" height="1.02"/><rect x="1" y="5" width="1.02" height="1.02"/><rect x="1" y="6" width="1.02" height="1.02"/><rect x="1" y="7" width="1.02" height="1.02"/><rect x="8" y="1" width="1.02" height="1.02"/><rect x="9" y="1" width="1.02" height="1.02"/><rect x="10" y="1" width="1.02" height="1.02"/><rect x="11" y="1" width="1.02" height="1.02"/><rect x="12" y="1" width="1.02" height="1.02"/><rect x="10" y="2" width="1.02" height="1.02"/><rect x="10" y="3" width="1.02" height="1.02"/><rect x="10" y="4" width="1.02" height="1.02"/><rect x="10" y="5" width="1.02" height="1.02"/><rect x="10" y="6" width="1.02" height="1.02"/><rect x="8" y="7" width="1.02" height="1.02"/><rect x="9" y="7" width="1.02" height="1.02"/><rect x="10" y="7" width="1.02" height="1.02"/><rect x="11" y="7" width="1.02" height="1.02"/><rect x="12" y="7" width="1.02" height="1.02"/><rect x="15" y="1" width="1.02" height="1.02"/><rect x="19" y="1" width="1.02" height="1.02"/><rect x="15" y="2" width="1.02" height="1.02"/><rect x="16" y="2" width="1.02" height="1.02"/><rect x="19" y="2" width="1.02" height="1.02"/><rect x="15" y="3" width="1.02" height="1.02"/><rect x="17" y="3" width="1.02" height="1.02"/><rect x="19" y="3" width="1.02" height="1.02"/><rect x="15" y="4" width="1.02" height="1.02"/><rect x="18" y="4" width="1.02" height="1.02"/><rect x="19" y="4" width="1.02" height="1.02"/><rect x="15" y="5" width="1.02" height="1.02"/><rect x="19" y="5" width="1.02" height="1.02"/><rect x="15" y="6" width="1.02" height="1.02"/><rect x="19" y="6" width="1.02" height="1.02"/><rect x="15" y="7" width="1.02" height="1.02"/><rect x="19" y="7" width="1.02" height="1.02"/><rect x="22" y="1" width="1.02" height="1.02"/><rect x="26" y="1" width="1.02" height="1.02"/><rect x="22" y="2" width="1.02" height="1.02"/><rect x="25" y="2" width="1.02" height="1.02"/><rect x="22" y="3" width="1.02" height="1.02"/><rect x="24" y="3" width="1.02" height="1.02"/><rect x="22" y="4" width="1.02" height="1.02"/><rect x="23" y="4" width="1.02" height="1.02"/><rect x="22" y="5" width="1.02" height="1.02"/><rect x="24" y="5" width="1.02" height="1.02"/><rect x="22" y="6" width="1.02" height="1.02"/><rect x="25" y="6" width="1.02" height="1.02"/><rect x="22" y="7" width="1.02" height="1.02"/><rect x="26" y="7" width="1.02" height="1.02"/><rect x="29" y="1" width="1.02" height="1.02"/><rect x="33" y="1" width="1.02" height="1.02"/><rect x="29" y="2" width="1.02" height="1.02"/><rect x="30" y="2" width="1.02" height="1.02"/><rect x="32" y="2" width="1.02" height="1.02"/><rect x="33" y="2" width="1.02" height="1.02"/><rect x="29" y="3" width="1.02" height="1.02"/><rect x="31" y="3" width="1.02" height="1.02"/><rect x="33" y="3" width="1.02" height="1.02"/><rect x="29" y="4" width="1.02" height="1.02"/><rect x="31" y="4" width="1.02" height="1.02"/><rect x="33" y="4" width="1.02" height="1.02"/><rect x="29" y="5" width="1.02" height="1.02"/><rect x="33" y="5" width="1.02" height="1.02"/><rect x="29" y="6" width="1.02" height="1.02"/><rect x="33" y="6" width="1.02" height="1.02"/><rect x="29" y="7" width="1.02" height="1.02"/><rect x="33" y="7" width="1.02" height="1.02"/><rect x="37" y="1" width="1.02" height="1.02"/><rect x="38" y="1" width="1.02" height="1.02"/><rect x="39" y="1" width="1.02" height="1.02"/><rect x="36" y="2" width="1.02" height="1.02"/><rect x="40" y="2" width="1.02" height="1.02"/><rect x="36" y="3" width="1.02" height="1.02"/><rect x="40" y="3" width="1.02" height="1.02"/><rect x="36" y="4" width="1.02" height="1.02"/><rect x="37" y="4" width="1.02" height="1.02"/><rect x="38" y="4" width="1.02" height="1.02"/><rect x="39" y="4" width="1.02" height="1.02"/><rect x="40" y="4" width="1.02" height="1.02"/><rect x="36" y="5" width="1.02" height="1.02"/><rect x="40" y="5" width="1.02" height="1.02"/><rect x="36" y="6" width="1.02" height="1.02"/><rect x="40" y="6" width="1.02" height="1.02"/><rect x="36" y="7" width="1.02" height="1.02"/><rect x="40" y="7" width="1.02" height="1.02"/><rect x="43" y="1" width="1.02" height="1.02"/><rect x="47" y="1" width="1.02" height="1.02"/><rect x="43" y="2" width="1.02" height="1.02"/><rect x="44" y="2" width="1.02" height="1.02"/><rect x="47" y="2" width="1.02" height="1.02"/><rect x="43" y="3" width="1.02" height="1.02"/><rect x="45" y="3" width="1.02" height="1.02"/><rect x="47" y="3" width="1.02" height="1.02"/><rect x="43" y="4" width="1.02" height="1.02"/><rect x="46" y="4" width="1.02" height="1.02"/><rect x="47" y="4" width="1.02" height="1.02"/><rect x="43" y="5" width="1.02" height="1.02"/><rect x="47" y="5" width="1.02" height="1.02"/><rect x="43" y="6" width="1.02" height="1.02"/><rect x="47" y="6" width="1.02" height="1.02"/><rect x="43" y="7" width="1.02" height="1.02"/><rect x="47" y="7" width="1.02" height="1.02"/><rect x="50" y="1" width="1.02" height="1.02"/><rect x="51" y="1" width="1.02" height="1.02"/><rect x="52" y="1" width="1.02" height="1.02"/><rect x="53" y="1" width="1.02" height="1.02"/><rect x="54" y="1" width="1.02" height="1.02"/><rect x="50" y="2" width="1.02" height="1.02"/><rect x="50" y="3" width="1.02" height="1.02"/><rect x="50" y="4" width="1.02" height="1.02"/><rect x="51" y="4" width="1.02" height="1.02"/><rect x="52" y="4" width="1.02" height="1.02"/><rect x="53" y="4" width="1.02" height="1.02"/><rect x="50" y="5" width="1.02" height="1.02"/><rect x="50" y="6" width="1.02" height="1.02"/><rect x="50" y="7" width="1.02" height="1.02"/><rect x="51" y="7" width="1.02" height="1.02"/><rect x="52" y="7" width="1.02" height="1.02"/><rect x="53" y="7" width="1.02" height="1.02"/><rect x="54" y="7" width="1.02" height="1.02"/></g><g fill="#ffffff"><rect x="0" y="0" width="1.02" height="1.02"/><rect x="1" y="0" width="1.02" height="1.02"/><rect x="2" y="0" width="1.02" height="1.02"/><rect x="3" y="0" width="1.02" height="1.02"/><rect x="0" y="1" width="1.02" height="1.02"/><rect x="4" y="1" width="1.02" height="1.02"/><rect x="0" y="2" width="1.02" height="1.02"/><rect x="4" y="2" width="1.02" height="1.02"/><rect x="0" y="3" width="1.02" height="1.02"/><rect x="1" y="3" width="1.02" height="1.02"/><rect x="2" y="3" width="1.02" height="1.02"/><rect x="3" y="3" width="1.02" height="1.02"/><rect x="0" y="4" width="1.02" height="1.02"/><rect x="0" y="5" width="1.02" height="1.02"/><rect x="0" y="6" width="1.02" height="1.02"/><rect x="7" y="0" width="1.02" height="1.02"/><rect x="8" y="0" width="1.02" height="1.02"/><rect x="9" y="0" width="1.02" height="1.02"/><rect x="10" y="0" width="1.02" height="1.02"/><rect x="11" y="0" width="1.02" height="1.02"/><rect x="9" y="1" width="1.02" height="1.02"/><rect x="9" y="2" width="1.02" height="1.02"/><rect x="9" y="3" width="1.02" height="1.02"/><rect x="9" y="4" width="1.02" height="1.02"/><rect x="9" y="5" width="1.02" height="1.02"/><rect x="7" y="6" width="1.02" height="1.02"/><rect x="8" y="6" width="1.02" height="1.02"/><rect x="9" y="6" width="1.02" height="1.02"/><rect x="10" y="6" width="1.02" height="1.02"/><rect x="11" y="6" width="1.02" height="1.02"/><rect x="14" y="0" width="1.02" height="1.02"/><rect x="18" y="0" width="1.02" height="1.02"/><rect x="14" y="1" width="1.02" height="1.02"/><rect x="15" y="1" width="1.02" height="1.02"/><rect x="18" y="1" width="1.02" height="1.02"/><rect x="14" y="2" width="1.02" height="1.02"/><rect x="16" y="2" width="1.02" height="1.02"/><rect x="18" y="2" width="1.02" height="1.02"/><rect x="14" y="3" width="1.02" height="1.02"/><rect x="17" y="3" width="1.02" height="1.02"/><rect x="18" y="3" width="1.02" height="1.02"/><rect x="14" y="4" width="1.02" height="1.02"/><rect x="18" y="4" width="1.02" height="1.02"/><rect x="14" y="5" width="1.02" height="1.02"/><rect x="18" y="5" width="1.02" height="1.02"/><rect x="14" y="6" width="1.02" height="1.02"/><rect x="18" y="6" width="1.02" height="1.02"/><rect x="21" y="0" width="1.02" height="1.02"/><rect x="25" y="0" width="1.02" height="1.02"/><rect x="21" y="1" width="1.02" height="1.02"/><rect x="24" y="1" width="1.02" height="1.02"/><rect x="21" y="2" width="1.02" height="1.02"/><rect x="23" y="2" width="1.02" height="1.02"/><rect x="21" y="3" width="1.02" height="1.02"/><rect x="22" y="3" width="1.02" height="1.02"/><rect x="21" y="4" width="1.02" height="1.02"/><rect x="23" y="4" width="1.02" height="1.02"/><rect x="21" y="5" width="1.02" height="1.02"/><rect x="24" y="5" width="1.02" height="1.02"/><rect x="21" y="6" width="1.02" height="1.02"/><rect x="25" y="6" width="1.02" height="1.02"/><rect x="28" y="0" width="1.02" height="1.02"/><rect x="32" y="0" width="1.02" height="1.02"/><rect x="28" y="1" width="1.02" height="1.02"/><rect x="29" y="1" width="1.02" height="1.02"/><rect x="31" y="1" width="1.02" height="1.02"/><rect x="32" y="1" width="1.02" height="1.02"/><rect x="28" y="2" width="1.02" height="1.02"/><rect x="30" y="2" width="1.02" height="1.02"/><rect x="32" y="2" width="1.02" height="1.02"/><rect x="28" y="3" width="1.02" height="1.02"/><rect x="30" y="3" width="1.02" height="1.02"/><rect x="32" y="3" width="1.02" height="1.02"/><rect x="28" y="4" width="1.02" height="1.02"/><rect x="32" y="4" width="1.02" height="1.02"/><rect x="28" y="5" width="1.02" height="1.02"/><rect x="32" y="5" width="1.02" height="1.02"/><rect x="28" y="6" width="1.02" height="1.02"/><rect x="32" y="6" width="1.02" height="1.02"/><rect x="36" y="0" width="1.02" height="1.02"/><rect x="37" y="0" width="1.02" height="1.02"/><rect x="38" y="0" width="1.02" height="1.02"/><rect x="35" y="1" width="1.02" height="1.02"/><rect x="39" y="1" width="1.02" height="1.02"/><rect x="35" y="2" width="1.02" height="1.02"/><rect x="39" y="2" width="1.02" height="1.02"/><rect x="35" y="3" width="1.02" height="1.02"/><rect x="36" y="3" width="1.02" height="1.02"/><rect x="37" y="3" width="1.02" height="1.02"/><rect x="38" y="3" width="1.02" height="1.02"/><rect x="39" y="3" width="1.02" height="1.02"/><rect x="35" y="4" width="1.02" height="1.02"/><rect x="39" y="4" width="1.02" height="1.02"/><rect x="35" y="5" width="1.02" height="1.02"/><rect x="39" y="5" width="1.02" height="1.02"/><rect x="35" y="6" width="1.02" height="1.02"/><rect x="39" y="6" width="1.02" height="1.02"/><rect x="42" y="0" width="1.02" height="1.02"/><rect x="46" y="0" width="1.02" height="1.02"/><rect x="42" y="1" width="1.02" height="1.02"/><rect x="43" y="1" width="1.02" height="1.02"/><rect x="46" y="1" width="1.02" height="1.02"/><rect x="42" y="2" width="1.02" height="1.02"/><rect x="44" y="2" width="1.02" height="1.02"/><rect x="46" y="2" width="1.02" height="1.02"/><rect x="42" y="3" width="1.02" height="1.02"/><rect x="45" y="3" width="1.02" height="1.02"/><rect x="46" y="3" width="1.02" height="1.02"/><rect x="42" y="4" width="1.02" height="1.02"/><rect x="46" y="4" width="1.02" height="1.02"/><rect x="42" y="5" width="1.02" height="1.02"/><rect x="46" y="5" width="1.02" height="1.02"/><rect x="42" y="6" width="1.02" height="1.02"/><rect x="46" y="6" width="1.02" height="1.02"/><rect x="49" y="0" width="1.02" height="1.02"/><rect x="50" y="0" width="1.02" height="1.02"/><rect x="51" y="0" width="1.02" height="1.02"/><rect x="52" y="0" width="1.02" height="1.02"/><rect x="53" y="0" width="1.02" height="1.02"/><rect x="49" y="1" width="1.02" height="1.02"/><rect x="49" y="2" width="1.02" height="1.02"/><rect x="49" y="3" width="1.02" height="1.02"/><rect x="50" y="3" width="1.02" height="1.02"/><rect x="51" y="3" width="1.02" height="1.02"/><rect x="52" y="3" width="1.02" height="1.02"/><rect x="49" y="4" width="1.02" height="1.02"/><rect x="49" y="5" width="1.02" height="1.02"/><rect x="49" y="6" width="1.02" height="1.02"/><rect x="50" y="6" width="1.02" height="1.02"/><rect x="51" y="6" width="1.02" height="1.02"/><rect x="52" y="6" width="1.02" height="1.02"/><rect x="53" y="6" width="1.02" height="1.02"/></g></svg></div>
+<div id="logo"><img alt="PINKMANE" src="/brand/pinkmane-logo.webp"><label id="volBox" title="VOLUME"><span id="volIcon">🔊</span><input id="vol" type="range" min="0" max="100" step="1"></label></div>
 <button id="bMenu">☰ MENU <kbd>H</kbd></button>
 <div id="hot">
   <button id="hRide" data-on="r3"><i>🧞</i><span>CARPET</span><kbd>4</kbd></button>
@@ -249,7 +252,10 @@ export function startWorld(root, opts = {}) {
       <button data-k="KeyV"><i>🎥</i><span id="mCam">BEHIND</span><kbd>V</kbd></button>
       <button data-k="KeyN" data-on="bg"><i>🎵</i><span>MUSIC</span><kbd>N</kbd></button>
       <button data-k="KeyG"><i>✨</i><span id="mQual">AUTO</span><kbd>G</kbd></button>
+      <button id="mZoomB"><i>🔍</i><span id="mZoom">ZOOM</span><kbd>Z</kbd></button>
+      <button id="mFxB"><i>🌀</i><span id="mFx">VISUALS 0.6×</span><kbd>J</kbd></button>
     </div>
+    <div class="mnote">HOLD <b>Z</b> TO ZOOM IN (+ <b>WHEEL</b> = how much) · <b>J</b> = how fast the visuals move</div>
     <div class="mnote">ON THE CARPET: <b>SPACE</b> up · <b>C</b> down</div>
   </div>
   <div class="mpage" data-page="b">
@@ -343,7 +349,7 @@ export function startWorld(root, opts = {}) {
 <div id="chat" class="hidden"><div id="chatLog"></div><div id="chatRow"><input id="chatIn" maxlength="80" placeholder="ENTER = CHAT" autocomplete="off" spellcheck="false"><button id="chatGo">▶</button></div></div>
 <button id="chatBtn" class="hidden">💬</button>
 <div id="scrWrap"><canvas id="sboard" class="hidden" width="640" height="353"></canvas><div id="screen" class="hidden"></div><div id="vscreen" class="hidden"><canvas id="vsCanvas" width="256" height="120"></canvas></div></div>
-<div id="musView" class="hidden"><div class="mvIn"><img alt=""><div class="mvCap"><b></b><span></span></div><div class="mvBtns"><button data-mv="-1">◀</button><button data-mv="0">✕ CLOSE</button><button data-mv="1">▶</button></div></div></div>
+<div id="musView" class="hidden"><img alt=""><div class="mvCap"><b></b><span></span><i>CLICK THE PAINTING TO LOOK CLOSE · MOVE TO LOOK AROUND</i></div><div class="mvBtns"><button data-mv="-1">◀</button><button data-mv="0">✕ CLOSE</button><button data-mv="1">▶</button></div></div>
 <div id="atkCard" class="hidden"><b id="atkCardT"></b><input id="atkSong" maxlength="300" placeholder="PASTE YOUR SONG LINK (SOUNDCLOUD / YOUTUBE / SPOTIFY)" autocomplete="off" spellcheck="false"><div id="atkCardMsg"></div><div id="atkCardRow"><button id="atkCardGo">▶ PLAY</button><button id="atkCardNo">JUST WATCH</button></div></div>
 <div id="likeBox" class="hidden"><span id="likeTitle"></span><button id="likeBtn">♥ LIKE</button></div>
 <div id="wheelBox" class="hidden"><div id="wheelWrap"><div id="wheelPin"></div><div id="wheel"></div></div><div id="wheelText"></div></div>
@@ -397,6 +403,25 @@ function autoQuality(now) {
   if (AQ.slow >= 2 && AQ.i < AUTO_Q.length - 1) { AQ.i++; AQ.cap = AQ.i; AQ.slow = 0; makeTargets(); }             // choppy for 4 s: one step softer (and don't go back above it)
   else if (AQ.fast >= 5 && AQ.i > AQ.cap) { AQ.i--; AQ.fast = 0; makeTargets(); }                                   // smooth for 10 s: one step sharper
 }
+// THE VISUALS' OWN CLOCK, ZOOM and MORPH: the waves and patterns run on FX.t (FX.speed = how fast, set in the menu, remembered);
+// hold Z to zoom in on anything (the waves get smaller and finer as you zoom); FX.m drifts slowly so the patterns never repeat
+const FX = { t: 0, speed: (() => { try { const x = parseFloat(localStorage.getItem("pw-fxspeed")); return isNaN(x) ? 0.6 : x; } catch { return 0.6; } })(),
+  zoom: 1, amt: 3, lock: false, m: [0, 0, 0], zoomWant: () => ((typeof keys !== "undefined" && keys.KeyZ) || FX.lock ? FX.amt : 1) };
+const FX_SPEEDS = [0.25, 0.4, 0.6, 0.8, 1, 1.4];
+function fxStep(dt) {
+  FX.t += dt * FX.speed;
+  const u = FX.t;   // (sums of slow waves with periods that never line up: smooth, and never the same twice)
+  FX.m[0] = 0.55 * Math.sin(u * 0.037) + 0.45 * Math.sin(u * 0.0161 + 1.7);
+  FX.m[1] = 0.55 * Math.sin(u * 0.029 + 2.1) + 0.45 * Math.sin(u * 0.0113 + 0.4);
+  FX.m[2] = 0.55 * Math.sin(u * 0.043 + 4.2) + 0.45 * Math.sin(u * 0.0137 + 2.9);
+}
+function fxUni(pr) { if (pr.u.uZoom) gl.uniform1f(pr.u.uZoom, FX.zoom); if (pr.u.uMorph) gl.uniform3fv(pr.u.uMorph, FX.m); }
+function fxSpeedNext() {
+  const i = FX_SPEEDS.findIndex((v) => Math.abs(v - FX.speed) < 0.01);
+  FX.speed = FX_SPEEDS[(i + 1) % FX_SPEEDS.length]; try { localStorage.setItem("pw-fxspeed", String(FX.speed)); } catch {}
+  fxLabel(); toast(`🌀 VISUALS SPEED ${FX.speed}×`);
+}
+function fxLabel() { const e = $("mFx"); if (e) e.textContent = `VISUALS ${FX.speed}×`; const z = $("mZoom"); if (z) z.textContent = FX.lock ? "ZOOM: ON" : "ZOOM"; }
 const SET = { outW: 1280, outH: 720, fogNear: 30, fogFar: 215, bloom: 0.9 };
 let emote = 0;   // 7 dance, 8 wave, 9 sit, 0 stop (walking stops it too)
 let cine = 0 /* 0 off, 1 orbit, 2 push-in, 3 drone, 4 low side */, cineT0 = 0, cineInit = false, tripOn = false, trip = 0;
@@ -407,6 +432,7 @@ let portrait = false, cam = 0 /* 0 behind, 1 first person, 2 in front */, ride =
 const VS = `
 attribute vec3 aPos; attribute vec3 aNrm; attribute vec3 aCol; attribute vec2 aUv; attribute vec2 aTile; attribute float aEm; attribute vec4 aW;
 uniform mat4 uP, uV, uM; uniform mat3 uN; uniform float uTime, uWind, uWater, uTrip, uMelt, uTerrain, uPulse, uWob; uniform vec3 uCamPos;
+uniform float uZoom; uniform vec3 uMorph;   // ZOOM: the waves get smaller the more you zoom in · MORPH: slow drifting numbers so the patterns never repeat
 varying vec3 vCol; varying vec3 vN; varying vec3 vW; varying vec2 vUv; varying vec2 vTile; varying float vEm; varying vec4 vWt; varying float vD;
 void main(){
   vec4 w = uM * vec4(aPos, 1.0);
@@ -432,8 +458,10 @@ void main(){
     float dc = length(w.xyz - uCamPos), nk = 1.0 - smoothstep(3.0, 32.0, dc);
     float a = 0.025 + 0.13 * nk + 0.1 * uTrip;
     vec3 nn = normalize(n);
-    w.xyz += nn * sin(w.x * 2.1 + w.y * 2.7 + uTime * 2.3) * cos(w.z * 1.9 - w.y * 1.3 + uTime * 1.7) * a;
-    w.xyz += vec3(sin(w.y * 1.6 + uTime * 1.4), 0.0, cos(w.y * 1.4 + uTime * 1.2)) * a * 0.5;
+    vec3 q = w.xyz * uZoom * (1.0 + 0.3 * uMorph.x);   // (zoomed in: smaller, finer waves; their size and direction drift)
+    w.xyz += nn * sin(q.x * 2.1 + q.y * (2.7 + uMorph.y) + uTime * 2.3) * cos(q.z * (1.9 - 0.7 * uMorph.z) - q.y * 1.3 + uTime * 1.7 + uMorph.x * 3.0) * a / uZoom;
+    w.xyz += vec3(sin(q.y * 1.6 + q.x * 0.5 * uMorph.z + uTime * 1.4), 0.0, cos(q.y * 1.4 - q.z * 0.5 * uMorph.y + uTime * 1.2)) * a * 0.5 / uZoom;
+    w.xyz += nn * sin(q.x * 0.37 + q.z * 0.29 + uTime * 0.4 + uMorph.y * 4.0) * a * 0.6 / uZoom;   // a big slow swell under it all
   }
   vN = n; vW = w.xyz; vCol = aCol; vUv = aUv; vTile = aTile; vEm = aEm; vWt = aW;
   vec4 v = uV * w; vD = -v.z;
@@ -441,6 +469,7 @@ void main(){
 }`;
 const FS = `precision highp float;
 varying vec3 vCol; varying vec3 vN; varying vec3 vW; varying vec2 vUv; varying vec2 vTile; varying float vEm; varying vec4 vWt; varying float vD;
+uniform float uZoom; uniform vec3 uMorph;
 uniform vec4 uTint; uniform sampler2D uAtlas; uniform vec3 uSun, uSunCol, uSkyCol, uGndCol, uFog, uCamPos; uniform float uFogN, uFogF, uTerrain, uWater, uTime, uPulse, uFlat, uTrip, uSolid, uLightK, uLightT;
 vec3 hueRot(vec3 c, float a){ const vec3 k = vec3(0.57735); float ca = cos(a); return c * ca + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - ca); }
 vec4 tile(vec2 t, vec2 uv){ return texture2D(uAtlas, (t + 0.02 + fract(uv) * 0.96) / 4.0); }
@@ -452,9 +481,10 @@ void main(){
   // LIQUID TEXTURES: every painted detail swirls and flows like liquid; the closer you look, the stronger
   float vis = 1.0 - uSolid;   // (PINKMANE and the crew stay solid: no visuals on them)
   float nearK = (1.0 - smoothstep(2.0, 28.0, vD)) * vis;
-  vec2 w1 = vec2(sin(vW.y * 2.1 + vW.x * 1.3 + uTime * 1.2 + vUv.y * 9.0), cos(vW.x * 1.7 - vW.z * 2.3 + uTime * 1.0 + vUv.x * 9.0));
-  vec2 w2 = vec2(sin(vUv.y * 17.0 + w1.x * 2.0 + uTime * 1.9), cos(vUv.x * 15.0 + w1.y * 2.0 - uTime * 1.6));
-  vec2 crawl = (w1 * 0.6 + w2 * 0.4) * (0.03 + 0.17 * nearK + 0.12 * uTrip) * vis;
+  float zf = uZoom * (1.0 + 0.3 * uMorph.x), zu = uZoom * (1.0 + 0.35 * uMorph.y);   // (zoom = smaller waves; the morph keeps them changing)
+  vec2 w1 = vec2(sin((vW.y * (2.1 + 0.8 * uMorph.z) + vW.x * 1.3) * zf + uTime * 1.2 + vUv.y * 9.0 * zu), cos((vW.x * 1.7 - vW.z * (2.3 - 0.8 * uMorph.x)) * zf + uTime * 1.0 + vUv.x * 9.0 * zu));
+  vec2 w2 = vec2(sin(vUv.y * 17.0 * zu + w1.x * (2.0 + uMorph.y) + uTime * 1.9), cos(vUv.x * 15.0 * zu + w1.y * (2.0 - uMorph.z) - uTime * 1.6));
+  vec2 crawl = (w1 * 0.6 + w2 * 0.4) * (0.03 + 0.17 * nearK + 0.12 * uTrip) * vis / sqrt(uZoom);
   vec2 uvC = vUv + crawl;
   if (uTerrain > 0.5) {
     // the ground blends 4 painted textures: grass, sand, rock, lava
@@ -490,10 +520,10 @@ void main(){
   {
     float kk = nearK * 0.6 + uTrip * 0.45 * vis;
     if (kk > 0.01) {
-      vec2 p = (fract(uvC * 0.5 + uTime * 0.02) - 0.5) * 2.6;
+      vec2 p = (fract(uvC * 0.5 * uZoom + uTime * 0.02) - 0.5) * (2.6 + 0.5 * uMorph.z);
       vec3 acc = vec3(0.0);
       for (int i = 0; i < 5; i++) {
-        p = abs(p) / (dot(p, p) + 0.05) - vec2(0.86 + 0.05 * sin(uTime * 0.4), 0.62 + 0.05 * cos(uTime * 0.33));
+        p = abs(p) / (dot(p, p) + 0.05) - vec2(0.86 + 0.05 * sin(uTime * 0.4) + 0.05 * uMorph.x, 0.62 + 0.05 * cos(uTime * 0.33) + 0.05 * uMorph.y);
         float l = length(p);
         acc += palF(l * 0.3 + float(i) * 0.15 + uTime * 0.12) * exp(-abs(l - 1.0) * 7.0);
       }
@@ -508,7 +538,7 @@ void main(){
     vec3 lc = i == 0 ? vec3(1.0, 0.25, 0.85) : i == 1 ? vec3(0.2, 0.9, 1.0) : vec3(1.0, 0.85, 0.2);
     c += base * lc * exp(-d2 / 600.0) * 0.42 * uLightK * (1.0 + uPulse * 0.6);
   }
-  if (uTrip > 0.001) c = mix(c, hueRot(c, uTime * 0.8 + (vW.x + vW.z) * 0.04 + sin(vW.y * 0.3 + uTime) * 1.5), uTrip * 0.75);   // TRIP: colour waves wash over everything
+  if (uTrip > 0.001) c = mix(c, hueRot(c, uTime * 0.8 + (vW.x * (1.0 + 0.5 * uMorph.y) + vW.z * (1.0 - 0.4 * uMorph.x)) * 0.04 * uZoom + sin(vW.y * 0.3 * uZoom + uTime + uMorph.z * 2.0) * 1.5), uTrip * 0.75);   // TRIP: colour waves wash over everything
   // THE SEA FLOOR is trippy: neon waves and rings crawl over the ground down there (you see them when you dive)
   if (uTerrain > 0.5 && vW.y < -1.6) {
     float dK = smoothstep(-1.6, -4.5, vW.y);
@@ -525,7 +555,7 @@ void main(){
 }`;
 const SKY_VS = `attribute vec2 aPos; varying vec2 vUv; void main(){ vUv = aPos; gl_Position = vec4(aPos, 0.9999, 1.0); }`;
 const SKY_FS = `precision highp float;
-varying vec2 vUv; uniform float uTime, uYaw, uPitch, uAsp, uFov, uPulse, uTrip; uniform vec3 uFog;
+varying vec2 vUv; uniform float uTime, uYaw, uPitch, uAsp, uFov, uPulse, uTrip; uniform vec3 uFog; uniform float uZoom; uniform vec3 uMorph;
 vec3 pal(float t);
 float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // neon static: short diagonal streaks of green, pink, cyan, yellow and violet on black, flickering, drifting, with dark patches
@@ -549,13 +579,13 @@ vec3 dmtStatic(vec3 dir){
 vec3 pal(float t){ return 0.5 + 0.5 * cos(6.2832 * (t + vec3(0.0, 0.33, 0.67))); }
 // THE DMT KALEIDOSCOPE: the sky is folded into mirrored slices round the top of the sky, then folded again and again
 vec3 kaleido(float az, float el, float slices, float zoom, float spin){
-  float r = (1.5708 - el) * zoom;
+  float r = (1.5708 - el) * zoom * uZoom * (1.0 + 0.25 * uMorph.z);
   float a = az + uTime * spin;
   float seg = 6.2832 / slices; a = mod(a, seg); a = abs(a - seg * 0.5);
   vec2 p = vec2(cos(a), sin(a)) * r;
   vec3 k = vec3(0.0);
   for (int i = 0; i < 7; i++) {
-    p = abs(p) / (dot(p, p) + 0.03) - vec2(0.82 + 0.07 * sin(uTime * 0.13), 0.55 + 0.06 * cos(uTime * 0.11));
+    p = abs(p) / (dot(p, p) + 0.03) - vec2(0.82 + 0.07 * sin(uTime * 0.13) + 0.06 * uMorph.x, 0.55 + 0.06 * cos(uTime * 0.11) + 0.05 * uMorph.y);
     float l = length(p);
     k += pal(l * 0.22 + float(i) * 0.13 + uTime * 0.05) * exp(-abs(l - 1.0) * 4.0);
   }
@@ -836,9 +866,10 @@ const SIZE = 320, HALF = SIZE / 2, WATER = -0.6;
 // wooded low down, grey rock higher up, snow in the gullies, with a mountain lake at its foot and a gorge the big
 // stairway climbs through. MT = the summit at its front where the zipline starts.
 const MT = [47, 88];
-// DEDKOVA GALÉRIA: grandad's museum (his paintings of the Tatras). A white gallery hall east of the stone circle,
-// 20 wide (x) by 34 long (z), its door in the middle of the west wall, facing the stone circle.
-const MUS = [32, -12], MUS_W = 20, MUS_L = 34, MUS_WALL = 7;
+// THE ART GALLERY: grandad's paintings of the Tatras, INSIDE the PINKMANE head's hill. You walk in through a stone door
+// in the front of the hill and you're in the hall, deep under the head. 72 long (x) by 30 wide (z), the way out in the
+// middle of its west wall.
+const MUS = [0, -124], MUS_W = 72, MUS_L = 30, MUS_WALL = 10, MUS_FL = -40;
 const inMuseum = (x, z, pad = 0) => Math.abs(x - MUS[0]) < MUS_W / 2 + pad && Math.abs(z - MUS[1]) < MUS_L / 2 + pad;
 const LAKE = [26, 52];   // the mountain lake at the foot (you can swim in it)
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -863,14 +894,7 @@ const spawnTop = () => { if (spawnTopV === null) { let m = -99; for (let a = 0; 
 const SPOTS = { museum: [14, -12], peak: [44, 82], stones: [0, 0], lava: [0, -85], houses: [-85, 10], shrooms: [62, -52], pier: [92, 15], portal: [10, 110] };
 let HEAD_EMBER = [0, 0, 0];   // where the temple head's joint glows (it smokes)
 const BMP_TREE = [-40, -38];   // BEARMANPIG hides behind the big pine here
-let musH = null;
-function terrainH(x, z) {   // the ground (made flat under the museum)
-  const h = terrainRaw(x, z), d = Math.hypot(Math.max(0, Math.abs(x - MUS[0]) - MUS_W / 2), Math.max(0, Math.abs(z - MUS[1]) - MUS_L / 2));
-  if (d >= 12) return h;
-  if (musH === null) musH = Math.max(1.2, terrainRaw(MUS[0], MUS[1]));
-  const t = d <= 3 ? 0 : (() => { const u = (d - 3) / 9; return u * u * (3 - 2 * u); })();
-  return musH * (1 - t) + h * t;
-}
+function terrainH(x, z) { return terrainRaw(x, z); }
 function terrainRaw(x, z) {
   let h = (noise(x * 0.022, z * 0.022) - 0.5) * 16 + (noise(x * 0.07, z * 0.07) - 0.5) * 3.5 + (noise(x * 0.2, z * 0.2) - 0.5) * 0.6;
   const r = Math.hypot(x, z);
@@ -878,7 +902,7 @@ function terrainRaw(x, z) {
   h -= Math.max(0, (r - 110) * 0.18);
   h -= 9 * Math.exp(-(((x - 110) ** 2) + ((z - 15) ** 2)) / 1400);
   h -= 10 * Math.exp(-(((x - 10) ** 2) + ((z - 95) ** 2)) / 700);
-  h += 26 * Math.exp(-((x ** 2) / 1800 + ((z + 122) ** 2) / 140));
+  h += 36 * Math.exp(-((x ** 2) / 2800 + ((z + 124) ** 2) / 420));   // the PINKMANE head's hill (the gallery is inside)
   h += rangeK(x, z);
   { const dl = Math.hypot(x - LAKE[0], z - LAKE[1]); if (dl < 17) { const t = smooth(8, 17, dl); h = h * t + (WATER - 4.5) * (1 - t); } }   // the mountain lake
   return h;
@@ -1024,36 +1048,37 @@ function solidStand(x, z, y, bodyH, step) {
   }
   return stand;
 }
-// ---- DEDKOVA GALÉRIA: the building (white walls, a wooden floor, a roof you can stand on, a sign over the door)
+// ---- THE ART GALLERY: the hall (white walls, a wooden floor, the way out) and the stone door in the hill
 const MUSEUM = [{"f": "1.webp", "t": "Jarný Kriváň", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4545}, {"f": "2.webp", "t": "Kriváň", "y": "", "m": "olej na sololite", "w": 70, "h": 50, "a": 1.4159}, {"f": "3.webp", "t": "Gerlach a Stredohrot", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4545}, {"f": "4.webp", "t": "Vysoká a Rysy", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4447}, {"f": "5.webp", "t": "Studená dolina", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4496}, {"f": "6.webp", "t": "Hmlisté hrebene Tatier", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4562}, {"f": "7.webp", "t": "Ganek", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4447}, {"f": "8.webp", "t": "Veľká Studená dolina (a Žltá veža, Stredohrot)", "y": "", "m": "olej na lepenke", "w": 70, "h": 50, "a": 1.4112}, {"f": "9.webp", "t": "Západné Tatry", "y": "", "m": "olej na lepenke", "w": 70, "h": 50, "a": 1.4159}, {"f": "10.webp", "t": "Zimný les", "y": "1990", "m": "olej na lepenke", "w": 70, "h": 50, "a": 1.4191}, {"f": "11.webp", "t": "Jarný les", "y": "", "m": "olej na lepenke", "w": 50, "h": 35, "a": 1.4529}, {"f": "12.webp", "t": "Zimný les neskoro večer", "y": "", "m": "olej na lepenke", "w": 50, "h": 35, "a": 1.4545}, {"f": "13.webp", "t": "Cesta životom", "y": "", "m": "olej", "w": 50, "h": 35, "a": 1.3763}, {"f": "13a.webp", "t": "Žltý javor", "y": "2003", "m": "olej", "w": 150, "h": 110, "a": 1.4097}, {"f": "13c.webp", "t": "Jesenný motív", "y": "1967", "m": "olej na sololite", "w": 30, "h": 50, "a": 0.6125}, {"f": "14.webp", "t": "Oráčina (Deň)", "y": "", "m": "olej na plátne", "w": 85, "h": 85, "a": 0.9977}, {"f": "14a.webp", "t": "Noc", "y": "1980", "m": "olej na plátne", "w": 85, "h": 85, "a": 1.0111}, {"f": "15.webp", "t": "Červený Kriváň (Večer)", "y": "", "m": "olej na plátne", "w": 85, "h": 85, "a": 1.0016}, {"f": "16.webp", "t": "Kriváň ráno", "y": "", "m": "olej na plátne", "w": 85, "h": 85, "a": 1.0031}, {"f": "17.webp", "t": "Javorové štíty", "y": "", "m": "olej na plátne", "w": 80, "h": 140, "a": 0.5914}];
 const MUS_HANG = [], musM = new Mesh(), musG = new Mesh();   // (its own shapes: they stay still in LIQUID mode, so the paintings stay on the walls)   // where each painting hangs: { p (the painting), x, y, z, yaw, w, h }
 {
-  const [mx, mz] = MUS, fl = terrainH(mx, mz), W2 = MUS_W / 2, L2 = MUS_L / 2, H = MUS_WALL, T2 = 0.5, DOOR = 5;
-  const WALL = [0.96, 0.95, 0.98], TRIM = [0.25, 0.2, 0.3];
+  const [mx, mz] = MUS, fl = MUS_FL, W2 = MUS_W / 2, L2 = MUS_L / 2, H = MUS_WALL, T2 = 0.5, DOOR = 4;
+  const WALL = [0.8, 0.78, 0.84], TRIM = [0.25, 0.2, 0.3];
   musM.box(T(mx, fl - 0.3, mz), MUS_W + 2, 0.6, MUS_L + 2, [0.88, 0.85, 0.9], TILE.stone, 0, 3); solidBox(mx, mz, MUS_W + 2, MUS_L + 2, fl - 2, fl);   // the base
   musM.box(T(mx, fl + 0.02, mz), MUS_W - 1, 0.04, MUS_L - 1, [1, 1, 1], TILE.wood, 0, 4);   // the wooden floor
   const wall = (x, z, sx, sz) => { musM.box(T(x, fl + H / 2, z), sx, H, sz, WALL, TILE.none); solidBox(x, z, sx, sz, fl, fl + H); };
   wall(mx + W2, mz, T2, MUS_L); wall(mx, mz + L2, MUS_W, T2); wall(mx, mz - L2, MUS_W, T2);                                       // east, north, south
-  const side = (L2 - DOOR / 2); wall(mx - W2, mz + DOOR / 2 + side / 2, T2, side); wall(mx - W2, mz - DOOR / 2 - side / 2, T2, side);   // west, either side of the door
-  musM.box(T(mx - W2, fl + H - 0.9, mz), T2, 1.8, DOOR, WALL, TILE.none); solidBox(mx - W2, mz, T2, DOOR, fl + H - 1.8, fl + H);       // over the door
+  wall(mx - W2, mz, T2, MUS_L);                                                                                                    // west (the way out is on it)
+  // the way out: a dark wooden door in a stone frame with a pink glow (walk into it)
+  musM.box(T(mx - W2 + 0.3, fl + 2.1, mz), 0.2, 4.2, DOOR, [0.3, 0.2, 0.16], TILE.wood, 0, 1);
+  musG.box(T(mx - W2 + 0.35, fl + 4.35, mz), 0.2, 0.3, DOOR + 0.6, [1, 0.27, 0.78], TILE.none, 2.2);
+  for (const sz of [-1, 1]) musG.box(T(mx - W2 + 0.35, fl + 2.1, mz + sz * (DOOR / 2 + 0.15)), 0.2, 4.5, 0.3, [1, 0.27, 0.78], TILE.none, 2.2);
   musM.box(T(mx, fl + H + 0.3, mz), MUS_W + 1.2, 0.6, MUS_L + 1.2, [0.9, 0.88, 0.92], TILE.stone, 0, 3); solidBox(mx, mz, MUS_W + 1.2, MUS_L + 1.2, fl + H, fl + H + 0.6);   // the flat roof
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) musM.box(T(mx + sx * W2, fl + H / 2, mz + sz * L2), 0.9, H + 0.3, 0.9, TRIM, TILE.none);   // dark corners
-  for (const sz of [-1, 1]) musM.cyl(T(mx - W2 - 0.9, fl, mz + sz * (DOOR / 2 + 0.8)), 0.35, 0.35, H - 0.3, 12, WALL, TILE.none);   // two columns by the door
-  for (let k = 0; k < 3; k++) { musM.box(T(mx - W2 - 1.6 - k * 0.8, fl - 0.15 - k * 0.3, mz), 0.8, 0.3, DOOR + 2, [0.88, 0.85, 0.9], TILE.stone, 0, 1); solidBox(mx - W2 - 1.6 - k * 0.8, mz, 0.8, DOOR + 2, fl - 2, fl - k * 0.3); }   // steps
   // where the paintings hang: round the walls, inside, in order, starting left of the door
   const segs = [   // [x0, z0, x1, z1, yaw the painting faces]
-    [mx - W2 + 0.3, mz - DOOR / 2 - 1, mx - W2 + 0.3, mz - L2 + 1, Math.PI / 2],
+    [mx - W2 + 0.3, mz - DOOR / 2 - 2, mx - W2 + 0.3, mz - L2 + 1, Math.PI / 2],
     [mx - W2 + 1, mz - L2 + 0.3, mx + W2 - 1, mz - L2 + 0.3, 0],
     [mx + W2 - 0.3, mz - L2 + 1, mx + W2 - 0.3, mz + L2 - 1, -Math.PI / 2],
     [mx + W2 - 1, mz + L2 - 0.3, mx - W2 + 1, mz + L2 - 0.3, Math.PI],
-    [mx - W2 + 0.3, mz + L2 - 1, mx - W2 + 0.3, mz + DOOR / 2 + 1, Math.PI / 2],
+    [mx - W2 + 0.3, mz + L2 - 1, mx - W2 + 0.3, mz + DOOR / 2 + 2, Math.PI / 2],
   ];
-  const K = 0.024, GAP = 1.5, sizes = MUSEUM.map((p) => { const h = p.h * K * (p.w * p.h > 6000 ? 1 : 1.25), w = h * p.a; return { p, w, h }; });   // (the small ones a bit bigger, so you can see them)
+  const K = 0.042, GAP = 2.2, sizes = MUSEUM.map((p) => { const h = p.h * K * (p.w * p.h > 6000 ? 1 : 1.25), w = h * p.a; return { p, w, h }; });   // (the small ones a bit bigger, so you can see them)
   let si = 0, used = 0, group = [];
   const flush = () => {
     const [x0, z0, x1, z1, yaw] = segs[si], len = Math.hypot(x1 - x0, z1 - z0), tot = group.reduce((a, g) => a + g.w, 0), gap = (len - tot) / (group.length + 1);
     let at = gap;
-    for (const g of group) { const u = (at + g.w / 2) / len; MUS_HANG.push({ ...g, x: x0 + (x1 - x0) * u, z: z0 + (z1 - z0) * u, y: fl + 3.1, yaw }); at += g.w + gap; }
+    for (const g of group) { const u = (at + g.w / 2) / len; MUS_HANG.push({ ...g, x: x0 + (x1 - x0) * u, z: z0 + (z1 - z0) * u, y: fl + 4.4, yaw }); at += g.w + gap; }
     group = []; used = 0; si++;
   };
   for (const g of sizes) {
@@ -1068,27 +1093,51 @@ const MUS_HANG = [], musM = new Mesh(), musG = new Mesh();   // (its own shapes:
     musG.box(T(g.x + nx * 0.35, g.y + g.h / 2 + 0.55, g.z + nz * 0.35, g.yaw), 0.7, 0.1, 0.2, [1, 0.92, 0.7], TILE.none, 2.2);
   }
 }
+const MUS_DOOR = (() => {   // [x, z, y]: the doorway's middle, at ground level, facing +z (towards the island)
+  const x = -16, base = terrainH(x, -92); let z = -92;
+  while (z > -124 && terrainH(x, z) - base < 3.5) z -= 0.25;
+  return [x, z, terrainH(x, z + 1.2)];
+})();
+const musDoorM = new Mesh(), musDoorG = new Mesh();
+{
+  const [x, z, y] = MUS_DOOR, STONE = [0.78, 0.8, 0.9], DK = [0.04, 0.02, 0.06];
+  musDoorM.box(T(x, y + 3, z - 2.2), 7.5, 7.5, 5, STONE, TILE.brick, 0, 2);                             // the stone block it's cut into (sunk in the hill)
+  musDoorM.box(T(x, y + 2.3, z + 0.35), 3.4, 4.6, 0.2, DK, TILE.none);                                   // the dark doorway
+  for (const sx of [-1, 1]) { musDoorM.box(T(x + sx * 2.25, y + 2.5, z + 0.6), 1.1, 5.6, 1.1, [1.3, 1.34, 1.45], TILE.stone, 0, 1); solidBox(x + sx * 2.25, z + 0.6, 1.1, 1.1, y - 1, y + 5.3); }   // pillars
+  musDoorM.box(T(x, y + 5.6, z + 0.6), 6, 1.1, 1.4, [1.3, 1.34, 1.45], TILE.stone, 0, 1); solidBox(x, z + 0.6, 6, 1.4, y + 5.05, y + 6.15);   // the lintel
+  musDoorG.box(T(x, y + 4.75, z + 0.5), 3.6, 0.18, 0.2, [1, 0.27, 0.78], TILE.none, 2.4);               // pink glow round the doorway
+  for (const sx of [-1, 1]) musDoorG.box(T(x + sx * 1.75, y + 2.4, z + 0.5), 0.18, 4.7, 0.2, [1, 0.27, 0.78], TILE.none, 2.4);
+  for (let k = 0; k < 3; k++) { musDoorM.box(T(x, y - 0.25 + k * 0.0, z + 1.6 + k * 0.9), 5, 0.5 - k * 0.12, 0.9, STONE, TILE.brick, 0, 1); }   // a little stone step out front
+}
+SPOTS.museum = [MUS_DOOR[0], MUS_DOOR[1] + 6];
+function museumGo(inside) {
+  if (inside) { Object.assign(me, { x: MUS[0] - MUS_W / 2 + 3.5, z: MUS[1], y: MUS_FL + 0.05, yaw: Math.PI / 2, vy: 0, speed: 0, swim: false, dive: 0 }); ride = 0; }
+  else Object.assign(me, { x: MUS_DOOR[0], z: MUS_DOOR[1] + 4, y: MUS_DOOR[2] + 0.4, yaw: 0, vy: 0, speed: 0 });
+  MUS_LOOK.cool = 1.2;
+}
 const musTex = new Map();   // the paintings' pictures (loaded when you come near)
 let musSign = null, musQuad = null;
 function musTexFor(src, make) {
   let e = musTex.get(src); if (e) return e.ready ? e.tex : null;
   e = { tex: gl.createTexture(), ready: false }; musTex.set(src, e);
-  const done = (img) => { gl.bindTexture(gl.TEXTURE_2D, e.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.bindTexture(gl.TEXTURE_2D, atlasTex); e.ready = true; };
+  const done = (img0) => {
+    // (squeezed into a 1024 x 1024 square so the GPU can make smaller copies of it: no shimmering stripes from far away)
+    const img = document.createElement("canvas"); img.width = img.height = 1024; img.getContext("2d").drawImage(img0, 0, 0, 1024, 1024);
+    gl.bindTexture(gl.TEXTURE_2D, e.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.bindTexture(gl.TEXTURE_2D, atlasTex); e.ready = true; };
   if (make) done(make()); else { const img = new Image(); img.crossOrigin = "anonymous"; img.onload = () => done(img); img.src = src; }
   return null;
 }
-const MUS_LOOK = { near: -1, label: null, open: false };
+const MUS_LOOK = { near: -1, label: null, open: false, cool: 0, door: null };
 function drawMuseum() {
   const d = Math.hypot(camPos[0] - MUS[0], camPos[2] - MUS[1]);
   if (!musM.up) { musM.upload(); musG.upload(); musM.up = true; }
+  if (!musDoorM.up) { musDoorM.upload(); musDoorG.upload(); musDoorM.up = true; }
   if (d < 220) { draw(musM, M4.id()); draw(musG, M4.id()); }
+  if (Math.hypot(camPos[0] - MUS_DOOR[0], camPos[2] - MUS_DOOR[1]) < 400) { draw(musDoorM, M4.id()); draw(musDoorG, M4.id()); }
   if (!musQuad) { musQuad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, musQuad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5, -0.5, 0, 0, 1, 0.5, -0.5, 0, 1, 1, 0.5, 0.5, 0, 1, 0, -0.5, -0.5, 0, 0, 1, 0.5, 0.5, 0, 1, 0, -0.5, 0.5, 0, 0, 0]), gl.STATIC_DRAW); }
   const quads = [];
   if (d < 80) for (const g of MUS_HANG) { const tx = musTexFor(SITE + "/museum/" + g.p.f); if (tx) quads.push([tx, chain(T(g.x + Math.sin(g.yaw) * 0.06, g.y, g.z + Math.cos(g.yaw) * 0.06, g.yaw), M4.sc(g.w, g.h, 1))]); }
-  if (d < 140) {   // the sign over the door
-    const tx = musTexFor("sign", () => { const c = document.createElement("canvas"); c.width = 1024; c.height = 160; const x = c.getContext("2d"); x.fillStyle = "#2a1838"; x.fillRect(0, 0, 1024, 160); x.strokeStyle = "#ffd84a"; x.lineWidth = 8; x.strokeRect(8, 8, 1008, 144); x.fillStyle = "#fff6e0"; x.font = "bold 74px Georgia, serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("DEDKOVA GALÉRIA", 512, 84); return c; });
-    if (tx) quads.push([tx, chain(T(MUS[0] - MUS_W / 2 - 0.3, terrainH(MUS[0], MUS[1]) + MUS_WALL - 0.9, MUS[1], -Math.PI / 2), M4.sc(8, 1.25, 1))]);
-  }
   if (!quads.length) return;
   gl.useProgram(TEX.p);
   gl.uniformMatrix4fv(TEX.u.uP, false, PROJ); gl.uniformMatrix4fv(TEX.u.uV, false, VIEW);
@@ -1108,8 +1157,22 @@ function museumStep() {
     el.addEventListener("click", () => museumOpen(MUS_LOOK.near)); el.addEventListener("pointerdown", (e) => e.stopPropagation());
     $("labels").appendChild(el); MUS_LOOK.label = el;
   }
-  let best = -1, bd = 4.2;
-  if (!MUS_LOOK.open && inMuseum(me.x, me.z)) MUS_HANG.forEach((g, i) => { const dd = Math.hypot(me.x - g.x, me.z - g.z); if (dd < bd) { bd = dd; best = i; } });
+  if (!MUS_LOOK.door) {
+    const el = document.createElement("div"); el.className = "arlabel"; el.style.display = "none";
+    el.addEventListener("click", () => museumGo(true)); el.addEventListener("pointerdown", (e) => e.stopPropagation());
+    $("labels").appendChild(el); MUS_LOOK.door = el;
+  }
+  MUS_LOOK.cool = Math.max(0, MUS_LOOK.cool - 1 / 60);
+  const inside = inMuseum(me.x, me.z, 2) && me.y < MUS_FL + MUS_WALL;
+  if (!inside && me.zip < 0 && !MUS_LOOK.cool && Math.hypot(me.x - MUS_DOOR[0], me.z - (MUS_DOOR[1] + 0.9)) < 1.5 && me.y < MUS_DOOR[2] + 3) museumGo(true);    // walk in through the door
+  if (inside && !MUS_LOOK.cool && me.x < MUS[0] - MUS_W / 2 + 1.4 && Math.abs(me.z - MUS[1]) < 2.2) museumGo(false);                                    // ...and out again
+  {
+    const dd = Math.hypot(me.x - MUS_DOOR[0], me.z - MUS_DOOR[1]), sd = !inside && dd < 16 ? project([MUS_DOOR[0], MUS_DOOR[2] + 7, MUS_DOOR[1] + 0.6]) : null;
+    MUS_LOOK.door.style.display = sd ? "block" : "none";
+    if (sd) { MUS_LOOK.door.style.transform = `translate(${sd[0]}px, ${sd[1]}px) translate(-50%, -100%)`; MUS_LOOK.door.textContent = "🖼 ART GALLERY · WALK IN"; }
+  }
+  let best = -1, bd = 5.5;
+  if (!MUS_LOOK.open && inside) MUS_HANG.forEach((g, i) => { const dd = Math.hypot(me.x - g.x, me.z - g.z); if (dd < bd) { bd = dd; best = i; } });
   MUS_LOOK.near = best;
   const g = MUS_HANG[best], s = g ? project([g.x + Math.sin(g.yaw) * 0.2, g.y - g.h / 2 - 0.35, g.z + Math.cos(g.yaw) * 0.2]) : null;
   MUS_LOOK.label.style.display = s ? "block" : "none";
@@ -1121,10 +1184,12 @@ function museumStep() {
 }
 function museumOpen(i) {
   const g = MUS_HANG[i], box = $("musView");
-  if (!g) { box.classList.add("hidden"); MUS_LOOK.open = false; return; }
+  if (!g) { box.classList.add("hidden"); MUS_LOOK.open = false; if (document.fullscreenElement === box) document.exitFullscreen().catch(() => {}); return; }
   if (document.pointerLockElement) document.exitPointerLock();
   MUS_LOOK.open = true; box.classList.remove("hidden");
-  box.querySelector("img").src = SITE + "/museum/" + g.p.f;
+  const img = box.querySelector("img");
+  img.src = SITE + "/museum/big/" + g.p.f; img.classList.remove("zoom"); img.style.transformOrigin = "50% 50%";
+  if (!document.fullscreenElement && box.requestFullscreen) box.requestFullscreen().catch(() => {});
   box.querySelector("b").textContent = g.p.t;
   box.querySelector("span").textContent = [g.p.y, g.p.m, g.p.w + " × " + g.p.h + " cm"].filter(Boolean).join(" · ");
   box.dataset.i = i;
@@ -1229,12 +1294,14 @@ for (let i = 0; i < 4200; i++) {
   seed = 31;
   for (let i = 0; i < 28; i++) {
     const x = lx + (rnd() - 0.5) * 72, z = lz + (rnd() - 0.5) * 52, h = terrainH(x, z), r = (rnd() - 0.5) * 0.5, tl = (rnd() - 0.5) * 0.35;
+    if (Math.hypot(x - MUS_DOOR[0], z - MUS_DOOR[1] - 2) < 6) continue;   // (keep the gallery door clear)
     const m = T(x, h - 0.2, z, r, tl);
     world.box(chain(m, M4.tr(0, 1.0, 0)), 1.2, 2.0, 0.32, [0.9, 0.88, 0.92], TILE.stone, 0, 1.5);
     world.cyl(chain(m, M4.tr(0, 2.0, -0.16), M4.rx(Math.PI / 2)), 0.6, 0.6, 0.32, 10, [0.9, 0.88, 0.92], TILE.stone, 0, 1.5);
   }
   for (let i = 0; i < 10; i++) {
     const x = lx + (rnd() - 0.5) * 62, z = lz + (rnd() - 0.5) * 42, h = terrainH(x, z);
+    if (Math.hypot(x - MUS_DOOR[0], z - MUS_DOOR[1] - 2) < 6) { for (let k = 0; k < 3; k++) { rnd(); rnd(); rnd(); rnd(); rnd(); rnd(); } continue; }
     for (let k = 0; k < 3; k++) glass.cyl(T(x + (rnd() - 0.5) * 1.5, h - 0.3, z + (rnd() - 0.5) * 1.5, rnd() * 6, (rnd() - 0.5) * 0.8, (rnd() - 0.5) * 0.8), 0.45, 0, 2.6 + rnd() * 2, 6, [0.25, 1, 0.9], TILE.none, 1.2);
   }
   // THE PINKMANE TEMPLE HEAD: a giant carved idol of PINKMANE in old silver stone, on a stepped temple base, overgrown with
@@ -1848,7 +1915,7 @@ function fartSound() {
     for (let i = 0; i < len; i++) { const tt = i / a.sampleRate; d[i] = (Math.random() * 2 - 1) * 0.5 + Math.sign(Math.sin(tt * 2 * Math.PI * (95 - tt * 40 + Math.sin(tt * 60) * 12))) * 0.6; }
     n.buffer = buf; const f = a.createBiquadFilter(); f.type = "lowpass"; f.frequency.setValueAtTime(900, a.currentTime); f.frequency.exponentialRampToValueAtTime(180, a.currentTime + 1);
     const g = a.createGain(); g.gain.setValueAtTime(0.0001, a.currentTime); g.gain.exponentialRampToValueAtTime(0.45, a.currentTime + 0.04); g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + 1.05);
-    n.connect(f); f.connect(g); g.connect(a.destination); n.start();
+    n.connect(f); f.connect(g); g.connect(MASTER || a.destination); n.start();
   } catch {}
 }
 function drinkStep(dt) {
@@ -2158,7 +2225,30 @@ function ensureAudio() {
   actx = new (window.AudioContext || window.webkitAudioContext)();
   analyser = actx.createAnalyser(); analyser.fftSize = 512; analyser.smoothingTimeConstant = 0.75;
   recDest = actx.createMediaStreamDestination();
-  analyser.connect(actx.destination); analyser.connect(recDest);
+  MASTER = actx.createGain(); MASTER.gain.value = VOL.v; MASTER.connect(actx.destination);
+  analyser.connect(MASTER); analyser.connect(recDest);
+}
+// THE VOLUME SLIDER (top left, under the logo): every sound in the world goes through it, and it's remembered on this device
+let MASTER = null;
+const VOL = { v: (() => { try { const x = parseFloat(localStorage.getItem("pw-vol")); return isNaN(x) ? 0.8 : Math.min(1, Math.max(0, x)); } catch { return 0.8; } })(), media: new Set(), sc: null, yt: null };
+function volMedia(el, base) { el._vb = base; el.volume = base * VOL.v; VOL.media.add(el); return el; }
+function applyVol() {
+  for (const el of VOL.media) { try { el.volume = el._vb * VOL.v; } catch {} }
+  if (MASTER) MASTER.gain.value = VOL.v;
+  try { VOL.sc && VOL.sc.setVolume(VOL.v * 100); } catch {}
+  try { VOL.yt && VOL.yt.setVolume(VOL.v * 100); } catch {}
+  $("volIcon").textContent = VOL.v === 0 ? "🔇" : VOL.v < 0.4 ? "🔈" : "🔊";
+  try { localStorage.setItem("pw-vol", String(VOL.v)); } catch {}
+  dispatchEvent(new CustomEvent("pw-volume", { detail: VOL.v }));
+}
+{
+  const r = $("vol"), ic = $("volIcon"); let before = 0.8;
+  r.value = String(Math.round(VOL.v * 100));
+  r.addEventListener("input", () => { VOL.v = +r.value / 100; applyVol(); });
+  r.addEventListener("change", () => r.blur());   // (so the arrow keys walk again)
+  ic.addEventListener("click", (e) => { e.preventDefault(); if (VOL.v > 0) { before = VOL.v; VOL.v = 0; } else VOL.v = before || 0.8; r.value = String(Math.round(VOL.v * 100)); applyVol(); });
+  for (const ev of ["pointerdown", "mousedown", "touchstart", "click"]) $("volBox").addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+  setTimeout(() => { document.querySelector("#logo img").src = SITE + "/brand/pinkmane-logo.webp"; applyVol(); }, 0);
 }
 const stageSong = () => { const L = SONGS.filter((x) => !x.beat); const P = L.length ? L : SONGS; return P[Math.floor(Math.random() * P.length)]; };   // (the stage plays songs, not the beats)
 // BACKGROUND MUSIC: PINKMANE's own songs and beats play for everyone in the world, one after another in a mixed-up order.
@@ -2174,7 +2264,7 @@ function bgNext() {
   if (!BG.el) {
     // only ever ONE background player on the page: if an earlier visit to the world left one running, it's stopped first
     try { if (window.__pwBgStop) window.__pwBgStop(); } catch {}
-    BG.el = new Audio(); BG.el.volume = 0.55; BG.el.addEventListener("ended", bgNext); BG.el.addEventListener("error", () => { clearTimeout(BG.errT); BG.errT = setTimeout(bgNext, 3000); });
+    BG.el = volMedia(new Audio(), 0.55); BG.el.addEventListener("ended", bgNext); BG.el.addEventListener("error", () => { clearTimeout(BG.errT); BG.errT = setTimeout(bgNext, 3000); });
     window.__pwBgStop = bgStop;
   }
   BG.el.src = s.file; BG.title = s.title; BG.sc = s.sc || "";
@@ -2205,7 +2295,7 @@ function onRadio(d) {
 const radioIv = setInterval(() => { if (BG.dead) { clearInterval(radioIv); return; } if (amHost && online) radioTell(false); }, 6000);   // (a timer, not the frame loop: it keeps going when PINKMANE's tab is in the background)
 const radioLive = () => !amHost && !!online && RADIO.got > 0 && performance.now() - RADIO.got < 20000;
 function radioFollow() {   // (not PINKMANE) play what PINKMANE plays
-  if (!BG.el) { BG.el = new Audio(); BG.el.volume = 0.55; BG.el.addEventListener("ended", () => { if (!radioLive()) bgNext(); }); try { if (window.__pwBgStop) window.__pwBgStop(); } catch {} window.__pwBgStop = bgStop; }
+  if (!BG.el) { BG.el = volMedia(new Audio(), 0.55); BG.el.addEventListener("ended", () => { if (!radioLive()) bgNext(); }); try { if (window.__pwBgStop) window.__pwBgStop(); } catch {} window.__pwBgStop = bgStop; }
   const url = new URL(RADIO.file, location.href).href, want = (Date.now() - RADIO.at) / 1000;
   if (BG.el.src !== url) {
     BG.el.src = url; BG.title = RADIO.title; BG.sc = RADIO.sc;
@@ -2292,6 +2382,7 @@ on(window, "keydown", (e) => {
   if (e.code === "KeyK") { cine = (cine + 1) % 5; cineT0 = performance.now() / 1000; cineInit = false; status(["camera: normal", "cinematic: orbit around him", "cinematic: slow push-in to his face", "cinematic: drone shot", "cinematic: low side tracking"][cine]); }
   if (e.code === "KeyM") { tripOn = !tripOn; status(tripOn ? "TRIP MODE ON" : "trip mode off"); }
   if (e.code === "KeyP") { portrait = !portrait; makeTargets(); }
+  if (e.code === "KeyJ") { fxSpeedNext(); return; }
   if (e.code === "KeyG") { qi = qi === QUALITY.length - 1 ? -1 : qi + 1; makeTargets(); status(qi === -1 ? "quality: AUTO (picks itself)" : "quality: " + ["normal", "softer, more retro", "sharp"][qi]); }
   if (e.code === "Enter" && online && !crOpen) { e.preventDefault(); if (document.pointerLockElement) document.exitPointerLock(); $("chat").classList.remove("shut"); $("chatIn").focus(); return; }
   if (e.code === "KeyF" && ARC.near) { arcadeOpen(true); return; }
@@ -2321,7 +2412,7 @@ C.addEventListener("mousedown", () => (dragging = true));
 on(window, "mouseup", () => (dragging = false));
 let crDrag = 0;
 on(window, "mousemove", (e) => { if (crOpen && dragging) { crDrag -= e.movementX * 0.01; return; } if (!locked && !dragging) return; me.yaw -= e.movementX * 0.0022; me.pitch = Math.max(-1.1, Math.min(PMAX, me.pitch - e.movementY * 0.0022)); });
-C.addEventListener("wheel", (e) => { me.pitch = Math.max(-1.1, Math.min(PMAX, me.pitch - e.deltaY * 0.0015)); e.preventDefault(); }, { passive: false });
+C.addEventListener("wheel", (e) => { if (keys.KeyZ || FX.lock) { FX.amt = Math.max(1.5, Math.min(8, FX.amt * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); e.preventDefault(); return; } me.pitch = Math.max(-1.1, Math.min(PMAX, me.pitch - e.deltaY * 0.0015)); e.preventDefault(); }, { passive: false });
 let touchX = null, touchY = null;
 C.addEventListener("touchstart", (e) => { const t = e.targetTouches[0]; touchX = t.clientX; touchY = t.clientY; ensureAudio(); actx.resume(); $("hint").classList.add("hidden"); });
 C.addEventListener("touchmove", (e) => { const t = e.targetTouches[0]; if (!t) return; if (crOpen) { crDrag -= (t.clientX - touchX) * 0.012; } else { me.yaw -= (t.clientX - touchX) * 0.006; me.pitch = Math.max(-1.1, Math.min(PMAX, me.pitch - (t.clientY - touchY) * 0.005)); } touchX = t.clientX; touchY = t.clientY; e.preventDefault(); }, { passive: false });
@@ -3044,14 +3135,14 @@ function startMedia(song, offsetSec) {
   if (!k) { box.innerHTML = `<div class="scrmsg">CAN'T PLAY THIS LINK<br>${song.link.replace(/</g, "")}</div>`; media = { kind: "none", stop() {} }; if (amHost) setTimeout(end, 8000); return; }
   const off = Math.max(0, offsetSec);
   if (k.kind === "mp3") {
-    const a = new Audio(song.link); a.currentTime = off; a.play().catch(() => {}); a.onended = end;
+    const a = volMedia(new Audio(song.link), 1); a.currentTime = off; a.play().catch(() => {}); a.onended = end;
     box.innerHTML = `<div class="scrmsg">♪ ${song.title || "PINKMANE"}<br><span>PINKMANE</span></div>`;
     media = { kind: "mp3", stop() { a.pause(); } };
     return;
   }
   if (k.kind === "mp4") {
     const v = document.createElement("video");
-    v.src = song.link; v.playsInline = true; v.autoplay = true; v.preload = "auto";
+    volMedia(v, 1); v.src = song.link; v.playsInline = true; v.autoplay = true; v.preload = "auto";
     v.onloadedmetadata = () => { if (off > 0 && off < v.duration) v.currentTime = off; };
     v.onended = end; v.onerror = () => { box.innerHTML = `<div class="scrmsg">CAN'T PLAY THIS VIDEO</div>`; if (amHost) setTimeout(end, 4000); };
     box.appendChild(v);
@@ -3067,7 +3158,7 @@ function startMedia(song, offsetSec) {
     loadScript("https://www.youtube.com/iframe_api").then(() => new Promise((ok) => { const w = () => (window.YT && window.YT.Player ? ok() : setTimeout(w, 100)); w(); })).then(() => {
       if (dead) return;
       player = new window.YT.Player(el, { videoId: k.id, width: "100%", height: "100%", playerVars: { autoplay: 1, start: Math.floor(off), playsinline: 1, rel: 0, modestbranding: 1 },
-        events: { onReady: (e) => { e.target.seekTo(off, true); e.target.playVideo(); }, onStateChange: (e) => { if (e.data === 0) end(); } } });
+        events: { onReady: (e) => { VOL.yt = e.target; try { e.target.setVolume(VOL.v * 100); } catch {} e.target.seekTo(off, true); e.target.playVideo(); }, onStateChange: (e) => { if (e.data === 0) end(); } } });
     }).catch(() => {});
     media = { kind: "yt", stop() { dead = true; try { player && player.destroy(); } catch {} } };
   } else if (k.kind === "sc") {
@@ -3078,7 +3169,7 @@ function startMedia(song, offsetSec) {
     loadScript("https://w.soundcloud.com/player/api.js").then(() => {
       if (dead || !window.SC) return;
       const w = window.SC.Widget(f);
-      w.bind(window.SC.Widget.Events.READY, () => { w.seekTo(off * 1000); w.play(); });
+      w.bind(window.SC.Widget.Events.READY, () => { VOL.sc = w; w.setVolume(VOL.v * 100); w.seekTo(off * 1000); w.play(); });
       w.bind(window.SC.Widget.Events.FINISH, end);
     }).catch(() => {});
     media = { kind: "sc", stop() { dead = true; f.src = "about:blank"; } };
@@ -3108,12 +3199,29 @@ function projectAny(p) {   // like project(), but also for points off the edge o
 }
 // The player window is pinned to the four corners of the 3D screen, in real perspective, every frame: it never slides,
 // never changes size by itself and never leaves its frame.
+// can you actually see this stage screen from the camera? (the screens are drawn over the picture, so they'd show
+// through hills and walls otherwise): look along the line from the camera to the screen for ground in the way
+function screenBlocked(S) {
+  if (inMuseum(camPos[0], camPos[2], 1) && camPos[1] < MUS_FL + MUS_WALL + 1) return true;   // in the gallery
+  const tx = S.x, ty = (S.y0 + S.y1) / 2, tz = (S.z0 + S.z1) / 2;
+  for (const [ex, ez] of [[0, 0], [0, -0.42], [0, 0.42]]) {   // the middle and both sides: hidden only if all three are hidden
+    let open = true;
+    const zx = tz + (S.z1 - S.z0) * ez;
+    for (let i = 1; i < 28; i++) {
+      const f = i / 28, x = camPos[0] + (tx - camPos[0]) * f, y = camPos[1] + (ty - camPos[1]) * f, z = camPos[2] + (zx - camPos[2]) * f;
+      if (terrainH(x, z) > y + 0.3) { open = false; break; }
+    }
+    if (open) return false;
+  }
+  return true;
+}
 function placeBox(box, S, SW, SH) {
   box.dataset.on = "";
   if (box.classList.contains("hidden")) return;
   const tl = projectAny([S.x, S.y1, S.z0]), tr = projectAny([S.x, S.y1, S.z1]), br = projectAny([S.x, S.y0, S.z1]), bl = projectAny([S.x, S.y0, S.z0]);
   const hide = () => { box.style.opacity = "0"; box.style.pointerEvents = "none"; };
   if (!tl || !tr || !br || !bl || camPos[0] > S.x - 0.3) return hide();   // (behind you, or you're behind the screen)
+  if (screenBlocked(S)) return hide();   // (a hill, the ground or the gallery walls are in the way: you can't see it)
   const xs = [tl[0], tr[0], br[0], bl[0]], ys = [tl[1], tr[1], br[1], bl[1]];
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), r = C.getBoundingClientRect();
   if (x1 - x0 < 40 || x1 < r.left || x0 > r.right || y1 < r.top || y0 > r.bottom || x1 - x0 > 9000) return hide();
@@ -3679,6 +3787,16 @@ function vjSend(d) {
 }
 for (const [id, k] of [["vjTrip", "trip"], ["vjHue", "hue"], ["vjWarp", "warp"], ["vjLights", "lights"]]) $(id).addEventListener("input", (e) => vjSend({ [k]: Number(e.target.value) }));
 $("vjFlash").onclick = () => vjSend({ flash: 1 });
+$("mZoomB").onclick = () => { FX.lock = !FX.lock; fxLabel(); };
+$("mFxB").onclick = () => fxSpeedNext();
+fxLabel();
+{
+  const mv = $("musView"), img = mv.querySelector("img");
+  const aim = (e) => { const r = img.getBoundingClientRect(); img.style.transformOrigin = `${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`; };
+  img.addEventListener("click", (e) => { aim(e); img.classList.toggle("zoom"); });
+  img.addEventListener("pointermove", (e) => { if (img.classList.contains("zoom")) aim(e); });
+  on(document, "fullscreenchange", () => { if (!document.fullscreenElement && MUS_LOOK.open) museumOpen(-1); });
+}
 $("musView").addEventListener("click", (e) => { const b = e.target.closest("button"), i = +$("musView").dataset.i; if (!b) { if (e.target.id === "musView") museumOpen(-1); return; } const k = +b.dataset.mv; museumOpen(k === 0 ? -1 : (i + k + MUS_HANG.length) % MUS_HANG.length); });
 // the stage colour: the colour this song feels like (the floor and the flames take it, for everyone)
 $("vjStage").addEventListener("input", (e) => { vjSend({ stage: e.target.value }); try { localStorage.setItem("pw-stagecol", e.target.value); } catch {} });
@@ -3801,15 +3919,17 @@ function frame(now) {
   }
   me.x = Math.max(-HALF + 5, Math.min(HALF - 5, me.x)); me.z = Math.max(-HALF + 5, Math.min(HALF - 5, me.z));
   // SWIMMING: in water deeper than your chest you swim (no more walking on the sea). C / ▼ dives, SPACE / ▲ comes up.
-  const floor = floorAt(me.x, me.z), deep = WATER - floor;
-  me.swim = ride !== 3 && deep > 1.3;
+  const hall = inMuseum(me.x, me.z) && me.y < MUS_FL + MUS_WALL;   // in the gallery, under the hill: its floor is the ground
+  if (hall && ride) ride = 0;
+  const floor = hall ? MUS_FL : floorAt(me.x, me.z), deep = WATER - floor;
+  me.swim = !hall && ride !== 3 && deep > 1.3;
   if (me.swim && (ride === 1 || ride === 2)) ride = 0;   // (the skate and the horse stay on land)
   if (me.swim && !me.wasSwim) toast("🥽 SWIMMING · C or ▼ = DIVE · SPACE or ▲ = UP");
   me.wasSwim = me.swim;
   // THE GROUND UNDER YOU, felt at your feet / the ends of the board / the horse's hooves (not just the middle), so
   // nothing sinks into a slope; and how steep it is along the way you face (the board and the horse tilt with it)
   const footL = ride === 1 ? 0.6 : ride === 2 ? 1.05 : ride === 3 ? 1.5 : 0.25, footW = ride === 3 ? 1.0 : 0.22;
-  const gAt = ride === 3 ? groundH : floorAt;
+  const gAt = hall ? () => MUS_FL : ride === 3 ? groundH : floorAt;
   const gF = gAt(me.x + fx * footL, me.z + fz * footL), gB = gAt(me.x - fx * footL, me.z - fz * footL);
   const gL = gAt(me.x + fz * footW, me.z - fx * footW), gR = gAt(me.x - fz * footW, me.z + fx * footW);
   const slopeF = (gF - gB) / (2 * footL);   // + = uphill ahead
@@ -3854,12 +3974,16 @@ function frame(now) {
   const seat = ride === 2 ? 2.15 : ride === 1 ? 0.18 : ride === 3 ? -0.62 : 0;   // on the carpet he sits cross-legged
   const bob = ride === 2 ? Math.abs(Math.sin(me.walk * 1.1)) * 0.14 * moving : ride === 0 ? Math.abs(Math.sin(me.walk * 1.7)) * 0.05 * moving : 0;
   let cx, cy, cz, yaw = me.yaw, pitch = me.pitch;
-  if (cam === 1) { cx = me.x + fx * 0.15; cy = me.y + seat + 1.95 + bob; cz = me.z + fz * 0.15; }
+  const zoomFp = FX.zoomWant() > 1 && cam !== 2;   // (zooming: you look through your own eyes, so you zoom on what's ahead, not your head)
+  if (cam === 1 || zoomFp) { cx = me.x + fx * 0.15; cy = me.y + seat + 1.95 + bob; cz = me.z + fz * 0.15; }
   else {
     const back = cam === 0 ? (ride === 2 ? 7.5 : ride === 3 ? 6.2 : 5.2) : -4.2;   // behind him, or in front looking back at him
     cx = me.x - fx * back * Math.cos(pitch * 0.6); cz = me.z - fz * back * Math.cos(pitch * 0.6);
-    cy = me.y + seat + 2.2 + back * Math.sin(-pitch * 0.6) * 0.8 + 0.6; cy = Math.max(cy, (me.swim ? floorAt(cx, cz) : groundH(cx, cz)) + 0.8);
+    cy = me.y + seat + 2.2 + back * Math.sin(-pitch * 0.6) * 0.8 + 0.6; cy = Math.max(cy, (inMuseum(me.x, me.z) && me.y < MUS_FL + MUS_WALL ? MUS_FL : me.swim ? floorAt(cx, cz) : groundH(cx, cz)) + 0.8);
     if (cam === 2) yaw = me.yaw + Math.PI;
+    if (inMuseum(me.x, me.z) && me.y < MUS_FL + MUS_WALL) {   // in the gallery: the camera stays inside the walls
+      cx = Math.min(MUS[0] + MUS_W / 2 - 0.7, Math.max(MUS[0] - MUS_W / 2 + 0.7, cx)); cz = Math.min(MUS[1] + MUS_L / 2 - 0.7, Math.max(MUS[1] - MUS_L / 2 + 0.7, cz)); cy = Math.min(cy, MUS_FL + MUS_WALL - 0.6);
+    }
   }
   if (cine > 0) {   // CINEMATIC CAMERA: smooth film shots of PINKMANE while you keep steering
     const ct = t - cineT0, tg = [me.x, me.y + seat + 1.7 + bob * 0.6, me.z];
@@ -3881,14 +4005,15 @@ function frame(now) {
     cx = me.x + Math.sin(a) * r; cz = me.z + Math.cos(a) * r; cy = ty + 0.35;
     const dx = me.x - cx, dy = ty - cy, dz = me.z - cz; yaw = Math.atan2(dx, dz); pitch = Math.atan2(dy, Math.hypot(dx, dz));
   }
-  const fp = cam === 1 && cine === 0 && !crOpen;
+  const fp = (cam === 1 || zoomFp) && cine === 0 && !crOpen;
   vjStep(dt);
   trip += (Math.max(tripOn ? 1 : 0, VJS.trip, BURST.trip) - trip) * Math.min(1, dt * (VJ.on ? 3 : 0.8));
-  const fov = portrait ? 1.2 : 1.0;
+  fxStep(dt); FX.zoom += (FX.zoomWant() - FX.zoom) * Math.min(1, dt * 6);
+  const fov = (portrait ? 1.2 : 1.0) / FX.zoom;
   VIEW = chain(M4.rz(-me.lean * (fp ? 1 : cine ? 0 : 0.4)), M4.rx(-pitch), M4.ry(Math.PI - yaw), M4.tr(-cx, -cy, -cz)); camPos[0] = cx; camPos[1] = cy; camPos[2] = cz;
   PROJ = M4.persp(fov, RW / RH, 0.08, 600);
   let fog = [0.42 + 0.22 * pulse, 0.14, 0.4 + 0.12 * Math.sin(t * 0.2)];
-  underK += ((camPos[1] < WATER - 0.15 ? 1 : 0) - underK) * Math.min(1, dt * 6);   // the camera is under the sea
+  underK += ((camPos[1] < WATER - 0.15 && !(inMuseum(camPos[0], camPos[2], 1) && camPos[1] < MUS_FL + MUS_WALL + 1) ? 1 : 0) - underK) * Math.min(1, dt * 6);   // the camera is under the sea
   if (trip > 0.01) { const hc = hsv((t * 0.05) % 1); fog = fog.map((v, i) => v * (1 - trip * 0.6) + hc[i] * 0.5 * trip * 0.6); }
   if (underK > 0.01) { const uc = [0.03, 0.22 + 0.05 * Math.sin(t * 0.7), 0.34]; fog = fog.map((v, i) => v + (uc[i] - v) * underK); }
   const sunDir = (() => { const az = 0.6, el = 0.22, v = [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)]; return v; })();
@@ -3897,13 +4022,14 @@ function frame(now) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, scene.fb); gl.viewport(0, 0, RW, RH);
   gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
   gl.useProgram(SKY.p);
-  gl.uniform1f(SKY.u.uTime, t); gl.uniform1f(SKY.u.uYaw, yaw); gl.uniform1f(SKY.u.uPitch, pitch); gl.uniform1f(SKY.u.uAsp, RW / RH); gl.uniform1f(SKY.u.uFov, fov);
+  gl.uniform1f(SKY.u.uTime, FX.t); fxUni(SKY); gl.uniform1f(SKY.u.uYaw, yaw); gl.uniform1f(SKY.u.uPitch, pitch); gl.uniform1f(SKY.u.uAsp, RW / RH); gl.uniform1f(SKY.u.uFov, fov);
   gl.uniform1f(SKY.u.uTrip, trip); gl.uniform1f(SKY.u.uPulse, pulse); gl.uniform3fv(SKY.u.uFog, fog);
   fullscreen(SKY);
   gl.enable(gl.DEPTH_TEST); gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.useProgram(P.p);
   gl.uniformMatrix4fv(P.u.uP, false, PROJ); gl.uniformMatrix4fv(P.u.uV, false, VIEW);
-  gl.uniform1f(P.u.uTrip, trip); gl.uniform1f(P.u.uLightK, 0.5 + VJS.lights * 1.6); gl.uniform1f(P.u.uLightT, lightT); gl.uniform1f(P.u.uTime, t); gl.uniform1f(P.u.uPulse, pulse); gl.uniform1f(P.u.uFogN, SET.fogNear * (1 - underK) + 8 * underK); gl.uniform1f(P.u.uFogF, SET.fogFar * (1 - underK) + 85 * underK);
+  fxUni(P); gl.uniform1f(P.u.uTime, FX.t);
+  gl.uniform1f(P.u.uTrip, trip); gl.uniform1f(P.u.uLightK, 0.5 + VJS.lights * 1.6); gl.uniform1f(P.u.uLightT, lightT); gl.uniform1f(P.u.uTime, FX.t); gl.uniform1f(P.u.uPulse, pulse); gl.uniform1f(P.u.uFogN, SET.fogNear * (1 - underK) + 8 * underK); gl.uniform1f(P.u.uFogF, SET.fogFar * (1 - underK) + 85 * underK);
   gl.uniform3fv(P.u.uFog, fog); gl.uniform3fv(P.u.uSun, sunDir); gl.uniform3fv(P.u.uSunCol, [1.15, 0.62, 0.38]);
   gl.uniform3fv(P.u.uSkyCol, [0.55, 0.42, 0.75]); gl.uniform3fv(P.u.uGndCol, [0.3, 0.2, 0.22]); gl.uniform3fv(P.u.uCamPos, [cx, cy, cz]);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, atlasTex); gl.uniform1i(P.u.uAtlas, 0);
@@ -4045,7 +4171,7 @@ function frame(now) {
   gl.useProgram(COMP.p);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, scene.tex); gl.uniform1i(COMP.u.uTex, 0);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, bloomA.tex); gl.uniform1i(COMP.u.uBloom, 1);
-  gl.uniform1f(COMP.u.uUnder, underK); gl.uniform1f(COMP.u.uTrip, trip); gl.uniform1f(COMP.u.uHue, (VJS.hue + BURST.hue) % 1); gl.uniform1f(COMP.u.uFlash, VJ.flash); gl.uniform1f(COMP.u.uWarp, Math.min(1, VJS.warp + BURST.warp)); gl.uniform1f(COMP.u.uBloomK, SET.bloom * (1 + pulse + trip * 0.2 + VJ.flash * 2)); gl.uniform1f(COMP.u.uTime, t); gl.uniform1f(COMP.u.uShake, pulse > 0.25 ? Math.sin(t * 90) * pulse : 0);
+  gl.uniform1f(COMP.u.uUnder, underK); gl.uniform1f(COMP.u.uTrip, trip); gl.uniform1f(COMP.u.uHue, (VJS.hue + BURST.hue) % 1); gl.uniform1f(COMP.u.uFlash, VJ.flash); gl.uniform1f(COMP.u.uWarp, Math.min(1, VJS.warp + BURST.warp)); gl.uniform1f(COMP.u.uBloomK, SET.bloom * (1 + pulse + trip * 0.2 + VJ.flash * 2)); gl.uniform1f(COMP.u.uTime, FX.t); gl.uniform1f(COMP.u.uShake, pulse > 0.25 ? Math.sin(t * 90) * pulse : 0);
   fullscreen(COMP);
   gl.activeTexture(gl.TEXTURE0);
   menuStep(dt);   // (these run even before you click in)
@@ -4056,7 +4182,7 @@ function frame(now) {
   netStep(dt); hostStep(); showHud(); placeScreen(); if (online) updateLabels(); else portalLabels();
   if (!dead) requestAnimationFrame(frame);
 }
-window.__pw = { floorAt, groundH, solidStand, ride: () => ride, setRide: (r) => { ride = r; }, terrainH, zipAt: (u) => zipAt(u), item: () => item, drink: DRINK, me, bmp, bobo, show: () => JSON.parse(JSON.stringify({ ...SHOW, ringIdx, raceDone, amHost })), rings: RINGS, net: () => ({ online: !!online, players: players.size, mine: AV.code, theirs: [...players.values()].map((p) => p.code + " " + p.name), decks: [...players.values()].filter((p) => p.deck).map((p) => p.name), ride, deckOn }), set: (o) => { if ("ride" in o) ride = o.ride; if ("item" in o) item = o.item; if ("deck" in o) deckOn = o.deck; if ("cam" in o) cam = o.cam; if ("cine" in o) { cine = o.cine; cineT0 = performance.now() / 1000 - (o.ct || 0); cineInit = false; } if ("trip" in o) { tripOn = o.trip; trip = o.trip ? 1 : 0; } if ("portrait" in o) { portrait = o.portrait; makeTargets(); } }, SPOTS, groundH };
+window.__pw = { mus: () => ({ n: musM.n, up: musM.up, hang: MUS_HANG.length, cam: [...camPos] }), floorAt, groundH, solidStand, ride: () => ride, setRide: (r) => { ride = r; }, terrainH, zipAt: (u) => zipAt(u), item: () => item, drink: DRINK, me, bmp, bobo, show: () => JSON.parse(JSON.stringify({ ...SHOW, ringIdx, raceDone, amHost })), rings: RINGS, net: () => ({ online: !!online, players: players.size, mine: AV.code, theirs: [...players.values()].map((p) => p.code + " " + p.name), decks: [...players.values()].filter((p) => p.deck).map((p) => p.name), ride, deckOn }), set: (o) => { if ("ride" in o) ride = o.ride; if ("item" in o) item = o.item; if ("deck" in o) deckOn = o.deck; if ("cam" in o) cam = o.cam; if ("cine" in o) { cine = o.cine; cineT0 = performance.now() / 1000 - (o.ct || 0); cineInit = false; } if ("trip" in o) { tripOn = o.trip; trip = o.trip ? 1 : 0; } if ("portrait" in o) { portrait = o.portrait; makeTargets(); } }, SPOTS, groundH };
 requestAnimationFrame(frame);
 
   return {
