@@ -822,10 +822,13 @@ const noise3 = (x, y, z) => (noise(x + y * 1.7, z) + noise(z + 3.1, y - x * 0.7)
 
 // ---------------------------------------------------------------- the island
 const SIZE = 320, HALF = SIZE / 2, WATER = -0.6;
+const MT = [59, 110];     // TATRA PEAK: the huge mountain (a zipline runs from its top down to the stage)
+let mtTopV = null;
+const mtTop = () => (mtTopV === null ? (mtTopV = terrainH(MT[0], MT[1]) + 0.3) : mtTopV);
 const SPAWN = [0, 22];   // where everyone arrives (the round stone platform in the mushroom ring)
 let spawnTopV = null;
 const spawnTop = () => { if (spawnTopV === null) { let m = -99; for (let a = 0; a < 6.3; a += 0.5) for (const r of [0, 1.5, 3.2]) m = Math.max(m, terrainH(SPAWN[0] + Math.cos(a) * r, SPAWN[1] + Math.sin(a) * r)); spawnTopV = m + 0.35; } return spawnTopV; };
-const SPOTS = { stones: [0, 0], lava: [0, -85], houses: [-85, 10], shrooms: [62, -52], pier: [92, 15], portal: [10, 110] };
+const SPOTS = { peak: [53, 94], stones: [0, 0], lava: [0, -85], houses: [-85, 10], shrooms: [62, -52], pier: [92, 15], portal: [10, 110] };
 let HEAD_EMBER = [0, 0, 0];   // where the temple head's joint glows (it smokes)
 const BMP_TREE = [-40, -38];   // BEARMANPIG hides behind the big pine here
 function terrainH(x, z) {
@@ -836,6 +839,10 @@ function terrainH(x, z) {
   h -= 9 * Math.exp(-(((x - 110) ** 2) + ((z - 15) ** 2)) / 1400);
   h -= 10 * Math.exp(-(((x - 10) ** 2) + ((z - 95) ** 2)) / 700);
   h += 26 * Math.exp(-((x ** 2) / 1800 + ((z + 122) ** 2) / 140));
+  { // TATRA PEAK: a broad rocky base with a sharp top, rising out of the sea
+    const d = Math.hypot(x - MT[0], z - MT[1]);
+    if (d < 46) { const k = (1 - (d / 46) ** 2) ** 2; h += k * (46 * Math.exp(-(d * d) / 700) + 36 * Math.exp(-(d * d) / 110) + (noise(x * 0.15, z * 0.15) - 0.5) * 9 * Math.min(1, d / 12)); }
+  }
   return h;
 }
 // THE GAME PORTALS: glowing roads run out from the island over the sea, each to a portal into one of PINKMANE's games.
@@ -881,6 +888,7 @@ function extraH(x, z) {
   if (x >= 138 && x < 152 && Math.abs(z - 15) < 9) h = Math.max(h, 2.2);           // the stage
   if (Math.hypot(x, z) > 66) h = Math.max(h, roadH(x, z));                          // the roads to the game portals
   if (Math.hypot(x - SPAWN[0], z - SPAWN[1]) < 3.4) h = Math.max(h, spawnTop());       // the spawn platform
+  if (Math.hypot(x - MT[0], z - MT[1]) < 3.3) h = Math.max(h, mtTop());                // the platform on top of the mountain
   return h;
 }
 const groundH = (x, z) => Math.max(terrainH(x, z), extraH(x, z), WATER + 0.2);
@@ -891,7 +899,8 @@ function groundMix(x, z, h, slope) {
   const lava = Math.min(1, Math.max(0, (52 - dl) / 10));
   const sand = Math.min(1, Math.max(0, (WATER + 1.4 - h) / 0.8));
   const rock = Math.min(1, Math.max(0, (slope - 0.55) / 0.35) + Math.max(0, (-104 - z) / 6));
-  let w = [1, sand, rock, lava];
+  const dmt = Math.hypot(x - MT[0], z - MT[1]), snow = dmt < 46 ? Math.min(1, Math.max(0, (h - 46) / 9 + (noise(x * 0.3, z * 0.3) - 0.5) * 0.6)) : 0;   // the mountain: rock, and snow on top
+  let w = [1, sand, Math.min(1, rock + (dmt < 46 ? Math.min(1, Math.max(0, (h - 9) / 8)) : 0)), lava];
   w[0] = Math.max(0, 1 - sand - rock - lava);
   const s = w[0] + w[1] + w[2] + w[3]; w = w.map((v) => v / s);
   const dh = Math.hypot(x - SPOTS.houses[0], z - SPOTS.houses[1]);
@@ -899,7 +908,7 @@ function groundMix(x, z, h, slope) {
   const ds = Math.hypot(x - SPOTS.shrooms[0], z - SPOTS.shrooms[1]), sh = Math.min(1, Math.max(0, (38 - ds) / 10));   // the mushroom forest: blue-violet glowing moss
   const tint = [(1 - purple * 0.35) * (1 - sh * 0.5), (1 - purple * 0.55) * (1 - sh * 0.45), (1 + purple * 0.6) * (1 + sh * 0.5)];
   const n = 0.88 + noise(x * 0.05, z * 0.05) * 0.25;
-  return { w, tint: tint.map((v) => v * n) };
+  return { w, tint: tint.map((v, i) => v * n * (1 + snow * (i === 2 ? 2.1 : 1.8))) };
 }
 
 const world = new Mesh(), water = new Mesh(), grass = new Mesh(), glass = new Mesh();
@@ -980,7 +989,7 @@ const ground = new Mesh();
 seed = 23;
 for (let i = 0; i < 300; i++) {
   const x = (rnd() - 0.5) * 250, z = (rnd() - 0.5) * 250, h = terrainH(x, z);
-  if (h < 0.5 || onPortalPath(x, z, 2) || Math.hypot(x, z) < 24 || Math.hypot(x - SPOTS.lava[0], z - SPOTS.lava[1]) < 54 || Math.hypot(x - SPOTS.shrooms[0], z - SPOTS.shrooms[1]) < 38 || Math.hypot(x - BMP_TREE[0], z - BMP_TREE[1]) < 7 || z < -100 || (Math.abs(x - 10) < 8 && z > 70)) continue;
+  if (h < 0.5 || (h > 13 && Math.hypot(x - MT[0], z - MT[1]) < 46) || onPortalPath(x, z, 2) || Math.hypot(x, z) < 24 || Math.hypot(x - SPOTS.lava[0], z - SPOTS.lava[1]) < 54 || Math.hypot(x - SPOTS.shrooms[0], z - SPOTS.shrooms[1]) < 38 || Math.hypot(x - BMP_TREE[0], z - BMP_TREE[1]) < 7 || z < -100 || (Math.abs(x - 10) < 8 && z > 70)) continue;
   const s = 0.8 + rnd() * 1.1;
   world.sway = h;
   if (Math.hypot(x - SPOTS.houses[0], z - SPOTS.houses[1]) < 50) {
@@ -1004,7 +1013,7 @@ for (let i = 0; i < 160; i++) {
 seed = 37;
 for (let i = 0; i < 4200; i++) {
   const x = (rnd() - 0.5) * 230, z = (rnd() - 0.5) * 230, h = terrainH(x, z);
-  if (h < WATER + 1.2 || Math.hypot(x - SPOTS.lava[0], z - SPOTS.lava[1]) < 56 || Math.hypot(x - SPOTS.shrooms[0], z - SPOTS.shrooms[1]) < 30 || z < -100 || Math.hypot(x - SPOTS.houses[0], z - SPOTS.houses[1]) < 40) continue;
+  if (h < WATER + 1.2 || (h > 11 && Math.hypot(x - MT[0], z - MT[1]) < 46) || Math.hypot(x - SPOTS.lava[0], z - SPOTS.lava[1]) < 56 || Math.hypot(x - SPOTS.shrooms[0], z - SPOTS.shrooms[1]) < 30 || z < -100 || Math.hypot(x - SPOTS.houses[0], z - SPOTS.houses[1]) < 40) continue;
   if (Math.abs(x - 10) < 5 && z > 75) continue;
   const s = 0.6 + rnd() * 0.7, a = rnd() * Math.PI, k = 0.75 + rnd() * 0.4;
   for (const b of [a, a + Math.PI / 2]) {
@@ -1237,6 +1246,23 @@ const RING_NEXT = (() => { const pts = []; for (let i = 0; i <= 48; i++) { const
 const BEAM = new Mesh().cyl(M4.id(), 0.22, 0.22, 70, 8, [0.3, 1, 1], TILE.none, 1.4, 1, false).upload();
 const ringYaw = (i) => { const a = RINGS[(i + RINGS.length - 1) % RINGS.length], b = RINGS[(i + 1) % RINGS.length]; return Math.atan2(b[0] - a[0], b[1] - a[1]); };
 
+// ---- THE ZIPLINE: from the top of TATRA PEAK down to the dance floor in front of the stage
+const ZIP = { a: [MT[0], mtTop() + 4.3, MT[1]], b: [127, 5.4, 22], near: false, label: null };
+ZIP.len = Math.hypot(ZIP.b[0] - ZIP.a[0], ZIP.b[1] - ZIP.a[1], ZIP.b[2] - ZIP.a[2]);
+const zipAt = (u) => [ZIP.a[0] + (ZIP.b[0] - ZIP.a[0]) * u, ZIP.a[1] + (ZIP.b[1] - ZIP.a[1]) * u - Math.sin(u * Math.PI) * 4, ZIP.a[2] + (ZIP.b[2] - ZIP.a[2]) * u];   // (the cable sags a little)
+{
+  const dx = (ZIP.b[0] - ZIP.a[0]), dz = (ZIP.b[2] - ZIP.a[2]), l = Math.hypot(dx, dz), px = dz / l, pz = -dx / l;
+  const pts = []; for (let i = 0; i <= 40; i++) pts.push(zipAt(i / 40));
+  world.tube(pts, 0.07, 6, [1, 0.3, 0.85], TILE.none, 1.2);
+  for (const [e, base] of [[ZIP.a, mtTop()], [ZIP.b, 0.9]]) {   // an A-frame at each end
+    for (const sd of [-1, 1]) world.cyl(T(e[0] + px * sd * 1.9, base - 0.3, e[2] + pz * sd * 1.9), 0.16, 0.13, e[1] - base + 0.5, 8, [1, 1, 1], TILE.bark);
+    world.tube([[e[0] + px * 2.1, e[1] + 0.1, e[2] + pz * 2.1], [e[0] - px * 2.1, e[1] + 0.1, e[2] - pz * 2.1]], 0.12, 6, [1, 1, 1], TILE.bark);
+    glass.sphere(T(e[0], e[1] + 0.55, e[2]), 0.3, 0.3, 0.3, 10, 8, [0.3, 1, 1], TILE.none, 2.6);
+  }
+  world.cyl(T(MT[0], mtTop() - 1.5, MT[1]), 3.5, 3.0, 1.5, 18, [1, 1, 1], TILE.wood, 0, 2);   // the platform on the summit
+  world.cyl(T(MT[0] - px * 2.6, mtTop(), MT[1] - pz * 2.6), 0.07, 0.07, 7, 6, [0.8, 0.8, 0.85]);   // ...with a flag
+  glass.box(T(MT[0] - px * 2.6, mtTop() + 6.2, MT[1] - pz * 2.6 + 0.8), 0.05, 1.1, 1.6, [1, 0.27, 0.78], TILE.none, 1.6);
+}
 // ---- THE SEA FLOOR: dive in and it's a glowing alien garden down there
 {
   seed = 77;
@@ -2006,7 +2032,7 @@ function toggleRec() {
 $("bRec").onclick = () => { if (isBoss()) toggleRec(); };
 
 // ---------------------------------------------------------------- moving around
-const me = { x: 0, z: 22, y: 0, vy: 0, fly: 2, yaw: 0, look: 0, pitch: -0.08, walk: 0, speed: 0, lean: 0, swim: false, dive: 0, flip: 0 };   // swim: in deep water · dive: how far under · flip: a kickflip going on (0..1)
+const me = { x: 0, z: 22, y: 0, vy: 0, fly: 2, yaw: 0, look: 0, pitch: -0.08, walk: 0, speed: 0, lean: 0, swim: false, dive: 0, flip: 0, zip: -1, zipV: 0 };   // zip: how far down the zipline you are (0..1), -1 = not on it   // swim: in deep water · dive: how far under · flip: a kickflip going on (0..1)
 me.y = groundH(me.x, me.z);
 try { if (new URLSearchParams(location.search).has("local")) window.__pw = { me }; } catch {}   // (local test mode only: lets a test script move you)
 const keys = {};
@@ -2029,6 +2055,8 @@ on(window, "keydown", (e) => {
   if (e.code === "KeyG") { qi = qi === QUALITY.length - 1 ? -1 : qi + 1; makeTargets(); status(qi === -1 ? "quality: AUTO (picks itself)" : "quality: " + ["normal", "softer, more retro", "sharp"][qi]); }
   if (e.code === "Enter" && online && !crOpen) { e.preventDefault(); if (document.pointerLockElement) document.exitPointerLock(); $("chat").classList.remove("shut"); $("chatIn").focus(); return; }
   if (e.code === "KeyF" && ARC.near) { arcadeOpen(true); return; }
+  if (e.code === "KeyF" && ZIP.near) { zipGo(); return; }
+  if (e.code === "Space" && me.zip >= 0 && me.zip > 0.03) { me.zip = -1; me.vy = 0; toast("YOU LET GO!"); return; }   // (let go of the zipline whenever you like)
   if (e.code === "Escape" && ARC.open) { arcadeOpen(false); return; }
   if (ARC.open) return;
   if (e.code === "KeyH") toggleMenu();
@@ -2057,6 +2085,17 @@ C.addEventListener("touchstart", (e) => { const t = e.targetTouches[0]; touchX =
 C.addEventListener("touchmove", (e) => { const t = e.targetTouches[0]; if (!t) return; if (crOpen) { crDrag -= (t.clientX - touchX) * 0.012; } else { me.yaw -= (t.clientX - touchX) * 0.006; me.pitch = Math.max(-1.1, Math.min(PMAX, me.pitch - (t.clientY - touchY) * 0.005)); } touchX = t.clientX; touchY = t.clientY; e.preventDefault(); }, { passive: false });
 
 // ---------------------------------------------------------------- THE MENU (H): tiles you click, or their keys
+function zipGo() { if (me.zip >= 0) return; ride = 0; emote = 0; me.zip = 0; me.zipV = 6; toast("🚡 ZIPLINE TO THE STAGE · SPACE = LET GO"); }
+function zipStep() {   // the sign at the top of the mountain
+  if (!ZIP.label) {
+    const el = document.createElement("div"); el.className = "arlabel"; el.style.display = "none";
+    el.addEventListener("click", zipGo); el.addEventListener("pointerdown", (e) => e.stopPropagation());
+    $("labels").appendChild(el); ZIP.label = el;
+  }
+  const near = me.zip < 0 && Math.hypot(me.x - ZIP.a[0], me.z - ZIP.a[2]) < 3.6 && me.y > mtTop() - 1.5 && !crOpen && !ARC.open, s = near ? project([ZIP.a[0], ZIP.a[1] + 1.4, ZIP.a[2]]) : null;
+  ZIP.near = near; ZIP.label.style.display = s ? "block" : "none";
+  if (s) { ZIP.label.style.transform = `translate(${s[0]}px, ${s[1]}px) translate(-50%, -100%)`; ZIP.label.textContent = $("pad").parentNode.classList.contains("touch") ? "🚡 TAP TO RIDE THE ZIPLINE" : "🚡 ZIPLINE TO THE STAGE · PRESS F"; }
+}
 function kickflip() { me.flip = 0.001; toast("🛹 KICKFLIP!"); }
 function toggleMenu(open) {
   const ui = $("ui");
@@ -3514,6 +3553,13 @@ function frame(now) {
     const want = Math.max(gh, WATER + 0.3) + 0.9 + me.fly + Math.sin(t * 1.5) * 0.15;
     me.y += (want - me.y) * Math.min(1, dt * 3); me.vy = 0;
   } else { me.dive = 0; me.vy -= 14 * dt; me.y += me.vy * dt; if (me.y < gh) { me.y = gh; me.vy = 0; if (me.flip > 0.7) me.flip = 0; } }
+  if (me.zip >= 0) {   // ON THE ZIPLINE: you hang under the cable and fly down it, faster and faster
+    me.zipV = Math.min(34, me.zipV + 11 * dt); me.zip += (me.zipV * dt) / ZIP.len;
+    const q = zipAt(Math.min(1, me.zip));
+    me.x = q[0]; me.z = q[2]; me.y = q[1] - 2.25; me.vy = 0; me.speed = 0; me.swim = false; me.dive = 0;
+    me.yaw = Math.atan2(ZIP.b[0] - ZIP.a[0], ZIP.b[2] - ZIP.a[2]);
+    if (me.zip >= 1) { me.zip = -1; toast("🎉 WELCOME TO THE STAGE"); burst("win"); }
+  }
   me.walk += Math.abs(me.speed) * dt;
   me.idle = Math.abs(me.speed) < 0.6 && me.y <= gh + 0.05 ? (me.idle || 0) + dt : 0;
   hitStep(dt);
@@ -3617,7 +3663,7 @@ function frame(now) {
   const mine = { flip: me.flip, av: AV, x: me.x, y: me.y, z: me.z, yaw: me.yaw, walk: me.walk, moving, speed: me.speed, ride, item, hitK, lean: me.lean, emote, armL, armR, exhale: exhaleNow, hidden: fp };
   drawAvatar(mine, t, dt, pulse); myBody = fp ? null : mine;   // (the stage screens are cut out around you)
   drawPlayers(t, dt, pulse);   // everyone else online
-  drawArcade(t);
+  drawArcade(t); zipStep();
   { // the DJ deck: yours, and the deck of anyone else who's DJing (PINKMANE, his mods)
     const decks = [];
     if (deckOn && !fp) decks.push(chain(base, M4.tr(0, seat + (ride === 2 ? 0.55 : 1.15) + bob * 0.6, ride === 2 ? 0.75 : 0.62), M4.rx(-0.3)));
