@@ -242,7 +242,6 @@ export function startWorld(root, opts = {}) {
     <div class="mgrid">
       <button data-k="Digit1" data-on="r0"><i>🚶</i><span>WALK</span><kbd>1</kbd></button>
       <button data-k="Digit2" data-on="r1"><i>🛹</i><span>SKATE</span><kbd>2</kbd></button>
-      <button data-k="Digit3" data-on="r2"><i>🐴</i><span>HORSE</span><kbd>3</kbd></button>
       <button data-k="Digit4" data-on="r3"><i>🧞</i><span>CARPET</span><kbd>4</kbd></button>
       <button id="bChar" data-on="cr"><i>🎨</i><span>YOUR LOOK</span><kbd>O</kbd></button>
       <button data-k="Digit7" data-on="e1"><i>💃</i><span>DANCE</span><kbd>7</kbd></button>
@@ -580,7 +579,7 @@ vec3 dmtStatic(vec3 dir){
 vec3 pal(float t){ return 0.5 + 0.5 * cos(6.2832 * (t + vec3(0.0, 0.33, 0.67))); }
 // THE DMT KALEIDOSCOPE: the sky is folded into mirrored slices round the top of the sky, then folded again and again
 vec3 kaleido(float az, float el, float slices, float zoom, float spin){
-  float r = (1.5708 - el) * zoom * uZoom * (1.0 + 0.25 * uMorph.z);
+  float r = (1.5708 - el) * zoom * (1.0 + 0.25 * uMorph.z);   // (the sky's patterns stay the same size when you zoom)
   float a = az + uTime * spin;
   float seg = 6.2832 / slices; a = mod(a, seg); a = abs(a - seg * 0.5);
   vec2 p = vec2(cos(a), sin(a)) * r;
@@ -1054,7 +1053,7 @@ const MUSEUM = [{"f": "1.webp", "t": "Jarný Kriváň", "y": "", "m": "olej na p
 const MUS_HANG = [], musM = new Mesh(), musG = new Mesh();   // (its own shapes: they stay still in LIQUID mode, so the paintings stay on the walls)   // where each painting hangs: { p (the painting), x, y, z, yaw, w, h }
 {
   const [mx, mz] = MUS, fl = MUS_FL, W2 = MUS_W / 2, L2 = MUS_L / 2, H = MUS_WALL, T2 = 0.5, DOOR = 4;
-  const WALL = [0.8, 0.78, 0.84], TRIM = [0.25, 0.2, 0.3];
+  const WALL = [0.5, 0.48, 0.54], TRIM = [0.25, 0.2, 0.3];
   musM.box(T(mx, fl - 0.3, mz), MUS_W + 2, 0.6, MUS_L + 2, [0.88, 0.85, 0.9], TILE.stone, 0, 3); solidBox(mx, mz, MUS_W + 2, MUS_L + 2, fl - 2, fl);   // the base
   musM.box(T(mx, fl + 0.02, mz), MUS_W - 1, 0.04, MUS_L - 1, [1, 1, 1], TILE.wood, 0, 4);   // the wooden floor
   const wall = (x, z, sx, sz) => { musM.box(T(x, fl + H / 2, z), sx, H, sz, WALL, TILE.none); solidBox(x, z, sx, sz, fl, fl + H); };
@@ -1112,7 +1111,7 @@ const musDoorM = new Mesh(), musDoorG = new Mesh();
 }
 SPOTS.museum = [MUS_DOOR[0], MUS_DOOR[1] + 6];
 function museumGo(inside) {
-  if (inside) { Object.assign(me, { x: MUS[0] - MUS_W / 2 + 3.5, z: MUS[1], y: MUS_FL + 0.05, yaw: Math.PI / 2, vy: 0, speed: 0, swim: false, dive: 0 }); ride = 0; }
+  if (inside) { Object.assign(me, { x: MUS[0] - MUS_W / 2 + 3.5, z: MUS[1], y: MUS_FL + 0.05, yaw: Math.PI / 2, vy: 0, speed: 0, swim: false, dive: 0 }); if (ride === 2) ride = 0; }
   else Object.assign(me, { x: MUS_DOOR[0], z: MUS_DOOR[1] + 4, y: MUS_DOOR[2] + 0.4, yaw: 0, vy: 0, speed: 0 });
   MUS_LOOK.cool = 1.2;
 }
@@ -1138,7 +1137,7 @@ function drawMuseum() {
   if (Math.hypot(camPos[0] - MUS_DOOR[0], camPos[2] - MUS_DOOR[1]) < 400) { draw(musDoorM, M4.id()); draw(musDoorG, M4.id()); }
   if (!musQuad) { musQuad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, musQuad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5, -0.5, 0, 0, 1, 0.5, -0.5, 0, 1, 1, 0.5, 0.5, 0, 1, 0, -0.5, -0.5, 0, 0, 1, 0.5, 0.5, 0, 1, 0, -0.5, 0.5, 0, 0, 0]), gl.STATIC_DRAW); }
   const quads = [];
-  if (d < 80) for (const g of MUS_HANG) { const tx = musTexFor(SITE + "/museum/" + g.p.f); if (tx) quads.push([tx, chain(T(g.x + Math.sin(g.yaw) * 0.06, g.y, g.z + Math.cos(g.yaw) * 0.06, g.yaw), M4.sc(g.w, g.h, 1))]); }
+  if (d < 80) for (const g of MUS_HANG) { const tx = musTexFor(SITE + "/museum/" + g.p.f); if (tx) quads.push([tx, chain(T(g.x + Math.sin(g.yaw) * 0.16, g.y, g.z + Math.cos(g.yaw) * 0.16, g.yaw), M4.sc(g.w, g.h, 1))]); }
   if (!quads.length) return;
   gl.useProgram(TEX.p);
   gl.uniformMatrix4fv(TEX.u.uP, false, PROJ); gl.uniformMatrix4fv(TEX.u.uV, false, VIEW);
@@ -2372,8 +2371,8 @@ on(window, "keydown", (e) => {
   if (ARC.open && e.code !== "Escape") return;   // (playing the arcade: the world's keys rest)
   if (MUS_LOOK.open) { const i = +$("musView").dataset.i; if (e.code === "Escape" || e.code === "KeyF") museumOpen(-1); else if (e.code === "ArrowRight" || e.code === "KeyD") museumOpen((i + 1) % MUS_HANG.length); else if (e.code === "ArrowLeft" || e.code === "KeyA") museumOpen((i + MUS_HANG.length - 1) % MUS_HANG.length); return; }
   keys[e.code] = true;
-  const wantRide = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 }[e.code];
-  if (wantRide !== undefined) { if (canRide(wantRide)) ride = wantRide; else toast("🛹🐴 THE SKATE AND THE HORSE ARE PINKMANE'S · YOU'VE GOT THE CARPET (4)"); }
+  const wantRide = { Digit1: 0, Digit2: 1, Digit4: 3 }[e.code];   // (3 was the horse: it's gone)
+  if (wantRide !== undefined) { if (canRide(wantRide)) ride = wantRide; else toast("🛹 THE SKATE IS PINKMANE'S · YOU'VE GOT THE CARPET (4)"); }
   if (e.code === "KeyE") item = (item + 1) % 3;
   if (e.code === "KeyQ") { if (canDeck()) { deckOn = !deckOn; netT = 99; } else toast("🎧 THE DJ DECK IS FOR PINKMANE AND HIS MODS"); }
   if (e.code === "KeyV") cam = (cam + 1) % 3;
@@ -2621,7 +2620,7 @@ on(window, "pointerdown", goMouse);
   }
   const tap = (id, fn) => $(id).addEventListener("click", (e) => { fn(); e.preventDefault(); });
   tap("pDrink", () => drinkPotion());
-  tap("pRide", () => { const c = isBoss() ? ["Digit2", "Digit3", "Digit4", "Digit1"][ride] : ride === 3 ? "Digit1" : "Digit4"; pressKey(c, true); pressKey(c, false); });
+  tap("pRide", () => { const c = ["Digit2", "Digit4", "Digit1", "Digit1"][ride]; pressKey(c, true); pressKey(c, false); });   // walk → skate → carpet → walk
   tap("pDance", () => { const c = ["Digit7", "Digit8", "Digit9", "Digit0"][emote] || "Digit0"; pressKey(c, true); pressKey(c, false); });
   tap("pHelp", () => { const u = $("ui"); u.classList.remove("hidden"); u.classList.toggle("open"); menuT = 9; });
   tap("pChar", () => openCreator(!crOpen));
@@ -2741,7 +2740,7 @@ function onPacket(p) {
   pl.tx = cl(d.x, 400); pl.ty = cl(d.y, 200); pl.tz = cl(d.z, 400); pl.ta = d.a;
   if (d.f === 1 && !(pl.flip > 0) && performance.now() - (pl.flipAt || 0) > 700) { pl.flip = 0.001; pl.flipAt = performance.now(); }   // (they kickflipped)
   pl.speed = typeof d.s === "number" ? cl(d.s, 60) : 0;
-  pl.ride = [0, 1, 2, 3].includes(d.r) ? d.r : 0;
+  pl.ride = [0, 1, 3].includes(d.r) ? d.r : 0;
   pl.deck = d.q === 1 && (isHostName(p.from) || MODS.has(p.from));
   pl.item = [0, 1, 2].includes(d.i) ? d.i : 2;
   pl.emote = [0, 1, 2, 3].includes(d.e) ? d.e : 0;
@@ -3811,10 +3810,10 @@ function drawAvatar(P, t, dt, pulse) {
   const ride = P.ride, item = P.item, hitK = P.hitK, AVt = P.av, moving = P.moving;
   const seat = ride === 2 ? 2.15 : ride === 1 ? 0.18 : ride === 3 ? -0.62 : 0;
   const bob = ride === 2 ? Math.abs(Math.sin(P.walk * 1.1)) * 0.14 * moving : ride === 0 ? Math.abs(Math.sin(P.walk * 1.7)) * 0.05 * moving : 0;
-  const swimming = P.y < WATER - 0.4 && ride !== 3;   // (anyone this low is in the sea)
+  const swimming = P.y < WATER - 0.4 && ride !== 3 && !(inMuseum(P.x, P.z, 1) && P.y < MUS_FL + MUS_WALL);   // (anyone this low is in the sea)
   let base = T(P.x, P.y, P.z, P.yaw);
   if (P.tilt === undefined || P !== mineRef) {   // other players: feel the slope under them too
-    if (ride === 1 || ride === 2) { const L = ride === 1 ? 0.6 : 1.05, sy = Math.sin(P.yaw), cy2 = Math.cos(P.yaw), g1 = floorAt(P.x + sy * L, P.z + cy2 * L), g2 = floorAt(P.x - sy * L, P.z - cy2 * L); P.tiltS = (P.tiltS || 0) + ((P.y <= Math.max(g1, g2) + 0.3 ? Math.atan(Math.max(-1.2, Math.min(1.2, (g1 - g2) / (2 * L)))) : 0) - (P.tiltS || 0)) * Math.min(1, dt * 10); }
+    if ((ride === 1 || ride === 2) && !(inMuseum(P.x, P.z, 1) && P.y < MUS_FL + MUS_WALL)) { const L = ride === 1 ? 0.6 : 1.05, sy = Math.sin(P.yaw), cy2 = Math.cos(P.yaw), g1 = floorAt(P.x + sy * L, P.z + cy2 * L), g2 = floorAt(P.x - sy * L, P.z - cy2 * L); P.tiltS = (P.tiltS || 0) + ((P.y <= Math.max(g1, g2) + 0.3 ? Math.atan(Math.max(-1.2, Math.min(1.2, (g1 - g2) / (2 * L)))) : 0) - (P.tiltS || 0)) * Math.min(1, dt * 10); }
     else P.tiltS = 0;
   }
   const tl = P === mineRef ? P.tilt || 0 : P.tiltS || 0;
@@ -3868,9 +3867,10 @@ function drawAvatar(P, t, dt, pulse) {
 // ---------------------------------------------------------------- drawing
 const ATTRS = [["aPos", 3, 0], ["aNrm", 3, 3], ["aCol", 3, 6], ["aUv", 2, 9], ["aTile", 2, 11], ["aEm", 1, 13], ["aW", 4, 14]];
 let VIEW, PROJ;
+let SHOT = null, CLEAN = false;   // (test pictures only, ?local: a set camera, and no wobble / crawl, so things are drawn plain)
 function draw(mesh, model = M4.id(), o = {}) {
-  gl.uniform1f(P.u.uSolid, o.terrain || o.melt || o.water || o.wob || o.vis ? 0 : 1);
-  gl.uniform1f(P.u.uMelt, o.melt ? 1 : 0); gl.uniform1f(P.u.uWob, o.wob || o.melt ? 1 : 0);
+  gl.uniform1f(P.u.uSolid, CLEAN || !(o.terrain || o.melt || o.water || o.wob || o.vis) ? 1 : 0);
+  gl.uniform1f(P.u.uMelt, o.melt && !CLEAN ? 1 : 0); gl.uniform1f(P.u.uWob, (o.wob || o.melt) && !CLEAN ? 1 : 0);
   gl.uniformMatrix4fv(P.u.uM, false, model); gl.uniformMatrix3fv(P.u.uN, false, norm3(model));
   const tn = o.tint; gl.uniform4f(P.u.uTint, tn ? tn[0] : 0, tn ? tn[1] : 0, tn ? tn[2] : 0, tn ? tn[3] : 0);
   gl.uniform1f(P.u.uWater, o.water ? 1 : 0); gl.uniform1f(P.u.uTerrain, o.terrain ? 1 : 0); gl.uniform1f(P.u.uWind, o.wind ? 1 : 0); gl.uniform1f(P.u.uFlat, o.flat ? 1 : 0);
@@ -3921,7 +3921,7 @@ function frame(now) {
   me.x = Math.max(-HALF + 5, Math.min(HALF - 5, me.x)); me.z = Math.max(-HALF + 5, Math.min(HALF - 5, me.z));
   // SWIMMING: in water deeper than your chest you swim (no more walking on the sea). C / ▼ dives, SPACE / ▲ comes up.
   const hall = inMuseum(me.x, me.z) && me.y < MUS_FL + MUS_WALL;   // in the gallery, under the hill: its floor is the ground
-  if (hall && ride) ride = 0;
+  if (hall && ride === 2) ride = 0;
   const floor = hall ? MUS_FL : floorAt(me.x, me.z), deep = WATER - floor;
   me.swim = !hall && ride !== 3 && deep > 1.3;
   if (me.swim && (ride === 1 || ride === 2)) ride = 0;   // (the skate and the horse stay on land)
@@ -3943,7 +3943,7 @@ function frame(now) {
   me.tilt = (me.tilt || 0) + ((ride === 1 || ride === 2) && !me.swim && me.y <= Math.max(gF, gB) + 0.3 ? Math.atan(Math.max(-1.2, Math.min(1.2, slopeF))) - (me.tilt || 0) : -(me.tilt || 0)) * Math.min(1, dt * 10);
   const onTop = solidStand(me.x, me.z, me.y, bodyH, step);   // standing on (or landing on) the temple, a house, a speaker...
   const feet = me.swim ? floor : Math.max(floor, gF, gB, gL, gR) - (ride === 2 || ride === 1 ? Math.abs(slopeF) * footL * 0.85 : 0);   // (when the board tilts with the slope, its middle sits a little lower)
-  const gh = Math.max(ride === 3 ? Math.max(groundH(me.x, me.z), gF, gB, gL, gR) : Math.max(floor, feet), onTop ?? -999);
+  const gh = Math.max(ride === 3 && !hall ? Math.max(groundH(me.x, me.z), gF, gB, gL, gR) : Math.max(floor, feet), onTop ?? -999);
   if (onTop !== null && onTop > floor + 0.5) me.swim = false;
   if (me.flip > 0) { me.flip += dt / 0.5; if (me.flip >= 1) me.flip = 0; }
   if (me.swim) {
@@ -3952,7 +3952,8 @@ function frame(now) {
     me.y += (want - me.y) * Math.min(1, dt * 4); me.vy = 0;
   } else if (ride === 3) {   // the carpet floats: SPACE flies up, C comes down; it never touches the ground or the sea
     me.fly = Math.max(0, Math.min(45, me.fly + ((keys.Space ? 1 : 0) - (keys.KeyC || keys.ControlLeft ? 1 : 0)) * 7 * dt));
-    const want = Math.max(gh, WATER + 0.3) + 0.9 + me.fly + Math.sin(t * 1.5) * 0.15;
+    let want = (hall ? gh : Math.max(gh, WATER + 0.3)) + 0.9 + me.fly + Math.sin(t * 1.5) * 0.15;
+    if (hall) want = Math.min(want, MUS_FL + MUS_WALL - 2.6);   // (in the gallery the carpet stays under the ceiling)
     me.y += (want - me.y) * Math.min(1, dt * 3); me.vy = 0;
   } else { me.dive = 0; me.vy -= 14 * dt; me.y += me.vy * dt; if (me.y < gh) { me.y = gh; me.vy = 0; if (me.flip > 0.7) me.flip = 0; } }
   if (me.zip >= 0) {   // ON THE ZIPLINE: you hang under the cable and fly down it, faster and faster
@@ -4010,7 +4011,8 @@ function frame(now) {
   vjStep(dt);
   trip += (Math.max(tripOn ? 1 : 0, VJS.trip, BURST.trip) - trip) * Math.min(1, dt * (VJ.on ? 3 : 0.8));
   fxStep(dt); FX.zoom += (FX.zoomWant() - FX.zoom) * Math.min(1, dt * 6);
-  const fov = (portrait ? 1.2 : 1.0) / FX.zoom;
+  const fov = SHOT && SHOT.fov ? SHOT.fov : (portrait ? 1.2 : 1.0) / FX.zoom;
+  if (SHOT) { [cx, cy, cz] = SHOT.cam; const dx = SHOT.look[0] - cx, dy = SHOT.look[1] - cy, dz = SHOT.look[2] - cz; yaw = Math.atan2(dx, dz); pitch = Math.atan2(dy, Math.hypot(dx, dz)); }
   VIEW = chain(M4.rz(-me.lean * (fp ? 1 : cine ? 0 : 0.4)), M4.rx(-pitch), M4.ry(Math.PI - yaw), M4.tr(-cx, -cy, -cz)); camPos[0] = cx; camPos[1] = cy; camPos[2] = cz;
   PROJ = M4.persp(fov, RW / RH, 0.08, 600);
   let fog = [0.42 + 0.22 * pulse, 0.14, 0.4 + 0.12 * Math.sin(t * 0.2)];
@@ -4069,7 +4071,7 @@ function frame(now) {
   // ---- YOU (your character, what you ride) and the deck
   const base = T(me.x, me.y, me.z, me.yaw);
   const mine = mineRef; Object.assign(mine, { tilt: me.tilt || 0, drink: DRINK.t >= 0 && DRINK.t < 1.1 ? Math.min(1, DRINK.t / 0.35) : 0, flip: me.flip, av: AV, x: me.x, y: me.y, z: me.z, yaw: me.yaw, walk: me.walk, moving, speed: me.speed, ride, item, hitK, lean: me.lean, emote, armL, armR, exhale: exhaleNow, hidden: fp });
-  drawAvatar(mine, t, dt, pulse); myBody = fp ? null : mine;   // (the stage screens are cut out around you)
+  if (!(SHOT && SHOT.hideMe)) drawAvatar(mine, t, dt, pulse); myBody = fp ? null : mine;   // (the stage screens are cut out around you)
   drawPlayers(t, dt, pulse);   // everyone else online
   drawArcade(t); zipStep(); drawMuseum(); museumStep();
   { // the DJ deck: yours, and the deck of anyone else who's DJing (PINKMANE, his mods)
@@ -4183,7 +4185,7 @@ function frame(now) {
   netStep(dt); hostStep(); showHud(); placeScreen(); if (online) updateLabels(); else portalLabels();
   if (!dead) requestAnimationFrame(frame);
 }
-window.__pw = { mus: () => ({ n: musM.n, up: musM.up, hang: MUS_HANG.length, cam: [...camPos] }), floorAt, groundH, solidStand, ride: () => ride, setRide: (r) => { ride = r; }, terrainH, zipAt: (u) => zipAt(u), item: () => item, drink: DRINK, me, bmp, bobo, show: () => JSON.parse(JSON.stringify({ ...SHOW, ringIdx, raceDone, amHost })), rings: RINGS, net: () => ({ online: !!online, players: players.size, mine: AV.code, theirs: [...players.values()].map((p) => p.code + " " + p.name), decks: [...players.values()].filter((p) => p.deck).map((p) => p.name), ride, deckOn }), set: (o) => { if ("ride" in o) ride = o.ride; if ("item" in o) item = o.item; if ("deck" in o) deckOn = o.deck; if ("cam" in o) cam = o.cam; if ("cine" in o) { cine = o.cine; cineT0 = performance.now() / 1000 - (o.ct || 0); cineInit = false; } if ("trip" in o) { tripOn = o.trip; trip = o.trip ? 1 : 0; } if ("portrait" in o) { portrait = o.portrait; makeTargets(); } }, SPOTS, groundH };
+window.__pw = { info: () => JSON.parse(JSON.stringify({ houses: houses.map((h) => [h.x, h.yNow || h.y, h.z]), portals: GAME_PORTALS.map((g) => [g.name, g.A, g.B, g.hB, g.ry]), stg: STG, door: MUS_DOOR, arc: [ARC.x, ARC.z], lake: LAKE, mt: MT, spawn: SPAWN, spawnTop: spawnTop(), spots: SPOTS })), shot: (o) => { SHOT = o; }, clean: (v) => { CLEAN = v; }, mus: () => ({ n: musM.n, up: musM.up, hang: MUS_HANG.length, cam: [...camPos] }), floorAt, groundH, solidStand, ride: () => ride, setRide: (r) => { ride = r; }, terrainH, zipAt: (u) => zipAt(u), item: () => item, drink: DRINK, me, bmp, bobo, show: () => JSON.parse(JSON.stringify({ ...SHOW, ringIdx, raceDone, amHost })), rings: RINGS, net: () => ({ online: !!online, players: players.size, mine: AV.code, theirs: [...players.values()].map((p) => p.code + " " + p.name), decks: [...players.values()].filter((p) => p.deck).map((p) => p.name), ride, deckOn }), set: (o) => { if ("ride" in o) ride = o.ride; if ("item" in o) item = o.item; if ("deck" in o) deckOn = o.deck; if ("cam" in o) cam = o.cam; if ("cine" in o) { cine = o.cine; cineT0 = performance.now() / 1000 - (o.ct || 0); cineInit = false; } if ("trip" in o) { tripOn = o.trip; trip = o.trip ? 1 : 0; } if ("portrait" in o) { portrait = o.portrait; makeTargets(); } }, SPOTS, groundH };
 requestAnimationFrame(frame);
 
   return {
