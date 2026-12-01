@@ -3090,10 +3090,10 @@ on(root.ownerDocument || document, "click", (e) => {
     atkNote();
     return;
   }
-  try { if (online) localStorage.setItem("pinkkart-name", online.name); if (mySong) localStorage.setItem("pinkkart-link", mySong); localStorage.setItem("pw-kart-from", "1"); } catch {}   // (Pink Kart shows "BACK TO PINKMANE WORLD" after the race)
+  try { if (online) localStorage.setItem("pinkkart-name", online.name); if (mySong) localStorage.setItem("pinkkart-link", mySong); (localStorage.setItem("pw-kart-from", "1"), localStorage.setItem("pw-kart-from-t", String(Date.now()))); } catch {}   // (Pink Kart shows "BACK TO PINKMANE WORLD" after the race)
 });
 function atkNote() {   // what the game needs to know: the round, your nickname, your song (and that you came from here)
-  try { localStorage.setItem("pw-attack", JSON.stringify({ id: SHOW.atk.id, game: SHOW.atk.game, name: online ? online.name : "PLAYER", link: mySong || "", host: !!amHost })); if (!amHost) localStorage.setItem("pw-kart-from", "1"); const oc = $("netOwner").value.trim(); if (amHost && oc) localStorage.setItem("pinkrun-owner", oc); sessionStorage.setItem("pw-atk-went", SHOW.atk.id); } catch {}   // (your code, so the round takes the name PINKMANE)
+  try { localStorage.setItem("pw-attack", JSON.stringify({ id: SHOW.atk.id, game: SHOW.atk.game, name: online ? online.name : "PLAYER", link: mySong || "", host: !!amHost })); if (!amHost) (localStorage.setItem("pw-kart-from", "1"), localStorage.setItem("pw-kart-from-t", String(Date.now()))); const oc = $("netOwner").value.trim(); if (amHost && oc) localStorage.setItem("pinkrun-owner", oc); sessionStorage.setItem("pw-atk-went", SHOW.atk.id); } catch {}   // (your code, so the round takes the name PINKMANE)
 }
 // THE CARD: your song link, then you're taken into the game by itself when the wheel stops (PINKMANE gets a PLAY button:
 // his world tab has to stay open, so his game opens in a new tab)

@@ -12,7 +12,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { DRIVERS, KartGame, TRACKS, isDriver, type Difficulty } from "../../../game/kart/kart";
 import GamepadBridge from "../../components/GamepadBridge"; // game controllers: A = gas, B = brake, X = item, START = pause
 import { Session, MAX_RACERS, type View } from "../../../game/kart/online";
-import { cleanCode, cleanMusicLink, cleanRacerName, musicSite } from "../../../game/kart/links";
+import { cleanCode, cleanMusicLink, cleanRacerName, musicSite, songPlayer } from "../../../game/kart/links";
 import { CAR_MODELS, FLAME_SWATCHES, PAINT_PARTS, SWATCHES, lookOf, saveCar, savePaint, savedCar, savedPaint, type Paint, type PaintKey } from "../../../game/kart/garage";
 import CarSpin from "./CarSpin";
 import BackToWorld from "../../components/BackToWorld";
@@ -393,7 +393,10 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
   const [fromWorld, setFromWorld] = useState(false);
   useEffect(() => {
     try {
-      setFromWorld(localStorage.getItem("pw-kart-from") === "1");
+      // (only when you really just came from there: the note is a few hours old at most. An old one is thrown away.)
+      const fresh = localStorage.getItem("pw-kart-from") === "1" && Date.now() - Number(localStorage.getItem("pw-kart-from-t") || 0) < 4 * 3600 * 1000;
+      if (!fresh) localStorage.removeItem("pw-kart-from");
+      setFromWorld(fresh);
     } catch {}
   }, []);
 
@@ -419,6 +422,22 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
   useEffect(() => {
     if (backIn === 0) backToWorld();
   }, [backIn]);
+
+  // STREAM LOBBY: after a race the winner's song plays right here, for everybody in the lobby (the game's own music
+  // waits). Not when this lobby belongs to PINKMANE WORLD's show: there the song plays on the world's stage.
+  const winSong = view && view.phase === "results" && view.stream && view.winner?.link ? view.winner.link : "";
+  const [playHere, setPlayHere] = useState(false); // (PINKMANE with the world open presses PLAY HERE himself, so it never plays twice)
+  const [songOff, setSongOff] = useState(false);
+  useEffect(() => {
+    setPlayHere(false);
+    setSongOff(false);
+  }, [winSong]);
+  const songBox = winSong && !fromWorld && !songOff && (!asOwner || playHere) ? songPlayer(winSong) : null;
+  const songOn = !!songBox;
+  useEffect(() => {
+    gameRef.current?.songPlaying(songOn);
+    return () => gameRef.current?.songPlaying(false);
+  }, [songOn]);
 
   const s = sessionRef.current;
   const isHost = !!view?.isHost;
@@ -742,7 +761,7 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
         {title("CREATE LOBBY", "YOU GET A 4-LETTER CODE. SEND IT TO YOUR FRIENDS.")}
         {field("YOUR NAME", name, setName, { max: 12, upper: true, place: "NAME" })}
         {needsOwner && field("OWNER CODE (TO RACE AS PINKMANE)", owner, setOwner, { type: "password" })}
-        {toggle("STREAM MODE", "VIEWERS MUST GIVE A NAME + A SOUNDCLOUD, YOUTUBE OR SPOTIFY LINK. 8 RACE AT A TIME, THE REST WAIT IN LINE. THE WINNER'S SONG COMES UP AFTER EACH RACE.", stream, (v) => {
+        {toggle("STREAM MODE", "VIEWERS MUST GIVE A NAME + A SOUNDCLOUD, YOUTUBE OR SPOTIFY LINK. 8 RACE AT A TIME, THE REST WAIT IN LINE. THE WINNER'S SONG PLAYS FOR EVERYONE IN THE LOBBY AFTER EACH RACE.", stream, (v) => {
           setStream(v);
           if (v) setBots(false);
         })}
@@ -855,6 +874,16 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
       // one strip along the bottom, so the results list above stays readable
       const w = view.stream ? view.winner : null;
       overlay = (
+        <>
+        {songBox && (
+          <div style={{ position: "absolute", left: "50%", bottom: 118, transform: "translateX(-50%)", width: "min(620px, 96vw)", boxSizing: "border-box", background: "rgba(14,4,26,0.94)", border: "2px solid #ff46c8", boxShadow: `0 4px 0 ${INK}`, padding: 6, fontFamily: font, color: PALE }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 8, padding: "2px 2px 6px" }}>
+              <span>♪ THE WINNER'S SONG · {view.winner?.name}</span>
+              <button onClick={() => setSongOff(true)} style={{ font: "inherit", fontSize: 8, color: PALE, background: "transparent", border: `1px solid ${PALE}`, padding: "3px 6px", cursor: "pointer" }}>✕ STOP</button>
+            </div>
+            <iframe key={songBox.src} src={songBox.src} title="The winner's song" allow="autoplay; encrypted-media" style={{ display: "block", width: "100%", height: songBox.height, border: 0 }} />
+          </div>
+        )}
         <div
           style={{
             position: "absolute",
@@ -876,29 +905,31 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
         >
           {w && (
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 7, opacity: 0.8 }}>NEXT SONG</div>
+              <div style={{ fontSize: 7, opacity: 0.8 }}>{songBox ? "NOW PLAYING · THE WINNER" : "THE WINNER'S SONG"}</div>
               <div style={{ fontSize: 16, color: "#ffe23c", marginTop: 5, textShadow: `2px 2px 0 ${INK}`, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{w.name}</div>
               <div style={{ fontSize: 7, marginTop: 5, opacity: 0.75, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{w.link ?? "NO LINK"}</div>
             </div>
           )}
           {w?.link && (
             <div style={{ display: "grid", gap: 6 }}>
-              {btn(`OPEN ON ${musicSite(w.link)}`, () => window.open(w.link, "_blank", "noopener,noreferrer"))}
-              {btn(copied === "song" ? "COPIED!" : "COPY LINK", () => copy(w.link!, "song"), { dim: true })}
+              {asOwner && !playHere && !fromWorld && songPlayer(w.link) && btn("▶ PLAY HERE", () => setPlayHere(true))}
+              {btn(`OPEN ON ${musicSite(w.link)}`, () => window.open(w.link, "_blank", "noopener,noreferrer"), { dim: !!songBox })}
+              {!songBox && btn(copied === "song" ? "COPIED!" : "COPY LINK", () => copy(w.link!, "song"), { dim: true })}
             </div>
           )}
           <div style={{ flex: w ? "none" : 1, display: "flex", justifyContent: "center" }}>
             {isHost ? (
-              btn(view.stream ? "NEXT HEAT" : "BACK TO LOBBY", () => s.next(), { big: !w })
+              btn(view.stream ? "NEXT HEAT · NEXT MAP" : "BACK TO LOBBY", () => { if (view.stream) s.setTrack((view.track + 1) % TRACKS.length); s.next(); }, { big: !w })
             ) : (
               <div style={{ display: "grid", gap: 6, justifyItems: "center" }}>
-                {(view.stream || fromWorld) && btn(backIn > 0 ? `◀ BACK TO THE STAGE IN ${backIn}` : "◀ BACK TO PINKMANE WORLD", backToWorld, { big: true })}
+                {fromWorld && btn(backIn > 0 ? `◀ BACK TO THE STAGE IN ${backIn}` : "◀ BACK TO PINKMANE WORLD", backToWorld, { big: true })}
                 {backIn > 0 && btn("STAY HERE", () => setBackIn(-2), { dim: true })}
-                <div style={{ fontSize: 8, padding: 10, background: "rgba(14,4,26,0.85)" }}>{view.stream || fromWorld ? "THE TOP 2 GET PLAYED ON THE WORLD'S STAGE" : "WAITING FOR THE HOST..."}</div>
+                <div style={{ fontSize: 8, padding: 10, background: "rgba(14,4,26,0.85)" }}>{fromWorld ? "THE TOP 2 GET PLAYED ON THE WORLD'S STAGE" : view.stream ? "THE HOST STARTS THE NEXT HEAT ON A NEW MAP" : "WAITING FOR THE HOST..."}</div>
               </div>
             )}
           </div>
         </div>
+        </>
       );
     }
   }

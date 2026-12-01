@@ -1138,6 +1138,11 @@ export class KartGame {
   }
 
   /** the menu picked a track: show it behind the menu */
+  /** a song is playing on the page (the winner's, in a stream lobby): the game's own music waits */
+  songPlaying(on: boolean) {
+    this.snd.setHidden(on);
+  }
+
   setTrack(i: number) {
     if (!this.ready || this.state !== "title") return;
     this.useTrack(i);

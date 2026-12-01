@@ -468,7 +468,7 @@ function Dice({ value, color, spinning, onClick, active, big }: { value: number;
 }
 
 // ================================================================ the page
-export default function PinkLudo({ pixelFont }: { pixelFont: string }) {
+export default function PinkLudo({ pixelFont, blockyFont }: { pixelFont: string; blockyFont?: string }) {
   const [screen, setScreen] = useState<"menu" | "room">("menu");
   const [name, setName] = useState("");
   const [owner, setOwner] = useState("");
@@ -631,7 +631,7 @@ export default function PinkLudo({ pixelFont }: { pixelFont: string }) {
     <main className="pl" style={{ fontFamily: pixelFont, "--acc": M.accent, "--acc-rgb": M.rgb, "--acc-light": M.light } as React.CSSProperties}>
       <LiquidBackdrop mode={mode} />
       {glam && <div className="pl-glam" aria-hidden="true" />}
-      {glam && <ChiPlayground font={pixelFont} />}
+      {glam && <ChiPlayground font={blockyFont || pixelFont} />}
       <div className="pl-crt" aria-hidden="true" />
       <BackToWorld font={pixelFont} />
       <div className="pl-top">

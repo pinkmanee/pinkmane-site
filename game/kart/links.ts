@@ -65,3 +65,27 @@ export function cleanCode(raw: unknown): string {
   return raw.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
 }
 export const isCode = (c: string) => c.length === 4 && [...c].every((ch) => CODE_LETTERS.includes(ch));
+
+// The little player for a song link, so it can play right on the page (the winner's song in a STREAM lobby).
+// Answers null for links that can't be played in place (short links like on.soundcloud.com or spotify.link): those get
+// an OPEN button instead.
+export function songPlayer(link: string): { src: string; height: number } | null {
+  let u: URL;
+  try {
+    u = new URL(link);
+  } catch {
+    return null;
+  }
+  const h = u.hostname.toLowerCase().replace(/^www\./, "");
+  if (h === "soundcloud.com" || h === "m.soundcloud.com")
+    return { src: `https://w.soundcloud.com/player/?url=${encodeURIComponent(`https://soundcloud.com${u.pathname}`)}&auto_play=true&hide_related=true&show_comments=false&show_teaser=false&visual=false&color=%23ff46c8`, height: 120 };
+  if (h === "youtu.be" || h.endsWith("youtube.com")) {
+    const id = h === "youtu.be" ? u.pathname.slice(1).split("/")[0] : u.searchParams.get("v") || (u.pathname.match(/^\/(?:shorts|embed|live)\/([^/?]+)/)?.[1] ?? "");
+    return /^[A-Za-z0-9_-]{6,20}$/.test(id) ? { src: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1&rel=0&playsinline=1`, height: 190 } : null;
+  }
+  if (h === "open.spotify.com") {
+    const m = u.pathname.match(/^\/(?:intl-[a-z-]+\/)?(track|album|playlist|episode)\/([A-Za-z0-9]+)/);
+    return m ? { src: `https://open.spotify.com/embed/${m[1]}/${m[2]}`, height: 152 } : null;
+  }
+  return null;
+}

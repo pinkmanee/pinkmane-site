@@ -1,11 +1,13 @@
 // pinkmane.site/games/pink-ludo : PINK LUDO, the board game (offline, or online with a lobby code).
 
 import type { Metadata } from "next";
-import { Press_Start_2P } from "next/font/google";
+import { Pixelify_Sans, Press_Start_2P } from "next/font/google";
 import PinkLudo from "./PinkLudo";
 
 // the pixel font every PSP game uses
 const pixel = Press_Start_2P({ weight: "400", subsets: ["latin"] });
+// the blocky "Minecraft" font PINKMANE WORLD uses: the puppy playground writes with it
+const blocky = Pixelify_Sans({ weight: ["400", "700"], subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "PINK LUDO · PINKMANE",
@@ -13,5 +15,5 @@ export const metadata: Metadata = {
 };
 
 export default function PinkLudoPage() {
-  return <PinkLudo pixelFont={pixel.style.fontFamily} />;
+  return <PinkLudo pixelFont={pixel.style.fontFamily} blockyFont={blocky.style.fontFamily} />;
 }
