@@ -485,7 +485,8 @@ void main(){
   vec2 w1 = vec2(sin((vW.y * (2.1 + 0.8 * uMorph.z) + vW.x * 1.3) * zf + uTime * 1.2 + vUv.y * 9.0 * zu), cos((vW.x * 1.7 - vW.z * (2.3 - 0.8 * uMorph.x)) * zf + uTime * 1.0 + vUv.x * 9.0 * zu));
   vec2 w2 = vec2(sin(vUv.y * 17.0 * zu + w1.x * (2.0 + uMorph.y) + uTime * 1.9), cos(vUv.x * 15.0 * zu + w1.y * (2.0 - uMorph.z) - uTime * 1.6));
   vec2 crawl = (w1 * 0.6 + w2 * 0.4) * (0.03 + 0.17 * nearK + 0.12 * uTrip) * vis / sqrt(uZoom);
-  vec2 uvC = vUv + crawl;
+  float blade = 1.0 - step(0.01, abs(vTile.x) + abs(vTile.y - 2.0));   // grass blades: they only sway in the wind (warping their picture showed the square cards they're drawn on)
+  vec2 uvC = vUv + crawl * (1.0 - blade);
   if (uTerrain > 0.5) {
     // the ground blends 4 painted textures: grass, sand, rock, lava
     tex = tile(vec2(0.0, 0.0), uvC) * vWt.x + tile(vec2(1.0, 0.0), uvC) * vWt.y + tile(vec2(2.0, 0.0), uvC) * vWt.z;
@@ -518,7 +519,7 @@ void main(){
   }
   // UP CLOSE: mirrored neon fractal lines bloom on whatever you look at closely (and everywhere in TRIP MODE)
   {
-    float kk = nearK * 0.6 + uTrip * 0.45 * vis;
+    float kk = (nearK * 0.6 + uTrip * 0.45 * vis) * (1.0 - blade);
     if (kk > 0.01) {
       vec2 p = (fract(uvC * 0.5 * uZoom + uTime * 0.02) - 0.5) * (2.6 + 0.5 * uMorph.z);
       vec3 acc = vec3(0.0);
@@ -4040,7 +4041,7 @@ function frame(now) {
   { const k = 1 + pulse * 0.08; draw(portal, chain(T(10, PORTAL_Y, 131.7, 0, 0, t * 0.9), M4.sc(k, k, 1)), { flat: true, vis: true }); }
   for (const g of GAME_PORTALS) if (Math.hypot(g.P[0] - me.x, g.P[1] - me.z) < 190) { const k = 0.5 + pulse * 0.03; draw(portal, chain(T(g.P[0], g.cy, g.P[1], g.ry, 0, -t * 1.4), M4.sc(k, k, 1)), { flat: true, vis: true }); }
   // the grass (uses the wind; the ground height is in the 4th number, see where it's built)
-  draw(grass, M4.id(), { wind: true, flat: false, wob: true });
+  draw(grass, M4.id(), { wind: true, flat: false });
 
   // ---- THE CREW
   stepPet(bobo, myLook.pet, { x: me.x, y: me.y, z: me.z, yaw: me.yaw, ride, lean: me.lean }, t, dt);   // your pet
