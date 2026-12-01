@@ -822,13 +822,31 @@ const noise3 = (x, y, z) => (noise(x + y * 1.7, z) + noise(z + 3.1, y - x * 0.7)
 
 // ---------------------------------------------------------------- the island
 const SIZE = 320, HALF = SIZE / 2, WATER = -0.6;
-const MT = [59, 110];     // TATRA PEAK: the huge mountain (a zipline runs from its top down to the stage)
+// THE TATRAS: a wide mountain range along the north side of the island (about a fifth of the way round), green and
+// wooded low down, grey rock higher up, snow in the gullies, with a mountain lake at its foot and a gorge the big
+// stairway climbs through. MT = the summit at its front where the zipline starts.
+const MT = [47, 88];
+const LAKE = [26, 52];   // the mountain lake at the foot (you can swim in it)
+const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+function rangeK(x, z) {   // how much of the range is here (0..1), and its height
+  let ang = (Math.atan2(z, x) * 180) / Math.PI; if (ang < 0) ang += 360;
+  const W = smooth(42, 60, ang) * (1 - smooth(96, 112, ang));
+  if (W <= 0) return 0;
+  const r = Math.hypot(x, z), rise = smooth(58, 134, r), fall = 1 - smooth(138, 163, r);
+  if (rise * fall <= 0) return 0;
+  const gorge = 1 - (1 - smooth(9, 28, Math.abs(x - 10))) * smooth(48, 64, z);   // (the gorge the stairway climbs)
+  const base = 40 * Math.pow(rise, 1.25) * fall * W * gorge;
+  const lump = 0.75 + 0.5 * noise(x * 0.028 + 40, z * 0.028 + 9);
+  const rid = 1 - Math.abs(2 * noise(x * 0.05 + 3, z * 0.05 + 17) - 1);                  // jagged ridges up top
+  const zipPeak = 9 * Math.exp(-((x - MT[0]) ** 2 + (z - MT[1]) ** 2) / 90);                // the zipline's summit
+  return base * lump + rid * rid * 15 * smooth(18, 40, base) + zipPeak * W * gorge;
+}
 let mtTopV = null;
 const mtTop = () => (mtTopV === null ? (mtTopV = terrainH(MT[0], MT[1]) + 0.3) : mtTopV);
 const SPAWN = [0, 22];   // where everyone arrives (the round stone platform in the mushroom ring)
 let spawnTopV = null;
 const spawnTop = () => { if (spawnTopV === null) { let m = -99; for (let a = 0; a < 6.3; a += 0.5) for (const r of [0, 1.5, 3.2]) m = Math.max(m, terrainH(SPAWN[0] + Math.cos(a) * r, SPAWN[1] + Math.sin(a) * r)); spawnTopV = m + 0.35; } return spawnTopV; };
-const SPOTS = { peak: [53, 94], stones: [0, 0], lava: [0, -85], houses: [-85, 10], shrooms: [62, -52], pier: [92, 15], portal: [10, 110] };
+const SPOTS = { peak: [44, 82], stones: [0, 0], lava: [0, -85], houses: [-85, 10], shrooms: [62, -52], pier: [92, 15], portal: [10, 110] };
 let HEAD_EMBER = [0, 0, 0];   // where the temple head's joint glows (it smokes)
 const BMP_TREE = [-40, -38];   // BEARMANPIG hides behind the big pine here
 function terrainH(x, z) {
@@ -839,10 +857,8 @@ function terrainH(x, z) {
   h -= 9 * Math.exp(-(((x - 110) ** 2) + ((z - 15) ** 2)) / 1400);
   h -= 10 * Math.exp(-(((x - 10) ** 2) + ((z - 95) ** 2)) / 700);
   h += 26 * Math.exp(-((x ** 2) / 1800 + ((z + 122) ** 2) / 140));
-  { // TATRA PEAK: a broad rocky base with a sharp top, rising out of the sea
-    const d = Math.hypot(x - MT[0], z - MT[1]);
-    if (d < 46) { const k = (1 - (d / 46) ** 2) ** 2; h += k * (46 * Math.exp(-(d * d) / 700) + 36 * Math.exp(-(d * d) / 110) + (noise(x * 0.15, z * 0.15) - 0.5) * 9 * Math.min(1, d / 12)); }
-  }
+  h += rangeK(x, z);
+  { const dl = Math.hypot(x - LAKE[0], z - LAKE[1]); if (dl < 17) { const t = smooth(8, 17, dl); h = h * t + (WATER - 4.5) * (1 - t); } }   // the mountain lake
   return h;
 }
 // THE GAME PORTALS: glowing roads run out from the island over the sea, each to a portal into one of PINKMANE's games.
@@ -899,8 +915,10 @@ function groundMix(x, z, h, slope) {
   const lava = Math.min(1, Math.max(0, (52 - dl) / 10));
   const sand = Math.min(1, Math.max(0, (WATER + 1.4 - h) / 0.8));
   const rock = Math.min(1, Math.max(0, (slope - 0.55) / 0.35) + Math.max(0, (-104 - z) / 6));
-  const dmt = Math.hypot(x - MT[0], z - MT[1]), snow = dmt < 46 ? Math.min(1, Math.max(0, (h - 46) / 9 + (noise(x * 0.3, z * 0.3) - 0.5) * 0.6)) : 0;   // the mountain: rock, and snow on top
-  let w = [1, sand, Math.min(1, rock + (dmt < 46 ? Math.min(1, Math.max(0, (h - 9) / 8)) : 0)), lava];
+  const inR = rangeK(x, z) > 2, nz = noise(x * 0.18, z * 0.18);
+  const snow = inR ? smooth(34, 44, h + (nz - 0.5) * 14) * smooth(0.45, 0.62, nz) : 0;   // the range: snow in patches and gullies near the top
+  const mrock = inR ? smooth(21, 30, h + (noise(x * 0.11, z * 0.11) - 0.5) * 10) : 0;   // grey rock above the tree line
+  let w = [1, sand, Math.min(1, (inR ? Math.max(0, (slope - 0.95) / 0.4) : rock) + mrock), lava];
   w[0] = Math.max(0, 1 - sand - rock - lava);
   const s = w[0] + w[1] + w[2] + w[3]; w = w.map((v) => v / s);
   const dh = Math.hypot(x - SPOTS.houses[0], z - SPOTS.houses[1]);
@@ -989,7 +1007,7 @@ const ground = new Mesh();
 seed = 23;
 for (let i = 0; i < 300; i++) {
   const x = (rnd() - 0.5) * 250, z = (rnd() - 0.5) * 250, h = terrainH(x, z);
-  if (h < 0.5 || (h > 13 && Math.hypot(x - MT[0], z - MT[1]) < 46) || onPortalPath(x, z, 2) || Math.hypot(x, z) < 24 || Math.hypot(x - SPOTS.lava[0], z - SPOTS.lava[1]) < 54 || Math.hypot(x - SPOTS.shrooms[0], z - SPOTS.shrooms[1]) < 38 || Math.hypot(x - BMP_TREE[0], z - BMP_TREE[1]) < 7 || z < -100 || (Math.abs(x - 10) < 8 && z > 70)) continue;
+  if (h < 0.5 || (h > 20 && rangeK(x, z) > 2) || onPortalPath(x, z, 2) || Math.hypot(x, z) < 24 || Math.hypot(x - SPOTS.lava[0], z - SPOTS.lava[1]) < 54 || Math.hypot(x - SPOTS.shrooms[0], z - SPOTS.shrooms[1]) < 38 || Math.hypot(x - BMP_TREE[0], z - BMP_TREE[1]) < 7 || z < -100 || (Math.abs(x - 10) < 8 && z > 70)) continue;
   const s = 0.8 + rnd() * 1.1;
   world.sway = h;
   if (Math.hypot(x - SPOTS.houses[0], z - SPOTS.houses[1]) < 50) {
@@ -1003,6 +1021,23 @@ for (let i = 0; i < 300; i++) {
   }
   world.sway = undefined;
 }
+// the spruce forest on the range: dense low down, thinning out towards the tree line
+seed = 31;
+for (let i = 0; i < 1400; i++) {
+  const a = ((42 + rnd() * 70) * Math.PI) / 180, r = 58 + rnd() * 90, x = Math.cos(a) * r, z = Math.sin(a) * r, h = terrainH(x, z);
+  if (h < WATER + 1 || h > 26 || rangeK(x, z) < 1.5 || rnd() < h / 30 || Math.abs(x - 10) < 9 || Math.hypot(x - LAKE[0], z - LAKE[1]) < 15 || Math.hypot(x - MT[0], z - MT[1]) < 7 || onPortalPath(x, z, 2)) continue;
+  const s = 0.7 + rnd() * 0.9;
+  world.sway = h;
+  world.cyl(T(x, h - 0.2, z), 0.3 * s, 0.2 * s, 2.2 * s, 6, [1, 1, 1], TILE.bark, 0, 1.5);
+  for (let k = 0; k < 4; k++) world.cyl(T(x, h + (1.4 + k * 1.3) * s, z, rnd() * 6), (2.1 - k * 0.45) * s, 0, 2.4 * s, 8, [0.6, 0.85, 0.65], TILE.needles, 0, 2);
+  world.sway = undefined;
+}
+// big grey boulders on the range and round the lake
+for (let i = 0; i < 120; i++) {
+  const a = ((42 + rnd() * 70) * Math.PI) / 180, r = 45 + rnd() * 100, x = Math.cos(a) * r, z = Math.sin(a) * r, h = terrainH(x, z), s = 0.8 + rnd() * 1.8;
+  if (h < WATER - 1 || rangeK(x, z) < 1 && Math.hypot(x - LAKE[0], z - LAKE[1]) > 20 || Math.abs(x - 10) < 8 || Math.hypot(x - MT[0], z - MT[1]) < 6) continue;
+  world.sphere(T(x, h - 0.2 * s, z, rnd() * 6), 1.1 * s, 0.7 * s, 0.95 * s, 7, 5, [0.85, 0.85, 0.88], TILE.rock, 0, 1.5, 0.45);
+}
 seed = 29;
 for (let i = 0; i < 160; i++) {
   const x = (rnd() - 0.5) * 240, z = (rnd() - 0.5) * 240, h = terrainH(x, z), s = 0.3 + rnd() * 1.2;
@@ -1013,7 +1048,7 @@ for (let i = 0; i < 160; i++) {
 seed = 37;
 for (let i = 0; i < 4200; i++) {
   const x = (rnd() - 0.5) * 230, z = (rnd() - 0.5) * 230, h = terrainH(x, z);
-  if (h < WATER + 1.2 || (h > 11 && Math.hypot(x - MT[0], z - MT[1]) < 46) || Math.hypot(x - SPOTS.lava[0], z - SPOTS.lava[1]) < 56 || Math.hypot(x - SPOTS.shrooms[0], z - SPOTS.shrooms[1]) < 30 || z < -100 || Math.hypot(x - SPOTS.houses[0], z - SPOTS.houses[1]) < 40) continue;
+  if (h < WATER + 1.2 || (h > 23 && rangeK(x, z) > 2) || Math.hypot(x - LAKE[0], z - LAKE[1]) < 14 || Math.hypot(x - SPOTS.lava[0], z - SPOTS.lava[1]) < 56 || Math.hypot(x - SPOTS.shrooms[0], z - SPOTS.shrooms[1]) < 30 || z < -100 || Math.hypot(x - SPOTS.houses[0], z - SPOTS.houses[1]) < 40) continue;
   if (Math.abs(x - 10) < 5 && z > 75) continue;
   const s = 0.6 + rnd() * 0.7, a = rnd() * Math.PI, k = 0.75 + rnd() * 0.4;
   for (const b of [a, a + Math.PI / 2]) {
@@ -1240,7 +1275,8 @@ const PIX = new Mesh().box(M4.id(), 0.42, 0.42, 0.42, [1, 1, 1], TILE.none, 1).u
 const stageRGB = () => { const v = VJ.stage; if (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v)) return [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16) / 255); return null; };
 const LAMP = new Mesh().sphere(M4.id(), 0.35, 0.35, 0.35, 10, 8, [1, 1, 1], TILE.none, 2.5).upload();
 // ---- THE RACE: 10 glowing rings round the island, a loop that finishes back by the stage
-const RINGS = [[112, 38, 7], [62, 76, 12], [12, 96, 17], [-44, 70, 13], [-84, 24, 21], [-70, -40, 12], [-20, -76, 26], [40, -70, 14], [86, -30, 10], [126, 2, 6]];
+const RINGS0 = [[112, 38, 7], [62, 76, 12], [12, 96, 17], [-44, 70, 13], [-84, 24, 21], [-70, -40, 12], [-20, -76, 26], [40, -70, 14], [86, -30, 10], [126, 2, 6]];
+const RINGS = RINGS0.map(([x, z, y]) => [x, z, Math.max(y, terrainH(x, z) + 7)]);   // (the rings float over the mountains)
 const RING_M = (() => { const pts = []; for (let i = 0; i <= 48; i++) { const a = (i / 48) * Math.PI * 2; pts.push([Math.cos(a) * 4.5, Math.sin(a) * 4.5, 0]); } return new Mesh().tube(pts, 0.32, 8, [1, 0.3, 0.85], TILE.none, 1.2).upload(); })();
 const RING_NEXT = (() => { const pts = []; for (let i = 0; i <= 48; i++) { const a = (i / 48) * Math.PI * 2; pts.push([Math.cos(a) * 4.5, Math.sin(a) * 4.5, 0]); } return new Mesh().tube(pts, 0.42, 8, [0.3, 1, 1], TILE.none, 2.4).upload(); })();
 const BEAM = new Mesh().cyl(M4.id(), 0.22, 0.22, 70, 8, [0.3, 1, 1], TILE.none, 1.4, 1, false).upload();
@@ -2034,7 +2070,7 @@ $("bRec").onclick = () => { if (isBoss()) toggleRec(); };
 // ---------------------------------------------------------------- moving around
 const me = { x: 0, z: 22, y: 0, vy: 0, fly: 2, yaw: 0, look: 0, pitch: -0.08, walk: 0, speed: 0, lean: 0, swim: false, dive: 0, flip: 0, zip: -1, zipV: 0 };   // zip: how far down the zipline you are (0..1), -1 = not on it   // swim: in deep water · dive: how far under · flip: a kickflip going on (0..1)
 me.y = groundH(me.x, me.z);
-try { if (new URLSearchParams(location.search).has("local")) window.__pw = { me }; } catch {}   // (local test mode only: lets a test script move you)
+try { if (new URLSearchParams(location.search).has("local")) window.__pw = { me, terrainH, zipAt: (u) => zipAt(u) }; } catch {}   // (local test mode only: lets a test script move you)
 const keys = {};
 let locked = false, lastSpot = SPOTS.stones;
 on(window, "keydown", (e) => {
@@ -3775,7 +3811,7 @@ function frame(now) {
   netStep(dt); hostStep(); showHud(); placeScreen(); if (online) updateLabels(); else portalLabels();
   if (!dead) requestAnimationFrame(frame);
 }
-window.__pw = { me, bmp, bobo, show: () => JSON.parse(JSON.stringify({ ...SHOW, ringIdx, raceDone, amHost })), rings: RINGS, net: () => ({ online: !!online, players: players.size, mine: AV.code, theirs: [...players.values()].map((p) => p.code + " " + p.name), decks: [...players.values()].filter((p) => p.deck).map((p) => p.name), ride, deckOn }), set: (o) => { if ("ride" in o) ride = o.ride; if ("item" in o) item = o.item; if ("deck" in o) deckOn = o.deck; if ("cam" in o) cam = o.cam; if ("cine" in o) { cine = o.cine; cineT0 = performance.now() / 1000 - (o.ct || 0); cineInit = false; } if ("trip" in o) { tripOn = o.trip; trip = o.trip ? 1 : 0; } if ("portrait" in o) { portrait = o.portrait; makeTargets(); } }, SPOTS, groundH };
+window.__pw = { terrainH, zipAt: (u) => zipAt(u), me, bmp, bobo, show: () => JSON.parse(JSON.stringify({ ...SHOW, ringIdx, raceDone, amHost })), rings: RINGS, net: () => ({ online: !!online, players: players.size, mine: AV.code, theirs: [...players.values()].map((p) => p.code + " " + p.name), decks: [...players.values()].filter((p) => p.deck).map((p) => p.name), ride, deckOn }), set: (o) => { if ("ride" in o) ride = o.ride; if ("item" in o) item = o.item; if ("deck" in o) deckOn = o.deck; if ("cam" in o) cam = o.cam; if ("cine" in o) { cine = o.cine; cineT0 = performance.now() / 1000 - (o.ct || 0); cineInit = false; } if ("trip" in o) { tripOn = o.trip; trip = o.trip ? 1 : 0; } if ("portrait" in o) { portrait = o.portrait; makeTargets(); } }, SPOTS, groundH };
 requestAnimationFrame(frame);
 
   return {
