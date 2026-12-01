@@ -2539,7 +2539,10 @@ function burst(fx, by) {
 }
 function burstStep(dt) {
   BURST.trip = Math.max(0, BURST.trip - dt / 8); BURST.warp = Math.max(0, BURST.warp - dt / 6);
-  const g = Math.min(BURST.hueGo, dt * 0.25); BURST.hue = (BURST.hue + g) % 1; BURST.hueGo -= g;
+  // a colour swirl (teleport, a win, the COLOUR button) spins the colours round, then they come BACK to normal by themselves
+  // (before, the swirl just stopped wherever it ended: after a teleport the world stayed with its colours flipped)
+  if (BURST.hueGo > 0.0005) { const g = Math.min(BURST.hueGo, dt * 0.25); BURST.hue = (BURST.hue + g) % 1; BURST.hueGo -= g; BURST.hold = 1.5; }
+  else if ((BURST.hold = Math.max(0, (BURST.hold || 0) - dt)) <= 0 && BURST.hue > 0) { BURST.hue += dt * 0.3; if (BURST.hue >= 1) BURST.hue = 0; }   // (on round to 1 = back to the real colours)
   if (toastT && performance.now() - toastT > 3500) { $("toast").classList.remove("on"); toastT = 0; }
 }
 function applyVj(d) {
