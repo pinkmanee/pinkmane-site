@@ -104,6 +104,10 @@ export function startWorld(root, opts = {}) {
   #deckVj label { display: flex; flex-direction: column; gap: 2px; } #deckVj input { width: 100%; accent-color: #ff46c8; }
   #deckVj button { font-family: var(--pw-font, monospace); font-size: 11px; padding: 6px; cursor: pointer; color: #fff; background: #ff46c8; border: 2px solid #12041c; border-radius: 999px; }
   .touch #deckVj { top: auto; bottom: 150px; transform: none; width: 170px; }
+  /* ---- FULL SCREEN: the song / video playing now, filling your whole screen */
+  #fsBtn { position: absolute; right: 12px; bottom: 96px; z-index: 34; font-family: var(--pw-font, monospace); font-size: 12px; padding: 8px 12px; cursor: pointer; color: #fff; background: rgba(14, 4, 26, 0.85); border: 2px solid #3ce8f0; border-radius: 999px; }
+  #fsBtn.hidden { display: none; } #fsBtn.on { background: #ff46c8; border-color: #fff; }
+  #screen.fullv { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; transform: none !important; opacity: 1 !important; z-index: 33 !important; -webkit-mask: none !important; mask: none !important; }
   /* ---- BASSQUAKE: the screen's corners thump dark pink with the bass */
   #quake { position: absolute; inset: 0; pointer-events: none; z-index: 6; opacity: 0;
     background: radial-gradient(circle at 0 0, rgba(255, 30, 160, 0.85), transparent 32%), radial-gradient(circle at 100% 0, rgba(255, 30, 160, 0.85), transparent 32%), radial-gradient(circle at 0 100%, rgba(120, 20, 255, 0.85), transparent 32%), radial-gradient(circle at 100% 100%, rgba(120, 20, 255, 0.85), transparent 32%); }
@@ -402,6 +406,7 @@ export function startWorld(root, opts = {}) {
 <div id="showBar" class="hidden"></div>
 <div id="toast"></div>
 <div id="deckVj" class="hidden"><b>🎛 DJ DESK · EVERYONE SEES IT</b><label>TRIP<input type="range" id="dkTrip" min="0" max="1" step="0.01" value="0"></label><label>COLOUR<input type="range" id="dkHue" min="0" max="1" step="0.01" value="0"></label><label>MELT<input type="range" id="dkWarp" min="0" max="1" step="0.01" value="0"></label><label>LIGHTS<input type="range" id="dkLights" min="0" max="1" step="0.01" value="0.5"></label><button id="dkFlash">⚡ FLASH</button></div>
+<button id="fsBtn" class="hidden">⛶ FULL SCREEN</button>
 <div id="quake"></div>
 <div id="shoutLayer"></div>
 <div id="shoutBox" class="hidden"><b>📣 SHOUT-OUT · EVERYONE SEES IT (MAX 40)</b><div><input maxlength="40" placeholder="TYPE YOUR MESSAGE" autocomplete="off" spellcheck="false"><button id="shoutGo">SEND</button><button id="shoutNo">✕</button></div></div>
@@ -2910,6 +2915,7 @@ on(window, "keydown", (e) => {
   if (ARC.open && e.code !== "Escape") return;   // (playing the arcade: the world's keys rest)
   if (GTV.open) { if (e.code === "Escape" || e.code === "KeyF") gtvOpen(false); return; }   // (picking a video)
   if (POOL.open) { if (e.code === "Escape") poolOpen(false); return; }   // (playing pool)
+  if (FULLV && e.code === "Escape") { fullVideo(false); return; }   // (watching the video full screen)
   if (MUS_LOOK.open) { const i = +$("musView").dataset.i; if (e.code === "Escape" || e.code === "KeyF") museumOpen(-1); else if (e.code === "ArrowUp" || e.code === "KeyW") museumStage(+($("musView").dataset.st || 0) + 1); else if (e.code === "ArrowDown" || e.code === "KeyS") museumStage(+($("musView").dataset.st || 0) - 1); else if (e.code === "ArrowRight" || e.code === "KeyD") museumOpen((i + 1) % ARTLIST.length); else if (e.code === "ArrowLeft" || e.code === "KeyA") museumOpen((i + ARTLIST.length - 1) % ARTLIST.length); return; }
   keys[e.code] = true;
   const wantRide = { Digit1: 0, Digit2: 1, Digit4: 3 }[e.code];   // (3 was the horse: it's gone)
@@ -3855,8 +3861,14 @@ const CHILL_SCR = (() => {
   const z = GTV_AT.z - 0.15, fl = musFloorY(MUS_N - 1), y0 = fl + GTV_AT.dy - GTV_AT.h / 2, y1 = fl + GTV_AT.dy + GTV_AT.h / 2, xa = GTV_AT.x + GTV_AT.w / 2, xb = GTV_AT.x - GTV_AT.w / 2;
   return { pts: [[xa, y1, z], [xb, y1, z], [xb, y0, z], [xa, y0, z]], behind: () => camPos[2] > z - 0.3, vis: () => inMuseum(camPos[0], camPos[2], 1) && camPos[1] < MUS_FL + MUS_WALL + 1 && musLevel(camPos[1] - 1.5) === MUS_N - 1 };
 })();
+// FULL SCREEN (your own view only): the playing song / video fills the screen. The button again, or Esc, goes back
+let FULLV = false;
+function fullVideo(on) { FULLV = !!on && !!media; $("screen").classList.toggle("fullv", FULLV); $("fsBtn").classList.toggle("on", FULLV); $("fsBtn").textContent = FULLV ? "✕ BACK TO THE WORLD" : "⛶ FULL SCREEN"; if (FULLV && document.pointerLockElement) document.exitPointerLock(); }
 // (in the chill room: whatever's playing shows on its TV)
-function placeScreen() { const chillNow = CHILL_SCR.vis(); placeBox($("sboard"), STG.screen, 640, 353); placeBox($("screen"), chillNow ? CHILL_SCR : STG.screen, 640, 353); placeBox($("vscreen"), STG.vscreen, 640, 286); screenHoles(); }
+function placeScreen() {
+  $("fsBtn").classList.toggle("hidden", !media || $("screen").classList.contains("hidden"));
+  if (FULLV && !media) fullVideo(false);
+  if (FULLV) { const sc = $("screen"), w = $("scrWrap"); w.style.webkitMaskImage = w.style.maskImage = "none"; holeKey = ""; sc.dataset.on = ""; sc.style.pointerEvents = isBoss() || (media && media.kind === "yt") ? "auto" : "none"; placeBox($("sboard"), STG.screen, 640, 353); placeBox($("vscreen"), STG.vscreen, 640, 286); return; } const chillNow = CHILL_SCR.vis(); placeBox($("sboard"), STG.screen, 640, 353); placeBox($("screen"), chillNow ? CHILL_SCR : STG.screen, 640, 353); placeBox($("vscreen"), STG.vscreen, 640, 286); screenHoles(); }
 const onPhone = () => $("pad").parentNode.classList.contains("touch") || (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches);
 function projectAny(p) {   // like project(), but also for points off the edge of the picture (null only when it's behind you)
   const v = M4.mul(PROJ, M4.mul(VIEW, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, p[0], p[1], p[2], 1])).slice(12, 16);
@@ -3901,9 +3913,13 @@ function placeBox(box, S, SW, SH) {
   const g = (sx * dy2 - dx2 * sy) / den, h = (dx1 * sy - sx * dy1) / den;
   const a = tr[0] - tl[0] + g * tr[0], b = bl[0] - tl[0] + h * bl[0], d = tr[1] - tl[1] + g * tr[1], e = bl[1] - tl[1] + h * bl[1];
   // (on a phone the player never takes your taps: a tap on a SoundCloud player there opens SoundCloud instead of moving you)
-  box.style.opacity = "1"; if (box.id === "screen") box.style.pointerEvents = onPhone() || !isBoss() ? "none" : "auto";   // (only PINKMANE can touch the player: nobody else can pause it and fall out of step)
+  // who can touch the player: PINKMANE (not on a phone with SoundCloud: a tap there opens the SoundCloud app). On a phone or
+  // iPad anyone may tap a YouTube video to START it (Safari won't play it with sound before a tap); a pause snaps back in step.
+  const yt = media && media.kind === "yt";
+  box.style.opacity = "1"; if (box.id === "screen") box.style.pointerEvents = (isBoss() && (!onPhone() || yt)) || (onPhone() && yt) ? "auto" : "none";
   box.style.left = "0"; box.style.top = "0"; box.style.width = SW + "px"; box.style.height = SH + "px"; box.style.transformOrigin = "0 0";
-  box.style.transform = `matrix3d(${a / SW},${d / SW},0,${g / SW},${b / SH},${e / SH},0,${h / SH},0,0,1,0,${tl[0]},${tl[1]},0,1)`;
+  if (onPhone()) box.style.transform = `translate(${x0}px, ${y0}px) scale(${(x1 - x0) / SW}, ${(y1 - y0) / SH})`;   // (flat: no tilt on phones / iPads)
+  else box.style.transform = `matrix3d(${a / SW},${d / SW},0,${g / SW},${b / SH},${e / SH},0,${h / SH},0,0,1,0,${tl[0]},${tl[1]},0,1)`;
   box.dataset.on = "1"; box.dataset.r = [x0, y0, x1, y1].join(",");
 }
 // Characters standing between you and the screens are cut out of the player window, so they're IN FRONT of the video
@@ -3912,7 +3928,7 @@ let myBody = null, holeKey = "";
 const camPos = [0, 0, 0];   // where the camera is (set every frame)
 let underK = 0;   // 0 = above the sea, 1 = the camera is under the water
 function screenHoles() {
-  const wrap = $("scrWrap"), boxes = [$("sboard"), $("screen"), $("vscreen")].filter((b) => b.dataset.on === "1");
+  const wrap = $("scrWrap"), boxes = [$("sboard"), $("screen"), $("vscreen")].filter((b) => b.dataset.on === "1" && !(b.id === "screen" && CHILL_SCR.vis()));
   let key = "";
   if (boxes.length) {
     const rects = boxes.map((b) => b.dataset.r.split(",").map(Number)), list = [];
@@ -4515,6 +4531,8 @@ function vjSend(d) {
 }
 for (const [id, k] of [["vjTrip", "trip"], ["vjHue", "hue"], ["vjWarp", "warp"], ["vjLights", "lights"]]) $(id).addEventListener("input", (e) => vjSend({ [k]: Number(e.target.value) }));
 for (const [id, k] of [["dkTrip", "trip"], ["dkHue", "hue"], ["dkWarp", "warp"], ["dkLights", "lights"]]) $(id).addEventListener("input", (e) => { if (deckOn && canDeck()) vjSend({ [k]: Number(e.target.value) }); });
+$("fsBtn").onclick = () => fullVideo(!FULLV);
+$("fsBtn").addEventListener("pointerdown", (e) => e.stopPropagation());
 $("shoutGo").onclick = shoutSend; $("shoutNo").onclick = () => $("shoutBox").classList.add("hidden");
 $("shoutBox").querySelector("input").onkeydown = (e) => { if (e.key === "Enter") shoutSend(); if (e.key === "Escape") $("shoutBox").classList.add("hidden"); };
 $("shoutBox").addEventListener("pointerdown", (e) => e.stopPropagation());
@@ -4862,7 +4880,7 @@ function frame(now) {
     }
   }
   // ---- first person: your noodle hand with the joint / the potion
-  if (fp && item < 2 && !deckOn) {   // (at the deck the hand steps aside, so it never covers the sliders)
+  if (fp && item < 2 && !deckOn && $("screen").dataset.on !== "1") {   // (at the deck, or with a video screen in view, the hand steps aside: never covering the sliders, never slipping behind the video)
     gl.clear(gl.DEPTH_BUFFER_BIT);
     const hb = Math.sin(me.walk * 1.7) * 0.008 * moving;
     fpHand.k += (hitK * 0.35 - fpHand.k) * Math.min(1, dt * 3);   // (the hit: just a small, slow lift in first person, so the hand doesn't swing at your face)
