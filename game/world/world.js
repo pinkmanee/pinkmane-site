@@ -97,6 +97,18 @@ export function startWorld(root, opts = {}) {
   #showBar b { color: #ffd84a; } #showBar span { opacity: 0.8; margin-left: 6px; } #showBar a { color: #3ce8f0; }
   #toast { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); font-size: 15px; font-weight: bold; color: #fff; text-shadow: 0 0 10px #ff46c8, 0 2px 0 #4a1447; pointer-events: none; white-space: nowrap; opacity: 0; transition: opacity 0.3s; z-index: 4; }
   #toast.on { opacity: 1; }
+  /* ---- you won a round: pick where your song gets played */
+  #winPick { position: absolute; inset: 0; z-index: 32; display: flex; align-items: center; justify-content: center; padding: 12px; box-sizing: border-box; background: rgba(8, 2, 16, 0.6); }
+  #winPick.hidden { display: none; }
+  #winPick .wpIn { width: min(760px, 100%); text-align: center; padding: 18px; box-sizing: border-box; background: #170622; border: 3px solid #ffd84a; border-radius: 14px; box-shadow: 0 0 40px rgba(255, 216, 74, 0.45); color: #fff; }
+  #winPick h2 { margin: 0; font-size: 34px; color: #ffd84a; text-shadow: 0 0 16px rgba(255, 216, 74, 0.8); }
+  #winPick p { margin: 6px 0 14px; color: #ffc6ef; font-size: 14px; }
+  #winPick .wpBtns { display: flex; gap: 14px; }
+  #winPick button { flex: 1; font-family: var(--pw-font, monospace); color: #fff; cursor: pointer; padding: 8px; display: flex; flex-direction: column; gap: 6px; background: rgba(255, 255, 255, 0.05); border: 3px solid rgba(60, 232, 240, 0.55); border-radius: 12px; transition: transform 0.15s, box-shadow 0.15s; }
+  #winPick button:hover, #winPick button:focus-visible { transform: translateY(-4px) scale(1.02); box-shadow: 0 0 24px rgba(60, 232, 240, 0.8); border-color: #fff; outline: none; }
+  #winPick button img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: #000; }
+  #winPick button b { font-size: 20px; } #winPick button span { font-size: 11px; color: #9ff8ff; }
+  @media (max-width: 560px) { #winPick .wpBtns { flex-direction: column; } #winPick h2 { font-size: 26px; } }
   /* ---- the video screen in the gallery's bottom room: a list of PINKMANE's videos to put on the big screen */
   #gtvBox { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 10px; box-sizing: border-box; background: rgba(8, 2, 16, 0.45); }
   #gtvBox.hidden { display: none; }
@@ -173,6 +185,7 @@ export function startWorld(root, opts = {}) {
   .muslabel b { display: block; font: bold 15px Georgia, serif; } .muslabel span { display: block; font: 12px Georgia, serif; margin-top: 3px; color: #5a4a62; } .muslabel i { display: block; font-style: normal; font-size: 10px; margin-top: 5px; color: #b0127e; font-weight: bold; }
   #musView { position: absolute; inset: 0; z-index: 31; background: #07040b; overflow: hidden; }
   #musView img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; cursor: zoom-in; transition: transform 0.25s ease-out; }
+  #musView.art img { cursor: grab; touch-action: none; } #musView.art img:active { cursor: grabbing; }
   #musView img.zoom { transform: scale(2.8); cursor: zoom-out; transition: transform 0.25s ease-out, transform-origin 0.08s linear; }
   #musView .mvCap { position: absolute; left: 12px; bottom: 12px; padding: 8px 12px; background: rgba(10, 6, 16, 0.72); color: #fff6e0; max-width: 60vw; pointer-events: none; }
   #musView .mvCap b { display: block; font: bold 18px Georgia, serif; } #musView .mvCap span { font: 13px Georgia, serif; color: #d8c8b0; } #musView .mvCap i { display: block; font-style: normal; font-size: 10px; margin-top: 4px; color: #ff9ad8; }
@@ -350,6 +363,7 @@ export function startWorld(root, opts = {}) {
 </div>
 <div id="showBar" class="hidden"></div>
 <div id="toast"></div>
+<div id="winPick" class="hidden"><div class="wpIn"><h2>🏆 YOU WIN!</h2><p>WHERE DO YOU WANT YOUR SONG PLAYED?</p><div class="wpBtns"><button data-v="chill"><img alt=""><b>🛋 CHILL ROOM</b><span>EVERYONE SITS DOWN ON CUSHIONS AND VIBES</span></button><button data-v="stage"><img alt=""><b>🎤 STAGE</b><span>THE BIG SHOW ON THE DANCE FLOOR</span></button></div></div></div>
 <div id="gtvBox" class="hidden"><div class="gtvIn"><b>📺 VIDEO SCREEN · PICK A VIDEO</b><div id="gtvList"></div><div class="gtvBtns"><button id="gtvStop">⏹ STOP</button><button id="gtvClose">✕ BACK TO THE WORLD</button></div></div></div>
 <div id="arcade" class="hidden"><div class="arCab">
   <div class="arMarq"><i>★</i><b>PINKMANE ARCADE</b><i>★</i></div>
@@ -1093,7 +1107,18 @@ function solidStand(x, z, y, bodyH, step) {
 }
 // ---- THE ART GALLERY: the hall (white walls, a wooden floor, the way out) and the stone door in the hill
 const MUSEUM = [{"f": "1.webp", "t": "Kriváň in Spring", "y": "", "m": "oil on canvas", "w": 100, "h": 70, "a": 1.4545}, {"f": "2.webp", "t": "Kriváň", "y": "", "m": "oil on hardboard", "w": 70, "h": 50, "a": 1.4159}, {"f": "3.webp", "t": "Gerlach and Stredohrot", "y": "", "m": "oil on canvas", "w": 100, "h": 70, "a": 1.4545}, {"f": "4.webp", "t": "Vysoká and Rysy", "y": "", "m": "oil on canvas", "w": 100, "h": 70, "a": 1.4447}, {"f": "5.webp", "t": "Cold Valley", "y": "", "m": "oil on canvas", "w": 100, "h": 70, "a": 1.4496}, {"f": "6.webp", "t": "Misty Ridges of the Tatras", "y": "", "m": "oil on canvas", "w": 100, "h": 70, "a": 1.4562}, {"f": "7.webp", "t": "Ganek", "y": "", "m": "oil on canvas", "w": 100, "h": 70, "a": 1.4447}, {"f": "8.webp", "t": "Great Cold Valley (with the Yellow Tower and Stredohrot)", "y": "", "m": "oil on cardboard", "w": 70, "h": 50, "a": 1.4112}, {"f": "9.webp", "t": "Western Tatras", "y": "", "m": "oil on cardboard", "w": 70, "h": 50, "a": 1.4159}, {"f": "10.webp", "t": "Winter Forest", "y": "1990", "m": "oil on cardboard", "w": 70, "h": 50, "a": 1.4191}, {"f": "11.webp", "t": "Spring Forest", "y": "", "m": "oil on cardboard", "w": 50, "h": 35, "a": 1.4529}, {"f": "12.webp", "t": "Winter Forest Late in the Evening", "y": "", "m": "oil on cardboard", "w": 50, "h": 35, "a": 1.4545}, {"f": "13.webp", "t": "The Road of Life", "y": "", "m": "oil", "w": 50, "h": 35, "a": 1.3763}, {"f": "13a.webp", "t": "Yellow Maple", "y": "2003", "m": "oil", "w": 150, "h": 110, "a": 1.4097}, {"f": "13c.webp", "t": "Autumn Motif", "y": "1967", "m": "oil on hardboard", "w": 30, "h": 50, "a": 0.6125}, {"f": "14.webp", "t": "Ploughed Field (Day)", "y": "", "m": "oil on canvas", "w": 85, "h": 85, "a": 0.9977}, {"f": "14a.webp", "t": "Night", "y": "1980", "m": "oil on canvas", "w": 85, "h": 85, "a": 1.0111}, {"f": "15.webp", "t": "Red Kriváň (Evening)", "y": "", "m": "oil on canvas", "w": 85, "h": 85, "a": 1.0016}, {"f": "16.webp", "t": "Kriváň in the Morning", "y": "", "m": "oil on canvas", "w": 85, "h": 85, "a": 1.0031}, {"f": "17.webp", "t": "Javorové Peaks", "y": "", "m": "oil on canvas", "w": 80, "h": 140, "a": 0.5914}, {"f": "20a.webp", "t": "Kriváň – Storm", "y": "2010", "m": "oil", "w": 50, "h": 70, "a": 0.7119}, {"f": "21.webp", "t": "Stredohrot", "y": "", "m": "oil on hardboard", "w": 40, "h": 65, "a": 0.6689}, {"f": "22.webp", "t": "The Yellow Wall", "y": "", "m": "oil on hardboard", "w": 46, "h": 67, "a": 0.6692}, {"f": "23.webp", "t": "East Peak above the Iron Gate I", "y": "", "m": "oil on hardboard", "w": 40, "h": 60, "a": 0.6759}, {"f": "24.webp", "t": "East Peak above the Iron Gate II", "y": "", "m": "oil on hardboard", "w": 40, "h": 60, "a": 0.6753}, {"f": "25.webp", "t": "Diretissima (West Slab of Malý hrot)", "y": "", "m": "oil on hardboard", "w": 46, "h": 67, "a": 0.6655}, {"f": "25a.webp", "t": "Lomnický and Ľadový Peaks", "y": "1990", "m": "oil", "w": 50, "h": 70, "a": 0.7014}, {"f": "27.webp", "t": "Ždiarska vidla from Kopské Saddle", "y": "", "m": "oil", "w": 50, "h": 70, "a": 0.7051}, {"f": "28.webp", "t": "Peaks of the Winter Tatras – Day", "y": "", "m": "oil on cardboard", "w": 50, "h": 70, "a": 0.6961}, {"f": "29.webp", "t": "Peaks of the Winter Tatras – Night", "y": "1990", "m": "oil on cardboard", "w": 50, "h": 70, "a": 0.7098}, {"f": "29b.webp", "t": "Night", "y": "1968", "m": "oil on hardboard", "w": 30, "h": 50, "a": 0.6241}, {"f": "30.webp", "t": "Kysuce", "y": "1983", "m": "oil on hardboard", "w": 40, "h": 16, "a": 2.5419}, {"f": "31.webp", "t": "Brown Mountains", "y": "", "m": "oil on hardboard", "w": 40, "h": 16, "a": 2.5325}, {"f": "31a.webp", "t": "Night Landscape", "y": "1969", "m": "oil on hardboard", "w": 40, "h": 16, "a": 2.2784}, {"f": "32-7.webp", "t": "Little and Great Ľadový Peaks", "y": "2020", "m": "oil", "w": 70, "h": 50, "ns": 1, "a": 1.4475, "st": ["32-1.webp", "32-2.webp", "32-3.webp", "32-4.webp", "32-5.webp", "32-6.webp", "32-7.webp"]}, {"f": "32a.webp", "t": "On Klin", "y": "2020", "m": "oil", "a": 1.3937, "w": 70, "h": 50, "ns": 1}, {"f": "52.webp", "t": "Furkotská Valley", "y": "2025", "m": "acrylic on canvas", "a": 1.3953, "w": 70, "h": 50, "st": ["33b.webp", "52.webp"]}, {"f": "33c.webp", "t": "Skopelos", "y": "2009", "m": "oil on canvas", "a": 1.7716, "w": 140, "h": 85}, {"f": "34.webp", "t": "Hills", "y": "", "m": "oil on hardboard", "a": 5.1378, "w": 80, "h": 16}, {"f": "35.webp", "t": "High Tatras and the Liptov Hills", "y": "", "m": "oil on hardboard", "a": 5.167, "w": 80, "h": 16}, {"f": "36.webp", "t": "High and Western Tatras", "y": "", "m": "oil on hardboard", "a": 5.1035, "w": 80, "h": 16}, {"f": "37.webp", "t": "High Tatras from Štrba", "y": "", "m": "oil on hardboard", "a": 5.1475, "w": 80, "h": 16}, {"f": "38.webp", "t": "High Tatras in Winter Mist", "y": "", "m": "oil on hardboard", "a": 5.2325, "w": 80, "h": 16}, {"f": "39.webp", "t": "Blue Mountains (Tian Shan)", "y": "1976", "m": "oil on hardboard", "a": 5.183, "w": 80, "h": 16}, {"f": "40.webp", "t": "High Tatras in Winter Mist II", "y": "1991", "m": "oil on hardboard", "a": 5.4208, "w": 80, "h": 16}, {"f": "41.webp", "t": "Western Tatras", "y": "", "m": "oil on hardboard", "a": 5.1777, "w": 80, "h": 16}, {"f": "42.webp", "t": "High Tatras, Panorama in Brown", "y": "", "m": "oil on hardboard", "a": 5.441, "w": 80, "h": 16}, {"f": "43.webp", "t": "Blue Mountains (Tian Shan) II", "y": "", "m": "oil on hardboard", "a": 5.183, "w": 80, "h": 16}, {"f": "44.webp", "t": "Lynx in the Snow", "y": "1989", "m": "oil on canvas", "a": 1.4496, "w": 100, "h": 70}, {"f": "45.webp", "t": "Fallow Deer", "y": "1973", "m": "oil on hardboard", "a": 0.7411, "w": 34, "h": 45}, {"f": "46.webp", "t": "Eagle", "y": "1973", "m": "oil on hardboard", "a": 0.7525, "w": 34, "h": 45}, {"f": "47.webp", "t": "Eagle Owl", "y": "1973", "m": "oil on hardboard", "a": 0.7384, "w": 34, "h": 45}, {"f": "48.webp", "t": "Pheasants Fighting", "y": "1976", "m": "oil on canvas", "a": 0.6104, "w": 80, "h": 140}, {"f": "51.webp", "t": "Irises", "y": "1974", "m": "oil on hardboard", "a": 0.7817, "w": 50, "h": 70}, {"f": "53.webp", "t": "In the Little Carpathians", "y": "", "m": "oil on wood", "a": 2.0149, "w": 120, "h": 60}, {"f": "t07.webp", "t": "Yellow Mood (detail of a yellow rose)", "y": "2011", "m": "oil on canvas", "a": 1.4183, "w": 70, "h": 50}];
+// PINKMANE's OWN DRAWINGS (ink on paper): on the gallery's top floor by the stairs, and on display boards round the spawn
+const DRAWINGS = [
+  { f: "d1.webp", t: "Hail Ants", m: "ink on paper · PINKMANE", a: 1.4931, ns: 1, draw: 1 },
+  { f: "d2.webp", t: "The Serpent", m: "ink on paper · PINKMANE", a: 0.7009, ns: 1, draw: 1 },
+  { f: "d3.webp", t: "Szechuan Sauce", m: "ink on paper · PINKMANE", a: 0.7057, ns: 1, draw: 1 },
+  { f: "d4.webp", t: "Let's Get It", m: "ink on paper · PINKMANE", a: 0.6954, ns: 1, draw: 1 },
+  { f: "d5.webp", t: "Stay High", m: "ink on paper · PINKMANE", a: 1.5366, ns: 1, draw: 1 },
+];
+const artSrc = (p) => SITE + (p.draw ? "/chill/" : "/museum/") + p.f, artBig = (p) => SITE + (p.draw ? "/chill/big/" : "/museum/big/") + p.f;
 const GTV_AT = { x: MUS[0] - 12, z: MUS[1] + MUS_L / 2 - 0.4, dy: 4.9, w: 12, h: 6.75 };   // the bottom room's video screen (north wall, facing into the room)
+const CHILL_SEATS = [];   // THE CHILL ROOM (the gallery's bottom room): cushions in rows facing the video screen; a winner's crowd sits on them
+for (const dz of [15.5, 18.5, 21.5]) for (let k = 0; k < 8; k++) CHILL_SEATS.push([MUS[0] - 12 + (k - 3.5) * 2.4, MUS[1] + MUS_L / 2 - dz]);
 const ARC_HALL = { x: MUS[0] + MUS_W / 2 - 3.5, z: MUS[1] - 6, ry: Math.PI / 2 };          // ...and its arcade machine (by the east wall)
 const MUS_HANG = [], musM = new Mesh(), musG = new Mesh();   // (its own shapes: they stay still in LIQUID mode, so the paintings stay on the walls)   // where each painting hangs: { p (the painting), x, y, z, yaw, w, h }
 {
@@ -1138,6 +1163,13 @@ const MUS_HANG = [], musM = new Mesh(), musG = new Mesh();   // (its own shapes:
   }
   if (group.length) flush();
   MUS_N = Math.max(2, lv);
+  { // PINKMANE's drawings on the top floor, on the empty walls by the stairs: four above the stairs (north wall), the big one on the east wall
+    const fl = MUS_FL, y = fl + 4.4, sz = (p) => { const h = p.a > 1 ? 3.0 : 3.2; return { p, w: h * p.a, h }; };
+    const north = DRAWINGS.slice(0, 4).map(sz), gap = 1.6, tot = north.reduce((a, g) => a + g.w, 0) + gap * (north.length - 1);
+    let x = (SX0 + mx + W2) / 2 - tot / 2;
+    for (const g of north) { MUS_HANG.push({ ...g, x: x + g.w / 2, z: mz + L2 - 0.3, y, yaw: PI, lv: 0 }); x += g.w + gap; }
+    const big = sz(DRAWINGS[4]); MUS_HANG.push({ ...big, x: mx + W2 - 0.3, z: mz + L2 - 5, y, yaw: -PI / 2, lv: 0 });   // (between the last painting and the north corner)
+  }
   for (const g of MUS_HANG) g.lv = Math.round((MUS_FL - (g.y - 4.4)) / LEV);
   // 2) BUILD every floor
   const slab = (fl, hole, col) => {   // a floor (2 thick) with an opening for the stairs going down from it
@@ -1196,6 +1228,8 @@ const MUS_HANG = [], musM = new Mesh(), musG = new Mesh();   // (its own shapes:
       solidBox(tx, bz, 7, 1.1, fl, fl + 0.58);
     }
     solidBox(ARC_HALL.x, ARC_HALL.z, 1.5, 1.7, fl, fl + 2.6);   // (the arcade machine is solid)
+    const CC = [[1, 0.27, 0.78], [0.24, 0.9, 0.95], [0.6, 0.35, 1], [1, 0.85, 0.2]];
+    CHILL_SEATS.forEach(([x, z], i) => { musM.box(T(x, fl + 0.12, z), 1.3, 0.24, 1.3, CC[i % 4].map((v) => v * 0.8), TILE.none); musG.box(T(x, fl + 0.25, z), 1.0, 0.03, 1.0, CC[i % 4], TILE.none, 0.5); });   // floor cushions to sit on
   }
 }
 const MUS_DOOR = (() => {   // [x, z, y]: the doorway's middle, at ground level, facing +z (towards the island)
@@ -1242,6 +1276,14 @@ function gtvIdle() {
   const g = x.createLinearGradient(0, 0, 1024, 576); g.addColorStop(0, "#1a0626"); g.addColorStop(1, "#3a0a40"); x.fillStyle = g; x.fillRect(0, 0, 1024, 576);
   x.textAlign = "center"; x.fillStyle = "#ff46c8"; x.font = "bold 70px " + PW_FONT; x.fillText("VIDEO SCREEN", 512, 260);
   x.fillStyle = "#9ff8ff"; x.font = "34px " + PW_FONT; x.fillText(VIDEOS.length ? "WALK UP · PRESS F · PICK A VIDEO" : "NO VIDEOS YET", 512, 340);
+  return c;
+}
+function gtvNow(sg) {   // the chill room's screen while a winner's song plays there
+  const c = gtvIdle(), x = c.getContext("2d");
+  const g = x.createLinearGradient(0, 0, 1024, 576); g.addColorStop(0, "#26061c"); g.addColorStop(1, "#0a1a3a"); x.fillStyle = g; x.fillRect(0, 0, 1024, 576);
+  x.textAlign = "center"; x.fillStyle = "#ffd84a"; x.font = "bold 40px " + PW_FONT; x.fillText("🏆 NOW PLAYING", 512, 200);
+  x.fillStyle = "#ff46c8"; x.font = "bold 84px " + PW_FONT; x.fillText(String(sg.name).toUpperCase(), 512, 310);
+  if (sg.title) { x.fillStyle = "#9ff8ff"; x.font = "34px " + PW_FONT; x.fillText(String(sg.title).toUpperCase().slice(0, 40), 512, 380); }
   return c;
 }
 function gtvPlay(i) {
@@ -1291,16 +1333,18 @@ function drawMuseum() {
   if (!musQuad) { musQuad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, musQuad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5, -0.5, 0, 0, 1, 0.5, -0.5, 0, 1, 1, 0.5, 0.5, 0, 1, 0, -0.5, -0.5, 0, 0, 1, 0.5, 0.5, 0, 1, 0, -0.5, 0.5, 0, 0, 0]), gl.STATIC_DRAW); }
   const quads = [];
   const inHall = inMuseum(camPos[0], camPos[2], 1) && camPos[1] < MUS_FL + MUS_WALL + 1, lv = musLevel(me.y);
-  if (inHall) for (const g of MUS_HANG) { if (g.lv !== lv) continue; const tx = musTexFor(SITE + "/museum/" + g.p.f, null, g.h > 2.6 || g.w > 3.4 ? 1024 : 512); if (tx) quads.push([tx, chain(T(g.x + Math.sin(g.yaw) * 0.16, g.y, g.z + Math.cos(g.yaw) * 0.16, g.yaw), M4.sc(g.w, g.h, 1))]); }
+  if (inHall) for (const g of MUS_HANG) { if (g.lv !== lv) continue; const tx = musTexFor(artSrc(g.p), null, g.h > 2.6 || g.w > 3.4 ? 1024 : 512); if (tx) quads.push([tx, chain(T(g.x + Math.sin(g.yaw) * 0.16, g.y, g.z + Math.cos(g.yaw) * 0.16, g.yaw), M4.sc(g.w, g.h, 1))]); }
   if (inHall && lv === MUS_N - 1) {   // the video screen: the playing video, or its "pick a video" picture
     let tx = null;
     if (GTV.vid && GTV.title && GTV.vid.readyState >= 2) {
       if (!GTV.tex) { GTV.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, GTV.tex); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
       gl.bindTexture(gl.TEXTURE_2D, GTV.tex); try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, GTV.vid); tx = GTV.tex; } catch {}
     }
+    if (!tx && SHOW.ph === "song" && SHOW.song && SHOW.song.v === "chill") { const sg = SHOW.song; tx = musTexFor("gtv:now:" + sg.name + "|" + (sg.title || ""), () => gtvNow(sg), 1024); }
     if (!tx) tx = musTexFor("gtv:idle", gtvIdle, 1024);
-    if (tx) quads.push([tx, chain(T(GTV_AT.x, musFloorY(MUS_N - 1) + GTV_AT.dy, GTV_AT.z - 0.03, Math.PI), M4.sc(GTV_AT.w, GTV_AT.h, 1))]);
+    if (tx) quads.push([tx, chain(T(GTV_AT.x, musFloorY(MUS_N - 1) + GTV_AT.dy, GTV_AT.z - 0.14, Math.PI), M4.sc(GTV_AT.w, GTV_AT.h, 1))]);
   }
+  drawSpawnArt(quads);
   const now = performance.now();
   for (const [k, e] of musTex) if (now - e.used > 8000) { e.gone = true; gl.deleteTexture(e.tex); musTex.delete(k); }   // (not looked at for a while: free it)
   if (!quads.length) return;
@@ -1319,7 +1363,7 @@ function drawMuseum() {
 function museumStep() {
   if (!MUS_LOOK.label) {
     const el = document.createElement("div"); el.className = "muslabel"; el.style.display = "none";
-    el.addEventListener("click", () => museumOpen(MUS_LOOK.near)); el.addEventListener("pointerdown", (e) => e.stopPropagation());
+    el.addEventListener("click", () => { ARTLIST = MUS_HANG; museumOpen(MUS_LOOK.near); }); el.addEventListener("pointerdown", (e) => e.stopPropagation());
     $("labels").appendChild(el); MUS_LOOK.label = el;
   }
   if (!MUS_LOOK.door) {
@@ -1356,13 +1400,14 @@ function museumStage(k) {   // the close look of a painting with stages: show st
   box.querySelectorAll(".mvStages button").forEach((b) => b.classList.toggle("on", +b.dataset.st === k));
   box.querySelector(".mvCap i").textContent = `${g.p.vr ? "VERSION" : "STAGE"} ${k + 1} / ${g.p.st.length} · CLICK THE LITTLE PICTURES (OR ▲ ▼) TO GO THROUGH THEM · CLICK THE PAINTING TO LOOK CLOSE`;
 }
+let ARTLIST = MUS_HANG;   // which pictures the close look goes through (the gallery's, or the spawn's drawings)
 function museumOpen(i) {
-  const g = MUS_HANG[i], box = $("musView");
+  const g = ARTLIST[i], box = $("musView");
   if (!g) { box.classList.add("hidden"); MUS_LOOK.open = false; if (document.fullscreenElement === box) document.exitFullscreen().catch(() => {}); return; }
   if (document.pointerLockElement) document.exitPointerLock();
   MUS_LOOK.open = true; box.classList.remove("hidden");
   const img = box.querySelector("img");
-  img.src = SITE + "/museum/big/" + g.p.f; img.classList.remove("zoom"); img.style.transformOrigin = "50% 50%";
+  img.src = artBig(g.p); img.classList.remove("zoom"); img.style.transformOrigin = "50% 50%";
   if (!document.fullscreenElement && box.requestFullscreen) box.requestFullscreen().catch(() => {});
   box.querySelector("b").textContent = g.p.t;
   const sb = box.querySelector(".mvStages"); sb.innerHTML = "";
@@ -1372,7 +1417,44 @@ function museumOpen(i) {
   } else sb.classList.add("hidden");
   box.querySelector("span").textContent = [g.p.y, g.p.m, g.p.ns ? "" : g.p.w + " × " + g.p.h + " cm"].filter(Boolean).join(" · ");
   box.dataset.i = i;
-  if (g.p.st) museumStage(g.p.st.length - 1); else box.querySelector(".mvCap i").textContent = "CLICK THE PAINTING TO LOOK CLOSE · MOVE TO LOOK AROUND";
+  box.classList.toggle("art", !!g.p.draw); img.style.transform = "";
+  if (g.p.st) museumStage(g.p.st.length - 1); else box.querySelector(".mvCap i").textContent = g.p.draw ? "DRAG IT TO TILT AND SPIN · TAP IT FOR A SPIN" : "CLICK THE PAINTING TO LOOK CLOSE · MOVE TO LOOK AROUND";
+}
+// ---- DISPLAY BOARDS round the spawn with PINKMANE's drawings: walk up, F (or tap) = see it big
+const SPAWN_ART = [], SPAWN_LOOK = { near: -1, label: null }, spawnBoardM = new Mesh(), spawnBoardG = new Mesh();   // (their own shapes: they stay still in LIQUID mode, like the gallery's)
+{
+  const R0 = 9.5, top = spawnTop();
+  DRAWINGS.forEach((p, i) => {
+    const th = (i - 2) * 0.5, x = SPAWN[0] + Math.sin(th) * R0, z = SPAWN[1] + Math.cos(th) * R0, g = groundH(x, z), yaw = th + Math.PI;
+    const h = p.a > 1 ? 2.6 / p.a : 2.5, w = h * p.a, y = Math.max(g, top - 1) + 1.0 + h / 2, nx = Math.sin(yaw), nz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    spawnBoardM.box(T(x - nx * 0.06, y, z - nz * 0.06, yaw), w + 0.3, h + 0.3, 0.14, [0.12, 0.06, 0.16], TILE.none);                                   // the board
+    spawnBoardG.box(T(x - nx * 0.02, y - h / 2 - 0.2, z - nz * 0.02, yaw), w + 0.3, 0.07, 0.16, [1, 0.27, 0.78], TILE.none, 2.2);                     // a pink glow along its foot
+    for (const sd of [-1, 1]) spawnBoardM.cyl(T(x - nx * 0.15 + rx * sd * (w / 2 - 0.1), g - 0.2, z - nz * 0.15 + rz * sd * (w / 2 - 0.1)), 0.07, 0.07, y - g + 0.1, 6, [0.2, 0.15, 0.24]);   // two posts
+    SPAWN_ART.push({ p, x, y, z, yaw, w, h });
+  });
+}
+function drawSpawnArt(quads) {
+  if (Math.hypot(camPos[0] - SPAWN[0], camPos[2] - SPAWN[1]) > 70) return;
+  if (!spawnBoardM.up) { spawnBoardM.upload(); spawnBoardG.upload(); spawnBoardM.up = true; }
+  draw(spawnBoardM, M4.id()); draw(spawnBoardG, M4.id());
+  for (const g of SPAWN_ART) { const tx = musTexFor(artSrc(g.p), null, 1024); if (tx) quads.push([tx, chain(T(g.x + Math.sin(g.yaw) * 0.14, g.y, g.z + Math.cos(g.yaw) * 0.14, g.yaw), M4.sc(g.w, g.h, 1))]); }
+}
+function spawnArtStep() {
+  if (!SPAWN_LOOK.label) {
+    const el = document.createElement("div"); el.className = "muslabel"; el.style.display = "none";
+    el.addEventListener("click", () => { ARTLIST = SPAWN_ART; museumOpen(SPAWN_LOOK.near); }); el.addEventListener("pointerdown", (e) => e.stopPropagation());
+    $("labels").appendChild(el); SPAWN_LOOK.label = el;
+  }
+  let best = -1, bd = 4.5;
+  if (!MUS_LOOK.open) SPAWN_ART.forEach((g, i) => { const d = Math.hypot(me.x - g.x, me.z - g.z); if (d < bd && Math.abs(me.y + 1.6 - g.y) < 4 && (me.x - g.x) * Math.sin(g.yaw) + (me.z - g.z) * Math.cos(g.yaw) > 0) { bd = d; best = i; } });
+  SPAWN_LOOK.near = best;
+  const g = SPAWN_ART[best], s = g ? project([g.x + Math.sin(g.yaw) * 0.2, g.y - g.h / 2 - 0.4, g.z + Math.cos(g.yaw) * 0.2]) : null;
+  SPAWN_LOOK.label.style.display = s ? "block" : "none";
+  if (s) {
+    const txt = `<b>${g.p.t}</b><span>${g.p.m}</span><i>${$("pad").parentNode.classList.contains("touch") ? "TAP TO SEE IT BIG" : "F · SEE IT BIG"}</i>`;
+    if (SPAWN_LOOK.label.dataset.h !== txt) { SPAWN_LOOK.label.innerHTML = txt; SPAWN_LOOK.label.dataset.h = txt; }
+    SPAWN_LOOK.label.style.transform = `translate(${s[0]}px, ${s[1]}px) translate(-50%, 0)`;
+  }
 }
 // ---- THE SPAWN: where everyone arrives. A round stone platform with a glowing pink rune on it, in a ring of
 // glowing mushrooms, with a soft beam of light going up (so from anywhere you can see where the start is).
@@ -1414,7 +1496,7 @@ function museumOpen(i) {
 seed = 23;
 for (let i = 0; i < 300; i++) {
   const x = (rnd() - 0.5) * 250, z = (rnd() - 0.5) * 250, h = terrainH(x, z);
-  if (h < 0.5 || inMuseum(x, z, 4) || (h > 20 && rangeK(x, z) > 2) || onPortalPath(x, z, 2) || Math.hypot(x, z) < 24 || Math.hypot(x - SPOTS.lava[0], z - SPOTS.lava[1]) < 54 || Math.hypot(x - SPOTS.shrooms[0], z - SPOTS.shrooms[1]) < 38 || Math.hypot(x - BMP_TREE[0], z - BMP_TREE[1]) < 7 || z < -100 || (Math.abs(x - 10) < 8 && z > 70)) continue;
+  if (h < 0.5 || inMuseum(x, z, 4) || Math.hypot(x - SPAWN[0], z - SPAWN[1]) < 13 || (h > 20 && rangeK(x, z) > 2) || onPortalPath(x, z, 2) || Math.hypot(x, z) < 24 || Math.hypot(x - SPOTS.lava[0], z - SPOTS.lava[1]) < 54 || Math.hypot(x - SPOTS.shrooms[0], z - SPOTS.shrooms[1]) < 38 || Math.hypot(x - BMP_TREE[0], z - BMP_TREE[1]) < 7 || z < -100 || (Math.abs(x - 10) < 8 && z > 70)) continue;
   const s = 0.8 + rnd() * 1.1;
   world.sway = h;
   if (Math.hypot(x - SPOTS.houses[0], z - SPOTS.houses[1]) < 50) {
@@ -1455,7 +1537,7 @@ for (let i = 0; i < 160; i++) {
 seed = 37;
 for (let i = 0; i < 4200; i++) {
   const x = (rnd() - 0.5) * 230, z = (rnd() - 0.5) * 230, h = terrainH(x, z);
-  if (h < WATER + 1.2 || inMuseum(x, z, 1.5) || (h > 23 && rangeK(x, z) > 2) || Math.hypot(x - LAKE[0], z - LAKE[1]) < 14 || Math.hypot(x - SPOTS.lava[0], z - SPOTS.lava[1]) < 56 || Math.hypot(x - SPOTS.shrooms[0], z - SPOTS.shrooms[1]) < 30 || z < -100 || Math.hypot(x - SPOTS.houses[0], z - SPOTS.houses[1]) < 40) continue;
+  if (h < WATER + 1.2 || inMuseum(x, z, 1.5) || Math.hypot(x - SPAWN[0], z - SPAWN[1]) < 13 || (h > 23 && rangeK(x, z) > 2) || Math.hypot(x - LAKE[0], z - LAKE[1]) < 14 || Math.hypot(x - SPOTS.lava[0], z - SPOTS.lava[1]) < 56 || Math.hypot(x - SPOTS.shrooms[0], z - SPOTS.shrooms[1]) < 30 || z < -100 || Math.hypot(x - SPOTS.houses[0], z - SPOTS.houses[1]) < 40) continue;
   if (Math.abs(x - 10) < 5 && z > 75) continue;
   const s = 0.6 + rnd() * 0.7, a = rnd() * Math.PI, k = 0.75 + rnd() * 0.4;
   for (const b of [a, a + Math.PI / 2]) {
@@ -2557,7 +2639,7 @@ on(window, "keydown", (e) => {
   if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
   if (ARC.open && e.code !== "Escape") return;   // (playing the arcade: the world's keys rest)
   if (GTV.open) { if (e.code === "Escape" || e.code === "KeyF") gtvOpen(false); return; }   // (picking a video)
-  if (MUS_LOOK.open) { const i = +$("musView").dataset.i; if (e.code === "Escape" || e.code === "KeyF") museumOpen(-1); else if (e.code === "ArrowUp" || e.code === "KeyW") museumStage(+($("musView").dataset.st || 0) + 1); else if (e.code === "ArrowDown" || e.code === "KeyS") museumStage(+($("musView").dataset.st || 0) - 1); else if (e.code === "ArrowRight" || e.code === "KeyD") museumOpen((i + 1) % MUS_HANG.length); else if (e.code === "ArrowLeft" || e.code === "KeyA") museumOpen((i + MUS_HANG.length - 1) % MUS_HANG.length); return; }
+  if (MUS_LOOK.open) { const i = +$("musView").dataset.i; if (e.code === "Escape" || e.code === "KeyF") museumOpen(-1); else if (e.code === "ArrowUp" || e.code === "KeyW") museumStage(+($("musView").dataset.st || 0) + 1); else if (e.code === "ArrowDown" || e.code === "KeyS") museumStage(+($("musView").dataset.st || 0) - 1); else if (e.code === "ArrowRight" || e.code === "KeyD") museumOpen((i + 1) % ARTLIST.length); else if (e.code === "ArrowLeft" || e.code === "KeyA") museumOpen((i + ARTLIST.length - 1) % ARTLIST.length); return; }
   keys[e.code] = true;
   const wantRide = { Digit1: 0, Digit2: 1, Digit4: 3 }[e.code];   // (3 was the horse: it's gone)
   if (wantRide !== undefined) { if (canRide(wantRide)) ride = wantRide; else toast("🛹 THE SKATE IS PINKMANE'S · YOU'VE GOT THE CARPET (4)"); }
@@ -2576,7 +2658,8 @@ on(window, "keydown", (e) => {
   if (e.code === "KeyF" && GTV.near) { gtvOpen(true); return; }
   if (e.code === "KeyF" && ARC.near) { arcadeOpen(true); return; }
   if (e.code === "KeyF" && ZIP.near) { zipGo(); return; }
-  if (e.code === "KeyF" && MUS_LOOK.near >= 0) { museumOpen(MUS_LOOK.near); return; }
+  if (e.code === "KeyF" && MUS_LOOK.near >= 0) { ARTLIST = MUS_HANG; museumOpen(MUS_LOOK.near); return; }
+  if (e.code === "KeyF" && SPAWN_LOOK.near >= 0) { ARTLIST = SPAWN_ART; museumOpen(SPAWN_LOOK.near); return; }
   if (e.code === "Space" && me.zip >= 0 && me.zip > 0.03) { me.zip = -1; me.vy = 0; toast("YOU LET GO!"); return; }   // (let go of the zipline whenever you like)
   if (e.code === "Escape" && ARC.open) { arcadeOpen(false); return; }
   if (ARC.open) return;
@@ -2915,6 +2998,7 @@ const playerName = (from) => { const i = from.indexOf("~"); return (i >= 0 ? fro
 function onPacket(p) {
   if (p.n === "bye") { dropPlayer(p.from); return; }
   if (p.n === "show" || p.n === "fin") { onShowPacket(p); return; }
+  if (p.n === "venue") { onVenue(p); return; }
   if (p.n === "vj") { if (isHostName(p.from) && p.d) applyVj(p.d); return; }
   if (p.n === "mods") { if (isHostName(p.from) && p.d && Array.isArray(p.d.ids)) { MODS.clear(); for (const id of p.d.ids.slice(0, 50)) if (typeof id === "string") MODS.add(id.slice(0, 60)); if (!amHost) { CHAT.muted = new Set(Array.isArray(p.d.muted) ? p.d.muted.slice(0, 50).map(String) : []); CHAT.on = p.d.chat !== false; } } return; }
   if (p.n === "c") { chatIn(p); return; }
@@ -3564,6 +3648,34 @@ function placeMe(x, z, yaw, flyH) {
   me.x = x; me.z = z; me.yaw = yaw; me.speed = 0; me.vy = 0; emote = 0;
   if (flyH) { ride = 3; me.fly = flyH; me.y = groundH(x, z) + 0.9 + flyH; } else { ride = 0; me.y = groundH(x, z); }
 }
+// THE CHILL ROOM (the gallery's bottom room): a winner can have their song played there instead of on the stage
+function placeAt(x, y, z, yaw, sit) { me.x = x; me.y = y; me.z = z; me.yaw = yaw; me.speed = 0; me.vy = 0; ride = 0; emote = sit ? 3 : 0; MUS_LOOK.cool = 1.2; }
+function placeChillSeat() { const [x, z] = CHILL_SEATS[hashId(myId()) % CHILL_SEATS.length]; placeAt(x, musFloorY(MUS_N - 1) + 0.05, z, 0, true); }   // sitting on a cushion, facing the screen
+function placeChillStar() { placeAt(GTV_AT.x, musFloorY(MUS_N - 1) + 0.05, GTV_AT.z - 3, Math.PI, false); emote = 1; }   // the winner: in front of the screen, facing everyone
+// YOU WON: two big buttons, CHILL ROOM or STAGE. The choice goes to PINKMANE's screen (the host), which puts it on your song.
+const WIN = { asked: "" };
+function winAsk(it) {
+  const box = $("winPick"), [bc, bs] = box.querySelectorAll("button");
+  bc.querySelector("img").src = SITE + "/previews/world-chill.webp"; bs.querySelector("img").src = SITE + "/previews/world-stage.webp";
+  if (!box.dataset.made) {
+    box.dataset.made = "1";
+    box.addEventListener("pointerdown", (e) => e.stopPropagation());
+    box.addEventListener("click", (e) => {
+      const b = e.target.closest && e.target.closest("[data-v]"); if (!b) return;
+      const v = b.dataset.v === "chill" ? "chill" : "stage";
+      if (online) online.wire.send("venue", { v });
+      box.classList.add("hidden"); toast(v === "chill" ? "🛋 YOUR SONG PLAYS IN THE CHILL ROOM" : "🎤 YOUR SONG PLAYS ON THE STAGE");
+    });
+  }
+  if (document.pointerLockElement) document.exitPointerLock();
+  box.classList.remove("hidden");
+}
+function onVenue(p) {   // (on the host's screen) a winner picked where their song plays
+  if (!amHost || !p.d) return;
+  const name = playerName(p.from).toUpperCase(), v = p.d.v === "chill" ? "chill" : "stage";
+  let hit = false; for (const t of SHOW.q) if (t.name.toUpperCase() === name) { t.v = v; hit = true; }
+  if (hit) sendShow();
+}
 function placeCrowd() {   // a spot on the dance floor, facing the stage
   const i = hashId(myId()) % 40;
   placeMe(133.5 - Math.floor(i / 8) * 2.2, 15 + ((i % 8) - 3.5) * 2.4, Math.PI / 2, 0);
@@ -3581,15 +3693,23 @@ function enterPhase() {
   lastPh = ph; lastSongKey = songKey;
   if (ph === "res" && SHOW.res.length) { burst("win"); toast(`🏆 ${SHOW.res[0].name} WON`); }
   if (ph === "atk") toast(amHost ? "🎯 SCORE ATTACK · PRESS PLAY WHEN THE WHEEL STOPS" : "🎯 SCORE ATTACK · YOU GO IN WHEN THE WHEEL STOPS");
-  if ((ph === "res" || ph === "ok") && SHOW.q.length && online && !amHost) {   // the next one up waits on the stage, everyone else in front of it
-    if (SHOW.q[0].name.toUpperCase() === online.name.toUpperCase()) { placeMe(STG.perform[0], STG.perform[1], -Math.PI / 2, 0); toast("🎤 YOU'RE UP NEXT · YOU'RE ON STAGE"); }
-    else if (ph === "ok" && Math.hypot(me.x - 130, me.z - 15) > 40) placeCrowd();
+  if ((ph === "res" || ph === "ok") && SHOW.q.length && online && !amHost) {   // the next one up waits on the stage (or in the chill room), everyone else in front of it
+    const chill = SHOW.q[0].v === "chill";
+    if (SHOW.q[0].name.toUpperCase() === online.name.toUpperCase()) { if (chill) placeChillStar(); else { placeMe(STG.perform[0], STG.perform[1], -Math.PI / 2, 0); toast("🎤 YOU'RE UP NEXT · YOU'RE ON STAGE"); } }
+    else if (ph === "ok" && !chill && Math.hypot(me.x - 130, me.z - 15) > 40) placeCrowd();
+  }
+  if ((ph === "res" || ph === "ok") && online && !amHost) {   // you're one of the winners: where do you want your song played?
+    const it = SHOW.q.find((t) => t.name.toUpperCase() === online.name.toUpperCase()), key = it ? it.id + "|" + SHOW.q.map((t) => t.id).join(",") : "";
+    if (it && !it.v && WIN.asked !== key) { WIN.asked = key; winAsk(it); }
   }
   if (ph === "song" && SHOW.song && SHOW.song.name !== "PINKMANE") { burst("win"); toast(`🎤 ${SHOW.song.name} ON STAGE`); }
   if (ph === "song" && SHOW.song) {
     startMedia(SHOW.song, (showNow() - SHOW.t0) / 1000);
     const mine = SHOW.song.id === myId() || (online && SHOW.song.name.toUpperCase() === online.name.toUpperCase());
-    if (mine) { placeMe(STG.perform[0], STG.perform[1], -Math.PI / 2, 0); emote = 1; } else if (!amHost) placeCrowd();
+    const chill = SHOW.song.v === "chill";
+    if (mine) { if (chill) placeChillStar(); else { placeMe(STG.perform[0], STG.perform[1], -Math.PI / 2, 0); emote = 1; } }
+    else if (!amHost) { if (chill) { placeChillSeat(); toast(`🛋 ${SHOW.song.name}'S SONG · IN THE CHILL ROOM`); } else placeCrowd(); }
+    $("winPick").classList.add("hidden");
   } else stopMedia();
   if (ph === "count") { ringIdx = 0; raceDone = false; raceMs = 0; if (!amHost) placeGrid(); }
   if (ph === "off") $("showBar").classList.add("hidden");
@@ -3779,7 +3899,7 @@ function onShowPacket(p) {
   if (!d || typeof d.ph !== "string" || typeof d.t0 !== "number") return;
   if (typeof d.now === "number") { const o = d.now - Date.now(); showOff = Math.abs(o - showOff) > 1500 || !showOff ? o : showOff * 0.8 + o * 0.2; }
   const txt = (v, n) => String(v ?? "").replace(/[^A-Za-z0-9 _.\-()/&',!]/g, "").slice(0, n);   // (plain text only, whatever arrives)
-  const clean = (s) => s && typeof s.link === "string" && typeof s.name === "string" ? { id: String(s.id || "").slice(0, 60), name: txt(s.name, 12), link: s.link.replace(/["'<>\s]/g, "").slice(0, 300), title: txt(s.title, 60) } : null;
+  const clean = (s) => s && typeof s.link === "string" && typeof s.name === "string" ? { id: String(s.id || "").slice(0, 60), name: txt(s.name, 12), link: s.link.replace(/["'<>\s]/g, "").slice(0, 300), title: txt(s.title, 60), v: s.v === "chill" ? "chill" : "" } : null;
   SHOW.ph = ["off", "kart", "res", "ok", "song", "atk"].includes(d.ph) ? d.ph : "off";
   const a = d.atk;
   SHOW.atk = a && typeof a.id === "string" && /^[a-z0-9]{4,24}$/.test(a.id) && atkGame(a.game) && typeof a.t0 === "number" && typeof a.end === "number"
@@ -3988,11 +4108,28 @@ fxLabel();
 {
   const mv = $("musView"), img = mv.querySelector("img");
   const aim = (e) => { const r = img.getBoundingClientRect(); img.style.transformOrigin = `${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`; };
-  img.addEventListener("click", (e) => { aim(e); img.classList.toggle("zoom"); });
+  img.addEventListener("click", (e) => { if (mv.classList.contains("art")) return; aim(e); img.classList.toggle("zoom"); });
+  // DRAWINGS: hold and drag to tilt and turn it (like a cover on Spotify), let go and it springs back; a quick tap spins it right round
+  let drag = null;
+  img.addEventListener("pointerdown", (e) => { if (!mv.classList.contains("art")) return; e.preventDefault(); drag = { x: e.clientX, y: e.clientY, moved: 0 }; img.setPointerCapture(e.pointerId); img.style.transition = "none"; });
+  img.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved = Math.max(drag.moved, Math.hypot(dx, dy));
+    img.style.transform = `perspective(1100px) rotateY(${dx * 0.45}deg) rotateX(${Math.max(-40, Math.min(40, -dy * 0.3))}deg) scale(0.92)`;
+  });
+  const let_go = () => {
+    if (!drag) return;
+    const tap = drag.moved < 6; drag = null;
+    if (tap) {   // a spin, then back to rest without a jump
+      img.style.transition = "transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1)"; img.style.transform = "perspective(1100px) rotateY(360deg)";
+      setTimeout(() => { img.style.transition = "none"; img.style.transform = ""; }, 920);
+    } else { img.style.transition = "transform 0.55s cubic-bezier(0.3, 1.6, 0.5, 1)"; img.style.transform = ""; }   // (springs back, with a little bounce)
+  };
+  img.addEventListener("pointerup", let_go); img.addEventListener("pointercancel", let_go);
   img.addEventListener("pointermove", (e) => { if (img.classList.contains("zoom")) aim(e); });
   on(document, "fullscreenchange", () => { if (!document.fullscreenElement && MUS_LOOK.open) museumOpen(-1); });
 }
-$("musView").addEventListener("click", (e) => { const sb = e.target.closest(".mvStages button"); if (sb) { museumStage(+sb.dataset.st); return; } const b = e.target.closest("button"), i = +$("musView").dataset.i; if (!b) { if (e.target.id === "musView") museumOpen(-1); return; } const k = +b.dataset.mv; museumOpen(k === 0 ? -1 : (i + k + MUS_HANG.length) % MUS_HANG.length); });
+$("musView").addEventListener("click", (e) => { const sb = e.target.closest(".mvStages button"); if (sb) { museumStage(+sb.dataset.st); return; } const b = e.target.closest("button"), i = +$("musView").dataset.i; if (!b) { if (e.target.id === "musView") museumOpen(-1); return; } const k = +b.dataset.mv; museumOpen(k === 0 ? -1 : (i + k + ARTLIST.length) % ARTLIST.length); });
 // the stage colour: the colour this song feels like (the floor and the flames take it, for everyone)
 $("vjStage").addEventListener("input", (e) => { vjSend({ stage: e.target.value }); try { localStorage.setItem("pw-stagecol", e.target.value); } catch {} });
 $("vjRainbow").onclick = () => { vjSend({ stage: "rainbow" }); try { localStorage.setItem("pw-stagecol", "rainbow"); } catch {} };
@@ -4279,7 +4416,7 @@ function frame(now) {
   const mine = mineRef; Object.assign(mine, { wave: waveT > 0, tilt: me.tilt || 0, drink: DRINK.t >= 0 && DRINK.t < 1.1 ? Math.min(1, DRINK.t / 0.35) : 0, flip: me.flip, av: AV, x: me.x, y: me.y, z: me.z, yaw: me.yaw, walk: me.walk, moving, speed: me.speed, ride, item, hitK, lean: me.lean, emote, armL, armR, exhale: exhaleNow, hidden: fp, zip: me.zip >= 0 });
   if (!(SHOT && SHOT.hideMe)) drawAvatar(mine, t, dt, pulse); myBody = fp ? null : mine;   // (the stage screens are cut out around you)
   drawPlayers(t, dt, pulse);   // everyone else online
-  drawArcade(t); zipStep(); if (me.zip >= 0) { const q = zipAt(Math.min(1, me.zip)); draw(ZIP_GRIP, T(q[0], q[1], q[2], me.yaw)); } drawMuseum(); museumStep();
+  drawArcade(t); zipStep(); if (me.zip >= 0) { const q = zipAt(Math.min(1, me.zip)); draw(ZIP_GRIP, T(q[0], q[1], q[2], me.yaw)); } drawMuseum(); museumStep(); spawnArtStep();
   { // the DJ deck: yours, and the deck of anyone else who's DJing (PINKMANE, his mods)
     const decks = [];
     if (deckOn && !fp) decks.push(chain(base, M4.tr(0, seat + (ride === 2 ? 0.55 : 1.15) + bob * 0.6, ride === 2 ? 0.75 : 0.62), M4.rx(-0.3)));
