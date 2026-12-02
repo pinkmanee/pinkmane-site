@@ -97,6 +97,13 @@ export function startWorld(root, opts = {}) {
   #showBar b { color: #ffd84a; } #showBar span { opacity: 0.8; margin-left: 6px; } #showBar a { color: #3ce8f0; }
   #toast { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); font-size: 15px; font-weight: bold; color: #fff; text-shadow: 0 0 10px #ff46c8, 0 2px 0 #4a1447; pointer-events: none; white-space: nowrap; opacity: 0; transition: opacity 0.3s; z-index: 4; }
   #toast.on { opacity: 1; }
+  /* ---- the DJ desk: at the deck, PINKMANE and his mods get the VJ sliders */
+  #deckVj { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); z-index: 6; width: 210px; display: flex; flex-direction: column; gap: 6px; padding: 10px; background: rgba(14, 4, 26, 0.88); border: 2px solid #3ce8f0; border-radius: 10px; box-shadow: 0 0 18px rgba(60, 232, 240, 0.4); color: #fff; font-size: 10px; }
+  #deckVj.hidden { display: none; }
+  #deckVj b { color: #9ff8ff; font-size: 10px; letter-spacing: 1px; }
+  #deckVj label { display: flex; flex-direction: column; gap: 2px; } #deckVj input { width: 100%; accent-color: #ff46c8; }
+  #deckVj button { font-family: var(--pw-font, monospace); font-size: 11px; padding: 6px; cursor: pointer; color: #fff; background: #ff46c8; border: 2px solid #12041c; border-radius: 999px; }
+  .touch #deckVj { top: auto; bottom: 150px; transform: none; width: 170px; }
   /* ---- you won a round: pick where your song gets played */
   #winPick { position: absolute; inset: 0; z-index: 32; display: flex; align-items: center; justify-content: center; padding: 12px; box-sizing: border-box; background: rgba(8, 2, 16, 0.6); }
   #winPick.hidden { display: none; }
@@ -374,6 +381,7 @@ export function startWorld(root, opts = {}) {
 </div>
 <div id="showBar" class="hidden"></div>
 <div id="toast"></div>
+<div id="deckVj" class="hidden"><b>🎛 DJ DESK · EVERYONE SEES IT</b><label>TRIP<input type="range" id="dkTrip" min="0" max="1" step="0.01" value="0"></label><label>COLOUR<input type="range" id="dkHue" min="0" max="1" step="0.01" value="0"></label><label>MELT<input type="range" id="dkWarp" min="0" max="1" step="0.01" value="0"></label><label>LIGHTS<input type="range" id="dkLights" min="0" max="1" step="0.01" value="0.5"></label><button id="dkFlash">⚡ FLASH</button></div>
 <div id="winPick" class="hidden"><div class="wpIn"><h2>🏆 YOU WIN!</h2><p>WHERE DO YOU WANT YOUR SONG PLAYED?</p><div class="wpBtns"><button data-v="chill"><img alt=""><b>🛋 CHILL ROOM</b><span>EVERYONE SITS DOWN ON CUSHIONS AND VIBES</span></button><button data-v="stage"><img alt=""><b>🎤 STAGE</b><span>THE BIG SHOW ON THE DANCE FLOOR</span></button></div></div></div>
 <div id="poolBox" class="hidden"><div class="plIn"><div class="plTop"><b>🎱 8-BALL POOL</b><span id="poolMsg"></span></div><canvas id="poolCv" width="1092" height="592"></canvas><div class="plBar"><div class="plPowW"><div id="poolPow"></div></div><button id="poolCpu">NEW GAME · VS CPU</button><button id="poolTwo">NEW GAME · 2 PLAYERS</button><button id="poolClose">✕ BACK TO THE WORLD</button></div><i>AIM WITH THE MOUSE (OR FINGER) · HOLD TO CHARGE · LET GO TO SHOOT</i></div></div>
 <div id="gtvBox" class="hidden"><div class="gtvIn"><b>📺 VIDEO SCREEN · PICK A VIDEO</b><div id="gtvList"></div><div class="gtvBtns"><button id="gtvStop">⏹ STOP</button><button id="gtvClose">✕ BACK TO THE WORLD</button></div></div></div>
@@ -3201,7 +3209,11 @@ function onPacket(p) {
   if (p.n === "bye") { dropPlayer(p.from); return; }
   if (p.n === "show" || p.n === "fin") { onShowPacket(p); return; }
   if (p.n === "venue") { onVenue(p); return; }
-  if (p.n === "vj") { if (isHostName(p.from) && p.d) applyVj(p.d); return; }
+  if (p.n === "vj") {
+    if (isHostName(p.from) && p.d) applyVj(p.d);
+    else if (MODS.has(p.from) && p.d) applyVj({ trip: p.d.trip, hue: p.d.hue, warp: p.d.warp, lights: p.d.lights, flash: p.d.flash });   // (a mod at the deck: only the 4 sliders and FLASH)
+    return;
+  }
   if (p.n === "mods") { if (isHostName(p.from) && p.d && Array.isArray(p.d.ids)) { MODS.clear(); for (const id of p.d.ids.slice(0, 50)) if (typeof id === "string") MODS.add(id.slice(0, 60)); if (!amHost) { CHAT.muted = new Set(Array.isArray(p.d.muted) ? p.d.muted.slice(0, 50).map(String) : []); CHAT.on = p.d.chat !== false; } } return; }
   if (p.n === "c") { chatIn(p); return; }
   if (p.n === "fart") { const pl = players.get(p.from); if (pl && performance.now() - (pl.fartAt || 0) > 1500) { pl.fartAt = performance.now(); fartAt(pl.x, pl.y, pl.z, pl.yaw, 1.4); } return; }
@@ -3563,7 +3575,7 @@ function burstStep(dt) {
 function applyVj(d) {
   if (d && typeof d.fx === "string") { burst(d.fx, d.by); return; }
   const n = (v) => (typeof v === "number" && isFinite(v) ? Math.max(0, Math.min(1, v)) : null);
-  for (const k of ["trip", "hue", "warp", "lights"]) { const v = n(d[k]); if (v !== null) VJ[k] = v; }
+  for (const k of ["trip", "hue", "warp", "lights"]) { const v = n(d[k]); if (v !== null) { VJ[k] = v; for (const pre of ["vj", "dk"]) { const el = $(pre + { trip: "Trip", hue: "Hue", warp: "Warp", lights: "Lights" }[k]); if (el && document.activeElement !== el) el.value = v; } } }
   if (d.flash) VJ.flash = 1;
   const b = n(d.beat); if (b !== null) { VJ.beat = b; VJ.beatT = performance.now(); }
   if (typeof d.vis === "number") setVis(d.vis);
@@ -4322,13 +4334,16 @@ $("hChill").onclick = () => placeChillSeat();
 let vjSendT = 0, vjQueued = null;
 function vjSend(d) {
   applyVj(d);
-  if (!online || !amHost) return;
+  if (!online || !(amHost || (deckOn && canDeck()))) return;   // (PINKMANE, or one of his mods standing at the DJ deck)
   vjQueued = { ...(vjQueued || {}), ...d };
   const now = performance.now();
   if (now - vjSendT > 120) { online.wire.send("vj", vjQueued); vjQueued = null; vjSendT = now; }
   else setTimeout(() => { if (vjQueued && online) { online.wire.send("vj", vjQueued); vjQueued = null; vjSendT = performance.now(); } }, 130);
 }
 for (const [id, k] of [["vjTrip", "trip"], ["vjHue", "hue"], ["vjWarp", "warp"], ["vjLights", "lights"]]) $(id).addEventListener("input", (e) => vjSend({ [k]: Number(e.target.value) }));
+for (const [id, k] of [["dkTrip", "trip"], ["dkHue", "hue"], ["dkWarp", "warp"], ["dkLights", "lights"]]) $(id).addEventListener("input", (e) => { if (deckOn && canDeck()) vjSend({ [k]: Number(e.target.value) }); });
+$("dkFlash").onclick = () => { if (deckOn && canDeck()) vjSend({ flash: 1 }); };
+$("deckVj").addEventListener("pointerdown", (e) => e.stopPropagation());
 $("vjFlash").onclick = () => vjSend({ flash: 1 });
 $("mZoomB").onclick = () => { FX.lock = !FX.lock; fxLabel(); };
 $("mFxB").onclick = () => fxSpeedNext();
@@ -4461,6 +4476,7 @@ function frame(now) {
   if (!isBoss() && tripOn) tripOn = false;
   if (!isBoss() && (cine || portrait)) { cine = 0; cineInit = false; if (portrait) { portrait = false; makeTargets(); } }
   if (deckOn && !canDeck()) deckOn = false;
+  { const dk = $("deckVj"), want = deckOn && canDeck() && !crOpen; if (dk.classList.contains("hidden") === want) dk.classList.toggle("hidden", !want); }   // (the DJ desk shows while you're at the deck)
   const top = [6, 13, 18, 16][ride] * (me.swim ? 0.6 : 1) * (keys.ShiftLeft || keys.ShiftRight || Math.hypot(joy.x, joy.y) > 0.94 ? 1.7 : 1);
   let fwd = Math.max(-1, Math.min(1, (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.y)), side = Math.max(-1, Math.min(1, (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + joy.x));
   if (keys.ArrowLeft) me.yaw += 1.8 * dt; if (keys.ArrowRight) me.yaw -= 1.8 * dt;
