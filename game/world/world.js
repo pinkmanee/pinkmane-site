@@ -448,7 +448,7 @@ const VS = `
 attribute vec3 aPos; attribute vec3 aNrm; attribute vec3 aCol; attribute vec2 aUv; attribute vec2 aTile; attribute float aEm; attribute vec4 aW;
 uniform mat4 uP, uV, uM; uniform mat3 uN; uniform float uTime, uWind, uWater, uTrip, uMelt, uTerrain, uPulse, uWob; uniform vec3 uCamPos;
 uniform float uZoom; uniform vec3 uMorph;   // ZOOM: the waves get smaller the more you zoom in · MORPH: slow drifting numbers so the patterns never repeat
-varying vec3 vCol; varying vec3 vN; varying vec3 vW; varying vec2 vUv; varying vec2 vTile; varying float vEm; varying vec4 vWt; varying float vD;
+varying vec3 vCol; varying vec3 vN; varying vec3 vW; varying vec2 vUv; varying vec2 vTile; varying float vEm; varying vec4 vWt; varying float vD; varying vec3 vO;
 void main(){
   vec4 w = uM * vec4(aPos, 1.0);
   if (uWind > 0.5) { w.y += aW.x; w.x += sin(uTime * 2.2 + w.x * 0.35 + w.z * 0.2) * 0.12 * aPos.y; w.z += cos(uTime * 1.7 + w.x * 0.2) * 0.08 * aPos.y; }
@@ -478,17 +478,18 @@ void main(){
     w.xyz += vec3(sin(q.y * 1.6 + q.x * 0.5 * uMorph.z + uTime * 1.4), 0.0, cos(q.y * 1.4 - q.z * 0.5 * uMorph.y + uTime * 1.2)) * a * 0.5 / uZoom;
     w.xyz += nn * sin(q.x * 0.37 + q.z * 0.29 + uTime * 0.4 + uMorph.y * 4.0) * a * 0.6 / uZoom;   // a big slow swell under it all
   }
-  vN = n; vW = w.xyz; vCol = aCol; vUv = aUv; vTile = aTile; vEm = aEm; vWt = aW;
+  vN = n; vW = w.xyz; vO = aPos; vCol = aCol; vUv = aUv; vTile = aTile; vEm = aEm; vWt = aW;
   vec4 v = uV * w; vD = -v.z;
   gl_Position = uP * v;
 }`;
 const FS = `precision highp float;
-varying vec3 vCol; varying vec3 vN; varying vec3 vW; varying vec2 vUv; varying vec2 vTile; varying float vEm; varying vec4 vWt; varying float vD;
+varying vec3 vCol; varying vec3 vN; varying vec3 vW; varying vec2 vUv; varying vec2 vTile; varying float vEm; varying vec4 vWt; varying float vD; varying vec3 vO;
 uniform float uZoom; uniform vec3 uMorph;
 uniform vec4 uTint; uniform sampler2D uAtlas; uniform vec3 uSun, uSunCol, uSkyCol, uGndCol, uFog, uCamPos; uniform float uFogN, uFogF, uTerrain, uWater, uTime, uPulse, uFlat, uTrip, uSolid, uLightK, uLightT;
 vec3 hueRot(vec3 c, float a){ const vec3 k = vec3(0.57735); float ca = cos(a); return c * ca + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - ca); }
 vec4 tile(vec2 t, vec2 uv){ return texture2D(uAtlas, (t + 0.02 + fract(uv) * 0.96) / 4.0); }
 vec3 palF(float t){ return 0.5 + 0.5 * cos(6.2832 * (t + vec3(0.0, 0.33, 0.67))); }
+float h3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }   // (a steady random number per grain cell)
 void main(){
   vec4 tex;
   float em = vEm;
@@ -563,6 +564,13 @@ void main(){
     vec3 neon = palF(kk * 0.25 + uTime * 0.05 + vW.y * 0.03);
     c = mix(c, neon * (0.45 + 0.35 * sin(kk * 3.0)), dK * 0.7);
     c += neon * smoothstep(0.82, 1.0, sin(kk * 6.0)) * 0.7 * dK;
+  }
+  // GRAIN, like Procreate's noise: a fine, still speckle stuck to each thing's own surface (it moves with it), about 7% lighter/darker.
+  // The specks grow with distance (always about two pixels), so it reads the same everywhere and never flickers.
+  {
+    float lod = log2(max(vD, 0.3) * 0.0055), l0 = floor(lod), t = lod - l0, sA = exp2(l0);   // (each speck stays about two pixels big, near or far)
+    float gn = mix(h3(floor(vO / sA)), h3(floor(vO / (sA * 2.0)) + 17.0), t) - 0.5;
+    c *= 1.0 + gn * 0.16 * (1.0 - smoothstep(90.0, 160.0, vD));
   }
   float f = smoothstep(uFogN, uFogF, vD);
   f = max(f, smoothstep(9.0, -1.5, vW.y) * smoothstep(45.0, 170.0, vD) * 0.55 * step(-0.6, uCamPos.y));   // a low mist over the sea and the shore, far away (hides the edge of the world)
@@ -702,7 +710,7 @@ void main(){
   c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 1.18);      // a touch more colour
   float v = smoothstep(1.15, 0.35, length(vUv - 0.5) * 1.4);  // the vignette
   c *= 0.55 + 0.45 * v;
-  c += (fract(sin(dot(vUv * 800.0 + uTime, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.025;   // a little grain
+  // (the grain now sits on each thing itself, in the scene: no flat grain over the whole screen)
   gl_FragColor = vec4(c, 1.0);
 }`;
 function prog(vs, fs) {
