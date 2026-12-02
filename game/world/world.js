@@ -120,11 +120,14 @@ export function startWorld(root, opts = {}) {
   #dockMsg.go { background: #ff46c8; border-color: #fff; color: #12041c; font-weight: bold; }
   #dockBar button { font-family: inherit; font-size: 12px; padding: 6px 11px; color: #fff; background: rgba(14, 4, 26, 0.85); border: 2px solid #3ce8f0; border-radius: 999px; }
   #fsBtn.hidden { display: none; } #fsBtn.on { background: #ff46c8; border-color: #fff; }
+  /* the screens sit UNDER the 3D picture (it's see-through where they are): people in front of a screen are really in front */
+  /* (the screens' layer is moved in front of the 3D canvas in the page, so the canvas paints over it) */
   #screen.fullv { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; transform: none !important; opacity: 1 !important; z-index: 33 !important; -webkit-mask: none !important; mask: none !important; }
   /* ---- BASSQUAKE: the screen's corners thump dark pink with the bass */
   #quake { position: absolute; inset: 0; pointer-events: none; z-index: 6; opacity: 0;
     background: radial-gradient(circle at 0 0, rgba(255, 30, 160, 0.85), transparent 32%), radial-gradient(circle at 100% 0, rgba(255, 30, 160, 0.85), transparent 32%), radial-gradient(circle at 0 100%, rgba(120, 20, 255, 0.85), transparent 32%), radial-gradient(circle at 100% 100%, rgba(120, 20, 255, 0.85), transparent 32%); }
   #quake.on { animation: quake 2.5s ease-out forwards; }
+  #quake { filter: opacity(calc(var(--qk, 0.3) * 1.7)); }   /* (the QUAKE slider: how strong the corners thump) */
   @keyframes quake { 0% { opacity: 1; transform: scale(1.08); } 8% { opacity: 0.35; transform: scale(1); } 16% { opacity: 1; transform: scale(1.07); } 26% { opacity: 0.3; } 36% { opacity: 0.9; transform: scale(1.05); } 48% { opacity: 0.25; } 60% { opacity: 0.7; transform: scale(1.03); } 75% { opacity: 0.2; } 85% { opacity: 0.45; } 100% { opacity: 0; transform: scale(1); } }
   /* ---- shout-outs from the DJ deck */
   #shoutLayer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 7; }
@@ -420,6 +423,7 @@ export function startWorld(root, opts = {}) {
     <div class="vj"><label>TRIP<input type="range" id="vjTrip" min="0" max="1" step="0.01" value="0"></label><label>COLOUR<input type="range" id="vjHue" min="0" max="1" step="0.01" value="0"></label><label>MELT<input type="range" id="vjWarp" min="0" max="1" step="0.01" value="0"></label><label>LIGHTS<input type="range" id="vjLights" min="0" max="1" step="0.01" value="0.5"></label></div>
     <div class="vj" style="display:flex;align-items:center;gap:6px;margin:6px 0"><label style="display:flex;align-items:center;gap:6px">🎨 STAGE COLOUR<input type="color" id="vjStage" value="#7df9ff" style="width:44px;height:26px;padding:0;border:2px solid #fff;background:none;cursor:pointer"></label><button id="vjRainbow">🌈 RAINBOW</button></div>
     <div class="vj" style="display:flex;align-items:center;gap:6px;margin:6px 0"><label style="display:flex;align-items:center;gap:6px">🌌 SKY COLOUR<input type="color" id="vjSky" value="#ff46c8" style="width:44px;height:26px;padding:0;border:2px solid #fff;background:none;cursor:pointer"></label><button id="vjSkyRb">🌈</button><button id="vjSkyOff" title="the sky's own colours">ORIGINAL</button></div>
+    <select id="b8Src" title="where the world hears your music from" style="width:100%;margin:4px 0"><option value="tab">📺 SHARE THIS TAB'S SOUND</option><option value="pick">🎚 AN AUDIO INPUT (STEREO MIX / VIRTUAL CABLE)…</option></select>
     <button id="b8Listen" title="lets the world hear this tab's music (YouTube, SoundCloud...), so the 808s and bass can bend everyone's screen">🎧 808 FX: HEAR THE MUSIC</button>
     <button id="vjFlash">⚡ FLASH</button><button id="vjReset">RESET VJ</button></div>
   <div style="display:flex;gap:6px"><button id="hStage" style="flex:1">GO TO THE STAGE</button><button id="hChill" style="flex:1">GO TO THE CHILL ROOM</button></div>
@@ -485,7 +489,7 @@ const VISUALS = opts.visuals || [];  // looping mp4 visuals for the top screen (
 // textures (made right here in code), swaying grass, soft smoke, fog, and GLOW (bloom) round everything bright.
 // =====================================================================================================================
 const C = $("c");
-const gl = C.getContext("webgl", { antialias: false, preserveDrawingBuffer: true, alpha: false });
+const gl = C.getContext("webgl", { antialias: false, preserveDrawingBuffer: true, alpha: true, premultipliedAlpha: true });   // (alpha: the video screens show THROUGH the picture, so people in front of them are really in front)
 
 // ---------------------------------------------------------------- settings you might want to change
 const QUALITY = [[854, 480], [640, 360], [1280, 720]]; // G switches: AUTO / normal / softer (more retro) / sharp
@@ -798,7 +802,8 @@ void main(){
   float v = smoothstep(1.15, 0.35, length(vUv - 0.5) * 1.4);  // the vignette
   c *= 0.55 + 0.45 * v;
   // (the grain now sits on each thing itself, in the scene: no flat grain over the whole screen)
-  gl_FragColor = vec4(c, 1.0);
+  float A = texture2D(uTex, uv).a;   // 0 = a video screen is seen here: the picture is see-through and the real player behind it shows
+  gl_FragColor = vec4(c * A, A);
 }`;
 function prog(vs, fs) {
   const p = gl.createProgram();
@@ -816,6 +821,34 @@ function prog(vs, fs) {
 }
 const P = prog(VS, FS), SKY = prog(SKY_VS, SKY_FS), TEX = prog(TEX_VS, TEX_FS), PUFF = prog(PUFF_VS, PUFF_FS);
 const BRIGHT = prog(FULL_VS, BRIGHT_FS), BLUR = prog(FULL_VS, BLUR_FS), COMP = prog(FULL_VS, COMP_FS);
+// the "screen cutters": where a playing screen is visible (nothing in front of it), the picture becomes see-through
+{ const w = $("scrWrap"); if (w && C.parentNode) C.parentNode.insertBefore(w, C); }   // the screens' layer goes UNDER the 3D picture
+const CUT = prog(`attribute vec3 aPos; uniform mat4 uP, uV; void main(){ gl_Position = uP * uV * vec4(aPos, 1.0); }`, `precision mediump float; void main(){ gl_FragColor = vec4(0.0); }`);
+const cutBuf = gl.createBuffer();
+let SCR_UNDER = true;   // false on phones' docked player / full video: then the old way (the player on top)
+function drawCutters() {
+  // 1) the whole picture is solid again (only the alpha is touched: the colours stay)
+  gl.colorMask(false, false, false, true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  const quads = [];
+  if (SCR_UNDER) for (const id of ["sboard", "screen", "vscreen"]) {
+    const b = $(id); if (!b || b.dataset.on !== "1" || !b._S) continue;
+    const S = b._S, P = S.pts || [[S.x, S.y1, S.z0], [S.x, S.y1, S.z1], [S.x, S.y0, S.z1], [S.x, S.y0, S.z0]];
+    const Q = P.map((q) => { const d = [camPos[0] - q[0], camPos[1] - q[1], camPos[2] - q[2]], l = Math.hypot(...d) || 1; return [q[0] + d[0] / l * 0.16, q[1] + d[1] / l * 0.16, q[2] + d[2] / l * 0.16]; });   // (a hair in front of the 3D screen)
+    quads.push(...Q[0], ...Q[1], ...Q[2], ...Q[0], ...Q[2], ...Q[3]);
+  }
+  if (quads.length) {
+    // 2) cut them out: only where nothing is in front (the depth test keeps people, hair and pets solid)
+    gl.useProgram(CUT.p); gl.uniformMatrix4fv(CUT.u.uP, false, PROJ); gl.uniformMatrix4fv(CUT.u.uV, false, VIEW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, cutBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(quads), gl.DYNAMIC_DRAW);
+    for (let i = 0; i < 8; i++) gl.disableVertexAttribArray(i);
+    const a = CUT.a("aPos"); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 3, gl.FLOAT, false, 0, 0);
+    gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.disable(gl.BLEND);
+    gl.drawArrays(gl.TRIANGLES, 0, quads.length / 3);
+    gl.depthMask(true); gl.disableVertexAttribArray(a);
+    gl.useProgram(P.p); gl.bindTexture(gl.TEXTURE_2D, atlasTex);
+  }
+  gl.colorMask(true, true, true, true);
+}
 const quadBuf = gl.createBuffer();
 gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
 gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
@@ -1585,6 +1618,17 @@ function gtvStep(inside) {
   GTV.label.style.display = s ? "block" : "none";
   if (s) { GTV.label.style.transform = `translate(${s[0]}px, ${s[1]}px) translate(-50%, 0)`; GTV.label.textContent = ($("pad").parentNode.classList.contains("touch") ? "📺 TAP TO PICK A VIDEO" : "📺 VIDEO SCREEN · PRESS F") + (GTV.title ? " · NOW: " + GTV.title.toUpperCase().slice(0, 30) : ""); }
 }
+// the side screens show exactly what the top screen shows (the live pink tunnel, a loop video, or the scoreboard)
+let sideTex = null, sideT = 0;
+function sideScreens(quads) {
+  if (Math.hypot(camPos[0] - 140, camPos[2] - 15) > 170) return;
+  const box = $("vscreen"), v = box && box.querySelector("video"), cv = $("vsCanvas");
+  const src = v && v.readyState >= 2 ? v : cv; if (!src) return;
+  if (!sideTex) { sideTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, sideTex); for (const [k, val] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, val); }
+  const now = performance.now();
+  if (now - sideT > 30) { sideT = now; gl.bindTexture(gl.TEXTURE_2D, sideTex); try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); } catch {} }
+  for (const zc of SIDE_SCR_Z) quads.push([sideTex, chain(T(151.6, 22, zc, -Math.PI / 2), M4.sc(11.8, 5.6, 1))]);
+}
 function drawMuseum() {
   const d = Math.hypot(camPos[0] - MUS[0], camPos[2] - MUS[1]);
   if (!musM.up) { musM.upload(); musG.upload(); musM.up = true; }
@@ -1605,7 +1649,7 @@ function drawMuseum() {
     if (!tx) tx = musTexFor("gtv:idle", gtvIdle, 1024);
     if (tx) quads.push([tx, chain(T(GTV_AT.x, musFloorY(MUS_N - 1) + GTV_AT.dy, GTV_AT.z - 0.14, Math.PI), M4.sc(GTV_AT.w, GTV_AT.h, 1))]);
   }
-  drawSpawnArt(quads);
+  drawSpawnArt(quads); sideScreens(quads);
   const now = performance.now();
   for (const [k, e] of musTex) if (now - e.used > 8000) { e.gone = true; gl.deleteTexture(e.tex); musTex.delete(k); }   // (not looked at for a while: free it)
   if (!quads.length) return;
@@ -2000,6 +2044,7 @@ for (const g of GAME_PORTALS) {
 }
 // ---- THE STAGE: floating on the water off the end of the pier. A dance floor for the crowd, the stage with the DJ booth,
 // speaker stacks, a light truss and the big screen (the winner's video plays on it).
+const SIDE_SCR_Z = [-1.5, 31.5];   // the two side screens next to the top one (their middles)
 const STG = { booth: [146.5, 15], perform: [148, 15], top: 2.2, screen: { x: 151.6, y0: 9.2, y1: 17.8, z0: 7.2, z1: 22.8 }, vscreen: { x: 151.6, y0: 19.2, y1: 24.8, z0: 8.7, z1: 21.3 } };
 {
   world.box(T(129, 0.78, 15), 16, 0.24, 24, [0.55, 0.48, 0.6], TILE.wood, 0, 2);                                   // dance floor
@@ -2016,6 +2061,8 @@ const STG = { booth: [146.5, 15], perform: [148, 15], top: 2.2, screen: { x: 151
   for (const z of [6, 24]) world.cyl(T(149.5, 2.2, z), 0.25, 0.25, 24, 8, [0.75, 0.75, 0.8]);                         // truss
   world.box(T(149.5, 26.2, 15), 0.5, 0.5, 18.6, [0.75, 0.75, 0.8]);
   world.box(T(152, 22, 15), 0.4, 6.2, 13.2, [0.06, 0.05, 0.08]);                                                     // top screen frame (visuals)
+  for (const zc of SIDE_SCR_Z) { world.box(T(152, 22, zc), 0.4, 6.2, 12.4, [0.06, 0.05, 0.08]); glass.box(T(151.76, 22, zc), 0.05, 5.6, 11.8, [0.35, 0.12, 0.3], TILE.none, 0.35); }   // the two side screens
+  for (const zc of SIDE_SCR_Z) world.box(T(149.5, 25.6, zc), 0.3, 0.3, 12.4, [0.75, 0.75, 0.8]);                    // (hung from little trusses)
   glass.box(T(151.76, 22, 15), 0.05, 5.6, 12.6, [0.35, 0.12, 0.3], TILE.none, 0.35);
   world.box(T(152, 13.5, 15), 0.4, 9.8, 16.6, [0.06, 0.05, 0.08]);                                                   // screen frame
   glass.box(T(151.76, 13.5, 15), 0.05, 9.2, 16, [0.12, 0.22, 0.35], TILE.none, 0.35);
@@ -2691,7 +2738,7 @@ gl.bindBuffer(gl.ARRAY_BUFFER, deckQuad);
 gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.37, 0.001, 0.185, 0, 1, 0.37, 0.001, 0.185, 1, 1, 0.37, 0.001, -0.185, 1, 0, -0.37, 0.001, 0.185, 0, 1, 0.37, 0.001, -0.185, 1, 0, -0.37, 0.001, -0.185, 0, 0]), gl.STATIC_DRAW);
 let wtPos = 0;
 // the deck screen's controls (in its 512 x 256 picture): 4 sliders and a FLASH button
-const DK_X0 = 342, DK_X1 = 496, DK_FY0 = 164, DK_FY1 = 188;
+const DK_X0 = 342, DK_X1 = 496, DK_FY0 = 168, DK_FY1 = 189;
 const DK_BTNS = [
   ...[["flames", "🔥", "FLAMES", "#ff7a1a"], ["confetti", "🎉", "CONFETTI", "#ffd84a"], ["fog", "💨", "FOG", "#b8c0d8"], ["leaves", "🍃", "LEAVES", "#5ee06a"], ["bubbles", "🫧", "BUBBLES", "#7fe8ff"]].map(([fx, ico, name, col], i) => ({ fx, ico, name, col, x: 12 + i * 53, y: 30, w: 49, h: 38 })),
   ...[["", "✕", "NO WEATHER", "#8a94a4"], ["rain", "🌧", "PINK RAIN", "#ff46c8"], ["snow", "❄", "SNOW", "#e8f4ff"], ["storm", "⛈", "STORM", "#9a6bff"]].map(([wx, ico, name, col], i) => ({ wx, ico, name, col, x: 12 + i * 66, y: 74, w: 62, h: 34 })),
@@ -2699,7 +2746,7 @@ const DK_BTNS = [
   { vid: true, ico: "", name: "FX ON VIDEOS", col: "#ff46c8", x: 290, y: 194, w: 101, h: 20 },
   { b8: true, ico: "", name: "808 FX", col: "#ffd84a", x: 395, y: 194, w: 101, h: 20 },   // (the 808s / bass bend the world: on or off)   // (TRIP / COLOUR / MELT also bend the video screens: on or off)
 ];
-const DK_SL = [{ k: "trip", name: "TRIP", y: 48, col: "#ff46c8" }, { k: "hue", name: "COLOUR", y: 76, col: "#ffd84a" }, { k: "warp", name: "MELT", y: 104, col: "#3ce8f0" }, { k: "lights", name: "LIGHTS", y: 132, col: "#9a6bff" }];
+const DK_SL = [{ k: "trip", name: "TRIP", y: 44, col: "#ff46c8" }, { k: "hue", name: "COLOUR", y: 68, col: "#ffd84a" }, { k: "warp", name: "MELT", y: 92, col: "#3ce8f0" }, { k: "lights", name: "LIGHTS", y: 116, col: "#9a6bff" }, { k: "qk", name: "QUAKE", y: 142, col: "#e05cc8" }];
 let DECK_M = null, deckDrag = null, dkFlashT = 0, deckEat = false;   // (DECK_M: where your own deck's screen is, this frame)
 function deckPx(cx, cy) {   // a point on the screen -> where it is on your deck's screen picture (or null: not on it)
   if (!DECK_M) return null;
@@ -2725,7 +2772,7 @@ C.addEventListener("pointerdown", (e) => {
     return;
   }
   if (px >= DK_X0 - 56 && px <= DK_X1 + 6 && py >= DK_FY0 - 4 && py <= DK_FY1 + 4) { vjSend({ fx: "quake", by: online ? online.name : "PINKMANE" }); dkFlashT = performance.now(); deckEat = true; e.preventDefault(); e.stopPropagation(); return; }
-  for (const sl of DK_SL) if (Math.abs(py - sl.y) < 13 && px >= DK_X0 - 56 && px <= DK_X1 + 12) { deckDrag = sl.k; deckSet(px); deckEat = true; try { C.setPointerCapture(e.pointerId); } catch {} e.preventDefault(); e.stopPropagation(); return; }
+  for (const sl of DK_SL) if (Math.abs(py - sl.y) < 11 && px >= DK_X0 - 56 && px <= DK_X1 + 12) { deckDrag = sl.k; deckSet(px); deckEat = true; try { C.setPointerCapture(e.pointerId); } catch {} e.preventDefault(); e.stopPropagation(); return; }
 }, true);
 C.addEventListener("pointermove", (e) => { if (!deckDrag) return; const q = deckPx(e.clientX, e.clientY); if (q) deckSet(q[0]); });
 const deckLetGo = () => { deckDrag = null; };
@@ -3321,7 +3368,7 @@ function onPacket(p) {
       const who = playerName(p.from), now = performance.now();
       if (typeof p.d.shout === "string") { if (now - (SHOUT.seen.get(p.from) || -1e9) > 18000) { SHOUT.seen.set(p.from, now); applyVj({ shout: p.d.shout, by: who }); } return; }
       if (typeof p.d.fx === "string" && ["flames", "confetti", "fog", "leaves", "bubbles", "flash", "quake"].includes(p.d.fx)) { applyVj({ fx: p.d.fx, by: who }); return; }
-      applyVj({ trip: p.d.trip, hue: p.d.hue, warp: p.d.warp, lights: p.d.lights, flash: p.d.flash, vid: typeof p.d.vid === "boolean" ? p.d.vid : undefined, b8: typeof p.d.b8 === "boolean" ? p.d.b8 : undefined, wx: typeof p.d.wx === "string" ? p.d.wx : undefined });
+      applyVj({ trip: p.d.trip, hue: p.d.hue, warp: p.d.warp, lights: p.d.lights, qk: p.d.qk, flash: p.d.flash, vid: typeof p.d.vid === "boolean" ? p.d.vid : undefined, b8: typeof p.d.b8 === "boolean" ? p.d.b8 : undefined, wx: typeof p.d.wx === "string" ? p.d.wx : undefined });
     }
     return;
   }
@@ -3696,7 +3743,7 @@ if (NETAPI) {
 // ---- VJ: PINKMANE plays with everyone's picture live (the host's sliders, or TouchDesigner sending "vj" messages)
 //   trip 0..1 (everyone trips), hue 0..1 (shift all colours), warp 0..1 (the picture melts), lights 0..1 (spotlights
 //   brighter and faster), flash (a pink-white flash), beat 0..1 (the music's level from TouchDesigner: everything pulses to it)
-const VJ = { b8: true, sky: "", trip: 0, hue: 0, warp: 0, lights: 0.5, flash: 0, beat: 0, beatT: 0, on: false, vid: true, stage: "#7df9ff" };   // stage = the stage colour ("#rrggbb", or "rainbow")
+const VJ = { qk: 0.3, b8: true, sky: "", trip: 0, hue: 0, warp: 0, lights: 0.5, flash: 0, beat: 0, beatT: 0, on: false, vid: true, stage: "#7df9ff" };   // stage = the stage colour ("#rrggbb", or "rainbow")
 const VJS = { trip: 0, hue: 0, warp: 0, lights: 0.5 };   // smoothed, so changes glide
 let lightT = 0;
 // chat / winner effects: short bursts on top of the VJ that fade by themselves
@@ -3709,7 +3756,7 @@ function burst(fx, by) {
   else if (fx === "melt") BURST.warp = 1;
   else if (fx === "color") BURST.hueGo += 0.33;
   else if (fx === "flash") VJ.flash = 1;
-  else if (fx === "quake") { QUAKE_T = performance.now(); const q = $("quake"); q.classList.remove("on"); void q.offsetWidth; q.classList.add("on"); if (who) toast(`💥 ${who} DROPPED A BASSQUAKE`); return; }
+  else if (fx === "quake") { QUAKE_T = performance.now(); const q = $("quake"); q.classList.remove("on"); q.style.setProperty("--qk", VJ.qk.toFixed(2)); void q.offsetWidth; if (VJ.qk > 0.02) q.classList.add("on"); if (who) toast(`💥 ${who} DROPPED A BASSQUAKE`); return; }
   else if (["flames", "confetti", "fog", "leaves", "bubbles"].includes(fx)) { FXQ.push({ k: fx, until: performance.now() + (fx === "fog" ? 7000 : 4500) }); if (who) toast({ flames: `🔥 ${who} SET THE STAGE ON FIRE`, confetti: `🎉 ${who} DROPPED CONFETTI`, fog: `💨 ${who} TURNED ON THE FOG`, leaves: `🍃 ${who} MADE IT RAIN LEAVES`, bubbles: `🫧 ${who} BLEW BUBBLES` }[fx]); return; }
   else if (fx === "win") { VJ.flash = Math.max(VJ.flash, 0.35); BURST.trip = Math.max(BURST.trip, 0.6); BURST.hueGo += 0.2; }   // (a soft glow, not a hard flash)
   else return;
@@ -3785,6 +3832,7 @@ function applyVj(d) {
   if (d && typeof d.wx === "string" && ["", "rain", "snow", "storm"].includes(d.wx)) WX = d.wx;
   if (d && typeof d.fx === "string") { burst(d.fx, d.by); return; }
   const n = (v) => (typeof v === "number" && isFinite(v) ? Math.max(0, Math.min(1, v)) : null);
+  { const v = n(d.qk); if (v !== null) VJ.qk = v; }
   for (const k of ["trip", "hue", "warp", "lights"]) { const v = n(d[k]); if (v !== null) { VJ[k] = v; for (const pre of ["vj", "dk"]) { const el = $(pre + { trip: "Trip", hue: "Hue", warp: "Warp", lights: "Lights" }[k]); if (el && document.activeElement !== el) el.value = v; } } }
   if (d.flash) VJ.flash = 1;
   if (typeof d.vid === "boolean") VJ.vid = d.vid;
@@ -3847,6 +3895,15 @@ async function b8Listen() {
   if (B808.stream) { B808.stream.getTracks().forEach((t) => t.stop()); B808.stream = null; try { B808.node && B808.node.disconnect(); } catch {} B808.node = null; b8Look(); return; }
   try {
     ensureAudio(); actx.resume();
+    const srcSel = $("b8Src"), dev = srcSel ? srcSel.value : "tab";
+    if (dev !== "tab") {   // an audio input (Windows "Stereo Mix", VB-Cable, your interface's loopback...): no screen sharing, nothing shows on stream
+      const st = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: dev === "pick" ? undefined : { exact: dev }, echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      if (dev === "pick") { st.getTracks().forEach((t) => t.stop()); await b8Devices(); toast("🎚 PICK YOUR INPUT IN THE LIST, THEN PRESS THE BUTTON AGAIN"); return; }
+      B808.stream = st; B808.node = listen808(actx.createMediaStreamSource(st));
+      st.getAudioTracks()[0].onended = () => { B808.stream = null; B808.node = null; b8Look(); };
+      try { localStorage.setItem("pw-b8src", dev); } catch {}
+      toast("🎧 LISTENING · THE 808s BEND EVERYONE'S SCREEN"); b8Look(); return;
+    }
     const st = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, preferCurrentTab: true, selfBrowserSurface: "include", systemAudio: "include" });
     st.getVideoTracks().forEach((t) => t.stop());
     if (!st.getAudioTracks().length) { toast("🎧 NO SOUND SHARED · TICK \"SHARE TAB AUDIO\" AND TRY AGAIN"); return; }
@@ -3855,6 +3912,17 @@ async function b8Listen() {
     toast("🎧 LISTENING · THE 808s BEND EVERYONE'S SCREEN"); b8Look();
   } catch { toast("🎧 THE MUSIC WASN'T SHARED"); }
 }
+// fills the list with this computer's audio inputs (names only show after the browser has asked once)
+async function b8Devices() {
+  const sel = $("b8Src"); if (!sel || !navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+  const list = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput" && d.deviceId && d.deviceId !== "default" && d.deviceId !== "communications");
+  if (!list.length || !list[0].label) return;
+  let keep = sel.value; try { keep = localStorage.getItem("pw-b8src") || keep; } catch {}
+  sel.innerHTML = `<option value="tab">📺 SHARE THIS TAB'S SOUND</option>` + list.map((d) => `<option value="${d.deviceId.replace(/"/g, "")}">🎚 ${d.label.replace(/[<>&]/g, "").slice(0, 48)}</option>`).join("");
+  const mix = list.find((d) => /stereo mix|what u hear|cable output|loopback|blackhole|voicemeeter/i.test(d.label));
+  sel.value = [...sel.options].some((o) => o.value === keep) ? keep : mix ? mix.deviceId : "tab";
+}
+try { if (localStorage.getItem("pw-b8src")) setTimeout(() => b8Devices().catch(() => {}), 3000); } catch {}
 function b8Look() { const b = $("b8Listen"); if (b) { b.textContent = B808.stream ? "🎧 808 FX: LISTENING · STOP" : "🎧 808 FX: HEAR THE MUSIC"; b.classList.toggle("on", !!B808.stream); } }
 function vjStep(dt) {
   burstStep(dt); fxStep(dt); B808.k = Math.max(0, B808.k - dt * 3.2);
@@ -4030,10 +4098,12 @@ function placeScreen() {
     if (txt !== dockTxt) { dockTxt = txt; $("dockMsg").textContent = txt; $("dockMsg").classList.toggle("go", tapMe); }
     $("dockMin").textContent = DOCK_MINI ? "📺 SHOW THE VIDEO" : "–";
     const sc = $("screen"); sc.dataset.on = ""; sc.style.pointerEvents = media.kind === "yt" ? "auto" : "none";
-    placeBox($("sboard"), STG.screen, 640, 353); placeBox($("vscreen"), STG.vscreen, 640, 286); screenHoles(); return;
+    SCR_UNDER = true; $("scrWrap").classList.add("under"); placeBox($("sboard"), STG.screen, 640, 353); placeBox($("vscreen"), STG.vscreen, 640, 286); noHoles(); return;
   }
   if (FULLV && !media) fullVideo(false);
-  if (FULLV) { const sc = $("screen"), w = $("scrWrap"); w.style.webkitMaskImage = w.style.maskImage = "none"; holeKey = ""; sc.dataset.on = ""; sc.style.pointerEvents = isBoss() || (media && media.kind === "yt") ? "auto" : "none"; placeBox($("sboard"), STG.screen, 640, 353); placeBox($("vscreen"), STG.vscreen, 640, 286); return; } const chillNow = CHILL_SCR.vis(); placeBox($("sboard"), STG.screen, 640, 353); placeBox($("screen"), chillNow ? CHILL_SCR : STG.screen, 640, 353); placeBox($("vscreen"), STG.vscreen, 640, 286); screenHoles(); }
+  SCR_UNDER = !FULLV; $("scrWrap").classList.toggle("under", SCR_UNDER);
+  if (FULLV) { const sc = $("screen"), w = $("scrWrap"); w.style.webkitMaskImage = w.style.maskImage = "none"; holeKey = ""; sc.dataset.on = ""; sc.style.pointerEvents = isBoss() || (media && media.kind === "yt") ? "auto" : "none"; placeBox($("sboard"), STG.screen, 640, 353); placeBox($("vscreen"), STG.vscreen, 640, 286); return; } const chillNow = CHILL_SCR.vis(); placeBox($("sboard"), STG.screen, 640, 353); placeBox($("screen"), chillNow ? CHILL_SCR : STG.screen, 640, 353); placeBox($("vscreen"), STG.vscreen, 640, 286); noHoles(); }
+function noHoles() { if (holeKey !== "none") { holeKey = "none"; const w = $("scrWrap"); w.style.webkitMaskImage = w.style.maskImage = "none"; } }
 const onPhone = () => $("pad").parentNode.classList.contains("touch") || (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches);
 function projectAny(p) {   // like project(), but also for points off the edge of the picture (null only when it's behind you)
   const v = M4.mul(PROJ, M4.mul(VIEW, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, p[0], p[1], p[2], 1])).slice(12, 16);
@@ -4062,7 +4132,7 @@ function screenBlocked(S) {
   return true;
 }
 function placeBox(box, S, SW, SH) {
-  box.dataset.on = "";
+  box.dataset.on = ""; box._S = S;
   if (box.classList.contains("hidden")) return;
   const P = S.pts || [[S.x, S.y1, S.z0], [S.x, S.y1, S.z1], [S.x, S.y0, S.z1], [S.x, S.y0, S.z0]];   // (top-left, top-right, bottom-right, bottom-left)
   const tl = projectAny(P[0]), tr = projectAny(P[1]), br = projectAny(P[2]), bl = projectAny(P[3]);
@@ -4198,7 +4268,7 @@ function visStep(t) {
     const v = box.querySelector("video"); if (v) v.play().catch(() => {});
   }
   if (!brd && (VIS >= 0 || visLocal)) return;
-  const cv = $("vsCanvas"); if (!cv || box.style.opacity === "0") return;
+  const cv = $("vsCanvas"); if (!cv) return;   // (drawn even when the top screen is out of view: the side screens show it too)
   if (brd) { drawBoard(cv, brd); return; }
   const g = cv.getContext("2d"), W = cv.width, H = cv.height, hue = (300 + VJS.hue * 360 + BURST.hue * 360) % 360;
   g.fillStyle = `rgba(10, 2, 18, ${0.35 - VJS.trip * 0.2})`; g.fillRect(0, 0, W, H);   // (a little trail)
@@ -4336,7 +4406,7 @@ function drawStageBits(t, pulse) {
 let vjBeatSent = 0;
 function hostStep() {
   if (SHOW.ph === "res" || SHOW.ph === "ok" || SHOW.ph === "song" || SHOW.ph === "off") SHOW.pull = "";   // (the kart race is over: nobody else gets pulled into it)
-  if (amHost && (VJ.on || VIS >= 0) && online && performance.now() - vjBeatSent > 4000) { vjBeatSent = performance.now(); online.wire.send("vj", { trip: VJ.trip, hue: VJ.hue, warp: VJ.warp, lights: VJ.lights, vis: VIS, stage: VJ.stage, vid: VJ.vid, sky: VJ.sky, b8: VJ.b8 }); }   // (so people who just arrived get it too)
+  if (amHost && (VJ.on || VIS >= 0) && online && performance.now() - vjBeatSent > 4000) { vjBeatSent = performance.now(); online.wire.send("vj", { trip: VJ.trip, hue: VJ.hue, warp: VJ.warp, lights: VJ.lights, vis: VIS, stage: VJ.stage, vid: VJ.vid, sky: VJ.sky, b8: VJ.b8, qk: VJ.qk }); }   // (so people who just arrived get it too)
   if (!amHost || SHOW.ph === "off") return;
   const now = showNow(), el = (now - SHOW.t0) / 1000;
   let moved = false;
@@ -5147,6 +5217,7 @@ function frame(now) {
     puffs.push({ p: [x, groundH(x, z) + Math.random() * 7, z], v: [(Math.random() - 0.5) * 0.3, 0.3, (Math.random() - 0.5) * 0.3], life: 6, s: 0.06, g: 0, col: [[0.5, 1.4, 1.4], [1.4, 0.6, 1.4], [1, 1.4, 0.5]][Math.floor(Math.random() * 3)], a: 0.95 });
   }
   gl.depthMask(true); gl.disable(gl.BLEND); gl.disableVertexAttribArray(pa);
+  drawCutters();
 
   // ---- GLOW: take the bright parts, blur them, add them back
   gl.disable(gl.DEPTH_TEST);
@@ -5162,7 +5233,7 @@ function frame(now) {
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, scene.tex); gl.uniform1i(COMP.u.uTex, 0);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, bloomA.tex); gl.uniform1i(COMP.u.uBloom, 1);
   gl.uniform1f(COMP.u.uUnder, underK); gl.uniform1f(COMP.u.uTrip, trip); gl.uniform1f(COMP.u.uHue, (VJS.hue + BURST.hue) % 1); gl.uniform1f(COMP.u.uFlash, VJ.flash); gl.uniform1f(COMP.u.uWarp, Math.min(1, VJS.warp + BURST.warp + B808.k * 0.55)); gl.uniform1f(COMP.u.uBloomK, SET.bloom * (1 + pulse + trip * 0.2 + VJ.flash * 2) * (inMuseum(camPos[0], camPos[2], 1) && camPos[1] < MUS_FL + MUS_WALL + 1 ? 0.12 : 1));   // (in the gallery: almost no glow, so the paintings keep their real colours)
-  gl.uniform1f(COMP.u.uTime, FX.t); gl.uniform1f(COMP.u.uShake, Math.sin(t * 70) * quakeK() * 3.2);
+  gl.uniform1f(COMP.u.uTime, FX.t); gl.uniform1f(COMP.u.uShake, Math.sin(t * 70) * quakeK() * 3.2 * VJ.qk);   // (the QUAKE slider sets how hard: 0 = no shake at all)
   fullscreen(COMP);
   gl.activeTexture(gl.TEXTURE0);
   menuStep(dt);   // (these run even before you click in)
