@@ -239,6 +239,10 @@ export function startWorld(root, opts = {}) {
   #atkCardRow { display: flex; gap: 8px; justify-content: center; } #atkCard button { font: inherit; font-weight: bold; font-size: 15px; padding: 9px 16px; border: 0; cursor: pointer; background: #ff46c8; color: #fff; } #atkCard #atkCardNo { background: #33204a; font-size: 12px; }
   #wheelText { font-size: clamp(16px, 3.4vh, 30px); font-weight: bold; color: #ffd84a; text-shadow: 3px 3px 0 #000, 0 0 18px #ff46c8; text-align: center; background: rgba(10, 4, 20, 0.8); padding: 6px 16px; border: 2px solid #ff46c8; }
   #hVenue { display: flex; align-items: center; gap: 4px; font-size: 10px; color: #ffe6f7; margin: 0 0 6px; } #hVenue button { flex: 1; font-size: 10px; padding: 5px 4px; opacity: 0.55; } #hVenue button.on { opacity: 1; outline: 2px solid #fff; }
+  #hReqRow { display: flex; gap: 4px; margin: 0 0 6px; } #hReqRow button { flex: 1; font-size: 10px; padding: 5px 4px; } #hReq.on { outline: 2px solid #fff; background: #3ce8f0 !important; color: #12041c !important; }
+  #reqList { position: absolute; left: 12px; top: 150px; z-index: 5; min-width: 180px; max-width: 260px; padding: 8px 10px; background: rgba(14, 4, 26, 0.85); border: 2px solid #3ce8f0; border-radius: 8px; color: #fff; font-size: 11px; line-height: 1.6; pointer-events: none; }
+  #reqList.hidden { display: none; } #reqList b { color: #9ff8ff; } #reqList i { font-style: normal; color: #ffd84a; } #reqList small { display: block; color: #c9a8e0; font-size: 9px; margin-top: 4px; }
+  .touch #reqList { top: 110px; font-size: 10px; }
   #hLinkRow { display: flex; flex-direction: column; gap: 4px; margin: 0 0 6px; } #hLink { font-size: 9px; color: #3ce8f0; word-break: break-all; user-select: text; } #hLink:empty { display: none; }
   #hLinkIn { flex: 1; min-width: 0; font-size: 10px; padding: 5px; background: #12041c; color: #fff; border: 1px solid #3ce8f0; } #hLinkGo { font-size: 10px; padding: 5px 8px; }
   #hNow { font-size: 11px; color: #ffe6f7; margin: 2px 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -383,6 +387,7 @@ export function startWorld(root, opts = {}) {
     <div class="nsl">♪ MUSIC · THE ONE PLACE FOR SONGS</div>
     <div id="hNow">NOTHING PLAYING</div>
     <div id="hLinkRow"><a id="hLink" target="_blank" rel="noopener noreferrer"></a><div style="display:flex;gap:4px"><input id="hLinkIn" placeholder="PASTE A LINK OR SOUNDCLOUD EMBED CODE" autocomplete="off" spellcheck="false"><button id="hLinkGo">▶ PLAY</button></div></div>
+    <div id="hReqRow"><button id="hReq">🎵 REQUESTS: OFF</button><button id="hReqNext">⏭ NEXT REQUEST</button><button id="hReqClear">CLEAR</button></div>
     <div id="hVenue">PLAY IN: <button data-v="" class="on">🎤 STAGE</button><button data-v="chill">🛋 CHILL ROOM</button></div>
     <div id="hMusicRow"><button id="hPlay">▶ PLAY</button><button id="hSkip">⏭ SKIP</button><button id="hRace" title="one of your songs, on the stage, for everyone">🎤 MINE ON STAGE</button></div>
     <div class="nsl">👻 GHOST RACE · SAME TRACK, EVERYONE AT ONCE, TOP 2 GET PLAYED</div>
@@ -408,6 +413,7 @@ export function startWorld(root, opts = {}) {
 <div id="deckVj" class="hidden"><b>🎛 DJ DESK · EVERYONE SEES IT</b><label>TRIP<input type="range" id="dkTrip" min="0" max="1" step="0.01" value="0"></label><label>COLOUR<input type="range" id="dkHue" min="0" max="1" step="0.01" value="0"></label><label>MELT<input type="range" id="dkWarp" min="0" max="1" step="0.01" value="0"></label><label>LIGHTS<input type="range" id="dkLights" min="0" max="1" step="0.01" value="0.5"></label><button id="dkFlash">⚡ FLASH</button></div>
 <button id="fsBtn" class="hidden">⛶ FULL SCREEN</button>
 <div id="quake"></div>
+<div id="reqList" class="hidden"></div>
 <div id="shoutLayer"></div>
 <div id="shoutBox" class="hidden"><b>📣 SHOUT-OUT · EVERYONE SEES IT (MAX 40)</b><div><input maxlength="40" placeholder="TYPE YOUR MESSAGE" autocomplete="off" spellcheck="false"><button id="shoutGo">SEND</button><button id="shoutNo">✕</button></div></div>
 <div id="winPick" class="hidden"><div class="wpIn"><h2>🏆 YOU WIN!</h2><p>WHERE DO YOU WANT YOUR SONG PLAYED?</p><div class="wpBtns"><button data-v="chill"><img alt=""><b>🛋 CHILL ROOM</b><span>EVERYONE SITS DOWN ON CUSHIONS AND VIBES</span></button><button data-v="stage"><img alt=""><b>🎤 STAGE</b><span>THE BIG SHOW ON THE DANCE FLOOR</span></button></div></div></div>
@@ -2930,6 +2936,7 @@ on(window, "keydown", (e) => {
   if (e.code === "KeyM") { tripOn = !tripOn; status(tripOn ? "TRIP MODE ON" : "trip mode off"); }
   if (e.code === "KeyP") { portrait = !portrait; makeTargets(); }
   if (e.code === "KeyJ") { fxSpeedNext(); return; }
+  if (e.code === "KeyL") { REQ_HIDE = !REQ_HIDE; return; }   // (hide / show the request queue)
   if (e.code === "KeyG") { qi = qi === QUALITY.length - 1 ? -1 : qi + 1; makeTargets(); status(qi === -1 ? "quality: AUTO (picks itself)" : "quality: " + ["normal", "softer, more retro", "sharp"][qi]); }
   if (e.code === "Enter" && online && !crOpen) { e.preventDefault(); if (document.pointerLockElement) document.exitPointerLock(); $("chat").classList.remove("shut"); $("chatIn").focus(); return; }
   if (e.code === "KeyF" && GTV.near) { gtvOpen(true); return; }
@@ -3277,6 +3284,7 @@ function onPacket(p) {
   if (p.n === "bye") { dropPlayer(p.from); return; }
   if (p.n === "show" || p.n === "fin") { onShowPacket(p); return; }
   if (p.n === "venue") { onVenue(p); return; }
+  if (p.n === "req") { onReq(p); return; }
   if (p.n === "vj") {
     if (isHostName(p.from) && p.d) applyVj(typeof p.d.shout === "string" ? { shout: p.d.shout, by: "PINKMANE" } : p.d);
     else if (MODS.has(p.from) && p.d) {   // (a mod at the deck: the 4 sliders, FLASH, the effect pads, the weather and shout-outs. Nothing else)
@@ -3448,7 +3456,37 @@ function chatIn(p) {
   chatLine(p.from, playerNameOf(p.from), text);
 }
 const playerNameOf = (from) => String(from).split("~")[1] || "?";
+// /r <link> in the chat: a song request (one in line per person). The link goes only to PINKMANE, never into the chat
+function reqSend(raw) {
+  const box = $("chatIn"); box.value = "";
+  if (!online) return;
+  if (!SHOW.req) { chatLine("", "", "REQUESTS ARE CLOSED RIGHT NOW", true); return; }
+  const link = NETAPI && NETAPI.cleanLink ? NETAPI.cleanLink(raw) : raw.trim();
+  if (!link) { chatLine("", "", "/r NEEDS A SOUNDCLOUD, YOUTUBE OR SPOTIFY LINK", true); return; }
+  if (amHost) { reqAdd(myId(), "PINKMANE", link); return; }
+  online.wire.send("req", { l: link }); chatLine("", "", "🎵 REQUEST SENT · WATCH THE QUEUE (L)", true);
+}
+function reqAdd(id, name, link) {   // (the host) one per person in line; a new one replaces their old one
+  const i = REQ.findIndex((r) => r.id === id || r.name.toUpperCase() === name.toUpperCase());
+  if (i >= 0) REQ[i].link = link; else { if (REQ.length >= 30) return; REQ.push({ id, name, link }); }
+  if (SHOW.ph === "off") SHOW.ph = "req";
+  sendShow();
+}
+function onReq(p) {
+  if (!amHost || !SHOW.req || !p.d || typeof p.d.l !== "string" || CHAT.muted.has(p.from)) return;
+  const link = NETAPI && NETAPI.cleanLink ? NETAPI.cleanLink(p.d.l) : null; if (!link) return;
+  reqAdd(p.from, playerName(p.from), link);
+}
+function reqTable() {   // the little queue table (everyone): what's playing, who's next. L hides it
+  const el = $("reqList"), want = online && SHOW.req && !REQ_HIDE;
+  el.classList.toggle("hidden", !want); if (!want) return;
+  const rq = amHost ? REQ.map((r) => ({ name: r.name })) : SHOW.rq;
+  const now = SHOW.ph === "song" && SHOW.song ? SHOW.song.name : "";
+  const html = `<b>🎵 REQUESTS</b>${now ? `<br><i>▶ NOW: ${now}</i>` : ""}${rq.length ? rq.slice(0, 10).map((r, i) => `<br>${i + 1}. ${r.name}`).join("") + (rq.length > 10 ? `<br>+${rq.length - 10} MORE` : "") : "<br>NOBODY IN LINE YET"}<small>/r + YOUR LINK IN CHAT · L = HIDE</small>`;
+  if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
+}
 function chatSend() {
+  { const raw = $("chatIn").value.trim(); if (/^\/r(\s|$)/i.test(raw)) { reqSend(raw.slice(2).trim()); return; } }   // (a song request)
   const box = $("chatIn"), text = chatClean(box.value);
   if (!online || !text) { box.value = ""; return; }
   if (!CHAT.on && !amHost) { chatLine("", "", "PINKMANE TURNED THE CHAT OFF", true); box.value = ""; return; }
@@ -3730,7 +3768,9 @@ function vjStep(dt) {
   VJ.flash = Math.max(0, VJ.flash - dt * 2.2);
   lightT += dt * (0.4 + VJS.lights * 2.6);
 }
-const SHOW = { ph: "off", t0: 0, song: null, q: [], res: [], cap: false, kart: "", ludo: "", race: null, vid: true, atk: null, pull: "" };   // pull = the wheel picked PINK KART: everyone is taken into the lobby
+const REQ = [];   // (the host's) the request queue: { id, name, link }. Everyone else sees just the names (SHOW.rq)
+let REQ_HIDE = false;   // L hides / shows the queue table
+const SHOW = { req: false, rq: [], ph: "off", t0: 0, song: null, q: [], res: [], cap: false, kart: "", ludo: "", race: null, vid: true, atk: null, pull: "" };   // pull = the wheel picked PINK KART: everyone is taken into the lobby
 const RACE_GAMES = { jungle: "PINK JUNGLE", jet: "PINK JETPACK" };   // the games with a GHOST RACE (same track for everyone, the others as ghosts)
 // SCORE ATTACK: one of these games, everyone at the same time, best score in the time wins (app/api/attack/route.ts keeps the scores).
 // To add a game: its Top 10 id (and the same id in ALLOWED in that file), its name, and time: true when its score is a time.
@@ -3866,6 +3906,7 @@ let FULLV = false;
 function fullVideo(on) { FULLV = !!on && !!media; $("screen").classList.toggle("fullv", FULLV); $("fsBtn").classList.toggle("on", FULLV); $("fsBtn").textContent = FULLV ? "✕ BACK TO THE WORLD" : "⛶ FULL SCREEN"; if (FULLV && document.pointerLockElement) document.exitPointerLock(); }
 // (in the chill room: whatever's playing shows on its TV)
 function placeScreen() {
+  reqTable();
   $("fsBtn").classList.toggle("hidden", !media || $("screen").classList.contains("hidden"));
   if (FULLV && !media) fullVideo(false);
   if (FULLV) { const sc = $("screen"), w = $("scrWrap"); w.style.webkitMaskImage = w.style.maskImage = "none"; holeKey = ""; sc.dataset.on = ""; sc.style.pointerEvents = isBoss() || (media && media.kind === "yt") ? "auto" : "none"; placeBox($("sboard"), STG.screen, 640, 353); placeBox($("vscreen"), STG.vscreen, 640, 286); return; } const chillNow = CHILL_SCR.vis(); placeBox($("sboard"), STG.screen, 640, 353); placeBox($("screen"), chillNow ? CHILL_SCR : STG.screen, 640, 353); placeBox($("vscreen"), STG.vscreen, 640, 286); screenHoles(); }
@@ -4176,12 +4217,17 @@ function hostStep() {
   const now = showNow(), el = (now - SHOW.t0) / 1000;
   let moved = false;
   const go = (ph) => { SHOW.ph = ph; SHOW.t0 = now; moved = true; };
+  const nextReq = () => { const r = REQ.shift(); SHOW.song = { id: "req:" + r.id, name: r.name, link: r.link, title: "REQUEST", v: HOST_V }; go("song"); };
   if (SHOW.ph === "song") {
     if (songEnded || (SHOW.cap && el > 90) || el > 480) {
       songEnded = false;
-      SHOW.song = null; go(SHOW.q.length ? "ok" : "kart");
+      SHOW.song = null;
+      if (SHOW.q.length) go("ok");
+      else if (SHOW.req && REQ.length) nextReq();   // REQUESTS: the next one in line plays by itself
+      else go(SHOW.req ? "req" : "kart");
     }
-  } else if (SHOW.ph === "res") {
+  }
+  else if (SHOW.ph === "req") { if (REQ.length) nextReq(); } else if (SHOW.ph === "res") {
     if (el > 7) {
       if (SHOW.q.length) go("ok");
       else if (SONGS.length) { const s = stageSong(); SHOW.song = { id: myId(), name: "PINKMANE", link: s.file, title: s.title }; go("song"); }
@@ -4301,7 +4347,8 @@ try {
 function sendShow() {
   showSentT = showNow();
   if (SHOW.kart) try { localStorage.setItem("pw-show-kart", JSON.stringify({ code: SHOW.kart, at: Date.now() })); } catch {}   // (the host too: his Pink Kart tab knows it's the world's race)
-  online.wire.send("show", { ph: SHOW.ph, t0: SHOW.t0, now: showNow(), song: SHOW.song, q: SHOW.q, res: SHOW.res, cap: SHOW.cap, kart: SHOW.kart, ludo: SHOW.ludo, race: SHOW.race, vid: SHOW.vid, atk: SHOW.atk, pull: SHOW.ph === "kart" ? SHOW.pull : "" }, { latest: true });
+  SHOW.rq = REQ.map((r) => ({ name: r.name }));
+  online.wire.send("show", { req: SHOW.req, rq: SHOW.rq, ph: SHOW.ph, t0: SHOW.t0, now: showNow(), song: SHOW.song, q: SHOW.q, res: SHOW.res, cap: SHOW.cap, kart: SHOW.kart, ludo: SHOW.ludo, race: SHOW.race, vid: SHOW.vid, atk: SHOW.atk, pull: SHOW.ph === "kart" ? SHOW.pull : "" }, { latest: true });
   enterPhase();
 }
 function onShowPacket(p) {
@@ -4312,7 +4359,8 @@ function onShowPacket(p) {
   if (typeof d.now === "number") { const o = d.now - Date.now(); showOff = Math.abs(o - showOff) > 1500 || !showOff ? o : showOff * 0.8 + o * 0.2; }
   const txt = (v, n) => String(v ?? "").replace(/[^A-Za-z0-9 _.\-()/&',!]/g, "").slice(0, n);   // (plain text only, whatever arrives)
   const clean = (s) => s && typeof s.link === "string" && typeof s.name === "string" ? { id: String(s.id || "").slice(0, 60), name: txt(s.name, 12), link: s.link.replace(/["'<>\s]/g, "").slice(0, 300), title: txt(s.title, 60), v: s.v === "chill" ? "chill" : "" } : null;
-  SHOW.ph = ["off", "kart", "res", "ok", "song", "atk"].includes(d.ph) ? d.ph : "off";
+  SHOW.ph = ["off", "kart", "res", "ok", "song", "atk", "req"].includes(d.ph) ? d.ph : "off";
+  SHOW.req = !!d.req; SHOW.rq = Array.isArray(d.rq) ? d.rq.slice(0, 30).map((r) => ({ name: txt(r && r.name, 12) })).filter((r) => r.name) : [];
   const a = d.atk;
   SHOW.atk = a && typeof a.id === "string" && /^[a-z0-9]{4,24}$/.test(a.id) && atkGame(a.game) && typeof a.t0 === "number" && typeof a.end === "number"
     ? { id: a.id, game: a.game, t0: a.t0, end: a.end, top: Array.isArray(a.top) ? a.top.slice(0, 3).map((t) => ({ name: txt(t && t.name, 12), score: t && typeof t.score === "number" ? t.score : 0 })) : [], playing: Number(a.playing) || 0, fin: Number(a.fin) || 0 } : null;
@@ -4379,6 +4427,7 @@ function showHud() {
     else if (A.game === "kart") h = `<b>🏁 PINK KART</b> <span>· THE LOBBY OPENS IN ${Math.max(0, Math.ceil((A.t0 - now) / 1000))} · TOP 2 GET PLAYED</span>`;
     else h = `<b>🎯 SCORE ATTACK: ${g.name}</b> <span>· ${now < A.t0 ? "STARTS IN " + Math.ceil((A.t0 - now) / 1000) : now < A.end ? "ONE LIFE EACH" + (A.playing ? " · " + A.playing + " PLAYING" : "") + (A.fin ? " · " + A.fin + " DONE" : "") + (A.end - now < 60000 ? " · " + mmss(A.end - now) + " LEFT" : "") : "ROUND OVER! COUNTING THE SCORES..."}${lead ? ` · #1 ${lead.name} ${atkPts(g, lead.score)}` : ""} · TOP 2 GET PLAYED</span>${now < A.end ? ` <a href="/?play=${A.game}" id="joinAtk"${amHost ? ' target="_blank" rel="noopener"' : ""}>PLAY NOW ▶</a>` : ""}`;
   }
+  else if (SHOW.ph === "req") h = `<b>🎵 REQUESTS ARE OPEN</b> <span>· TYPE <b>/r</b> + YOUR SOUNDCLOUD, YOUTUBE OR SPOTIFY LINK IN THE CHAT</span>`;
   else if (SHOW.ph === "res") h = SHOW.res.length ? `<b>RESULTS</b> ${SHOW.res.map((r, i) => `<span>${i + 1}. ${r.name}${r.pts ? ` (${r.pts})` : ""}${r.ms ? ` (${(r.ms > 1000 ? r.ms / 1000 : r.ms).toFixed(1)} s)` : ""}</span>`).join(" ")}` : `<b>NO WINNER THIS TIME</b> <span>· PINKMANE PLAYS ONE</span>`;
   else if (SHOW.ph === "ok") h = SHOW.q.length ? `<b>🎤 UP NEXT: ${SHOW.q[0].name}</b> <span>· ${amHost ? "CHECK THE SONG IN YOUR PANEL: APPROVE OR SKIP" : "PINKMANE IS CHECKING THE SONG"}</span>` : "";
   if (bar.dataset.h !== h) { bar.innerHTML = h; bar.dataset.h = h; }
@@ -4532,6 +4581,16 @@ function vjSend(d) {
 for (const [id, k] of [["vjTrip", "trip"], ["vjHue", "hue"], ["vjWarp", "warp"], ["vjLights", "lights"]]) $(id).addEventListener("input", (e) => vjSend({ [k]: Number(e.target.value) }));
 for (const [id, k] of [["dkTrip", "trip"], ["dkHue", "hue"], ["dkWarp", "warp"], ["dkLights", "lights"]]) $(id).addEventListener("input", (e) => { if (deckOn && canDeck()) vjSend({ [k]: Number(e.target.value) }); });
 $("fsBtn").onclick = () => fullVideo(!FULLV);
+// REQUESTS (PINKMANE's panel): open / close them (no games needed: a chill mode), skip to the next one, clear the line
+$("hReq").onclick = () => {
+  if (!amHost) return;
+  SHOW.req = !SHOW.req; $("hReq").classList.toggle("on", SHOW.req); $("hReq").textContent = SHOW.req ? "🎵 REQUESTS: ON" : "🎵 REQUESTS: OFF";
+  if (SHOW.req && SHOW.ph === "off") { SHOW.ph = "req"; SHOW.t0 = showNow(); }
+  if (!SHOW.req && SHOW.ph === "req") SHOW.ph = "off";
+  toast(SHOW.req ? "🎵 REQUESTS OPEN · PEOPLE TYPE /r + A LINK" : "🎵 REQUESTS CLOSED"); sendShow();
+};
+$("hReqNext").onclick = () => { if (!amHost || !REQ.length) return; const r = REQ.shift(); SHOW.song = { id: "req:" + r.id, name: r.name, link: r.link, title: "REQUEST", v: HOST_V }; SHOW.ph = "song"; SHOW.t0 = showNow(); sendShow(); };
+$("hReqClear").onclick = () => { if (!amHost) return; REQ.length = 0; sendShow(); toast("🎵 THE LINE IS CLEARED"); };
 $("fsBtn").addEventListener("pointerdown", (e) => e.stopPropagation());
 $("shoutGo").onclick = shoutSend; $("shoutNo").onclick = () => $("shoutBox").classList.add("hidden");
 $("shoutBox").querySelector("input").onkeydown = (e) => { if (e.key === "Enter") shoutSend(); if (e.key === "Escape") $("shoutBox").classList.add("hidden"); };
