@@ -166,6 +166,10 @@ export function startWorld(root, opts = {}) {
   #musView img.zoom { transform: scale(2.8); cursor: zoom-out; transition: transform 0.25s ease-out, transform-origin 0.08s linear; }
   #musView .mvCap { position: absolute; left: 12px; bottom: 12px; padding: 8px 12px; background: rgba(10, 6, 16, 0.72); color: #fff6e0; max-width: 60vw; pointer-events: none; }
   #musView .mvCap b { display: block; font: bold 18px Georgia, serif; } #musView .mvCap span { font: 13px Georgia, serif; color: #d8c8b0; } #musView .mvCap i { display: block; font-style: normal; font-size: 10px; margin-top: 4px; color: #ff9ad8; }
+  #musView .mvStages { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); display: flex; gap: 6px; padding: 6px; background: rgba(10, 6, 16, 0.72); max-width: 94vw; overflow-x: auto; }
+  #musView .mvStages button { padding: 3px; display: flex; flex-direction: column; align-items: center; gap: 2px; font: bold 10px Georgia, serif; border: 2px solid #5a4a62; background: #1a1024; color: #d8c8b0; }
+  #musView .mvStages button img { width: 74px; height: 50px; object-fit: cover; display: block; }
+  #musView .mvStages button.on { border-color: #ff4fb8; color: #fff; box-shadow: 0 0 10px #ff4fb8; }
   #musView .mvBtns { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 8px; } #musView button { font: bold 14px Georgia, serif; padding: 8px 14px; cursor: pointer; border: 2px solid #c9a86a; background: rgba(42, 24, 56, 0.85); color: #fff6e0; }
   #scrWrap { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
   #sboard { position: absolute; border: 2px solid #ffd84a; box-shadow: 0 0 30px rgba(255, 216, 74, 0.5); }
@@ -348,7 +352,7 @@ export function startWorld(root, opts = {}) {
 <div id="chat" class="hidden"><div id="chatLog"></div><div id="chatRow"><input id="chatIn" maxlength="80" placeholder="ENTER = CHAT" autocomplete="off" spellcheck="false"><button id="chatGo">▶</button></div></div>
 <button id="chatBtn" class="hidden">💬</button>
 <div id="scrWrap"><canvas id="sboard" class="hidden" width="640" height="353"></canvas><div id="screen" class="hidden"></div><div id="vscreen" class="hidden"><canvas id="vsCanvas" width="256" height="120"></canvas></div></div>
-<div id="musView" class="hidden"><img alt=""><div class="mvCap"><b></b><span></span><i>CLICK THE PAINTING TO LOOK CLOSE · MOVE TO LOOK AROUND</i></div><div class="mvBtns"><button data-mv="-1">◀</button><button data-mv="0">✕ CLOSE</button><button data-mv="1">▶</button></div></div>
+<div id="musView" class="hidden"><img alt=""><div class="mvCap"><b></b><span></span><i>CLICK THE PAINTING TO LOOK CLOSE · MOVE TO LOOK AROUND</i></div><div class="mvStages hidden"></div><div class="mvBtns"><button data-mv="-1">◀</button><button data-mv="0">✕ CLOSE</button><button data-mv="1">▶</button></div></div>
 <div id="atkCard" class="hidden"><b id="atkCardT"></b><input id="atkSong" maxlength="300" placeholder="PASTE YOUR SONG LINK (SOUNDCLOUD / YOUTUBE / SPOTIFY)" autocomplete="off" spellcheck="false"><div id="atkCardMsg"></div><div id="atkCardRow"><button id="atkCardGo">▶ PLAY</button><button id="atkCardNo">JUST WATCH</button></div></div>
 <div id="likeBox" class="hidden"><span id="likeTitle"></span><button id="likeBtn">♥ LIKE</button></div>
 <div id="wheelBox" class="hidden"><div id="wheelWrap"><div id="wheelPin"></div><div id="wheel"></div></div><div id="wheelText"></div></div>
@@ -871,6 +875,12 @@ const MT = [47, 88];
 // in the front of the hill and you're in the hall, deep under the head. 72 long (x) by 30 wide (z), the way out in the
 // middle of its west wall.
 const MUS = [0, -124], MUS_W = 72, MUS_L = 30, MUS_WALL = 10, MUS_FL = -40;
+// FLOORS: the entrance floor is at MUS_FL, each next one 12 lower (stairs between). As many floors as the paintings need (2 or more).
+const MUS_LEV = 12, MUS_STAIR = {};
+let MUS_N = 2;
+const musLevel = (y) => Math.max(0, Math.min(MUS_N - 1, Math.floor((MUS_FL + MUS_WALL - y) / MUS_LEV)));   // which floor a height is on
+const musFloorY = (k) => MUS_FL - k * MUS_LEV;
+const MUS_BOT = () => musFloorY(MUS_N - 1);   // the lowest floor (the others are solid slabs you stand on)
 const inMuseum = (x, z, pad = 0) => Math.abs(x - MUS[0]) < MUS_W / 2 + pad && Math.abs(z - MUS[1]) < MUS_L / 2 + pad;
 const LAKE = [26, 52];   // the mountain lake at the foot (you can swim in it)
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -1050,49 +1060,80 @@ function solidStand(x, z, y, bodyH, step) {
   return stand;
 }
 // ---- THE ART GALLERY: the hall (white walls, a wooden floor, the way out) and the stone door in the hill
-const MUSEUM = [{"f": "1.webp", "t": "Jarný Kriváň", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4545}, {"f": "2.webp", "t": "Kriváň", "y": "", "m": "olej na sololite", "w": 70, "h": 50, "a": 1.4159}, {"f": "3.webp", "t": "Gerlach a Stredohrot", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4545}, {"f": "4.webp", "t": "Vysoká a Rysy", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4447}, {"f": "5.webp", "t": "Studená dolina", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4496}, {"f": "6.webp", "t": "Hmlisté hrebene Tatier", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4562}, {"f": "7.webp", "t": "Ganek", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4447}, {"f": "8.webp", "t": "Veľká Studená dolina (a Žltá veža, Stredohrot)", "y": "", "m": "olej na lepenke", "w": 70, "h": 50, "a": 1.4112}, {"f": "9.webp", "t": "Západné Tatry", "y": "", "m": "olej na lepenke", "w": 70, "h": 50, "a": 1.4159}, {"f": "10.webp", "t": "Zimný les", "y": "1990", "m": "olej na lepenke", "w": 70, "h": 50, "a": 1.4191}, {"f": "11.webp", "t": "Jarný les", "y": "", "m": "olej na lepenke", "w": 50, "h": 35, "a": 1.4529}, {"f": "12.webp", "t": "Zimný les neskoro večer", "y": "", "m": "olej na lepenke", "w": 50, "h": 35, "a": 1.4545}, {"f": "13.webp", "t": "Cesta životom", "y": "", "m": "olej", "w": 50, "h": 35, "a": 1.3763}, {"f": "13a.webp", "t": "Žltý javor", "y": "2003", "m": "olej", "w": 150, "h": 110, "a": 1.4097}, {"f": "13c.webp", "t": "Jesenný motív", "y": "1967", "m": "olej na sololite", "w": 30, "h": 50, "a": 0.6125}, {"f": "14.webp", "t": "Oráčina (Deň)", "y": "", "m": "olej na plátne", "w": 85, "h": 85, "a": 0.9977}, {"f": "14a.webp", "t": "Noc", "y": "1980", "m": "olej na plátne", "w": 85, "h": 85, "a": 1.0111}, {"f": "15.webp", "t": "Červený Kriváň (Večer)", "y": "", "m": "olej na plátne", "w": 85, "h": 85, "a": 1.0016}, {"f": "16.webp", "t": "Kriváň ráno", "y": "", "m": "olej na plátne", "w": 85, "h": 85, "a": 1.0031}, {"f": "17.webp", "t": "Javorové štíty", "y": "", "m": "olej na plátne", "w": 80, "h": 140, "a": 0.5914}, {"f": "20a.webp", "t": "Kriváň – búrka", "y": "2010", "m": "olej", "w": 50, "h": 70, "a": 0.7119}, {"f": "21.webp", "t": "Stredohrot", "y": "", "m": "olej na sololite", "w": 40, "h": 65, "a": 0.6689}, {"f": "22.webp", "t": "Žltá stena", "y": "", "m": "olej na sololite", "w": 46, "h": 67, "a": 0.6692}, {"f": "23.webp", "t": "Východný štít nad Železnou bránou I", "y": "", "m": "olej na sololite", "w": 40, "h": 60, "a": 0.6759}, {"f": "24.webp", "t": "Východný štít nad Železnou bránou II", "y": "", "m": "olej na sololite", "w": 40, "h": 60, "a": 0.6753}, {"f": "25.webp", "t": "Diretissima (Západná platňa Malého hrotu)", "y": "", "m": "olej na sololite", "w": 46, "h": 67, "a": 0.6655}, {"f": "25a.webp", "t": "Lomnický a Ľadový štít", "y": "1990", "m": "olej", "w": 50, "h": 70, "a": 0.7014}, {"f": "27.webp", "t": "Ždiarska vidla z Kopského sedla", "y": "", "m": "olej", "w": 50, "h": 70, "a": 0.7051}, {"f": "28.webp", "t": "Vrcholy zimných Tatier – deň", "y": "", "m": "olej na lepenke", "w": 50, "h": 70, "a": 0.6961}, {"f": "29.webp", "t": "Vrcholy zimných Tatier – noc", "y": "1990", "m": "olej na lepenke", "w": 50, "h": 70, "a": 0.7098}, {"f": "29b.webp", "t": "Noc", "y": "1968", "m": "olej na sololite", "w": 30, "h": 50, "a": 0.6241}, {"f": "30.webp", "t": "Kysuce", "y": "1983", "m": "olej na sololite", "w": 40, "h": 16, "a": 2.5419}, {"f": "31.webp", "t": "Hnedé hory", "y": "", "m": "olej na sololite", "w": 40, "h": 16, "a": 2.5325}, {"f": "31a.webp", "t": "Nočná krajina", "y": "1969", "m": "olej na sololite", "w": 40, "h": 16, "a": 2.2784}, {"f": "32-1.webp", "t": "Malý a Veľký Ľadový štít (1/4 · skica)", "y": "2020", "m": "olej", "w": 70, "h": 50, "a": 1.4434, "ns": 1}, {"f": "32-2.webp", "t": "Malý a Veľký Ľadový štít (2/4)", "y": "2020", "m": "olej", "w": 70, "h": 50, "a": 1.4354, "ns": 1}, {"f": "32-3.webp", "t": "Malý a Veľký Ľadový štít (3/4)", "y": "2020", "m": "olej", "w": 70, "h": 50, "a": 1.4363, "ns": 1}, {"f": "32-4.webp", "t": "Malý a Veľký Ľadový štít (4/4 · hotový obraz)", "y": "2020", "m": "olej", "w": 70, "h": 50, "a": 1.4429, "ns": 1}];
+const MUSEUM = [{"f": "1.webp", "t": "Jarný Kriváň", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4545}, {"f": "2.webp", "t": "Kriváň", "y": "", "m": "olej na sololite", "w": 70, "h": 50, "a": 1.4159}, {"f": "3.webp", "t": "Gerlach a Stredohrot", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4545}, {"f": "4.webp", "t": "Vysoká a Rysy", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4447}, {"f": "5.webp", "t": "Studená dolina", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4496}, {"f": "6.webp", "t": "Hmlisté hrebene Tatier", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4562}, {"f": "7.webp", "t": "Ganek", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4447}, {"f": "8.webp", "t": "Veľká Studená dolina (a Žltá veža, Stredohrot)", "y": "", "m": "olej na lepenke", "w": 70, "h": 50, "a": 1.4112}, {"f": "9.webp", "t": "Západné Tatry", "y": "", "m": "olej na lepenke", "w": 70, "h": 50, "a": 1.4159}, {"f": "10.webp", "t": "Zimný les", "y": "1990", "m": "olej na lepenke", "w": 70, "h": 50, "a": 1.4191}, {"f": "11.webp", "t": "Jarný les", "y": "", "m": "olej na lepenke", "w": 50, "h": 35, "a": 1.4529}, {"f": "12.webp", "t": "Zimný les neskoro večer", "y": "", "m": "olej na lepenke", "w": 50, "h": 35, "a": 1.4545}, {"f": "13.webp", "t": "Cesta životom", "y": "", "m": "olej", "w": 50, "h": 35, "a": 1.3763}, {"f": "13a.webp", "t": "Žltý javor", "y": "2003", "m": "olej", "w": 150, "h": 110, "a": 1.4097}, {"f": "13c.webp", "t": "Jesenný motív", "y": "1967", "m": "olej na sololite", "w": 30, "h": 50, "a": 0.6125}, {"f": "14.webp", "t": "Oráčina (Deň)", "y": "", "m": "olej na plátne", "w": 85, "h": 85, "a": 0.9977}, {"f": "14a.webp", "t": "Noc", "y": "1980", "m": "olej na plátne", "w": 85, "h": 85, "a": 1.0111}, {"f": "15.webp", "t": "Červený Kriváň (Večer)", "y": "", "m": "olej na plátne", "w": 85, "h": 85, "a": 1.0016}, {"f": "16.webp", "t": "Kriváň ráno", "y": "", "m": "olej na plátne", "w": 85, "h": 85, "a": 1.0031}, {"f": "17.webp", "t": "Javorové štíty", "y": "", "m": "olej na plátne", "w": 80, "h": 140, "a": 0.5914}, {"f": "20a.webp", "t": "Kriváň – búrka", "y": "2010", "m": "olej", "w": 50, "h": 70, "a": 0.7119}, {"f": "21.webp", "t": "Stredohrot", "y": "", "m": "olej na sololite", "w": 40, "h": 65, "a": 0.6689}, {"f": "22.webp", "t": "Žltá stena", "y": "", "m": "olej na sololite", "w": 46, "h": 67, "a": 0.6692}, {"f": "23.webp", "t": "Východný štít nad Železnou bránou I", "y": "", "m": "olej na sololite", "w": 40, "h": 60, "a": 0.6759}, {"f": "24.webp", "t": "Východný štít nad Železnou bránou II", "y": "", "m": "olej na sololite", "w": 40, "h": 60, "a": 0.6753}, {"f": "25.webp", "t": "Diretissima (Západná platňa Malého hrotu)", "y": "", "m": "olej na sololite", "w": 46, "h": 67, "a": 0.6655}, {"f": "25a.webp", "t": "Lomnický a Ľadový štít", "y": "1990", "m": "olej", "w": 50, "h": 70, "a": 0.7014}, {"f": "27.webp", "t": "Ždiarska vidla z Kopského sedla", "y": "", "m": "olej", "w": 50, "h": 70, "a": 0.7051}, {"f": "28.webp", "t": "Vrcholy zimných Tatier – deň", "y": "", "m": "olej na lepenke", "w": 50, "h": 70, "a": 0.6961}, {"f": "29.webp", "t": "Vrcholy zimných Tatier – noc", "y": "1990", "m": "olej na lepenke", "w": 50, "h": 70, "a": 0.7098}, {"f": "29b.webp", "t": "Noc", "y": "1968", "m": "olej na sololite", "w": 30, "h": 50, "a": 0.6241}, {"f": "30.webp", "t": "Kysuce", "y": "1983", "m": "olej na sololite", "w": 40, "h": 16, "a": 2.5419}, {"f": "31.webp", "t": "Hnedé hory", "y": "", "m": "olej na sololite", "w": 40, "h": 16, "a": 2.5325}, {"f": "31a.webp", "t": "Nočná krajina", "y": "1969", "m": "olej na sololite", "w": 40, "h": 16, "a": 2.2784}, {"f": "32-7.webp", "t": "Malý a Veľký Ľadový štít", "y": "2020", "m": "olej", "w": 70, "h": 50, "ns": 1, "a": 1.4475, "st": ["32-1.webp", "32-2.webp", "32-3.webp", "32-4.webp", "32-5.webp", "32-6.webp", "32-7.webp"]}, {"f": "32a.webp", "t": "Na Kline", "y": "2020", "m": "olej", "a": 1.3937, "w": 70, "h": 50, "ns": 1}, {"f": "33b.webp", "t": "Furkotská dolina", "y": "2025", "m": "akryl na plátne", "a": 1.416, "w": 70, "h": 50}, {"f": "33c.webp", "t": "Skopelos", "y": "2009", "m": "olej na plátne", "a": 1.7716, "w": 140, "h": 85}, {"f": "34.webp", "t": "Vrchy", "y": "", "m": "olej na sololite", "a": 5.1378, "w": 80, "h": 16}, {"f": "35.webp", "t": "Vysoké Tatry a Liptovské Hole", "y": "", "m": "olej na sololite", "a": 5.167, "w": 80, "h": 16}, {"f": "36.webp", "t": "Vysoké a Západné Tatry", "y": "", "m": "olej na sololite", "a": 5.1035, "w": 80, "h": 16}, {"f": "37.webp", "t": "Vysoké Tatry zo Štrby", "y": "", "m": "olej na sololite", "a": 5.1475, "w": 80, "h": 16}, {"f": "38.webp", "t": "Vysoké Tatry v zimnej hmle", "y": "", "m": "olej na sololite", "a": 5.2325, "w": 80, "h": 16}, {"f": "39.webp", "t": "Modré hory (Ťan-šan)", "y": "1976", "m": "olej na sololite", "a": 5.183, "w": 80, "h": 16}, {"f": "40.webp", "t": "Vysoké Tatry v zimnej hmle II", "y": "1991", "m": "olej na sololite", "a": 5.4208, "w": 80, "h": 16}, {"f": "41.webp", "t": "Západné Tatry", "y": "", "m": "olej na sololite", "a": 5.1777, "w": 80, "h": 16}, {"f": "42.webp", "t": "Vysoké Tatry, panoráma v hnedom", "y": "", "m": "olej na sololite", "a": 5.441, "w": 80, "h": 16}, {"f": "43.webp", "t": "Modré hory (Ťan-šan) II", "y": "", "m": "olej na sololite", "a": 5.183, "w": 80, "h": 16}, {"f": "44.webp", "t": "Rys v snehu", "y": "1989", "m": "olej na plátne", "a": 1.4496, "w": 100, "h": 70}, {"f": "45.webp", "t": "Daniel", "y": "1973", "m": "olej na sololite", "a": 0.7411, "w": 34, "h": 45}];
 const MUS_HANG = [], musM = new Mesh(), musG = new Mesh();   // (its own shapes: they stay still in LIQUID mode, so the paintings stay on the walls)   // where each painting hangs: { p (the painting), x, y, z, yaw, w, h }
 {
-  const [mx, mz] = MUS, fl = MUS_FL, W2 = MUS_W / 2, L2 = MUS_L / 2, H = MUS_WALL, T2 = 0.5, DOOR = 4;
-  const WALL = [0.5, 0.48, 0.54], TRIM = [0.25, 0.2, 0.3];
-  musM.box(T(mx, fl - 0.3, mz), MUS_W + 2, 0.6, MUS_L + 2, [0.88, 0.85, 0.9], TILE.stone, 0, 3); solidBox(mx, mz, MUS_W + 2, MUS_L + 2, fl - 2, fl);   // the base
-  musM.box(T(mx, fl + 0.02, mz), MUS_W - 1, 0.04, MUS_L - 1, [1, 1, 1], TILE.wood, 0, 4);   // the wooden floor
-  const wall = (x, z, sx, sz) => { musM.box(T(x, fl + H / 2, z), sx, H, sz, WALL, TILE.none); solidBox(x, z, sx, sz, fl, fl + H); };
-  wall(mx + W2, mz, T2, MUS_L); wall(mx, mz + L2, MUS_W, T2); wall(mx, mz - L2, MUS_W, T2);                                       // east, north, south
-  wall(mx - W2, mz, T2, MUS_L);                                                                                                    // west (the way out is on it)
-  // the way out: a dark wooden door in a stone frame with a pink glow (walk into it)
-  musM.box(T(mx - W2 + 0.3, fl + 2.1, mz), 0.2, 4.2, DOOR, [0.3, 0.2, 0.16], TILE.wood, 0, 1);
-  musG.box(T(mx - W2 + 0.35, fl + 4.35, mz), 0.2, 0.3, DOOR + 0.6, [1, 0.27, 0.78], TILE.none, 2.2);
-  for (const sz of [-1, 1]) musG.box(T(mx - W2 + 0.35, fl + 2.1, mz + sz * (DOOR / 2 + 0.15)), 0.2, 4.5, 0.3, [1, 0.27, 0.78], TILE.none, 2.2);
-  musM.box(T(mx, fl + H + 0.3, mz), MUS_W + 1.2, 0.6, MUS_L + 1.2, [0.9, 0.88, 0.92], TILE.stone, 0, 3); solidBox(mx, mz, MUS_W + 1.2, MUS_L + 1.2, fl + H, fl + H + 0.6);   // the flat roof
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) musM.box(T(mx + sx * W2, fl + H / 2, mz + sz * L2), 0.9, H + 0.3, 0.9, TRIM, TILE.none);   // dark corners
-  // two free-standing walls down the middle (more wall for paintings: both their sides are hung)
-  const PW = 24, PH = 8, PX = [mx - 15, mx + 15];
-  for (const px of PX) { musM.box(T(px, fl + PH / 2, mz), PW, PH, 0.5, WALL, TILE.none); solidBox(px, mz, PW, 0.5, fl, fl + PH); musM.box(T(px, fl + PH + 0.1, mz), PW + 0.3, 0.2, 0.7, TRIM, TILE.none); }
-  // where the paintings hang: round the walls, inside, in order, starting left of the door; then both middle walls
-  const segs = [   // [x0, z0, x1, z1, yaw the painting faces]
-    [mx - W2 + 0.3, mz - DOOR / 2 - 2, mx - W2 + 0.3, mz - L2 + 1, Math.PI / 2],
-    [mx - W2 + 1, mz - L2 + 0.3, mx + W2 - 1, mz - L2 + 0.3, 0],
-    [mx + W2 - 0.3, mz - L2 + 1, mx + W2 - 0.3, mz + L2 - 1, -Math.PI / 2],
-    [mx + W2 - 1, mz + L2 - 0.3, mx - W2 + 1, mz + L2 - 0.3, Math.PI],
-    [mx - W2 + 0.3, mz + L2 - 1, mx - W2 + 0.3, mz + DOOR / 2 + 2, Math.PI / 2],
-    ...PX.flatMap((px) => [[px - PW / 2 + 1, mz - 0.3, px + PW / 2 - 1, mz - 0.3, Math.PI], [px + PW / 2 - 1, mz + 0.3, px - PW / 2 + 1, mz + 0.3, 0]]),
-  ];
+  const [mx, mz] = MUS, W2 = MUS_W / 2, L2 = MUS_L / 2, H = MUS_WALL, T2 = 0.5, DOOR = 4, LEV = MUS_LEV, PI = Math.PI;
+  const WALL = [0.5, 0.48, 0.54], TRIM = [0.25, 0.2, 0.3], WOOD = [0.95, 0.9, 0.92], PINK = [1, 0.27, 0.78];
+  // THE STAIRS: at the east end, along the north wall, in two lanes side by side (floor 1 → 2 in lane A going east,
+  // 2 → 3 in lane B going west, 3 → 4 in lane A again...), so every flight lands on solid floor
+  const SX0 = mx + W2 - 22, SX1 = mx + W2 - 4, LANE = [[mz + L2 - 4, mz + L2 - 1], [mz + L2 - 7.5, mz + L2 - 4.5]];
+  Object.assign(MUS_STAIR, { SX0, SX1, LANE });
+  // 1) HANG the paintings, floor by floor (that also says how many floors are needed)
+  const segsFor = (k) => {
+    const fl = musFloorY(k), W = [mx - W2 + 0.3, PI / 2];
+    return [
+      ...(k === 0 ? [[W[0], mz - DOOR / 2 - 2, W[0], mz - L2 + 1, W[1]]] : [[W[0], mz + L2 - 1, W[0], mz - L2 + 1, W[1]]]),   // west (left of the way out)
+      [mx - W2 + 1, mz - L2 + 0.3, mx + W2 - 1, mz - L2 + 0.3, 0],                    // south: the long wall
+      [mx + W2 - 0.3, mz - L2 + 1, mx + W2 - 0.3, mz + L2 - 9, -PI / 2],              // east (up to the stairs)
+      [SX0 - 1.5, mz + L2 - 0.3, mx - W2 + 1, mz + L2 - 0.3, PI],                      // north (west of the stairs)
+      ...(k === 0 ? [[W[0], mz + L2 - 1, W[0], mz + DOOR / 2 + 2, W[1]]] : []),        // west (right of the way out)
+    ].map((sg) => [...sg, fl]);
+  };
   const K = 0.042, GAP = 2.2, sizes = MUSEUM.map((p) => { const h = p.h * K * (p.w * p.h > 6000 ? 1 : 1.25), w = h * p.a; return { p, w, h }; });   // (the small ones a bit bigger, so you can see them)
-  let si = 0, used = 0, group = [];
+  const segs = []; let lv = 0, si = 0, used = 0, group = [];
+  const more = () => { segs.push(...segsFor(lv)); lv++; };
+  more();
   const flush = () => {
-    const [x0, z0, x1, z1, yaw] = segs[si], len = Math.hypot(x1 - x0, z1 - z0), tot = group.reduce((a, g) => a + g.w, 0), gap = (len - tot) / (group.length + 1);
+    const [x0, z0, x1, z1, yaw, fl] = segs[si], len = Math.hypot(x1 - x0, z1 - z0), tot = group.reduce((a, g) => a + g.w, 0), gap = (len - tot) / (group.length + 1);
     let at = gap;
-    for (const g of group) { const u = (at + g.w / 2) / len; MUS_HANG.push({ ...g, x: x0 + (x1 - x0) * u, z: z0 + (z1 - z0) * u, y: fl + 4.4, yaw }); at += g.w + gap; }
+    for (const g of group) { const u = (at + g.w / 2) / len; MUS_HANG.push({ ...g, x: x0 + (x1 - x0) * u, z: z0 + (z1 - z0) * u, y: fl + 4.4, yaw, lv: musLevel(fl + 1) }); at += g.w + gap; }
     group = []; used = 0; si++;
   };
   for (const g of sizes) {
-    if (si >= segs.length) break;   // (no wall left: the rest waits for more wall)
-    const len = Math.hypot(segs[si][2] - segs[si][0], segs[si][3] - segs[si][1]);
-    if (group.length && used + g.w + GAP > len - GAP) flush();
+    for (;;) {
+      if (si >= segs.length) more();
+      const len = Math.hypot(segs[si][2] - segs[si][0], segs[si][3] - segs[si][1]);
+      if (group.length && used + g.w + GAP > len - GAP) { flush(); continue; }
+      if (!group.length && g.w + 2 * GAP > len) { si++; continue; }   // (too wide for this bit of wall: the next one)
+      break;
+    }
     group.push(g); used += g.w + GAP;
   }
-  if (group.length && si < segs.length) flush();
+  if (group.length) flush();
+  MUS_N = Math.max(2, lv);
+  for (const g of MUS_HANG) g.lv = Math.round((MUS_FL - (g.y - 4.4)) / LEV);
+  // 2) BUILD every floor
+  const slab = (fl, hole, col) => {   // a floor (2 thick) with an opening for the stairs going down from it
+    const y0 = fl - 2, X0 = mx - W2 - 1, X1 = mx + W2 + 1, Z0 = mz - L2 - 1, Z1 = mz + L2 + 1;
+    const part = (a, b, c, d) => { if (b - a < 0.01 || d - c < 0.01) return; musM.box(T((a + b) / 2, fl - 1, (c + d) / 2), b - a, 2, d - c, col, TILE.wood, 0, 3); solidBox((a + b) / 2, (c + d) / 2, b - a, d - c, y0, fl); };
+    if (!hole) return part(X0, X1, Z0, Z1);
+    const [hz0, hz1] = hole;
+    part(X0, SX0, Z0, Z1); part(SX1, X1, Z0, Z1); part(SX0, SX1, Z0, hz0); part(SX0, SX1, hz1, Z1);
+    for (const z of [hz0, hz1]) musG.box(T((SX0 + SX1) / 2, fl + 0.03, z), SX1 - SX0, 0.06, 0.12, PINK, TILE.none, 2.2);   // glowing edges, so you see the opening
+  };
+  for (let k = 0; k < MUS_N; k++) {
+    const fl = musFloorY(k);
+    slab(fl, k < MUS_N - 1 ? LANE[k % 2] : null, WOOD);
+    const wall = (x, z, sx, sz) => { musM.box(T(x, fl + H / 2, z), sx, H, sz, WALL, TILE.none); solidBox(x, z, sx, sz, fl, fl + H); };
+    wall(mx + W2, mz, T2, MUS_L); wall(mx, mz + L2, MUS_W, T2); wall(mx, mz - L2, MUS_W, T2); wall(mx - W2, mz, T2, MUS_L);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) musM.box(T(mx + sx * W2, fl + H / 2, mz + sz * L2), 0.9, H + 0.3, 0.9, TRIM, TILE.none);   // dark corners
+    musM.box(T(mx, fl + H - 0.15, mz - L2 + 0.3), MUS_W, 0.3, 0.2, TRIM, TILE.none); musM.box(T(mx, fl + H - 0.15, mz + L2 - 0.3), MUS_W, 0.3, 0.2, TRIM, TILE.none);   // a dark line under the ceiling
+    if (k < MUS_N - 1) {   // the flight down to the next floor: 24 floating wooden steps
+      const [z0, z1] = LANE[k % 2], dir = k % 2 ? -1 : 1, x0 = dir > 0 ? SX0 : SX1, N = 24, dep = (SX1 - SX0) / N, rise = LEV / N;
+      for (let i = 0; i < N; i++) {
+        const top = fl - (i + 1) * rise, xc = x0 + dir * (i + 0.5) * dep, zc = (z0 + z1) / 2;
+        musM.box(T(xc, top - 0.25, zc), dep + 0.02, 0.5, z1 - z0, WOOD, TILE.wood, 0, 1); solidBox(xc, zc, dep + 0.02, z1 - z0, top - 0.5, top);
+        musG.box(T(xc, top + 0.02, z0 + 0.05), dep + 0.02, 0.04, 0.1, PINK, TILE.none, 1.6);   // a pink edge on each step
+      }
+    }
+  }
+  // the way out (top floor only): a dark wooden door in a stone frame with a pink glow (walk into it)
+  const f0 = MUS_FL;
+  musM.box(T(mx - W2 + 0.3, f0 + 2.1, mz), 0.2, 4.2, DOOR, [0.3, 0.2, 0.16], TILE.wood, 0, 1);
+  musG.box(T(mx - W2 + 0.35, f0 + 4.35, mz), 0.2, 0.3, DOOR + 0.6, PINK, TILE.none, 2.2);
+  for (const sz of [-1, 1]) musG.box(T(mx - W2 + 0.35, f0 + 2.1, mz + sz * (DOOR / 2 + 0.15)), 0.2, 4.5, 0.3, PINK, TILE.none, 2.2);
+  musM.box(T(mx, f0 + H + 0.3, mz), MUS_W + 1.2, 0.6, MUS_L + 1.2, [0.9, 0.88, 0.92], TILE.stone, 0, 3); solidBox(mx, mz, MUS_W + 1.2, MUS_L + 1.2, f0 + H, f0 + H + 0.6);   // the roof
   for (const g of MUS_HANG) {   // a dark wooden frame and a small lamp over each
     const nx = Math.sin(g.yaw), nz = Math.cos(g.yaw);
     musM.box(T(g.x - nx * 0.02, g.y, g.z - nz * 0.02, g.yaw), g.w + 0.36, g.h + 0.36, 0.1, [0.32, 0.22, 0.16], TILE.wood, 0, 0.5);
@@ -1123,12 +1164,13 @@ function museumGo(inside) {
 }
 const musTex = new Map();   // the paintings' pictures (loaded when you come near)
 let musSign = null, musQuad = null;
-function musTexFor(src, make) {
-  let e = musTex.get(src); if (e) return e.ready ? e.tex : null;
-  e = { tex: gl.createTexture(), ready: false }; musTex.set(src, e);
+function musTexFor(src, make, size = 1024) {
+  let e = musTex.get(src); if (e) { e.used = performance.now(); return e.ready ? e.tex : null; }
+  e = { tex: gl.createTexture(), ready: false, used: performance.now() }; musTex.set(src, e);
   const done = (img0) => {
-    // (squeezed into a 1024 x 1024 square so the GPU can make smaller copies of it: no shimmering stripes from far away)
-    const img = document.createElement("canvas"); img.width = img.height = 1024; img.getContext("2d").drawImage(img0, 0, 0, 1024, 1024);
+    if (e.gone) return;
+    // (squeezed into a square (1024, or 512 for the small ones) so the GPU can make smaller copies of it: no shimmering stripes from far away)
+    const img = document.createElement("canvas"); img.width = img.height = size; img.getContext("2d").drawImage(img0, 0, 0, size, size);
     gl.bindTexture(gl.TEXTURE_2D, e.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D);
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.bindTexture(gl.TEXTURE_2D, atlasTex); e.ready = true; };
   if (make) done(make()); else { const img = new Image(); img.crossOrigin = "anonymous"; img.onload = () => done(img); img.src = src; }
@@ -1143,7 +1185,10 @@ function drawMuseum() {
   if (Math.hypot(camPos[0] - MUS_DOOR[0], camPos[2] - MUS_DOOR[1]) < 400) { draw(musDoorM, M4.id()); draw(musDoorG, M4.id()); }
   if (!musQuad) { musQuad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, musQuad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5, -0.5, 0, 0, 1, 0.5, -0.5, 0, 1, 1, 0.5, 0.5, 0, 1, 0, -0.5, -0.5, 0, 0, 1, 0.5, 0.5, 0, 1, 0, -0.5, 0.5, 0, 0, 0]), gl.STATIC_DRAW); }
   const quads = [];
-  if (d < 80) for (const g of MUS_HANG) { const tx = musTexFor(SITE + "/museum/" + g.p.f); if (tx) quads.push([tx, chain(T(g.x + Math.sin(g.yaw) * 0.16, g.y, g.z + Math.cos(g.yaw) * 0.16, g.yaw), M4.sc(g.w, g.h, 1))]); }
+  const inHall = inMuseum(camPos[0], camPos[2], 1) && camPos[1] < MUS_FL + MUS_WALL + 1, lv = musLevel(me.y);
+  if (inHall) for (const g of MUS_HANG) { if (g.lv !== lv) continue; const tx = musTexFor(SITE + "/museum/" + g.p.f, null, g.h > 2.6 || g.w > 3.4 ? 1024 : 512); if (tx) quads.push([tx, chain(T(g.x + Math.sin(g.yaw) * 0.16, g.y, g.z + Math.cos(g.yaw) * 0.16, g.yaw), M4.sc(g.w, g.h, 1))]); }
+  const now = performance.now();
+  for (const [k, e] of musTex) if (now - e.used > 8000) { e.gone = true; gl.deleteTexture(e.tex); musTex.delete(k); }   // (not looked at for a while: free it)
   if (!quads.length) return;
   gl.useProgram(TEX.p);
   gl.uniformMatrix4fv(TEX.u.uP, false, PROJ); gl.uniformMatrix4fv(TEX.u.uV, false, VIEW);
@@ -1178,15 +1223,22 @@ function museumStep() {
     if (sd) { MUS_LOOK.door.style.transform = `translate(${sd[0]}px, ${sd[1]}px) translate(-50%, -100%)`; MUS_LOOK.door.textContent = "🖼 ART GALLERY · WALK IN"; }
   }
   let best = -1, bd = 5.5;
-  if (!MUS_LOOK.open && inside) MUS_HANG.forEach((g, i) => { const dd = Math.hypot(me.x - g.x, me.z - g.z); if (dd < bd && (me.x - g.x) * Math.sin(g.yaw) + (me.z - g.z) * Math.cos(g.yaw) > 0) { bd = dd; best = i; } });   // (only paintings on your side of a wall)
+  if (!MUS_LOOK.open && inside) MUS_HANG.forEach((g, i) => { const dd = Math.hypot(me.x - g.x, me.z - g.z); if (dd < bd && Math.abs(g.y - 4.4 - me.y) < 5 && (me.x - g.x) * Math.sin(g.yaw) + (me.z - g.z) * Math.cos(g.yaw) > 0) { bd = dd; best = i; } });   // (only paintings on your side of a wall)
   MUS_LOOK.near = best;
   const g = MUS_HANG[best], s = g ? project([g.x + Math.sin(g.yaw) * 0.2, g.y - g.h / 2 - 0.35, g.z + Math.cos(g.yaw) * 0.2]) : null;
   MUS_LOOK.label.style.display = s ? "block" : "none";
   if (s) {
-    const txt = `<b>${g.p.t}</b><span>${[g.p.y, g.p.m, g.p.ns ? "" : g.p.w + " × " + g.p.h + " cm"].filter(Boolean).join(" · ")}</span><i>${$("pad").parentNode.classList.contains("touch") ? "TAP TO SEE IT BIG" : "F · SEE IT BIG"}</i>`;
+    const txt = `<b>${g.p.t}</b><span>${[g.p.y, g.p.m, g.p.ns ? "" : g.p.w + " × " + g.p.h + " cm"].filter(Boolean).join(" · ")}${g.p.st ? `<br>🎨 ${g.p.st.length} STAGES, FROM SKETCH TO FINISHED` : ""}</span><i>${$("pad").parentNode.classList.contains("touch") ? "TAP TO SEE IT BIG" : "F · SEE IT BIG"}</i>`;
     if (MUS_LOOK.label.dataset.h !== txt) { MUS_LOOK.label.innerHTML = txt; MUS_LOOK.label.dataset.h = txt; }
     MUS_LOOK.label.style.transform = `translate(${s[0]}px, ${s[1]}px) translate(-50%, 0)`;
   }
+}
+function museumStage(k) {   // the close look of a painting with stages: show stage k (0 = the first sketch, last = finished)
+  const box = $("musView"), g = MUS_HANG[+box.dataset.i]; if (!g || !g.p.st) return;
+  k = (k + g.p.st.length) % g.p.st.length; box.dataset.st = k;
+  const img = box.querySelector("img"); img.src = SITE + "/museum/big/" + g.p.st[k];
+  box.querySelectorAll(".mvStages button").forEach((b) => b.classList.toggle("on", +b.dataset.st === k));
+  box.querySelector(".mvCap i").textContent = `STAGE ${k + 1} / ${g.p.st.length} · CLICK THE LITTLE PICTURES (OR ▲ ▼) TO GO THROUGH THEM · CLICK THE PAINTING TO LOOK CLOSE`;
 }
 function museumOpen(i) {
   const g = MUS_HANG[i], box = $("musView");
@@ -1197,8 +1249,14 @@ function museumOpen(i) {
   img.src = SITE + "/museum/big/" + g.p.f; img.classList.remove("zoom"); img.style.transformOrigin = "50% 50%";
   if (!document.fullscreenElement && box.requestFullscreen) box.requestFullscreen().catch(() => {});
   box.querySelector("b").textContent = g.p.t;
+  const sb = box.querySelector(".mvStages"); sb.innerHTML = "";
+  if (g.p.st) {
+    g.p.st.forEach((f, k) => { const b = document.createElement("button"); b.dataset.st = k; b.innerHTML = `<img src="${SITE}/museum/${f}" alt=""><span>${k === g.p.st.length - 1 ? "FINISHED" : k + 1}</span>`; sb.appendChild(b); });
+    sb.classList.remove("hidden");
+  } else sb.classList.add("hidden");
   box.querySelector("span").textContent = [g.p.y, g.p.m, g.p.ns ? "" : g.p.w + " × " + g.p.h + " cm"].filter(Boolean).join(" · ");
   box.dataset.i = i;
+  if (g.p.st) museumStage(g.p.st.length - 1); else box.querySelector(".mvCap i").textContent = "CLICK THE PAINTING TO LOOK CLOSE · MOVE TO LOOK AROUND";
 }
 // ---- THE SPAWN: where everyone arrives. A round stone platform with a glowing pink rune on it, in a ring of
 // glowing mushrooms, with a soft beam of light going up (so from anywhere you can see where the start is).
@@ -2375,7 +2433,7 @@ let locked = false, lastSpot = SPOTS.stones;
 on(window, "keydown", (e) => {
   if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
   if (ARC.open && e.code !== "Escape") return;   // (playing the arcade: the world's keys rest)
-  if (MUS_LOOK.open) { const i = +$("musView").dataset.i; if (e.code === "Escape" || e.code === "KeyF") museumOpen(-1); else if (e.code === "ArrowRight" || e.code === "KeyD") museumOpen((i + 1) % MUS_HANG.length); else if (e.code === "ArrowLeft" || e.code === "KeyA") museumOpen((i + MUS_HANG.length - 1) % MUS_HANG.length); return; }
+  if (MUS_LOOK.open) { const i = +$("musView").dataset.i; if (e.code === "Escape" || e.code === "KeyF") museumOpen(-1); else if (e.code === "ArrowUp" || e.code === "KeyW") museumStage(+($("musView").dataset.st || 0) + 1); else if (e.code === "ArrowDown" || e.code === "KeyS") museumStage(+($("musView").dataset.st || 0) - 1); else if (e.code === "ArrowRight" || e.code === "KeyD") museumOpen((i + 1) % MUS_HANG.length); else if (e.code === "ArrowLeft" || e.code === "KeyA") museumOpen((i + MUS_HANG.length - 1) % MUS_HANG.length); return; }
   keys[e.code] = true;
   const wantRide = { Digit1: 0, Digit2: 1, Digit4: 3 }[e.code];   // (3 was the horse: it's gone)
   if (wantRide !== undefined) { if (canRide(wantRide)) ride = wantRide; else toast("🛹 THE SKATE IS PINKMANE'S · YOU'VE GOT THE CARPET (4)"); }
@@ -3803,7 +3861,7 @@ fxLabel();
   img.addEventListener("pointermove", (e) => { if (img.classList.contains("zoom")) aim(e); });
   on(document, "fullscreenchange", () => { if (!document.fullscreenElement && MUS_LOOK.open) museumOpen(-1); });
 }
-$("musView").addEventListener("click", (e) => { const b = e.target.closest("button"), i = +$("musView").dataset.i; if (!b) { if (e.target.id === "musView") museumOpen(-1); return; } const k = +b.dataset.mv; museumOpen(k === 0 ? -1 : (i + k + MUS_HANG.length) % MUS_HANG.length); });
+$("musView").addEventListener("click", (e) => { const sb = e.target.closest(".mvStages button"); if (sb) { museumStage(+sb.dataset.st); return; } const b = e.target.closest("button"), i = +$("musView").dataset.i; if (!b) { if (e.target.id === "musView") museumOpen(-1); return; } const k = +b.dataset.mv; museumOpen(k === 0 ? -1 : (i + k + MUS_HANG.length) % MUS_HANG.length); });
 // the stage colour: the colour this song feels like (the floor and the flames take it, for everyone)
 $("vjStage").addEventListener("input", (e) => { vjSend({ stage: e.target.value }); try { localStorage.setItem("pw-stagecol", e.target.value); } catch {} });
 $("vjRainbow").onclick = () => { vjSend({ stage: "rainbow" }); try { localStorage.setItem("pw-stagecol", "rainbow"); } catch {} };
@@ -3931,7 +3989,7 @@ function frame(now) {
   // SWIMMING: in water deeper than your chest you swim (no more walking on the sea). C / ▼ dives, SPACE / ▲ comes up.
   const hall = inMuseum(me.x, me.z) && me.y < MUS_FL + MUS_WALL;   // in the gallery, under the hill: its floor is the ground
   if (hall && ride === 2) ride = 0;
-  const floor = hall ? MUS_FL : floorAt(me.x, me.z), deep = WATER - floor;
+  const floor = hall ? MUS_BOT() : floorAt(me.x, me.z), deep = WATER - floor;   // (in the gallery: the lowest floor; the floors above are solid slabs)
   me.swim = !hall && ride !== 3 && deep > 1.3;
   if (me.swim && (ride === 1 || ride === 2)) ride = 0;   // (the skate and the horse stay on land)
   if (me.swim && !me.wasSwim) toast("🥽 SWIMMING · C or ▼ = DIVE · SPACE or ▲ = UP");
@@ -3939,7 +3997,7 @@ function frame(now) {
   // THE GROUND UNDER YOU, felt at your feet / the ends of the board / the horse's hooves (not just the middle), so
   // nothing sinks into a slope; and how steep it is along the way you face (the board and the horse tilt with it)
   const footL = ride === 1 ? 0.6 : ride === 2 ? 1.05 : ride === 3 ? 1.5 : 0.25, footW = ride === 3 ? 1.0 : 0.22;
-  const gAt = hall ? () => MUS_FL : ride === 3 ? groundH : floorAt;
+  const gAt = hall ? () => MUS_BOT() : ride === 3 ? groundH : floorAt;
   const gF = gAt(me.x + fx * footL, me.z + fz * footL), gB = gAt(me.x - fx * footL, me.z - fz * footL);
   const gL = gAt(me.x + fz * footW, me.z - fx * footW), gR = gAt(me.x - fz * footW, me.z + fx * footW);
   const slopeF = (gF - gB) / (2 * footL);   // + = uphill ahead
@@ -3962,7 +4020,7 @@ function frame(now) {
   } else if (ride === 3) {   // the carpet floats: SPACE flies up, C comes down; it never touches the ground or the sea
     me.fly = Math.max(0, Math.min(45, me.fly + ((keys.Space ? 1 : 0) - (keys.KeyC || keys.ControlLeft ? 1 : 0)) * 7 * dt));
     let want = (hall ? gh : Math.max(gh, WATER + 0.3)) + 0.9 + me.fly + Math.sin(t * 1.5) * 0.15;
-    if (hall) want = Math.min(want, MUS_FL + MUS_WALL - 2.6);   // (in the gallery the carpet stays under the ceiling)
+    if (hall) want = Math.min(want, musFloorY(musLevel(me.y)) + MUS_WALL - 2.6);   // (in the gallery the carpet stays under the ceiling)
     me.y += (want - me.y) * Math.min(1, dt * 3); me.vy = 0;
   } else { me.dive = 0; me.vy -= 14 * dt; me.y += me.vy * dt; if (me.y < gh) { me.y = gh; me.vy = 0; if (me.flip > 0.7) me.flip = 0; } }
   if (me.zip >= 0) {   // ON THE ZIPLINE: you hang under the cable and fly down it, faster and faster
@@ -3991,10 +4049,17 @@ function frame(now) {
   else {
     const back = cam === 0 ? (ride === 2 ? 7.5 : ride === 3 ? 6.2 : 5.2) : -4.2;   // behind him, or in front looking back at him
     cx = me.x - fx * back * Math.cos(pitch * 0.6); cz = me.z - fz * back * Math.cos(pitch * 0.6);
-    cy = me.y + seat + 2.2 + back * Math.sin(-pitch * 0.6) * 0.8 + 0.6; cy = Math.max(cy, (inMuseum(me.x, me.z) && me.y < MUS_FL + MUS_WALL ? MUS_FL : me.swim ? floorAt(cx, cz) : groundH(cx, cz)) + 0.8);
+    cy = me.y + seat + 2.2 + back * Math.sin(-pitch * 0.6) * 0.8 + 0.6; cy = Math.max(cy, (inMuseum(me.x, me.z) && me.y < MUS_FL + MUS_WALL ? musFloorY(musLevel(me.y)) : me.swim ? floorAt(cx, cz) : groundH(cx, cz)) + 0.8);
     if (cam === 2) yaw = me.yaw + Math.PI;
     if (inMuseum(me.x, me.z) && me.y < MUS_FL + MUS_WALL) {   // in the gallery: the camera stays inside the walls
-      cx = Math.min(MUS[0] + MUS_W / 2 - 0.7, Math.max(MUS[0] - MUS_W / 2 + 0.7, cx)); cz = Math.min(MUS[1] + MUS_L / 2 - 0.7, Math.max(MUS[1] - MUS_L / 2 + 0.7, cz)); cy = Math.min(cy, MUS_FL + MUS_WALL - 0.6);
+      cx = Math.min(MUS[0] + MUS_W / 2 - 0.7, Math.max(MUS[0] - MUS_W / 2 + 0.7, cx)); cz = Math.min(MUS[1] + MUS_L / 2 - 0.7, Math.max(MUS[1] - MUS_L / 2 + 0.7, cz)); cy = Math.min(cy, musFloorY(musLevel(me.y)) + MUS_WALL - 0.6);
+      const S = MUS_STAIR, ln = S.LANE && S.LANE.find(([a, b]) => me.z > a - 0.3 && me.z < b + 0.3);
+      if (ln && me.x > S.SX0 - 0.5 && me.x < S.SX1 + 0.5 && Math.abs(me.y - musFloorY(musLevel(me.y))) > 0.6) {   // on the stairs: the camera stays in the stairwell (not in the floor above)
+        cx = Math.min(S.SX1 - 0.3, Math.max(S.SX0 + 0.3, cx)); cz = Math.min(ln[1] - 0.2, Math.max(ln[0] + 0.2, cz));
+        const k = Math.max(0, Math.min(MUS_N - 2, Math.floor((MUS_FL - me.y) / MUS_LEV))), dir = k % 2 ? -1 : 1, x0 = dir > 0 ? S.SX0 : S.SX1;
+        const stairY = musFloorY(k) - Math.min(1, Math.max(0, ((cx - x0) * dir) / (S.SX1 - S.SX0))) * MUS_LEV;   // the steps' height under the camera
+        cy = Math.min(Math.max(cy, stairY + 1.4), musFloorY(k) + MUS_WALL - 0.6);
+      }
     }
   }
   if (cine > 0) {   // CINEMATIC CAMERA: smooth film shots of PINKMANE while you keep steering
@@ -4195,7 +4260,7 @@ function frame(now) {
   netStep(dt); hostStep(); showHud(); placeScreen(); if (online) updateLabels(); else portalLabels();
   if (!dead) requestAnimationFrame(frame);
 }
-window.__pw = { info: () => JSON.parse(JSON.stringify({ houses: houses.map((h) => [h.x, h.yNow || h.y, h.z]), portals: GAME_PORTALS.map((g) => [g.name, g.A, g.B, g.hB, g.ry]), stg: STG, door: MUS_DOOR, arc: [ARC.x, ARC.z], lake: LAKE, mt: MT, spawn: SPAWN, spawnTop: spawnTop(), spots: SPOTS })), shot: (o) => { SHOT = o; }, clean: (v) => { CLEAN = v; }, mus: () => ({ n: musM.n, up: musM.up, hang: MUS_HANG.length, cam: [...camPos] }), floorAt, groundH, solidStand, ride: () => ride, setRide: (r) => { ride = r; }, terrainH, zipAt: (u) => zipAt(u), item: () => item, drink: DRINK, me, bmp, bobo, show: () => JSON.parse(JSON.stringify({ ...SHOW, ringIdx, raceDone, amHost })), rings: RINGS, net: () => ({ online: !!online, players: players.size, mine: AV.code, theirs: [...players.values()].map((p) => p.code + " " + p.name), decks: [...players.values()].filter((p) => p.deck).map((p) => p.name), ride, deckOn }), set: (o) => { if ("ride" in o) ride = o.ride; if ("item" in o) item = o.item; if ("deck" in o) deckOn = o.deck; if ("cam" in o) cam = o.cam; if ("cine" in o) { cine = o.cine; cineT0 = performance.now() / 1000 - (o.ct || 0); cineInit = false; } if ("trip" in o) { tripOn = o.trip; trip = o.trip ? 1 : 0; } if ("portrait" in o) { portrait = o.portrait; makeTargets(); } }, SPOTS, groundH };
+window.__pw = { hang: () => MUS_HANG.map((g) => [g.p.f, g.lv, +g.x.toFixed(1), +g.z.toFixed(1)]), musN: () => MUS_N, info: () => JSON.parse(JSON.stringify({ houses: houses.map((h) => [h.x, h.yNow || h.y, h.z]), portals: GAME_PORTALS.map((g) => [g.name, g.A, g.B, g.hB, g.ry]), stg: STG, door: MUS_DOOR, arc: [ARC.x, ARC.z], lake: LAKE, mt: MT, spawn: SPAWN, spawnTop: spawnTop(), spots: SPOTS })), shot: (o) => { SHOT = o; }, clean: (v) => { CLEAN = v; }, mus: () => ({ n: musM.n, up: musM.up, hang: MUS_HANG.length, cam: [...camPos] }), floorAt, groundH, solidStand, ride: () => ride, setRide: (r) => { ride = r; }, terrainH, zipAt: (u) => zipAt(u), item: () => item, drink: DRINK, me, bmp, bobo, show: () => JSON.parse(JSON.stringify({ ...SHOW, ringIdx, raceDone, amHost })), rings: RINGS, net: () => ({ online: !!online, players: players.size, mine: AV.code, theirs: [...players.values()].map((p) => p.code + " " + p.name), decks: [...players.values()].filter((p) => p.deck).map((p) => p.name), ride, deckOn }), set: (o) => { if ("ride" in o) ride = o.ride; if ("item" in o) item = o.item; if ("deck" in o) deckOn = o.deck; if ("cam" in o) cam = o.cam; if ("cine" in o) { cine = o.cine; cineT0 = performance.now() / 1000 - (o.ct || 0); cineInit = false; } if ("trip" in o) { tripOn = o.trip; trip = o.trip ? 1 : 0; } if ("portrait" in o) { portrait = o.portrait; makeTargets(); } }, SPOTS, groundH };
 requestAnimationFrame(frame);
 
   return {
