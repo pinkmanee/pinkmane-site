@@ -106,6 +106,14 @@ export function startWorld(root, opts = {}) {
   .touch #deckVj { top: auto; bottom: 150px; transform: none; width: 170px; }
   /* ---- FULL SCREEN: the song / video playing now, filling your whole screen */
   #fsBtn { position: absolute; right: 12px; bottom: 96px; z-index: 34; font-family: var(--pw-font, monospace); font-size: 12px; padding: 8px 12px; cursor: pointer; color: #fff; background: rgba(14, 4, 26, 0.85); border: 2px solid #3ce8f0; border-radius: 999px; }
+  /* phones / iPads: the video sits in a clean little player on the right (not stuck onto the 3D screen) */
+  #screen.dock { left: auto !important; right: 12px !important; top: 37vh !important; width: min(36vw, 400px, 60vh) !important; height: auto !important; aspect-ratio: 640 / 353; transform: none !important; opacity: 1 !important; z-index: 33 !important; border-radius: 10px; -webkit-mask: none !important; mask: none !important; }
+  #screen.dock.mini { width: 4px !important; opacity: 0.01 !important; pointer-events: none !important; }
+  #dockBar { position: absolute; right: 12px; top: calc(37vh - 38px); width: min(36vw, 400px, 60vh); display: flex; gap: 6px; align-items: center; z-index: 34; font-family: var(--pw-font, monospace); }
+  #dockBar.hidden { display: none; } #dockBar.mini { width: auto; } #dockBar.mini #dockMsg, #dockBar.mini #dockFull { display: none; }
+  #dockMsg { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; color: #fff; padding: 6px 10px; background: rgba(14, 4, 26, 0.85); border: 2px solid #3ce8f0; border-radius: 999px; }
+  #dockMsg.go { background: #ff46c8; border-color: #fff; color: #12041c; font-weight: bold; }
+  #dockBar button { font-family: inherit; font-size: 12px; padding: 6px 11px; color: #fff; background: rgba(14, 4, 26, 0.85); border: 2px solid #3ce8f0; border-radius: 999px; }
   #fsBtn.hidden { display: none; } #fsBtn.on { background: #ff46c8; border-color: #fff; }
   #screen.fullv { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; transform: none !important; opacity: 1 !important; z-index: 33 !important; -webkit-mask: none !important; mask: none !important; }
   /* ---- BASSQUAKE: the screen's corners thump dark pink with the bass */
@@ -413,6 +421,7 @@ export function startWorld(root, opts = {}) {
 <div id="toast"></div>
 <div id="deckVj" class="hidden"><b>🎛 DJ DESK · EVERYONE SEES IT</b><label>TRIP<input type="range" id="dkTrip" min="0" max="1" step="0.01" value="0"></label><label>COLOUR<input type="range" id="dkHue" min="0" max="1" step="0.01" value="0"></label><label>MELT<input type="range" id="dkWarp" min="0" max="1" step="0.01" value="0"></label><label>LIGHTS<input type="range" id="dkLights" min="0" max="1" step="0.01" value="0.5"></label><button id="dkFlash">⚡ FLASH</button></div>
 <button id="fsBtn" class="hidden">⛶ FULL SCREEN</button>
+<div id="dockBar" class="hidden"><span id="dockMsg">📺 NOW PLAYING</span><button id="dockFull">⛶</button><button id="dockMin">–</button></div>
 <div id="quake"></div>
 <div id="reqList" class="hidden"></div>
 <div id="shoutLayer"></div>
@@ -3885,7 +3894,7 @@ function startMedia(song, offsetSec) {
     loadScript("https://www.youtube.com/iframe_api").then(() => new Promise((ok) => { const w = () => (window.YT && window.YT.Player ? ok() : setTimeout(w, 100)); w(); })).then(() => {
       if (dead) return;
       player = new window.YT.Player(el, { videoId: k.id, width: "100%", height: "100%", playerVars: { autoplay: 1, start: Math.floor(off), playsinline: 1, rel: 0, modestbranding: 1, controls: isBoss() ? 1 : 0, disablekb: isBoss() ? 0 : 1 },
-        events: { onReady: (e) => { VOL.yt = e.target; try { e.target.setVolume(VOL.v * 100); } catch {} e.target.seekTo(off, true); e.target.playVideo(); }, onStateChange: (e) => { if (e.data === 0) end(); else if (e.data === 2 && !isBoss() && !dead && SHOW.ph === "song") { try { e.target.seekTo(Math.max(0, (showNow() - SHOW.t0) / 1000), true); e.target.playVideo(); } catch {} } } } });
+        events: { onReady: (e) => { VOL.yt = e.target; try { e.target.setVolume(VOL.v * 100); } catch {} e.target.seekTo(off, true); e.target.playVideo(); }, onStateChange: (e) => { if (e.data === 1 && !dead && media && media.kind === "yt") media.started = true; if (e.data === 0) end(); else if (e.data === 2 && !isBoss() && !dead && SHOW.ph === "song" && media && media.started) { try { e.target.seekTo(Math.max(0, (showNow() - SHOW.t0) / 1000), true); e.target.playVideo(); } catch {} } } } });
     }).catch(() => {});
     media = { kind: "yt", stop() { dead = true; try { player && player.destroy(); } catch {} } };
   } else if (k.kind === "sc") {
@@ -3924,9 +3933,21 @@ const CHILL_SCR = (() => {
 let FULLV = false;
 function fullVideo(on) { FULLV = !!on && !!media; $("screen").classList.toggle("fullv", FULLV); $("fsBtn").classList.toggle("on", FULLV); $("fsBtn").textContent = FULLV ? "✕ BACK TO THE WORLD" : "⛶ FULL SCREEN"; if (FULLV && document.pointerLockElement) document.exitPointerLock(); }
 // (in the chill room: whatever's playing shows on its TV)
+let DOCK_MINI = false, dockTxt = "";
 function placeScreen() {
   reqTable();
-  $("fsBtn").classList.toggle("hidden", !media || $("screen").classList.contains("hidden"));
+  const scOn = !!media && !$("screen").classList.contains("hidden"), dock = scOn && onPhone() && !FULLV;
+  $("fsBtn").classList.toggle("hidden", !scOn || dock);
+  $("screen").classList.toggle("dock", dock); $("screen").classList.toggle("mini", dock && DOCK_MINI);
+  $("dockBar").classList.toggle("hidden", !dock); $("dockBar").classList.toggle("mini", DOCK_MINI);
+  if (dock) {
+    const tapMe = media.kind === "yt" && !media.started;
+    const txt = tapMe ? "▶ TAP THE VIDEO TO START IT" : "📺 " + (SHOW.song && SHOW.song.name ? SHOW.song.name.toUpperCase() + (SHOW.song.title ? " · " + SHOW.song.title : "") : GTV.title ? GTV.title.toUpperCase() : "NOW PLAYING");
+    if (txt !== dockTxt) { dockTxt = txt; $("dockMsg").textContent = txt; $("dockMsg").classList.toggle("go", tapMe); }
+    $("dockMin").textContent = DOCK_MINI ? "📺 SHOW THE VIDEO" : "–";
+    const sc = $("screen"); sc.dataset.on = ""; sc.style.pointerEvents = media.kind === "yt" ? "auto" : "none";
+    placeBox($("sboard"), STG.screen, 640, 353); placeBox($("vscreen"), STG.vscreen, 640, 286); screenHoles(); return;
+  }
   if (FULLV && !media) fullVideo(false);
   if (FULLV) { const sc = $("screen"), w = $("scrWrap"); w.style.webkitMaskImage = w.style.maskImage = "none"; holeKey = ""; sc.dataset.on = ""; sc.style.pointerEvents = isBoss() || (media && media.kind === "yt") ? "auto" : "none"; placeBox($("sboard"), STG.screen, 640, 353); placeBox($("vscreen"), STG.vscreen, 640, 286); return; } const chillNow = CHILL_SCR.vis(); placeBox($("sboard"), STG.screen, 640, 353); placeBox($("screen"), chillNow ? CHILL_SCR : STG.screen, 640, 353); placeBox($("vscreen"), STG.vscreen, 640, 286); screenHoles(); }
 const onPhone = () => $("pad").parentNode.classList.contains("touch") || (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches);
@@ -4600,6 +4621,9 @@ function vjSend(d) {
 for (const [id, k] of [["vjTrip", "trip"], ["vjHue", "hue"], ["vjWarp", "warp"], ["vjLights", "lights"]]) $(id).addEventListener("input", (e) => vjSend({ [k]: Number(e.target.value) }));
 for (const [id, k] of [["dkTrip", "trip"], ["dkHue", "hue"], ["dkWarp", "warp"], ["dkLights", "lights"]]) $(id).addEventListener("input", (e) => { if (deckOn && canDeck()) vjSend({ [k]: Number(e.target.value) }); });
 $("fsBtn").onclick = () => fullVideo(!FULLV);
+$("dockFull").onclick = () => fullVideo(true);
+$("dockMin").onclick = () => { DOCK_MINI = !DOCK_MINI; };
+for (const id of ["dockFull", "dockMin", "dockBar"]) $(id).addEventListener("pointerdown", (e) => e.stopPropagation());
 // REQUESTS (PINKMANE's panel): open / close them (no games needed: a chill mode), skip to the next one, clear the line
 $("hReq").onclick = () => {
   if (!amHost) return;
