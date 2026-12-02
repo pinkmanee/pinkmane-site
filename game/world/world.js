@@ -176,6 +176,8 @@ export function startWorld(root, opts = {}) {
   #chatLog b { color: #3ce8f0; cursor: default; } #chatLog b.host { color: #ff46c8; } #chatLog b.mod { color: #ffd84a; } #chatLog i { color: #c9a8ff; font-style: normal; }
   #chat.canMute #chatLog b { cursor: pointer; } #chat.canMute #chatLog b:hover { text-decoration: line-through; }
   #chatRow { display: flex; gap: 4px; }
+  #chatEmo { display: flex; gap: 4px; margin-top: 4px; } #chatEmo button { flex: 1; font-size: 16px; line-height: 1; padding: 4px 0; cursor: pointer; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 70, 200, 0.5); border-radius: 6px; }
+  #chatEmo button:hover { background: rgba(255, 70, 200, 0.3); }
   #chatIn { flex: 1; min-width: 0; font-family: var(--pw-font, monospace); font-size: 12px; background: rgba(10, 4, 20, 0.7); color: #fff; border: 1px solid rgba(255, 70, 200, 0.6); padding: 6px 8px; outline: none; }
   #chatIn:focus { border-color: #ff46c8; box-shadow: 0 0 10px rgba(255, 70, 200, 0.5); }
   #chatGo { font-family: var(--pw-font, monospace); background: #ff46c8; color: #12041c; border: none; padding: 0 10px; cursor: pointer; }
@@ -397,7 +399,7 @@ export function startWorld(root, opts = {}) {
   </div></div>
   <div class="arPanel"><div class="arStick"></div><div class="arDots"><i style="background:#ffd84a"></i><i style="background:#3ce8f0"></i><i style="background:#42e08a"></i></div><div class="arBtns"><button id="arBack" class="hidden">◀ GAMES</button><button id="arClose">✕ BACK TO THE WORLD</button></div></div>
 </div></div>
-<div id="chat" class="hidden"><div id="chatLog"></div><div id="chatRow"><input id="chatIn" maxlength="80" placeholder="ENTER = CHAT" autocomplete="off" spellcheck="false"><button id="chatGo">▶</button></div></div>
+<div id="chat" class="hidden"><div id="chatLog"></div><div id="chatRow"><input id="chatIn" maxlength="80" placeholder="ENTER = CHAT" autocomplete="off" spellcheck="false"><button id="chatGo">▶</button></div><div id="chatEmo"><button>🔥</button><button>😎</button><button>😊</button><button>😭</button><button>💀</button></div></div>
 <button id="chatBtn" class="hidden">💬</button>
 <div id="scrWrap"><canvas id="sboard" class="hidden" width="640" height="353"></canvas><div id="screen" class="hidden"></div><div id="vscreen" class="hidden"><canvas id="vsCanvas" width="256" height="120"></canvas></div></div>
 <div id="musView" class="hidden"><img alt=""><div class="mvCap"><b></b><span></span><i>CLICK THE PAINTING TO LOOK CLOSE · MOVE TO LOOK AROUND</i></div><div class="mvStages hidden"></div><div class="mvBtns"><button data-mv="-1">◀</button><button data-mv="0">✕ CLOSE</button><button data-mv="1">▶</button></div></div>
@@ -3416,6 +3418,14 @@ function chatSend() {
 $("chatIn").onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") { if ($("chatIn").value.trim()) chatSend(); else $("chatIn").blur(); } if (e.key === "Escape") $("chatIn").blur(); };
 $("chatIn").onkeyup = (e) => e.stopPropagation();
 $("chatGo").onclick = chatSend;
+// quick emoji: with nothing typed it's sent right away; while typing it's added to your message
+$("chatEmo").addEventListener("click", (e) => {
+  const b = e.target.closest && e.target.closest("button"); if (!b) return;
+  const box = $("chatIn");
+  if (!box.value.trim()) { box.value = b.textContent; chatSend(); }
+  else { box.value = (box.value + " " + b.textContent).slice(0, 80); box.focus(); }
+});
+$("chatEmo").addEventListener("pointerdown", (e) => e.stopPropagation());
 $("chatBtn").onclick = () => { $("chat").classList.toggle("shut"); $("chatBtn").classList.remove("new"); if (!$("chat").classList.contains("shut")) $("chatIn").focus(); };
 $("chatLog").addEventListener("click", (e) => {   // PINKMANE: click a name to mute / unmute that person for everyone
   const b = e.target; if (!amHost || !b || b.tagName !== "B" || !b.dataset.from || isHostName(b.dataset.from)) return;

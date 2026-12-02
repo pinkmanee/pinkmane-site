@@ -304,12 +304,18 @@ export interface OnlineLink {
   sendGone(id: string): void; // a vinyl / mic hit one of my karts and is gone
   sendFinish(time: number): void;
   hostResults(rows: ResultRow[]): void; // the host decides the race is over
+  sendEmote?(i: number): void; // keys 1-5: an emoji over my kart, for everyone
 }
+// EMOJI in a race: press 1-5 and it pops up over your kart for everyone (over the name tag)
+export const KART_EMOJI = ["🔥", "😎", "😊", "😭", "💀"];
+const EMOJI_SHOW = 2500; // ms it stays up
 const SEND_EVERY = 0.2; // seconds between position updates (5 a second)
 const REMOTE_DELAY = 220; // other karts are shown this many ms in the past, so their movement is smooth
 const LAST_CALL = 25; // seconds after the first player finishes before the race ends for everyone
 
 type Kart = {
+  emo?: string; // an emoji over this kart (keys 1-5), and when it popped up
+  emoT?: number;
   name: string;
   player: boolean; // the kart this screen drives
   id: string; // online: the player's id ("" in solo)
@@ -456,7 +462,7 @@ export class KartGame {
   private firstFin = -1; // (host) when the first player crossed the line
   private resultsSent = false;
   private results: ResultRow[] | null = null;
-  private tags: { x: number; y: number; name: string; col: [number, number, number] }[] = [];
+  private tags: { x: number; y: number; name: string; col: [number, number, number]; emo: string }[] = [];
   /** set by the page: the player wants the menu (solo) or pressed Esc (online) */
   onMenu: () => void = () => {};
   /** set by the page: LEAVE LOBBY / CLOSE LOBBY in the pause menu (online) */
@@ -750,6 +756,7 @@ export class KartGame {
       }
       if (k === " " || k === "x") this.tapItem = true;
       if (k === "r" && this.state === "race") this.rescue(this.me);
+      if (this.online && "12345".includes(k) && k.length === 1 && (this.state === "race" || this.state === "count" || this.state === "done")) this.react(Number(k) - 1);
     };
     const up = (e: KeyboardEvent) => {
       if (!typing(e)) this.keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key);
@@ -1861,6 +1868,24 @@ export class KartGame {
     this.applyItem(k, { ...ev, id: String(ev.id).slice(0, 40) });
   }
 
+  // my emoji: shown over my kart here, and sent to everyone (one every 0.6 s at most, so nobody can flood it)
+  private emoLast = 0;
+  react(i: number) {
+    const e = KART_EMOJI[i], now = performance.now();
+    if (!e || !this.me || now - this.emoLast < 600) return;
+    this.emoLast = now;
+    this.me.emo = e;
+    this.me.emoT = now;
+    this.online?.sendEmote?.(i);
+  }
+  remoteEmote(from: string, i: number) {
+    const e = KART_EMOJI[i];
+    const k = this.karts.find((o) => o.id === from && o.ctl === "remote");
+    if (!e || !k) return;
+    k.emo = e;
+    k.emoT = performance.now();
+  }
+
   remoteGone(id: string) {
     for (const t of this.things) if (t.id === id) t.t = t.life;
   }
@@ -2060,7 +2085,15 @@ export class KartGame {
       text(PLACE[me.place - 1], 8, UH - 34, 22, me.place === 1 ? "#ffe23c" : "#ff46c8");
       text(`/${this.karts.filter((k) => !k.left).length}`, 8 + 22 * 3.1, UH - 20, 8, "#fff");
       // online: the other players' names over their karts
-      for (const tg of this.tags) text(tg.name, tg.x, tg.y, 5, `rgb(${tg.col[0]},${tg.col[1]},${tg.col[2]})`, "center");
+      for (const tg of this.tags) {
+        text(tg.name, tg.x, tg.y, 5, `rgb(${tg.col[0]},${tg.col[1]},${tg.col[2]})`, "center");
+        if (tg.emo) text(tg.emo, tg.x, tg.y - 16, 13, "#fff", "center");   // (their emoji, over the name)
+      }
+      if (this.online && me.emo && performance.now() - (me.emoT || 0) < EMOJI_SHOW) {   // my own emoji, over my kart, popping in
+        const a = (performance.now() - (me.emoT || 0)) / EMOJI_SHOW, pop = a < 0.08 ? a / 0.08 : 1;
+        text(me.emo, UW / 2, UH * 0.5 - 18 - a * 10, 8 + 12 * pop, "#fff", "center");
+      }
+      if (this.online && this.state === "race" && !this.touch) text("1-5 = " + KART_EMOJI.join(" "), UW - 8, UH - 12, 5, "rgba(255,255,255,0.55)", "right");
       // item slot (on a phone it's the big ITEM box by your right thumb instead, drawn with the phone buttons)
       const bx = UW / 2 - 17, by = 6;
       const show: ItemName | null = me.roulette > 0 ? ITEMS[Math.floor(this.clock * 14) % ITEMS.length] : me.item;
@@ -2789,7 +2822,7 @@ export class KartGame {
           const px = BW / 2 + (ex * rx + ey * ry) * sc;
           const top = hz + (camZ - gh(k.x, k.y)) * sc - (78 * carK(k.car) + k.alt) * sc;
           // drawn on the menu grid (480 x 270), which matches the race screen here
-          this.tags.push({ x: (px * UW) / BW, y: ((top - 8) * UH) / BH, name: k.name, col: skinColor(k.skin) });
+          this.tags.push({ x: (px * UW) / BW, y: ((top - 8) * UH) / BH, name: k.name, col: skinColor(k.skin), emo: k.emo && performance.now() - (k.emoT || 0) < EMOJI_SHOW ? k.emo : "" });
         }
       }
       let rel = wrapAngle(k.a + k.spinA - ca);

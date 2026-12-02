@@ -266,6 +266,7 @@ export class Session {
       sendItem: (ev) => rw.send("i", ev),
       sendGone: (id) => rw.send("x", { id }),
       sendFinish: (t) => rw.send("f", { t }),
+      sendEmote: (i) => rw.send("e", { i }),
       hostResults: (rows) => this.hostResults(rows),
     };
     this.game.onlineGo(seats, link, track);
@@ -280,6 +281,7 @@ export class Session {
     else if (p.n === "i") g.remoteItem(p.from, p.d as ItemEvent);
     else if (p.n === "x" && typeof p.d?.id === "string") g.remoteGone(p.d.id);
     else if (p.n === "f") g.remoteFinish(p.from, Number(p.d?.t));
+    else if (p.n === "e") g.remoteEmote(p.from, Number(p.d?.i));
   }
 
   private hostResults(rows: ResultRow[]) {
