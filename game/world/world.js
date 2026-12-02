@@ -41,6 +41,10 @@ export function startWorld(root, opts = {}) {
   #ui .mnote { margin-top: 12px; text-align: center; color: #ffe6f7; }
   #ui .boss, #ui .deckonly, #ui .mgrid button.boss, #ui .mgrid button.deckonly { display: none; }
   #ui.isBoss .mgrid button.boss, #ui.isBoss .mgrid button.deckonly, #ui.isMod .mgrid button.deckonly { display: flex; }
+  #loopPick { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 45; width: min(420px, 92%); max-height: 80%; overflow-y: auto; box-sizing: border-box; padding: 14px; font-family: var(--pw-font, monospace); color: #fff; background: rgba(14, 4, 26, 0.96); border: 2px solid #ff46c8; box-shadow: 0 0 30px rgba(255, 70, 200, 0.5); }
+  #loopPick.hidden { display: none; } #loopPick b { display: block; color: #ffd84a; margin-bottom: 8px; }
+  #loopPick button { display: block; width: 100%; margin: 4px 0; padding: 9px; text-align: left; font-family: inherit; font-size: 12px; color: #fff; background: rgba(255, 255, 255, 0.07); border: 2px solid rgba(255, 70, 200, 0.5); cursor: pointer; }
+  #loopPick button.on { background: #ff46c8; color: #12041c; } #loopPick i { display: block; font-style: normal; font-size: 10px; color: #9fe8ff; margin: 6px 0; }
   #ui .mgrid button.vdrop.over { background: rgba(255, 70, 200, 0.45); border-style: dashed; }
   #ui .mfoot { margin-top: 10px; text-align: center; font-size: 12px; color: rgba(255, 230, 247, 0.75); }
   #status { color: #9fe8ff; margin-top: 8px; min-height: 14px; font-size: 13px; }
@@ -475,7 +479,8 @@ export function startWorld(root, opts = {}) {
   <div id="topBtns"><button id="pHelp">?</button><button id="pChar">✎</button><button id="pNet" class="hidden">🌐</button><button id="pFull">⛶</button></div>
 </div>
 <input id="file" type="file" accept="audio/*" class="hidden" />
-<input id="vidFile" type="file" accept="video/*" class="hidden" />`;
+<input id="vidFile" type="file" accept="video/*" class="hidden" />
+<div id="loopPick" class="hidden"><b id="lpTitle">LOOP → TOP SCREEN</b><div id="lpList"></div><button id="lpPc">📂 FROM MY COMPUTER · ONLY YOU SEE IT</button><button id="lpNo">CLOSE</button></div>`;
   const $ = (id) => root.querySelector("#" + id);
   let dead = false;
   const offs = [];
@@ -1628,7 +1633,7 @@ function sideLoop(i, url) {
   const S = SIDE[i];
   if (S.url) URL.revokeObjectURL(S.url);
   if (S.vid) { S.vid.pause(); S.vid.removeAttribute("src"); S.vid.load(); }
-  S.url = url || "";
+  S.url = url || ""; S.shared = "";
   if (!url) { S.vid = null; return; }
   const v = document.createElement("video"); v.src = url; v.muted = true; v.loop = true; v.playsInline = true; v.autoplay = true; v.play().catch(() => {}); S.vid = v;
 }
@@ -1643,6 +1648,9 @@ function sideScreens(quads) {
   SIDE_SCR_Z.forEach((zc, k) => {
     const i = zc < 15 ? 0 : 1, S = SIDE[i];   // (facing the stage, the low-z screen is on your left)
     let tx = src ? sideTex : null;
+    const vi = VJ[i ? "visR" : "visL"], want = !S.url && vi >= 0 && VISUALS[vi] ? String(VISUALS[vi].file) : "";
+    if (!S.url && want !== (S.shared || "")) { S.shared = want; if (S.vid) { S.vid.pause(); S.vid.removeAttribute("src"); S.vid.load(); S.vid = null; } if (want) { const v = document.createElement("video"); v.src = want; v.muted = true; v.loop = true; v.playsInline = true; v.autoplay = true; v.play().catch(() => {}); S.vid = v; } }
+    if (S.vid && S.vid.paused) S.vid.play().catch(() => {});
     if (S.vid && S.vid.readyState >= 2) { if (!S.tex) S.tex = texNew(); if (fresh) { gl.bindTexture(gl.TEXTURE_2D, S.tex); try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, S.vid); } catch {} } tx = S.tex; }
     if (tx) quads.push([tx, chain(T(151.6, 22, zc, -Math.PI / 2), M4.sc(11.8, 5.6, 1))]);
   });
@@ -3783,7 +3791,7 @@ if (NETAPI) {
 // ---- VJ: PINKMANE plays with everyone's picture live (the host's sliders, or TouchDesigner sending "vj" messages)
 //   trip 0..1 (everyone trips), hue 0..1 (shift all colours), warp 0..1 (the picture melts), lights 0..1 (spotlights
 //   brighter and faster), flash (a pink-white flash), beat 0..1 (the music's level from TouchDesigner: everything pulses to it)
-const VJ = { qk: 0.3, b8: true, sky: "", trip: 0, hue: 0, warp: 0, lights: 0.5, flash: 0, beat: 0, beatT: 0, on: false, vid: true, stage: "#7df9ff" };   // stage = the stage colour ("#rrggbb", or "rainbow")
+const VJ = { visL: -1, visR: -1, qk: 0.3, b8: true, sky: "", trip: 0, hue: 0, warp: 0, lights: 0.5, flash: 0, beat: 0, beatT: 0, on: false, vid: true, stage: "#7df9ff" };   // stage = the stage colour ("#rrggbb", or "rainbow")
 const VJS = { trip: 0, hue: 0, warp: 0, lights: 0.5 };   // smoothed, so changes glide
 let lightT = 0;
 // chat / winner effects: short bursts on top of the VJ that fade by themselves
@@ -3880,6 +3888,7 @@ function applyVj(d) {
   if (d.h8) on808(false);
   const b = n(d.beat); if (b !== null) { VJ.beat = b; VJ.beatT = performance.now(); }
   if (typeof d.vis === "number") setVis(d.vis);
+  for (const k of ["visL", "visR"]) if (typeof d[k] === "number" && Number.isInteger(d[k])) VJ[k] = d[k] >= 0 && d[k] < VISUALS.length ? d[k] : -1;
   if (typeof d.stage === "string" && /^(#[0-9a-f]{6}|rainbow)$/i.test(d.stage)) { VJ.stage = d.stage.toLowerCase(); const el = $("vjStage"); if (el && VJ.stage[0] === "#") el.value = VJ.stage; }
   if (typeof d.sky === "string" && /^(#[0-9a-f]{6}|rainbow|)$/i.test(d.sky)) { VJ.sky = d.sky.toLowerCase(); const el = $("vjSky"); if (el && VJ.sky[0] === "#") el.value = VJ.sky; }
   VJ.on = true;
@@ -4251,10 +4260,26 @@ function setVis(i) { VIS = Number.isInteger(i) && i >= 0 && i < VISUALS.length ?
   // the menu tiles (★ PINKMANE tab): click = pick a file from a folder, or drop a file straight on the tile
   let pickFor = "big";
   $("bVidBig").onclick = () => { if (!isBoss()) return; pickFor = "big"; $("vidFile").click(); };
-  $("bVidTop").onclick = () => { if (!isBoss()) return; pickFor = "top"; $("vidFile").click(); };
+  $("bVidTop").onclick = () => { if (!isBoss()) return; loopPick("top"); };
   $("bVidChill").onclick = () => { if (!isBoss()) return; pickFor = "chill"; $("vidFile").click(); };
-  $("bVidLeft").onclick = () => { if (!isBoss()) return; pickFor = "left"; $("vidFile").click(); };
-  $("bVidRight").onclick = () => { if (!isBoss()) return; pickFor = "right"; $("vidFile").click(); };
+  $("bVidLeft").onclick = () => { if (!isBoss()) return; loopPick("left"); };
+  $("bVidRight").onclick = () => { if (!isBoss()) return; loopPick("right"); };
+  // THE LOOP CHOOSER: loops from the site (public/visuals) play for EVERYONE; a file from your computer only for you
+  function loopPick(where) {
+    const box = $("loopPick"), list = $("lpList"), cur = where === "top" ? VIS : VJ[where === "left" ? "visL" : "visR"];
+    $("lpTitle").textContent = { top: "✨ LOOP → TOP SCREEN", left: "◧ LOOP → LEFT SCREEN", right: "◨ LOOP → RIGHT SCREEN" }[where];
+    const opts = [[-1, where === "top" ? "✨ LIVE PINK TUNNEL (MOVES WITH THE MUSIC)" : "↔ SAME AS THE TOP SCREEN"]].concat(VISUALS.map((v, i) => [i, "🎞 " + String(v.title || v.file).toUpperCase()]));
+    list.innerHTML = `<i>EVERYONE SEES THESE:</i>` + opts.map(([i, t]) => `<button data-i="${i}" class="${i === cur ? "on" : ""}">${t.replace(/</g, "")}</button>`).join("") + (VISUALS.length ? "" : `<i>(NO LOOPS ON THE SITE YET · PUT MP4 LOOPS IN pinkmane-site\\public\\visuals AND PUSH: THEY SHOW UP HERE FOR EVERYONE)</i>`);
+    for (const b of list.querySelectorAll("button")) b.onclick = () => {
+      const i = Number(b.dataset.i);
+      if (where === "top") { if (visLocal) { URL.revokeObjectURL(visLocal); visLocal = ""; } vjSend({ vis: i }); }
+      else { sideLoop(where === "left" ? 0 : 1, null); vjSend({ [where === "left" ? "visL" : "visR"]: i }); }
+      box.classList.add("hidden"); toast(i < 0 ? "✨ BACK TO THE DEFAULT" : "🎞 EVERYONE NOW SEES IT");
+    };
+    $("lpPc").onclick = () => { box.classList.add("hidden"); pickFor = where; $("vidFile").click(); };
+    $("lpNo").onclick = () => box.classList.add("hidden");
+    box.classList.remove("hidden"); if (document.pointerLockElement) document.exitPointerLock();
+  }
   $("vidFile").onchange = () => { const f = $("vidFile").files[0]; $("vidFile").value = ""; if (f) playLocal(f, pickFor); };
   $("bVidStop").onclick = () => { if (!isBoss()) return; gtvPlay(-1); if (visLocal) { URL.revokeObjectURL(visLocal); visLocal = ""; } sideLoop(0, null); sideLoop(1, null); if (media && media.kind === "mp4" && !(SHOW.ph === "song" && SHOW.song && !String(SHOW.song.link).startsWith("blob:"))) stopMedia(); toast("⏹ VIDEOS STOPPED"); };
   for (const [id, where] of [["bVidBig", "big"], ["bVidTop", "top"], ["bVidChill", "chill"], ["bVidLeft", "left"], ["bVidRight", "right"]]) {
@@ -4449,7 +4474,7 @@ function drawStageBits(t, pulse) {
 let vjBeatSent = 0;
 function hostStep() {
   if (SHOW.ph === "res" || SHOW.ph === "ok" || SHOW.ph === "song" || SHOW.ph === "off") SHOW.pull = "";   // (the kart race is over: nobody else gets pulled into it)
-  if (amHost && online && performance.now() - vjBeatSent > 4000) { vjBeatSent = performance.now(); online.wire.send("vj", { ver: PW_VER, trip: VJ.trip, hue: VJ.hue, warp: VJ.warp, lights: VJ.lights, vis: VIS, stage: VJ.stage, vid: VJ.vid, sky: VJ.sky, b8: VJ.b8, qk: VJ.qk }); }   // (so people who just arrived get it too)
+  if (amHost && online && performance.now() - vjBeatSent > 4000) { vjBeatSent = performance.now(); online.wire.send("vj", { ver: PW_VER, trip: VJ.trip, hue: VJ.hue, warp: VJ.warp, lights: VJ.lights, vis: VIS, stage: VJ.stage, vid: VJ.vid, sky: VJ.sky, b8: VJ.b8, qk: VJ.qk, visL: VJ.visL, visR: VJ.visR }); }   // (so people who just arrived get it too)
   if (!amHost || SHOW.ph === "off") return;
   const now = showNow(), el = (now - SHOW.t0) / 1000;
   let moved = false;
@@ -4583,7 +4608,7 @@ try {
 } catch {}
 // THE VERSION of the world. PINKMANE's packets carry it: anyone whose page is older (a tab left open from before an
 // update) is told to refresh, so everybody sees the same stage.
-const PW_VER = 298;
+const PW_VER = 299;
 let verWarned = false;
 function verCheck(d) {
   if (verWarned || !d || typeof d.ver !== "number" || d.ver <= PW_VER) return;
