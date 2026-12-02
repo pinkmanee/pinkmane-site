@@ -3670,9 +3670,16 @@ function startMedia(song, offsetSec) {
   } else if (k.kind === "sc") {
     const f = document.createElement("iframe");
     if (onPhone()) f.setAttribute("sandbox", "allow-scripts allow-same-origin allow-presentation");   // (phones: the player can play, but it can never open SoundCloud or take the page away)
-    f.allow = "autoplay"; f.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(song.link)}&auto_play=true&visual=true&hide_related=true&show_comments=false&show_teaser=false`;
+    f.allow = "autoplay";
     holder.appendChild(f);
-    loadScript("https://w.soundcloud.com/player/api.js").then(() => {
+    // the player only takes full soundcloud.com links: a short on.soundcloud.com one (the app's share button, also
+    // private songs) is opened by the site first; m.soundcloud.com and the tracking bits are tidied away
+    const tidy = (l) => { try { const u = new URL(l); u.hostname = "soundcloud.com"; for (const q of ["si", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "ref", "p", "c"]) u.searchParams.delete(q); u.hash = ""; return u.toString(); } catch { return l; } };
+    const full = /^https?:\/\/on\.soundcloud\.com\//i.test(song.link)
+      ? fetch(SITE + "/api/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link: song.link }) }).then((r) => r.json()).then((j) => (j && typeof j.link === "string" ? j.link : song.link)).catch(() => song.link)
+      : Promise.resolve(tidy(song.link));
+    full.then((l) => { if (!dead) f.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(l)}&auto_play=true&visual=true&hide_related=true&show_comments=false&show_teaser=false`; })
+    .then(() => loadScript("https://w.soundcloud.com/player/api.js")).then(() => {
       if (dead || !window.SC) return;
       const w = window.SC.Widget(f);
       w.bind(window.SC.Widget.Events.READY, () => { VOL.sc = w; w.setVolume(VOL.v * 100); w.seekTo(off * 1000); w.play(); });
