@@ -420,6 +420,7 @@ export function startWorld(root, opts = {}) {
     <div class="vj"><label>TRIP<input type="range" id="vjTrip" min="0" max="1" step="0.01" value="0"></label><label>COLOUR<input type="range" id="vjHue" min="0" max="1" step="0.01" value="0"></label><label>MELT<input type="range" id="vjWarp" min="0" max="1" step="0.01" value="0"></label><label>LIGHTS<input type="range" id="vjLights" min="0" max="1" step="0.01" value="0.5"></label></div>
     <div class="vj" style="display:flex;align-items:center;gap:6px;margin:6px 0"><label style="display:flex;align-items:center;gap:6px">🎨 STAGE COLOUR<input type="color" id="vjStage" value="#7df9ff" style="width:44px;height:26px;padding:0;border:2px solid #fff;background:none;cursor:pointer"></label><button id="vjRainbow">🌈 RAINBOW</button></div>
     <div class="vj" style="display:flex;align-items:center;gap:6px;margin:6px 0"><label style="display:flex;align-items:center;gap:6px">🌌 SKY COLOUR<input type="color" id="vjSky" value="#ff46c8" style="width:44px;height:26px;padding:0;border:2px solid #fff;background:none;cursor:pointer"></label><button id="vjSkyRb">🌈</button><button id="vjSkyOff" title="the sky's own colours">ORIGINAL</button></div>
+    <button id="b8Listen" title="lets the world hear this tab's music (YouTube, SoundCloud...), so the 808s and bass can bend everyone's screen">🎧 808 FX: HEAR THE MUSIC</button>
     <button id="vjFlash">⚡ FLASH</button><button id="vjReset">RESET VJ</button></div>
   <div style="display:flex;gap:6px"><button id="hStage" style="flex:1">GO TO THE STAGE</button><button id="hChill" style="flex:1">GO TO THE CHILL ROOM</button></div>
   <div id="netMsg"></div>
@@ -2695,7 +2696,8 @@ const DK_BTNS = [
   ...[["flames", "🔥", "FLAMES", "#ff7a1a"], ["confetti", "🎉", "CONFETTI", "#ffd84a"], ["fog", "💨", "FOG", "#b8c0d8"], ["leaves", "🍃", "LEAVES", "#5ee06a"], ["bubbles", "🫧", "BUBBLES", "#7fe8ff"]].map(([fx, ico, name, col], i) => ({ fx, ico, name, col, x: 12 + i * 53, y: 30, w: 49, h: 38 })),
   ...[["", "✕", "NO WEATHER", "#8a94a4"], ["rain", "🌧", "PINK RAIN", "#ff46c8"], ["snow", "❄", "SNOW", "#e8f4ff"], ["storm", "⛈", "STORM", "#9a6bff"]].map(([wx, ico, name, col], i) => ({ wx, ico, name, col, x: 12 + i * 66, y: 74, w: 62, h: 34 })),
   { shout: true, ico: "📣", name: "SHOUT-OUT · A MESSAGE FOR EVERYONE", col: "#3ce8f0", x: 12, y: 114, w: 260, h: 38 },
-  { vid: true, ico: "", name: "FX ON VIDEOS", col: "#ff46c8", x: 290, y: 194, w: 206, h: 20 },   // (TRIP / COLOUR / MELT also bend the video screens: on or off)
+  { vid: true, ico: "", name: "FX ON VIDEOS", col: "#ff46c8", x: 290, y: 194, w: 101, h: 20 },
+  { b8: true, ico: "", name: "808 FX", col: "#ffd84a", x: 395, y: 194, w: 101, h: 20 },   // (the 808s / bass bend the world: on or off)   // (TRIP / COLOUR / MELT also bend the video screens: on or off)
 ];
 const DK_SL = [{ k: "trip", name: "TRIP", y: 48, col: "#ff46c8" }, { k: "hue", name: "COLOUR", y: 76, col: "#ffd84a" }, { k: "warp", name: "MELT", y: 104, col: "#3ce8f0" }, { k: "lights", name: "LIGHTS", y: 132, col: "#9a6bff" }];
 let DECK_M = null, deckDrag = null, dkFlashT = 0, deckEat = false;   // (DECK_M: where your own deck's screen is, this frame)
@@ -2719,6 +2721,7 @@ C.addEventListener("pointerdown", (e) => {
     else if (bt.wx !== undefined) vjSend({ wx: bt.wx });
     else if (bt.shout) shoutAsk();
     else if (bt.vid) vjSend({ vid: !VJ.vid });
+    else if (bt.b8) vjSend({ b8: !VJ.b8 });
     return;
   }
   if (px >= DK_X0 - 56 && px <= DK_X1 + 6 && py >= DK_FY0 - 4 && py <= DK_FY1 + 4) { vjSend({ fx: "quake", by: online ? online.name : "PINKMANE" }); dkFlashT = performance.now(); deckEat = true; e.preventDefault(); e.stopPropagation(); return; }
@@ -2737,8 +2740,8 @@ function drawDeck(t, spec, wave) {
   // THE PADS (left): effects, weather, a shout-out. Tap them on the deck (PINKMANE and his mods)
   const nowP = performance.now();
   for (const bt of DK_BTNS) {
-    const lit = nowP - (bt.hitT || 0) < 300, on = (bt.wx !== undefined && WX === bt.wx) || (bt.vid && VJ.vid);
-    if (bt.vid) { x.fillStyle = lit ? "#ffffff" : on ? bt.col : "#2a2e36"; x.fillRect(bt.x, bt.y, bt.w, bt.h); x.strokeStyle = bt.col; x.lineWidth = 2; x.strokeRect(bt.x + 1, bt.y + 1, bt.w - 2, bt.h - 2); x.textAlign = "center"; x.fillStyle = lit || on ? "#12041c" : "#e8ecf4"; x.font = "bold 10px " + PW_FONT; x.fillText("🎬 FX ON VIDEOS · " + (VJ.vid ? "ON" : "OFF"), bt.x + bt.w / 2, bt.y + 14); x.textAlign = "left"; continue; }
+    const lit = nowP - (bt.hitT || 0) < 300, on = (bt.wx !== undefined && WX === bt.wx) || (bt.vid && VJ.vid) || (bt.b8 && VJ.b8);
+    if (bt.vid || bt.b8) { x.fillStyle = lit ? "#ffffff" : on ? bt.col : "#2a2e36"; x.fillRect(bt.x, bt.y, bt.w, bt.h); x.strokeStyle = bt.col; x.lineWidth = 2; x.strokeRect(bt.x + 1, bt.y + 1, bt.w - 2, bt.h - 2); x.textAlign = "center"; x.fillStyle = lit || on ? "#12041c" : "#e8ecf4"; x.font = "bold 10px " + PW_FONT; x.font = "bold 8px " + PW_FONT; x.fillText(bt.vid ? "🎬 ON VIDEOS · " + (VJ.vid ? "ON" : "OFF") : "💥 808 FX · " + (VJ.b8 ? "ON" : "OFF"), bt.x + bt.w / 2, bt.y + 14); x.textAlign = "left"; continue; }
     x.fillStyle = lit ? "#ffffff" : on ? bt.col : "#2a2e36"; x.fillRect(bt.x, bt.y, bt.w, bt.h);
     x.strokeStyle = bt.col; x.lineWidth = 2; x.strokeRect(bt.x + 1, bt.y + 1, bt.w - 2, bt.h - 2);
     x.textAlign = "center"; x.fillStyle = lit || on ? "#12041c" : "#e8ecf4";
@@ -2909,7 +2912,7 @@ $("file").onchange = (e) => {
   const f = e.target.files[0]; if (!f) return;
   ensureAudio(); if (audioEl) audioEl.pause();
   audioEl = new Audio(URL.createObjectURL(f)); audioEl.loop = true;
-  actx.createMediaElementSource(audioEl).connect(analyser);
+  { const src = actx.createMediaElementSource(audioEl); src.connect(analyser); if (B808.file) try { B808.file.disconnect(); } catch {} B808.file = listen808(src); }
   songName = f.name.replace(/\.[^.]+$/, ""); audioEl.play(); actx.resume(); status(`♪ ${songName}`);
 };
 $("bPlay").onclick = () => { if (!audioEl) return; audioEl.paused ? (audioEl.play(), actx.resume()) : audioEl.pause(); };
@@ -2939,7 +2942,7 @@ const keys = {};
 // if the page loses the keyboard (you tapped / clicked into a video player, switched app...), the "key up" never arrives,
 // so you'd keep walking by yourself. Let go of everything, and take the keyboard back from the player.
 function letGoAll() { for (const k in keys) keys[k] = false; if (typeof joy !== "undefined") { joy.x = joy.y = 0; joy.id = null; const kn = $("knob"); if (kn) kn.style.transform = ""; } }
-on(window, "blur", () => { letGoAll(); setTimeout(() => { const a = document.activeElement; if (a && a.tagName === "IFRAME") { try { a.blur(); } catch {} try { window.focus(); } catch {} } }, 400); });
+on(window, "blur", () => { letGoAll(); setTimeout(() => { const a = document.activeElement; if (a && a.tagName === "IFRAME" && a.closest && a.closest("#screen")) { try { a.blur(); } catch {} try { window.focus(); } catch {} } }, 400); });
 on(window, "visibilitychange", () => { if (document.hidden) letGoAll(); });
 let locked = false, lastSpot = SPOTS.stones;
 on(window, "keydown", (e) => {
@@ -3318,7 +3321,7 @@ function onPacket(p) {
       const who = playerName(p.from), now = performance.now();
       if (typeof p.d.shout === "string") { if (now - (SHOUT.seen.get(p.from) || -1e9) > 18000) { SHOUT.seen.set(p.from, now); applyVj({ shout: p.d.shout, by: who }); } return; }
       if (typeof p.d.fx === "string" && ["flames", "confetti", "fog", "leaves", "bubbles", "flash", "quake"].includes(p.d.fx)) { applyVj({ fx: p.d.fx, by: who }); return; }
-      applyVj({ trip: p.d.trip, hue: p.d.hue, warp: p.d.warp, lights: p.d.lights, flash: p.d.flash, vid: typeof p.d.vid === "boolean" ? p.d.vid : undefined, wx: typeof p.d.wx === "string" ? p.d.wx : undefined });
+      applyVj({ trip: p.d.trip, hue: p.d.hue, warp: p.d.warp, lights: p.d.lights, flash: p.d.flash, vid: typeof p.d.vid === "boolean" ? p.d.vid : undefined, b8: typeof p.d.b8 === "boolean" ? p.d.b8 : undefined, wx: typeof p.d.wx === "string" ? p.d.wx : undefined });
     }
     return;
   }
@@ -3693,7 +3696,7 @@ if (NETAPI) {
 // ---- VJ: PINKMANE plays with everyone's picture live (the host's sliders, or TouchDesigner sending "vj" messages)
 //   trip 0..1 (everyone trips), hue 0..1 (shift all colours), warp 0..1 (the picture melts), lights 0..1 (spotlights
 //   brighter and faster), flash (a pink-white flash), beat 0..1 (the music's level from TouchDesigner: everything pulses to it)
-const VJ = { sky: "", trip: 0, hue: 0, warp: 0, lights: 0.5, flash: 0, beat: 0, beatT: 0, on: false, vid: true, stage: "#7df9ff" };   // stage = the stage colour ("#rrggbb", or "rainbow")
+const VJ = { b8: true, sky: "", trip: 0, hue: 0, warp: 0, lights: 0.5, flash: 0, beat: 0, beatT: 0, on: false, vid: true, stage: "#7df9ff" };   // stage = the stage colour ("#rrggbb", or "rainbow")
 const VJS = { trip: 0, hue: 0, warp: 0, lights: 0.5 };   // smoothed, so changes glide
 let lightT = 0;
 // chat / winner effects: short bursts on top of the VJ that fade by themselves
@@ -3785,6 +3788,8 @@ function applyVj(d) {
   for (const k of ["trip", "hue", "warp", "lights"]) { const v = n(d[k]); if (v !== null) { VJ[k] = v; for (const pre of ["vj", "dk"]) { const el = $(pre + { trip: "Trip", hue: "Hue", warp: "Warp", lights: "Lights" }[k]); if (el && document.activeElement !== el) el.value = v; } } }
   if (d.flash) VJ.flash = 1;
   if (typeof d.vid === "boolean") VJ.vid = d.vid;
+  if (typeof d.b8 === "boolean") VJ.b8 = d.b8;
+  if (d.h8) on808(false);
   const b = n(d.beat); if (b !== null) { VJ.beat = b; VJ.beatT = performance.now(); }
   if (typeof d.vis === "number") setVis(d.vis);
   if (typeof d.stage === "string" && /^(#[0-9a-f]{6}|rainbow)$/i.test(d.stage)) { VJ.stage = d.stage.toLowerCase(); const el = $("vjStage"); if (el && VJ.stage[0] === "#") el.value = VJ.stage; }
@@ -3797,8 +3802,62 @@ function skyTint(t) {
   if (v === "rainbow") return [...hsv((t * 0.04) % 1), 0.85];
   return [...[1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16) / 255), 0.85];
 }
+// ---- THE 808 / BASS DETECTOR: the same recipe as PINKMANE's FL Studio plugin (BonkTest, the "808" role)
+// 1) keep only the lows (under 150 Hz) and watch for them suddenly getting 2x louder (a note after silence), or
+// 2) a fresh punch (150-800 Hz) 2.5x louder than a moment ago while the bass keeps going (a new 808 note).
+// After a hit it ignores everything for 0.12 s. Each hit gives one soft "B808" kick that fades in about 0.3 s:
+// the picture melts a little, the players bounce, the disco floor ripples, the flames jump. No flashing.
+const B808 = { k: 0, node: null, stream: null, sent: 0 };
+function on808(mine) {
+  if (!VJ.b8) return;
+  B808.k = 1;
+  if (mine && amHost && online) online.wire.send("vj", { h8: 1 });   // (PINKMANE's tab hears it and tells everyone)
+}
+function make808(sr) {
+  const tp = Math.PI * 2, D = { lp: 0, fast: 0, slow: 0, plp: 0, pf: 0, ps: 0, hs: [0, 0, 0, 0], since: 1e9 };
+  const lpC = 1 - Math.exp(-tp * 150 / sr), fastR = Math.exp(-1 / (0.03 * sr)), slowC = 1 - Math.exp(-1 / (0.05 * sr));
+  const w = tp * 150 / sr, al = Math.sin(w) / (2 * 0.7071), co = Math.cos(w), a0 = 1 + al;
+  const b0 = (1 + co) * 0.5 / a0, b1 = -(1 + co) / a0, b2 = (1 + co) * 0.5 / a0, a1 = -2 * co / a0, a2 = (1 - al) / a0;
+  const plpC = 1 - Math.exp(-tp * 800 / sr), pR = Math.exp(-1 / (0.02 * sr)), psC = 1 - Math.exp(-1 / (0.08 * sr)), hold = 0.12 * sr;
+  return (L, R) => {
+    let hit = false;
+    for (let i = 0; i < L.length; i++) {
+      const m = R ? 0.5 * (L[i] + R[i]) : L[i];
+      D.lp += lpC * (m - D.lp); D.fast = Math.max(Math.abs(D.lp), D.fast * fastR); D.slow += slowC * (D.fast - D.slow);
+      const h = D.hs, h1 = b0 * m + h[0]; h[0] = b1 * m - a1 * h1 + h[1]; h[1] = b2 * m - a2 * h1;
+      const h2 = b0 * h1 + h[2]; h[2] = b1 * h1 - a1 * h2 + h[3]; h[3] = b2 * h1 - a2 * h2;
+      D.plp += plpC * (h2 - D.plp); D.pf = Math.max(Math.abs(D.plp), D.pf * pR); D.ps += psC * (D.pf - D.ps);
+      if (D.since <= hold) D.since++;
+      if (D.fast > 0.05 && (D.fast > D.slow * 2 || (D.pf > D.fast * 0.04 && D.pf > D.ps * 2.5)) && D.since > hold) { D.since = 0; hit = true; }
+    }
+    return hit;
+  };
+}
+// feeds a sound into the detector (it is only listened to, never played out again)
+function listen808(srcNode) {
+  ensureAudio();
+  const sp = actx.createScriptProcessor(1024, 2, 1), det = make808(actx.sampleRate), mute = actx.createGain(); mute.gain.value = 0;
+  sp.onaudioprocess = (e) => { const ib = e.inputBuffer; if (det(ib.getChannelData(0), ib.numberOfChannels > 1 ? ib.getChannelData(1) : null)) on808(true); };
+  srcNode.connect(sp); sp.connect(mute); mute.connect(actx.destination);
+  return sp;
+}
+// PINKMANE's button: the browser can't listen INSIDE a YouTube / SoundCloud player, so his tab shares its own sound with
+// itself (Chrome asks: pick "this tab" and tick "share tab audio"). His tab finds the 808s and sends them to everyone.
+async function b8Listen() {
+  if (B808.stream) { B808.stream.getTracks().forEach((t) => t.stop()); B808.stream = null; try { B808.node && B808.node.disconnect(); } catch {} B808.node = null; b8Look(); return; }
+  try {
+    ensureAudio(); actx.resume();
+    const st = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, preferCurrentTab: true, selfBrowserSurface: "include", systemAudio: "include" });
+    st.getVideoTracks().forEach((t) => t.stop());
+    if (!st.getAudioTracks().length) { toast("🎧 NO SOUND SHARED · TICK \"SHARE TAB AUDIO\" AND TRY AGAIN"); return; }
+    B808.stream = st; B808.node = listen808(actx.createMediaStreamSource(st));
+    st.getAudioTracks()[0].onended = () => { B808.stream = null; B808.node = null; b8Look(); };
+    toast("🎧 LISTENING · THE 808s BEND EVERYONE'S SCREEN"); b8Look();
+  } catch { toast("🎧 THE MUSIC WASN'T SHARED"); }
+}
+function b8Look() { const b = $("b8Listen"); if (b) { b.textContent = B808.stream ? "🎧 808 FX: LISTENING · STOP" : "🎧 808 FX: HEAR THE MUSIC"; b.classList.toggle("on", !!B808.stream); } }
 function vjStep(dt) {
-  burstStep(dt); fxStep(dt);
+  burstStep(dt); fxStep(dt); B808.k = Math.max(0, B808.k - dt * 3.2);
   for (const k of ["trip", "hue", "warp", "lights"]) VJS[k] += (VJ[k] - VJS[k]) * Math.min(1, dt * 4);
   VJ.flash = Math.max(0, VJ.flash - dt * 2.2);
   lightT += dt * (0.4 + VJS.lights * 2.6);
@@ -3808,7 +3867,7 @@ function vjStep(dt) {
 let vidFxKey = "";
 function vidFx() {
   const sc = $("screen"); if (!sc) return;
-  const hue = (VJS.hue + BURST.hue) % 1, tr = Math.min(1, trip), wp = Math.min(1, VJS.warp + BURST.warp), fl = VJ.flash;
+  const hue = (VJS.hue + BURST.hue) % 1, tr = Math.min(1, trip), wp = Math.min(1, VJS.warp + BURST.warp + B808.k * 0.5), fl = VJ.flash;
   if (!VJ.vid || (hue < 0.004 && tr < 0.02 && wp < 0.02 && fl < 0.02)) { if (vidFxKey !== "none") { vidFxKey = "none"; sc.style.setProperty("--vf", "none"); sc.style.setProperty("--vt", "none"); } return; }
   const t = performance.now() / 1000, f2 = (v) => v.toFixed(3);
   const vf = `hue-rotate(${(hue * 360).toFixed(1)}deg) saturate(${f2(1 + tr * 1.4 + wp * 0.3)}) contrast(${f2(1 + tr * 0.18)}) brightness(${f2(1 + fl * 0.7 + tr * 0.06 * Math.sin(t * 5))})` + (wp > 0.05 ? ` blur(${f2(wp * 0.9)}px)` : "");
@@ -4258,12 +4317,12 @@ function drawStageBits(t, pulse) {
   // THE DISCO FLOOR: every tile in the stage colour, in waves and flashes on the beat
   for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) {
     const w = 0.5 + 0.5 * Math.sin(t * 2.2 + i * 1.3 + j * 0.9), hit = ((i * 7 + j * 3 + Math.floor(t * 4)) % 5 === 0 ? pulse : 0);
-    const c = colAt(t * 0.08 + (i + j) * 0.09), b = 0.25 + 0.75 * Math.max(w * w, hit * 1.4);
+    const c = colAt(t * 0.08 + (i + j) * 0.09), rip = B808.k * Math.max(0, 1 - Math.abs(Math.hypot(i - 1.5, j - 2.5) - (1 - B808.k) * 4) / 1.3), b = 0.25 + 0.75 * Math.max(w * w, hit * 1.4) * (1 - rip * 0.3) + rip * 0.35;
     draw(DISCO_TILE, T(123 + i * 4, 0.92, 5 + j * 4), { flat: true, tint: [c[0] * b * 0.8, c[1] * b * 0.8, c[2] * b * 0.8, 0.35 + b * 0.45] });
   }
   // PIXEL FLAMES along the front of the stage: stacks of glowing cubes that flicker up with the music
   for (let f = 0; f < 12; f++) {
-    const z = 6.9 + f * 1.47, hgt = 2 + Math.floor((0.5 + 0.5 * Math.sin(t * 5.3 + f * 2.7) * Math.sin(t * 3.1 + f)) * 3 + pulse * 3);
+    const z = 6.9 + f * 1.47, hgt = 2 + Math.floor((0.5 + 0.5 * Math.sin(t * 5.3 + f * 2.7) * Math.sin(t * 3.1 + f)) * 3 + B808.k * 2.5);
     for (let y = 0; y < hgt; y++) {
       const c = colAt(t * 0.1 + f * 0.05 + y * 0.04), fade = 1 - y / (hgt + 1), wob = Math.round(Math.sin(t * 9 + f + y) * 0.6) * 0.42;
       const hot = y === 0 ? 1 : 0;   // (the bottom of each flame is nearly white)
@@ -4277,7 +4336,7 @@ function drawStageBits(t, pulse) {
 let vjBeatSent = 0;
 function hostStep() {
   if (SHOW.ph === "res" || SHOW.ph === "ok" || SHOW.ph === "song" || SHOW.ph === "off") SHOW.pull = "";   // (the kart race is over: nobody else gets pulled into it)
-  if (amHost && (VJ.on || VIS >= 0) && online && performance.now() - vjBeatSent > 4000) { vjBeatSent = performance.now(); online.wire.send("vj", { trip: VJ.trip, hue: VJ.hue, warp: VJ.warp, lights: VJ.lights, vis: VIS, stage: VJ.stage, vid: VJ.vid, sky: VJ.sky }); }   // (so people who just arrived get it too)
+  if (amHost && (VJ.on || VIS >= 0) && online && performance.now() - vjBeatSent > 4000) { vjBeatSent = performance.now(); online.wire.send("vj", { trip: VJ.trip, hue: VJ.hue, warp: VJ.warp, lights: VJ.lights, vis: VIS, stage: VJ.stage, vid: VJ.vid, sky: VJ.sky, b8: VJ.b8 }); }   // (so people who just arrived get it too)
   if (!amHost || SHOW.ph === "off") return;
   const now = showNow(), el = (now - SHOW.t0) / 1000;
   let moved = false;
@@ -4678,6 +4737,7 @@ $("shoutBox").addEventListener("pointerdown", (e) => e.stopPropagation());
 $("dkFlash").onclick = () => { if (deckOn && canDeck()) vjSend({ flash: 1 }); };
 $("deckVj").addEventListener("pointerdown", (e) => e.stopPropagation());
 $("vjFlash").onclick = () => vjSend({ flash: 1 });
+$("b8Listen").onclick = b8Listen;
 $("mZoomB").onclick = () => { FX.lock = !FX.lock; fxLabel(); };
 $("mFxB").onclick = () => fxSpeedNext();
 fxLabel();
@@ -4995,8 +5055,8 @@ function frame(now) {
   // ---- YOU (your character, what you ride) and the deck
   const base = T(me.x, me.y, me.z, me.yaw);
   const mine = mineRef; Object.assign(mine, { wave: waveT > 0, tilt: me.tilt || 0, drink: DRINK.t >= 0 && DRINK.t < 1.1 ? Math.min(1, DRINK.t / 0.35) : 0, flip: me.flip, av: AV, x: me.x, y: me.y, z: me.z, yaw: me.yaw, walk: me.walk, moving, speed: me.speed, ride, item, hitK, lean: me.lean, emote, armL, armR, exhale: exhaleNow, hidden: fp, zip: me.zip >= 0 });
-  if (!(SHOT && SHOT.hideMe)) drawAvatar(mine, t, dt, pulse); myBody = fp ? null : mine;   // (the stage screens are cut out around you)
-  drawPlayers(t, dt, pulse);   // everyone else online
+  if (!(SHOT && SHOT.hideMe)) drawAvatar(mine, t, dt, B808.k * 0.9); myBody = fp ? null : mine;   // (the stage screens are cut out around you)
+  drawPlayers(t, dt, B808.k * 0.9);   // everyone else online (they bounce on the 808s)
   drawArcade(t); zipStep(); if (me.zip >= 0) { const q = zipAt(Math.min(1, me.zip)); draw(ZIP_GRIP, T(q[0], q[1], q[2], me.yaw)); } drawMuseum(); museumStep(); spawnArtStep();
   { // the DJ deck: yours, and the deck of anyone else who's DJing (PINKMANE, his mods)
     const decks = [];
@@ -5101,7 +5161,8 @@ function frame(now) {
   gl.useProgram(COMP.p);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, scene.tex); gl.uniform1i(COMP.u.uTex, 0);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, bloomA.tex); gl.uniform1i(COMP.u.uBloom, 1);
-  gl.uniform1f(COMP.u.uUnder, underK); gl.uniform1f(COMP.u.uTrip, trip); gl.uniform1f(COMP.u.uHue, (VJS.hue + BURST.hue) % 1); gl.uniform1f(COMP.u.uFlash, VJ.flash); gl.uniform1f(COMP.u.uWarp, Math.min(1, VJS.warp + BURST.warp)); gl.uniform1f(COMP.u.uBloomK, SET.bloom * (1 + pulse + trip * 0.2 + VJ.flash * 2) * (inMuseum(camPos[0], camPos[2], 1) && camPos[1] < MUS_FL + MUS_WALL + 1 ? 0.12 : 1));   // (in the gallery: almost no glow, so the paintings keep their real colours) gl.uniform1f(COMP.u.uTime, FX.t); gl.uniform1f(COMP.u.uShake, (pulse > 0.25 ? Math.sin(t * 90) * pulse : 0) + Math.sin(t * 70) * quakeK() * 3.2);
+  gl.uniform1f(COMP.u.uUnder, underK); gl.uniform1f(COMP.u.uTrip, trip); gl.uniform1f(COMP.u.uHue, (VJS.hue + BURST.hue) % 1); gl.uniform1f(COMP.u.uFlash, VJ.flash); gl.uniform1f(COMP.u.uWarp, Math.min(1, VJS.warp + BURST.warp + B808.k * 0.55)); gl.uniform1f(COMP.u.uBloomK, SET.bloom * (1 + pulse + trip * 0.2 + VJ.flash * 2) * (inMuseum(camPos[0], camPos[2], 1) && camPos[1] < MUS_FL + MUS_WALL + 1 ? 0.12 : 1));   // (in the gallery: almost no glow, so the paintings keep their real colours)
+  gl.uniform1f(COMP.u.uTime, FX.t); gl.uniform1f(COMP.u.uShake, Math.sin(t * 70) * quakeK() * 3.2);
   fullscreen(COMP);
   gl.activeTexture(gl.TEXTURE0);
   menuStep(dt);   // (these run even before you click in)
