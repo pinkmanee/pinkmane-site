@@ -44,7 +44,7 @@ function tidy(u: URL): string {
 }
 
 // a private song: ask SoundCloud's embed lookup for the player address (it has the song's number + the secret code)
-async function privatePlayer(full: string): Promise<string | null> {
+async function privatePlayer(full: string, secret: string): Promise<string | null> {
   try {
     const r = await fetch("https://soundcloud.com/oembed?format=json&url=" + encodeURIComponent(full), { headers: UA, signal: AbortSignal.timeout(6000) });
     if (!r.ok) return null;
@@ -54,7 +54,8 @@ async function privatePlayer(full: string): Promise<string | null> {
     const inner = new URL(src).searchParams.get("url");
     if (!inner) return null;
     const iu = new URL(inner);
-    if (iu.hostname !== "api.soundcloud.com" || !/^\/tracks\/\d+$/.test(iu.pathname)) return null;
+    if (iu.hostname !== "api.soundcloud.com" || !/^\/tracks\/[^/]+$/.test(iu.pathname)) return null;
+    if (!iu.searchParams.get("secret_token")) iu.searchParams.set("secret_token", secret);   // (the lookup can leave the secret code out: without it the player can't find a private song)
     return iu.toString().slice(0, 300);
   } catch {
     return null;
@@ -81,7 +82,7 @@ export async function POST(req: Request) {
   else if (host === "soundcloud.com") full = tidy(u);
   else return NextResponse.json({ link: raw });
   if (!full) return NextResponse.json({ error: "couldn't open that link" }, { status: 422 });
-  const isPrivate = /\/s-[A-Za-z0-9]+\/?$/.test(new URL(full).pathname);
-  const player = isPrivate ? await privatePlayer(full) : null;
-  return NextResponse.json(player ? { link: full, player } : { link: full });
+  const secret = /\/(s-[A-Za-z0-9]+)\/?$/.exec(new URL(full).pathname)?.[1] || "";
+  const player = secret ? await privatePlayer(full, secret) : null;
+  return NextResponse.json(player ? { link: full, player, secret } : secret ? { link: full, secret } : { link: full });
 }

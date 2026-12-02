@@ -3679,7 +3679,11 @@ function startMedia(song, offsetSec) {
     const full = /^https?:\/\/on\.soundcloud\.com\//i.test(song.link) || /\/s-[A-Za-z0-9]+\/?(\?|$)/.test(song.link)
       ? fetch(SITE + "/api/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link: song.link }) }).then((r) => r.json()).then((j) => (j && typeof j.player === "string" ? j.player : j && typeof j.link === "string" ? j.link : tidy(song.link))).catch(() => tidy(song.link))
       : Promise.resolve(tidy(song.link));
-    full.then((l) => { if (!dead) f.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(l)}&auto_play=true&visual=true&hide_related=true&show_comments=false&show_teaser=false`; })
+    full.then((l) => {
+      if (dead) return;
+      const sec = (/\/(s-[A-Za-z0-9]+)\/?(\?|$)/.exec(song.link) || /secret_token=(s-[A-Za-z0-9]+)/.exec(l) || [])[1];   // (a private song's secret code, given to the player too)
+      f.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(l)}${sec ? "&secret_token=" + sec : ""}&auto_play=true&visual=true&hide_related=true&show_comments=false&show_teaser=false`;
+    })
     .then(() => loadScript("https://w.soundcloud.com/player/api.js")).then(() => {
       if (dead || !window.SC) return;
       const w = window.SC.Widget(f);
