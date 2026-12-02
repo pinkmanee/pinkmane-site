@@ -92,7 +92,7 @@ export function startWorld(root, opts = {}) {
   #showHost button.on { background: #ffd84a; }
   #net .vj label { display: flex; align-items: center; justify-content: space-between; font-size: 10px; gap: 6px; }
   #net .vj input[type=range] { display: inline-block; width: 150px; margin: 2px 0; padding: 0; border: none; background: none; accent-color: #ff46c8; }
-  #hStage { background: #2a1438 !important; color: #fff !important; border: 1px solid #3ce8f0 !important; }
+  #hStage, #hChill { background: #2a1438 !important; color: #fff !important; border: 1px solid #3ce8f0 !important; }
   #showBar { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); background: rgba(10, 4, 20, 0.85); border: 2px solid #ff46c8; padding: 8px 14px; font-size: 13px; color: #fff; text-align: center; line-height: 1.6; width: max-content; max-width: min(92%, 760px); }
   #showBar b { color: #ffd84a; } #showBar span { opacity: 0.8; margin-left: 6px; } #showBar a { color: #3ce8f0; }
   #toast { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); font-size: 15px; font-weight: bold; color: #fff; text-shadow: 0 0 10px #ff46c8, 0 2px 0 #4a1447; pointer-events: none; white-space: nowrap; opacity: 0; transition: opacity 0.3s; z-index: 4; }
@@ -295,6 +295,7 @@ export function startWorld(root, opts = {}) {
       <button id="bMusic" class="hidden"></button><button id="bPlay" class="hidden"></button>
       <button id="bVidBig" class="boss vdrop" title="pick a video from your computer (or drop one here)"><i>🎬</i><span>VIDEO → BIG SCREEN</span></button>
       <button id="bVidTop" class="boss vdrop" title="pick a loop from your computer (or drop one here)"><i>✨</i><span>LOOP → TOP SCREEN</span></button>
+      <button id="bVidChill" class="boss vdrop" title="pick a video from your computer (or drop one here)"><i>🛋</i><span>VIDEO → CHILL ROOM</span></button>
       <button id="bVidStop" class="boss"><i>⏹</i><span>STOP VIDEOS</span></button>
     </div>
   </div>
@@ -358,7 +359,7 @@ export function startWorld(root, opts = {}) {
     <div class="vj"><label>TRIP<input type="range" id="vjTrip" min="0" max="1" step="0.01" value="0"></label><label>COLOUR<input type="range" id="vjHue" min="0" max="1" step="0.01" value="0"></label><label>MELT<input type="range" id="vjWarp" min="0" max="1" step="0.01" value="0"></label><label>LIGHTS<input type="range" id="vjLights" min="0" max="1" step="0.01" value="0.5"></label></div>
     <div class="vj" style="display:flex;align-items:center;gap:6px;margin:6px 0"><label style="display:flex;align-items:center;gap:6px">🎨 STAGE COLOUR<input type="color" id="vjStage" value="#7df9ff" style="width:44px;height:26px;padding:0;border:2px solid #fff;background:none;cursor:pointer"></label><button id="vjRainbow">🌈 RAINBOW</button></div>
     <button id="vjFlash">⚡ FLASH</button><button id="vjReset">RESET VJ</button></div>
-  <button id="hStage">GO TO THE STAGE</button>
+  <div style="display:flex;gap:6px"><button id="hStage" style="flex:1">GO TO THE STAGE</button><button id="hChill" style="flex:1">GO TO THE CHILL ROOM</button></div>
   <div id="netMsg"></div>
 </div>
 <div id="showBar" class="hidden"></div>
@@ -1285,6 +1286,10 @@ function gtvNow(sg) {   // the chill room's screen while a winner's song plays t
   x.fillStyle = "#ff46c8"; x.font = "bold 84px " + PW_FONT; x.fillText(String(sg.name).toUpperCase(), 512, 310);
   if (sg.title) { x.fillStyle = "#9ff8ff"; x.font = "34px " + PW_FONT; x.fillText(String(sg.title).toUpperCase().slice(0, 40), 512, 380); }
   return c;
+}
+function gtvPlaySrc(url, title) {   // (PINKMANE: a video from the computer, on the chill room's screen)
+  if (!GTV.vid) { const el = document.createElement("video"); el.playsInline = true; el.loop = true; el.crossOrigin = "anonymous"; GTV.vid = volMedia(el, 1); }
+  GTV.vid.src = url; GTV.title = title; GTV.want = true; GTV.vid.play().catch(() => {});
 }
 function gtvPlay(i) {
   const v = VIDEOS[i];
@@ -3570,9 +3575,10 @@ function setVis(i) { VIS = Number.isInteger(i) && i >= 0 && i < VISUALS.length ?
   let pickFor = "big";
   $("bVidBig").onclick = () => { if (!isBoss()) return; pickFor = "big"; $("vidFile").click(); };
   $("bVidTop").onclick = () => { if (!isBoss()) return; pickFor = "top"; $("vidFile").click(); };
+  $("bVidChill").onclick = () => { if (!isBoss()) return; pickFor = "chill"; $("vidFile").click(); };
   $("vidFile").onchange = () => { const f = $("vidFile").files[0]; $("vidFile").value = ""; if (f) playLocal(f, pickFor); };
-  $("bVidStop").onclick = () => { if (!isBoss()) return; if (visLocal) { URL.revokeObjectURL(visLocal); visLocal = ""; } if (media && media.kind === "mp4" && !(SHOW.ph === "song" && SHOW.song && !String(SHOW.song.link).startsWith("blob:"))) stopMedia(); toast("⏹ VIDEOS STOPPED"); };
-  for (const [id, where] of [["bVidBig", "big"], ["bVidTop", "top"]]) {
+  $("bVidStop").onclick = () => { if (!isBoss()) return; gtvPlay(-1); if (visLocal) { URL.revokeObjectURL(visLocal); visLocal = ""; } if (media && media.kind === "mp4" && !(SHOW.ph === "song" && SHOW.song && !String(SHOW.song.link).startsWith("blob:"))) stopMedia(); toast("⏹ VIDEOS STOPPED"); };
+  for (const [id, where] of [["bVidBig", "big"], ["bVidTop", "top"], ["bVidChill", "chill"]]) {
     const t = $(id);
     t.ondragover = (e) => { if (!isBoss()) return; e.preventDefault(); e.stopPropagation(); t.classList.add("over"); };
     t.ondragleave = () => t.classList.remove("over");
@@ -3582,6 +3588,7 @@ function setVis(i) { VIS = Number.isInteger(i) && i >= 0 && i < VISUALS.length ?
 function playLocal(f, where) {   // a video from your computer: plays straight away, only on your screen
   if (!/^video\//.test(f.type)) { toast("THAT'S NOT A VIDEO FILE"); return; }
   const url = URL.createObjectURL(f), title = f.name.replace(/\.[^.]+$/, "").toUpperCase().slice(0, 40);
+  if (where === "chill") { gtvPlaySrc(url, title); toast(`🛋 CHILL ROOM SCREEN: ${title} (ONLY ON YOUR SCREEN)`); return; }
   if (where === "top") { if (visLocal) URL.revokeObjectURL(visLocal); visLocal = url; toast(`✨ TOP SCREEN: ${title} (ONLY ON YOUR SCREEN)`); }
   else { startMedia({ link: url, title }, 0); toast(`🎬 BIG SCREEN: ${title} (ONLY ON YOUR SCREEN)`); }
 }
@@ -4090,6 +4097,7 @@ $("hEnd").onclick = () => {
   SHOW.ph = "off"; SHOW.song = null; SHOW.q = []; SHOW.atk = null; sendShow();
 };
 $("hStage").onclick = () => placeCrowd();
+$("hChill").onclick = () => placeChillSeat();
 // VJ sliders (host only): changes apply here straight away and go out to everyone, at most ~8 times a second
 let vjSendT = 0, vjQueued = null;
 function vjSend(d) {
