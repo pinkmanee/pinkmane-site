@@ -97,6 +97,16 @@ export function startWorld(root, opts = {}) {
   #showBar b { color: #ffd84a; } #showBar span { opacity: 0.8; margin-left: 6px; } #showBar a { color: #3ce8f0; }
   #toast { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); font-size: 15px; font-weight: bold; color: #fff; text-shadow: 0 0 10px #ff46c8, 0 2px 0 #4a1447; pointer-events: none; white-space: nowrap; opacity: 0; transition: opacity 0.3s; z-index: 4; }
   #toast.on { opacity: 1; }
+  /* ---- the video screen in the gallery's bottom room: a list of PINKMANE's videos to put on the big screen */
+  #gtvBox { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 10px; box-sizing: border-box; background: rgba(8, 2, 16, 0.45); }
+  #gtvBox.hidden { display: none; }
+  #gtvBox .gtvIn { width: min(560px, 96%); max-height: 86%; display: flex; flex-direction: column; gap: 10px; padding: 14px; box-sizing: border-box; background: #170622; border: 3px solid #ff46c8; border-radius: 12px; box-shadow: 0 0 30px rgba(255, 70, 200, 0.5); color: #fff; }
+  #gtvBox b { color: #ff9be2; font-size: 15px; letter-spacing: 1px; }
+  #gtvList { overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  #gtvList button, #gtvBox .gtvBtns button { font-family: var(--pw-font, monospace); font-size: 13px; text-align: left; padding: 9px 12px; cursor: pointer; color: #fff; background: rgba(255, 255, 255, 0.05); border: 2px solid rgba(60, 232, 240, 0.45); border-radius: 8px; }
+  #gtvList button:hover, #gtvList button.on { border-color: #fff; box-shadow: 0 0 14px rgba(60, 232, 240, 0.7); }
+  #gtvBox .gtvBtns { display: flex; gap: 8px; justify-content: flex-end; }
+  #gtvBox .gtvBtns button { text-align: center; background: #ff46c8; border-color: #12041c; }
   /* ---- the arcade machine by the dance floor: play the games without leaving the world (the stage's song keeps playing) */
   /* the overlay is an ARCADE CABINET standing in front of you: the world stays visible all around it, the games play on its screen */
   #arcade { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 10px; box-sizing: border-box; background: radial-gradient(ellipse at center, rgba(8, 2, 16, 0.55), rgba(8, 2, 16, 0.25) 70%); backdrop-filter: blur(1.5px); -webkit-backdrop-filter: blur(1.5px); }
@@ -340,6 +350,7 @@ export function startWorld(root, opts = {}) {
 </div>
 <div id="showBar" class="hidden"></div>
 <div id="toast"></div>
+<div id="gtvBox" class="hidden"><div class="gtvIn"><b>📺 VIDEO SCREEN · PICK A VIDEO</b><div id="gtvList"></div><div class="gtvBtns"><button id="gtvStop">⏹ STOP</button><button id="gtvClose">✕ BACK TO THE WORLD</button></div></div></div>
 <div id="arcade" class="hidden"><div class="arCab">
   <div class="arMarq"><i>★</i><b>PINKMANE ARCADE</b><i>★</i></div>
   <div class="arBezel"><div class="arScreen">
@@ -932,15 +943,28 @@ const GAME_PORTALS = [
   { name: "PINK DIVE", url: "/games/pink-dive", icon: "pinkdive", pv: "pinkdive", a: 335, col: [0.3, 0.6, 1] },
 ].map((g) => {
   const r = (g.a * Math.PI) / 180, dx = Math.cos(r), dz = Math.sin(r);
-  const A = [dx * 72, dz * 72], B = [dx * 116, dz * 116], P = [dx * 122, dz * 122];
-  const hA = terrainH(A[0], A[1]) + 0.15, hB = Math.max(WATER + 1.8, terrainH(B[0], B[1]) + 0.25);   // (well above the waves)
-  return { ...g, dx, dz, A, B, P, hA, hB, len: 44, ry: Math.atan2(-dx, -dz) };
+  const B = [dx * 116, dz * 116];
+  // the road starts on dry land, never down in the sea: straight in towards the middle if there's land that way,
+  // otherwise from the nearest dry land to the portal (then the road bends round to come from there)
+  let r0 = 72; while (r0 > 40 && terrainH(dx * r0, dz * r0) < WATER + 1.3) r0--;
+  let A = [dx * r0, dz * r0], ddx = dx, ddz = dz;
+  if (terrainH(A[0], A[1]) < WATER + 1.3) {
+    let bd = 1e9;
+    for (let x = -150; x <= 150; x += 2) for (let z = -150; z <= 150; z += 2) {
+      const d = Math.hypot(x - B[0], z - B[1]); if (d < 14 || d >= bd || terrainH(x, z) < WATER + 1.4 || Math.hypot(x - LAKE[0], z - LAKE[1]) < 20) continue;
+      bd = d; A = [x, z];
+    }
+    ddx = (B[0] - A[0]) / bd; ddz = (B[1] - A[1]) / bd;
+  }
+  const len = Math.hypot(B[0] - A[0], B[1] - A[1]), P = [B[0] + ddx * 6, B[1] + ddz * 6];
+  const hA = Math.max(WATER + 1.45, terrainH(A[0], A[1]) + 0.15), hB = Math.max(WATER + 1.8, terrainH(B[0], B[1]) + 0.25);   // (well above the waves)
+  return { ...g, dx: ddx, dz: ddz, A, B, P, hA, hB, len, ry: Math.atan2(-ddx, -ddz) };
 });
 const ROAD_W = 2.6, PAD_R = 6;
 // is this spot on (or right next to) a road out to a game portal? Nothing grows there, so the way in is always clear
-const onPortalPath = (x, z, pad = 0) => GAME_PORTALS.some((g) => { const t = x * g.dx + z * g.dz, p = Math.abs(x * g.dz - z * g.dx); return t > 50 && t < 140 && p < 8 + pad; });
+const onPortalPath = (x, z, pad = 0) => GAME_PORTALS.some((g) => { const px = x - g.A[0], pz = z - g.A[1], t = px * g.dx + pz * g.dz, p = Math.abs(px * g.dz - pz * g.dx); return t > -4 && t < g.len + 24 && p < 8 + pad; });
 // the road's deck height t (0 = island end, 1 = the portal pad): it follows the ground on land and slopes down over the sea
-const roadDeck = (g, t) => Math.max(terrainH(g.A[0] + g.dx * g.len * t, g.A[1] + g.dz * g.len * t) + 0.15, g.hA + (g.hB - g.hA) * Math.min(1, t * 1.15));
+const roadDeck = (g, t) => Math.max(terrainH(g.A[0] + g.dx * g.len * t, g.A[1] + g.dz * g.len * t) + 0.15, g.hA + (g.hB - g.hA) * Math.min(1, t * 1.15), WATER + 1.45);   // (always clear of the waves)
 function roadH(x, z) {
   for (const g of GAME_PORTALS) {
     const px = x - g.A[0], pz = z - g.A[1], along = px * g.dx + pz * g.dz;
@@ -959,7 +983,7 @@ function extraH(x, z) {
   if (x > 121 && x < 137 && Math.abs(z - 15) < 12) h = Math.max(h, 0.9);          // the dance floor
   if (x >= 136.4 && x < 138 && Math.abs(z - 15) < 2) h = Math.max(h, 1.6);         // the step
   if (x >= 138 && x < 152 && Math.abs(z - 15) < 9) h = Math.max(h, 2.2);           // the stage
-  if (Math.hypot(x, z) > 66) h = Math.max(h, roadH(x, z));                          // the roads to the game portals
+  if (Math.hypot(x, z) > 38) h = Math.max(h, roadH(x, z));                          // the roads to the game portals
   if (Math.hypot(x - SPAWN[0], z - SPAWN[1]) < 3.4) h = Math.max(h, spawnTop());       // the spawn platform
   if (Math.hypot(x - MT[0], z - MT[1]) < 3.3) h = Math.max(h, mtTop());                // the platform on top of the mountain
   return h;
@@ -1061,6 +1085,8 @@ function solidStand(x, z, y, bodyH, step) {
 }
 // ---- THE ART GALLERY: the hall (white walls, a wooden floor, the way out) and the stone door in the hill
 const MUSEUM = [{"f": "1.webp", "t": "Kriváň in Spring", "y": "", "m": "oil on canvas", "w": 100, "h": 70, "a": 1.4545}, {"f": "2.webp", "t": "Kriváň", "y": "", "m": "oil on hardboard", "w": 70, "h": 50, "a": 1.4159}, {"f": "3.webp", "t": "Gerlach and Stredohrot", "y": "", "m": "oil on canvas", "w": 100, "h": 70, "a": 1.4545}, {"f": "4.webp", "t": "Vysoká and Rysy", "y": "", "m": "oil on canvas", "w": 100, "h": 70, "a": 1.4447}, {"f": "5.webp", "t": "Cold Valley", "y": "", "m": "oil on canvas", "w": 100, "h": 70, "a": 1.4496}, {"f": "6.webp", "t": "Misty Ridges of the Tatras", "y": "", "m": "oil on canvas", "w": 100, "h": 70, "a": 1.4562}, {"f": "7.webp", "t": "Ganek", "y": "", "m": "oil on canvas", "w": 100, "h": 70, "a": 1.4447}, {"f": "8.webp", "t": "Great Cold Valley (with the Yellow Tower and Stredohrot)", "y": "", "m": "oil on cardboard", "w": 70, "h": 50, "a": 1.4112}, {"f": "9.webp", "t": "Western Tatras", "y": "", "m": "oil on cardboard", "w": 70, "h": 50, "a": 1.4159}, {"f": "10.webp", "t": "Winter Forest", "y": "1990", "m": "oil on cardboard", "w": 70, "h": 50, "a": 1.4191}, {"f": "11.webp", "t": "Spring Forest", "y": "", "m": "oil on cardboard", "w": 50, "h": 35, "a": 1.4529}, {"f": "12.webp", "t": "Winter Forest Late in the Evening", "y": "", "m": "oil on cardboard", "w": 50, "h": 35, "a": 1.4545}, {"f": "13.webp", "t": "The Road of Life", "y": "", "m": "oil", "w": 50, "h": 35, "a": 1.3763}, {"f": "13a.webp", "t": "Yellow Maple", "y": "2003", "m": "oil", "w": 150, "h": 110, "a": 1.4097}, {"f": "13c.webp", "t": "Autumn Motif", "y": "1967", "m": "oil on hardboard", "w": 30, "h": 50, "a": 0.6125}, {"f": "14.webp", "t": "Ploughed Field (Day)", "y": "", "m": "oil on canvas", "w": 85, "h": 85, "a": 0.9977}, {"f": "14a.webp", "t": "Night", "y": "1980", "m": "oil on canvas", "w": 85, "h": 85, "a": 1.0111}, {"f": "15.webp", "t": "Red Kriváň (Evening)", "y": "", "m": "oil on canvas", "w": 85, "h": 85, "a": 1.0016}, {"f": "16.webp", "t": "Kriváň in the Morning", "y": "", "m": "oil on canvas", "w": 85, "h": 85, "a": 1.0031}, {"f": "17.webp", "t": "Javorové Peaks", "y": "", "m": "oil on canvas", "w": 80, "h": 140, "a": 0.5914}, {"f": "20a.webp", "t": "Kriváň – Storm", "y": "2010", "m": "oil", "w": 50, "h": 70, "a": 0.7119}, {"f": "21.webp", "t": "Stredohrot", "y": "", "m": "oil on hardboard", "w": 40, "h": 65, "a": 0.6689}, {"f": "22.webp", "t": "The Yellow Wall", "y": "", "m": "oil on hardboard", "w": 46, "h": 67, "a": 0.6692}, {"f": "23.webp", "t": "East Peak above the Iron Gate I", "y": "", "m": "oil on hardboard", "w": 40, "h": 60, "a": 0.6759}, {"f": "24.webp", "t": "East Peak above the Iron Gate II", "y": "", "m": "oil on hardboard", "w": 40, "h": 60, "a": 0.6753}, {"f": "25.webp", "t": "Diretissima (West Slab of Malý hrot)", "y": "", "m": "oil on hardboard", "w": 46, "h": 67, "a": 0.6655}, {"f": "25a.webp", "t": "Lomnický and Ľadový Peaks", "y": "1990", "m": "oil", "w": 50, "h": 70, "a": 0.7014}, {"f": "27.webp", "t": "Ždiarska vidla from Kopské Saddle", "y": "", "m": "oil", "w": 50, "h": 70, "a": 0.7051}, {"f": "28.webp", "t": "Peaks of the Winter Tatras – Day", "y": "", "m": "oil on cardboard", "w": 50, "h": 70, "a": 0.6961}, {"f": "29.webp", "t": "Peaks of the Winter Tatras – Night", "y": "1990", "m": "oil on cardboard", "w": 50, "h": 70, "a": 0.7098}, {"f": "29b.webp", "t": "Night", "y": "1968", "m": "oil on hardboard", "w": 30, "h": 50, "a": 0.6241}, {"f": "30.webp", "t": "Kysuce", "y": "1983", "m": "oil on hardboard", "w": 40, "h": 16, "a": 2.5419}, {"f": "31.webp", "t": "Brown Mountains", "y": "", "m": "oil on hardboard", "w": 40, "h": 16, "a": 2.5325}, {"f": "31a.webp", "t": "Night Landscape", "y": "1969", "m": "oil on hardboard", "w": 40, "h": 16, "a": 2.2784}, {"f": "32-7.webp", "t": "Little and Great Ľadový Peaks", "y": "2020", "m": "oil", "w": 70, "h": 50, "ns": 1, "a": 1.4475, "st": ["32-1.webp", "32-2.webp", "32-3.webp", "32-4.webp", "32-5.webp", "32-6.webp", "32-7.webp"]}, {"f": "32a.webp", "t": "On Klin", "y": "2020", "m": "oil", "a": 1.3937, "w": 70, "h": 50, "ns": 1}, {"f": "52.webp", "t": "Furkotská Valley", "y": "2025", "m": "acrylic on canvas", "a": 1.3953, "w": 70, "h": 50, "st": ["33b.webp", "52.webp"]}, {"f": "33c.webp", "t": "Skopelos", "y": "2009", "m": "oil on canvas", "a": 1.7716, "w": 140, "h": 85}, {"f": "34.webp", "t": "Hills", "y": "", "m": "oil on hardboard", "a": 5.1378, "w": 80, "h": 16}, {"f": "35.webp", "t": "High Tatras and the Liptov Hills", "y": "", "m": "oil on hardboard", "a": 5.167, "w": 80, "h": 16}, {"f": "36.webp", "t": "High and Western Tatras", "y": "", "m": "oil on hardboard", "a": 5.1035, "w": 80, "h": 16}, {"f": "37.webp", "t": "High Tatras from Štrba", "y": "", "m": "oil on hardboard", "a": 5.1475, "w": 80, "h": 16}, {"f": "38.webp", "t": "High Tatras in Winter Mist", "y": "", "m": "oil on hardboard", "a": 5.2325, "w": 80, "h": 16}, {"f": "39.webp", "t": "Blue Mountains (Tian Shan)", "y": "1976", "m": "oil on hardboard", "a": 5.183, "w": 80, "h": 16}, {"f": "40.webp", "t": "High Tatras in Winter Mist II", "y": "1991", "m": "oil on hardboard", "a": 5.4208, "w": 80, "h": 16}, {"f": "41.webp", "t": "Western Tatras", "y": "", "m": "oil on hardboard", "a": 5.1777, "w": 80, "h": 16}, {"f": "42.webp", "t": "High Tatras, Panorama in Brown", "y": "", "m": "oil on hardboard", "a": 5.441, "w": 80, "h": 16}, {"f": "43.webp", "t": "Blue Mountains (Tian Shan) II", "y": "", "m": "oil on hardboard", "a": 5.183, "w": 80, "h": 16}, {"f": "44.webp", "t": "Lynx in the Snow", "y": "1989", "m": "oil on canvas", "a": 1.4496, "w": 100, "h": 70}, {"f": "45.webp", "t": "Fallow Deer", "y": "1973", "m": "oil on hardboard", "a": 0.7411, "w": 34, "h": 45}, {"f": "46.webp", "t": "Eagle", "y": "1973", "m": "oil on hardboard", "a": 0.7525, "w": 34, "h": 45}, {"f": "47.webp", "t": "Eagle Owl", "y": "1973", "m": "oil on hardboard", "a": 0.7384, "w": 34, "h": 45}, {"f": "48.webp", "t": "Pheasants Fighting", "y": "1976", "m": "oil on canvas", "a": 0.6104, "w": 80, "h": 140}, {"f": "51.webp", "t": "Irises", "y": "1974", "m": "oil on hardboard", "a": 0.7817, "w": 50, "h": 70}, {"f": "53.webp", "t": "In the Little Carpathians", "y": "", "m": "oil on wood", "a": 2.0149, "w": 120, "h": 60}, {"f": "t07.webp", "t": "Yellow Mood (detail of a yellow rose)", "y": "2011", "m": "oil on canvas", "a": 1.4183, "w": 70, "h": 50}];
+const GTV_AT = { x: MUS[0] - 12, z: MUS[1] + MUS_L / 2 - 0.4, dy: 4.9, w: 12, h: 6.75 };   // the bottom room's video screen (north wall, facing into the room)
+const ARC_HALL = { x: MUS[0] + MUS_W / 2 - 3.5, z: MUS[1] - 6, ry: Math.PI / 2 };          // ...and its arcade machine (by the east wall)
 const MUS_HANG = [], musM = new Mesh(), musG = new Mesh();   // (its own shapes: they stay still in LIQUID mode, so the paintings stay on the walls)   // where each painting hangs: { p (the painting), x, y, z, yaw, w, h }
 {
   const [mx, mz] = MUS, W2 = MUS_W / 2, L2 = MUS_L / 2, H = MUS_WALL, T2 = 0.5, DOOR = 4, LEV = MUS_LEV, PI = Math.PI;
@@ -1122,11 +1148,17 @@ const MUS_HANG = [], musM = new Mesh(), musG = new Mesh();   // (its own shapes:
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) musM.box(T(mx + sx * W2, fl + H / 2, mz + sz * L2), 0.9, H + 0.3, 0.9, TRIM, TILE.none);   // dark corners
     musM.box(T(mx, fl + H - 0.15, mz - L2 + 0.3), MUS_W, 0.3, 0.2, TRIM, TILE.none); musM.box(T(mx, fl + H - 0.15, mz + L2 - 0.3), MUS_W, 0.3, 0.2, TRIM, TILE.none);   // a dark line under the ceiling
     if (k < MUS_N - 1) {   // the flight down to the next floor: 24 floating wooden steps
-      const [z0, z1] = LANE[k % 2], dir = k % 2 ? -1 : 1, x0 = dir > 0 ? SX0 : SX1, N = 24, dep = (SX1 - SX0) / N, rise = LEV / N;
+      const [z0, zl] = LANE[k % 2], byWall = k % 2 === 0, z1 = byWall ? mz + L2 - 0.25 : zl, dir = k % 2 ? -1 : 1, x0 = dir > 0 ? SX0 : SX1, N = 24, dep = (SX1 - SX0) / N, rise = LEV / N;
+      // (the flight along the north wall reaches right to the wall; every open side gets a solid railing, so you can't fall off)
       for (let i = 0; i < N; i++) {
         const top = fl - (i + 1) * rise, xc = x0 + dir * (i + 0.5) * dep, zc = (z0 + z1) / 2;
         musM.box(T(xc, top - 0.25, zc), dep + 0.02, 0.5, z1 - z0, WOOD, TILE.wood, 0, 1); solidBox(xc, zc, dep + 0.02, z1 - z0, top - 0.5, top);
         musG.box(T(xc, top + 0.02, z0 + 0.05), dep + 0.02, 0.04, 0.1, PINK, TILE.none, 1.6);   // a pink edge on each step
+        for (const ez of byWall ? [z0] : [z0, z1]) {   // the railing
+          const rz = ez + (ez === z0 ? 0.06 : -0.06);
+          musM.box(T(xc, top + 0.55, rz), dep + 0.02, 1.1, 0.12, TRIM, TILE.none); solidBox(xc, rz, dep + 0.02, 0.3, top, top + 1.6);
+          musG.box(T(xc, top + 1.12, rz), dep + 0.02, 0.06, 0.16, PINK, TILE.none, 1.6);   // a glowing handrail on top
+        }
       }
     }
   }
@@ -1140,6 +1172,22 @@ const MUS_HANG = [], musM = new Mesh(), musG = new Mesh();   // (its own shapes:
     const nx = Math.sin(g.yaw), nz = Math.cos(g.yaw);
     musM.box(T(g.x - nx * 0.02, g.y, g.z - nz * 0.02, g.yaw), g.w + 0.36, g.h + 0.36, 0.1, [0.32, 0.22, 0.16], TILE.wood, 0, 0.5);
     musG.box(T(g.x + nx * 0.35, g.y + g.h / 2 + 0.55, g.z + nz * 0.35, g.yaw), 0.7, 0.1, 0.2, [1, 0.92, 0.7], TILE.none, 2.2);
+  }
+  // THE BOTTOM ROOM'S LOUNGE: a big video screen on the north wall, a rug and two benches in front of it, and an arcade machine
+  {
+    const fl = musFloorY(MUS_N - 1), tx = GTV_AT.x, tz = GTV_AT.z, ty = fl + GTV_AT.dy;
+    musM.box(T(tx, ty, tz + 0.12), GTV_AT.w + 0.6, GTV_AT.h + 0.6, 0.2, [0.06, 0.04, 0.09], TILE.none);   // the screen's black frame
+    musG.box(T(tx, ty - GTV_AT.h / 2 - 0.42, tz - 0.02), GTV_AT.w + 0.6, 0.08, 0.1, PINK, TILE.none, 2.2);   // a pink glow under it
+    musG.box(T(tx, ty + GTV_AT.h / 2 + 0.42, tz - 0.02), GTV_AT.w + 0.6, 0.08, 0.1, PINK, TILE.none, 2.2);
+    musM.box(T(tx, fl + 0.02, tz - 9), 15, 0.04, 11, [0.42, 0.1, 0.36], TILE.none);                        // the rug
+    musG.box(T(tx, fl + 0.05, tz - 9), 14.2, 0.02, 10.2, [0.75, 0.2, 0.6], TILE.none, 0.4);
+    musM.box(T(tx, fl + 0.06, tz - 9), 13.4, 0.04, 9.4, [0.42, 0.1, 0.36], TILE.none);
+    for (const bz of [tz - 8, tz - 12]) {   // two long benches
+      musM.box(T(tx, fl + 0.5, bz), 7, 0.16, 1.1, [0.6, 0.38, 0.26], TILE.wood, 0, 1);
+      for (const sx of [-3, 0, 3]) musM.box(T(tx + sx, fl + 0.21, bz), 0.3, 0.42, 0.9, TRIM, TILE.none);
+      solidBox(tx, bz, 7, 1.1, fl, fl + 0.58);
+    }
+    solidBox(ARC_HALL.x, ARC_HALL.z, 1.5, 1.7, fl, fl + 2.6);   // (the arcade machine is solid)
   }
 }
 const MUS_DOOR = (() => {   // [x, z, y]: the doorway's middle, at ground level, facing +z (towards the island)
@@ -1179,6 +1227,53 @@ function musTexFor(src, make, size = 1024) {
   return null;
 }
 const MUS_LOOK = { near: -1, label: null, open: false, cool: 0, door: null };
+// THE VIDEO SCREEN in the bottom room: walk up to it, F (or tap) = pick one of PINKMANE's videos; it plays on the big screen, with sound
+const GTV = { tex: null, vid: null, near: false, open: false, label: null, title: "", want: false };
+function gtvIdle() {
+  const c = document.createElement("canvas"); c.width = 1024; c.height = 576; const x = c.getContext("2d");
+  const g = x.createLinearGradient(0, 0, 1024, 576); g.addColorStop(0, "#1a0626"); g.addColorStop(1, "#3a0a40"); x.fillStyle = g; x.fillRect(0, 0, 1024, 576);
+  x.textAlign = "center"; x.fillStyle = "#ff46c8"; x.font = "bold 70px " + PW_FONT; x.fillText("VIDEO SCREEN", 512, 260);
+  x.fillStyle = "#9ff8ff"; x.font = "34px " + PW_FONT; x.fillText(VIDEOS.length ? "WALK UP · PRESS F · PICK A VIDEO" : "NO VIDEOS YET", 512, 340);
+  return c;
+}
+function gtvPlay(i) {
+  const v = VIDEOS[i];
+  if (!GTV.vid) { const el = document.createElement("video"); el.playsInline = true; el.loop = true; el.crossOrigin = "anonymous"; GTV.vid = volMedia(el, 1); }
+  document.querySelectorAll("#gtvList button").forEach((b) => b.classList.toggle("on", +b.dataset.i === i));
+  if (!v) { GTV.vid.pause(); GTV.vid.removeAttribute("src"); GTV.vid.load(); GTV.title = ""; GTV.want = false; return; }
+  GTV.vid.src = SITE + v.file; GTV.title = v.title || v.file; GTV.want = true; GTV.vid.play().catch(() => {});
+}
+function gtvOpen(open) {
+  if (open === GTV.open) return;
+  GTV.open = open; $("gtvBox").classList.toggle("hidden", !open);
+  for (const k in keys) keys[k] = false;
+  if (!open) return;
+  if (document.pointerLockElement) document.exitPointerLock();
+  me.speed = 0;
+  const L = $("gtvList");
+  if (!L.dataset.made) {
+    L.dataset.made = "1";
+    L.innerHTML = VIDEOS.length ? VIDEOS.map((v, i) => `<button data-i="${i}">▶ ${String(v.title || v.file).replace(/[<>"]/g, "")}</button>`).join("") : "<span>(NO VIDEOS YET)</span>";
+    L.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-i]"); if (b) { gtvPlay(+b.dataset.i); gtvOpen(false); } });
+    $("gtvStop").addEventListener("click", () => gtvPlay(-1));
+    $("gtvClose").addEventListener("click", () => gtvOpen(false));
+    $("gtvBox").addEventListener("click", (e) => { if (e.target.id === "gtvBox") gtvOpen(false); });
+    $("gtvBox").addEventListener("pointerdown", (e) => e.stopPropagation());
+  }
+}
+function gtvStep(inside) {
+  if (!GTV.label) {
+    const el = document.createElement("div"); el.className = "arlabel"; el.style.display = "none";
+    el.addEventListener("click", () => gtvOpen(true)); el.addEventListener("pointerdown", (e) => e.stopPropagation());
+    $("labels").appendChild(el); GTV.label = el;
+  }
+  const onFloor = inside && musLevel(me.y) === MUS_N - 1, fl = musFloorY(MUS_N - 1);
+  if (GTV.vid && GTV.want) { if (!onFloor && !GTV.vid.paused) GTV.vid.pause(); else if (onFloor && GTV.vid.paused) GTV.vid.play().catch(() => {}); }   // (leave the room: it pauses; come back: it goes on)
+  GTV.near = onFloor && Math.abs(me.x - GTV_AT.x) < GTV_AT.w / 2 + 1 && me.z > GTV_AT.z - 7 && !GTV.open && !crOpen && !ARC.open;
+  const s = GTV.near ? project([GTV_AT.x, fl + GTV_AT.dy - GTV_AT.h / 2 - 0.9, GTV_AT.z - 0.6]) : null;
+  GTV.label.style.display = s ? "block" : "none";
+  if (s) { GTV.label.style.transform = `translate(${s[0]}px, ${s[1]}px) translate(-50%, 0)`; GTV.label.textContent = ($("pad").parentNode.classList.contains("touch") ? "📺 TAP TO PICK A VIDEO" : "📺 VIDEO SCREEN · PRESS F") + (GTV.title ? " · NOW: " + GTV.title.toUpperCase().slice(0, 30) : ""); }
+}
 function drawMuseum() {
   const d = Math.hypot(camPos[0] - MUS[0], camPos[2] - MUS[1]);
   if (!musM.up) { musM.upload(); musG.upload(); musM.up = true; }
@@ -1189,6 +1284,15 @@ function drawMuseum() {
   const quads = [];
   const inHall = inMuseum(camPos[0], camPos[2], 1) && camPos[1] < MUS_FL + MUS_WALL + 1, lv = musLevel(me.y);
   if (inHall) for (const g of MUS_HANG) { if (g.lv !== lv) continue; const tx = musTexFor(SITE + "/museum/" + g.p.f, null, g.h > 2.6 || g.w > 3.4 ? 1024 : 512); if (tx) quads.push([tx, chain(T(g.x + Math.sin(g.yaw) * 0.16, g.y, g.z + Math.cos(g.yaw) * 0.16, g.yaw), M4.sc(g.w, g.h, 1))]); }
+  if (inHall && lv === MUS_N - 1) {   // the video screen: the playing video, or its "pick a video" picture
+    let tx = null;
+    if (GTV.vid && GTV.title && GTV.vid.readyState >= 2) {
+      if (!GTV.tex) { GTV.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, GTV.tex); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
+      gl.bindTexture(gl.TEXTURE_2D, GTV.tex); try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, GTV.vid); tx = GTV.tex; } catch {}
+    }
+    if (!tx) tx = musTexFor("gtv:idle", gtvIdle, 1024);
+    if (tx) quads.push([tx, chain(T(GTV_AT.x, musFloorY(MUS_N - 1) + GTV_AT.dy, GTV_AT.z - 0.03, Math.PI), M4.sc(GTV_AT.w, GTV_AT.h, 1))]);
+  }
   const now = performance.now();
   for (const [k, e] of musTex) if (now - e.used > 8000) { e.gone = true; gl.deleteTexture(e.tex); musTex.delete(k); }   // (not looked at for a while: free it)
   if (!quads.length) return;
@@ -1217,8 +1321,9 @@ function museumStep() {
   }
   MUS_LOOK.cool = Math.max(0, MUS_LOOK.cool - 1 / 60);
   const inside = inMuseum(me.x, me.z, 2) && me.y < MUS_FL + MUS_WALL;
+  gtvStep(inside);
   if (!inside && me.zip < 0 && !MUS_LOOK.cool && Math.hypot(me.x - MUS_DOOR[0], me.z - (MUS_DOOR[1] + 0.9)) < 1.5 && me.y < MUS_DOOR[2] + 3) museumGo(true);    // walk in through the door
-  if (inside && !MUS_LOOK.cool && me.x < MUS[0] - MUS_W / 2 + 1.4 && Math.abs(me.z - MUS[1]) < 2.2) museumGo(false);                                    // ...and out again
+  if (inside && !MUS_LOOK.cool && musLevel(me.y) === 0 && me.x < MUS[0] - MUS_W / 2 + 1.4 && Math.abs(me.z - MUS[1]) < 2.2) museumGo(false);   // (the door is only on the entrance floor)                                    // ...and out again
   {
     const dd = Math.hypot(me.x - MUS_DOOR[0], me.z - MUS_DOOR[1]), sd = !inside && dd < 16 ? project([MUS_DOOR[0], MUS_DOOR[2] + 7, MUS_DOOR[1] + 0.6]) : null;
     MUS_LOOK.door.style.display = sd ? "block" : "none";
@@ -1226,6 +1331,7 @@ function museumStep() {
   }
   let best = -1, bd = 5.5;
   if (!MUS_LOOK.open && inside) MUS_HANG.forEach((g, i) => { const dd = Math.hypot(me.x - g.x, me.z - g.z); if (dd < bd && Math.abs(g.y - 4.4 - me.y) < 5 && (me.x - g.x) * Math.sin(g.yaw) + (me.z - g.z) * Math.cos(g.yaw) > 0) { bd = dd; best = i; } });   // (only paintings on your side of a wall)
+  if (GTV.near) best = -1;   // (at the video screen: its label, not a painting's)
   MUS_LOOK.near = best;
   const g = MUS_HANG[best], s = g ? project([g.x + Math.sin(g.yaw) * 0.2, g.y - g.h / 2 - 0.35, g.z + Math.cos(g.yaw) * 0.2]) : null;
   MUS_LOOK.label.style.display = s ? "block" : "none";
@@ -1585,7 +1691,8 @@ const BEAM = new Mesh().cyl(M4.id(), 0.22, 0.22, 70, 8, [0.3, 1, 1], TILE.none, 
 const ringYaw = (i) => { const a = RINGS[(i + RINGS.length - 1) % RINGS.length], b = RINGS[(i + 1) % RINGS.length]; return Math.atan2(b[0] - a[0], b[1] - a[1]); };
 
 // ---- THE ZIPLINE: from the top of TATRA PEAK down to the dance floor in front of the stage
-const ZIP = { a: [MT[0], mtTop() + 4.3, MT[1]], b: [127, 5.4, 22], near: false, label: null };
+const ZIP = { a: [MT[0], mtTop() + 4.3, MT[1]], b: [127, 6.2, 8],   // (lands on the south side of the dance floor, away from the arcade)
+  near: false, label: null };
 ZIP.len = Math.hypot(ZIP.b[0] - ZIP.a[0], ZIP.b[1] - ZIP.a[1], ZIP.b[2] - ZIP.a[2]);
 const zipAt = (u) => [ZIP.a[0] + (ZIP.b[0] - ZIP.a[0]) * u, ZIP.a[1] + (ZIP.b[1] - ZIP.a[1]) * u - Math.sin(u * Math.PI) * 4, ZIP.a[2] + (ZIP.b[2] - ZIP.a[2]) * u];   // (the cable sags a little)
 {
@@ -1601,6 +1708,12 @@ const zipAt = (u) => [ZIP.a[0] + (ZIP.b[0] - ZIP.a[0]) * u, ZIP.a[1] + (ZIP.b[1]
   world.cyl(T(MT[0] - px * 2.6, mtTop(), MT[1] - pz * 2.6), 0.07, 0.07, 7, 6, [0.8, 0.8, 0.85]);   // ...with a flag
   glass.box(T(MT[0] - px * 2.6, mtTop() + 6.2, MT[1] - pz * 2.6 + 0.8), 0.05, 1.1, 1.6, [1, 0.27, 0.78], TILE.none, 1.6);
 }
+// the handle you hang from: a little pulley on the cable, two straps and a bar you hold with both hands up
+const ZIP_GRIP = (() => { const m = new Mesh(), H = -0.98;
+  m.sphere(T(0, -0.05, 0), 0.16, 0.16, 0.22, 10, 8, [0.25, 0.2, 0.3]);
+  for (const s of [-1, 1]) m.tube([[0, -0.1, 0], [s * 0.6, H, 0]], 0.035, 6, [1, 0.3, 0.85], TILE.none, 1.2);
+  m.cyl(T(0.675, H, 0, 0, 0, Math.PI / 2), 0.05, 0.05, 1.35, 8, [0.9, 0.9, 0.95]);
+  return m.upload(); })();
 // ---- THE SEA FLOOR: dive in and it's a glowing alien garden down there
 {
   seed = 77;
@@ -2435,6 +2548,7 @@ let locked = false, lastSpot = SPOTS.stones;
 on(window, "keydown", (e) => {
   if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
   if (ARC.open && e.code !== "Escape") return;   // (playing the arcade: the world's keys rest)
+  if (GTV.open) { if (e.code === "Escape" || e.code === "KeyF") gtvOpen(false); return; }   // (picking a video)
   if (MUS_LOOK.open) { const i = +$("musView").dataset.i; if (e.code === "Escape" || e.code === "KeyF") museumOpen(-1); else if (e.code === "ArrowUp" || e.code === "KeyW") museumStage(+($("musView").dataset.st || 0) + 1); else if (e.code === "ArrowDown" || e.code === "KeyS") museumStage(+($("musView").dataset.st || 0) - 1); else if (e.code === "ArrowRight" || e.code === "KeyD") museumOpen((i + 1) % MUS_HANG.length); else if (e.code === "ArrowLeft" || e.code === "KeyA") museumOpen((i + MUS_HANG.length - 1) % MUS_HANG.length); return; }
   keys[e.code] = true;
   const wantRide = { Digit1: 0, Digit2: 1, Digit4: 3 }[e.code];   // (3 was the horse: it's gone)
@@ -2451,6 +2565,7 @@ on(window, "keydown", (e) => {
   if (e.code === "KeyJ") { fxSpeedNext(); return; }
   if (e.code === "KeyG") { qi = qi === QUALITY.length - 1 ? -1 : qi + 1; makeTargets(); status(qi === -1 ? "quality: AUTO (picks itself)" : "quality: " + ["normal", "softer, more retro", "sharp"][qi]); }
   if (e.code === "Enter" && online && !crOpen) { e.preventDefault(); if (document.pointerLockElement) document.exitPointerLock(); $("chat").classList.remove("shut"); $("chatIn").focus(); return; }
+  if (e.code === "KeyF" && GTV.near) { gtvOpen(true); return; }
   if (e.code === "KeyF" && ARC.near) { arcadeOpen(true); return; }
   if (e.code === "KeyF" && ZIP.near) { zipGo(); return; }
   if (e.code === "KeyF" && MUS_LOOK.near >= 0) { museumOpen(MUS_LOOK.near); return; }
@@ -2631,9 +2746,15 @@ function arcadeOpen(open) {
 }
 function drawArcade(t) {
   if (!ARC.mesh) arcadeBuild();
-  const d = Math.hypot(ARC.x - me.x, ARC.z - me.z);
-  if (d < 170) { const M = T(ARC.x, ARC.y, ARC.z, 0.5); draw(ARC.mesh, M); draw(ARC.glow, M, { flat: true }); }
-  const near = d < 4.2 && !ARC.open && !crOpen, s = near ? project([ARC.x, ARC.y + 3.2, ARC.z]) : null;
+  // two machines: by the dance floor, and in the gallery's bottom room
+  const spots = [{ x: ARC.x, y: ARC.y, z: ARC.z, ry: 0.5 }, { x: ARC_HALL.x, y: musFloorY(MUS_N - 1), z: ARC_HALL.z, ry: ARC_HALL.ry, hall: true }];
+  let near = false, at = null;
+  for (const a of spots) {
+    const d = Math.hypot(a.x - me.x, a.z - me.z), inHall = inMuseum(me.x, me.z) && me.y < MUS_FL + MUS_WALL;
+    if (a.hall ? inHall && musLevel(me.y) === MUS_N - 1 : d < 170) { const M = T(a.x, a.y, a.z, a.ry); draw(ARC.mesh, M); draw(ARC.glow, M, { flat: true }); }
+    if (d < 4.2 && Math.abs(me.y - a.y) < 3 && !ARC.open && !crOpen) { near = true; at = a; }
+  }
+  const s = near ? project([at.x, at.y + 3.2, at.z]) : null;
   ARC.near = near;
   ARC.label.style.display = s ? "block" : "none";
   if (s) { ARC.label.style.transform = `translate(${s[0]}px, ${s[1]}px) translate(-50%, -100%)`; ARC.label.textContent = $("pad").parentNode.classList.contains("touch") ? "🕹 TAP TO PLAY THE ARCADE" : "🕹 ARCADE · PRESS F"; }
@@ -3910,11 +4031,11 @@ function drawAvatar(P, t, dt, pulse) {
   const torso = chain(body, M4.tr(0, 1.0, 0), M4.rz(Math.sin(t * 1.3) * 0.03 + (emo === 1 ? Math.sin(t * 6) * 0.12 : 0)));
   draw(AVt.body, torso);
   const wig = (0.07 + 0.05 * moving) * (1 - armK * 0.55) + pulse * 0.08 * (1 - armK * 0.7);
-  draw(wiggleArm(P.armL, emo === 1 ? ARM_UP_L : ARM_L, tS, 0, false, wig * (emo === 1 ? 2 : 1.3), false, AVt), chain(torso, M4.tr(-0.2, 0.55, 0), M4.rx(-sw * 0.35), M4.rz(-(ride === 1 ? 0.5 : ride === 3 ? 0.15 : 0) * armK)));
+  draw(wiggleArm(P.armL, emo === 1 || P.zip ? ARM_UP_L : ARM_L, tS, 0, false, wig * (emo === 1 ? 2 : 1.3), false, AVt), chain(torso, M4.tr(-0.2, 0.55, 0), M4.rx(-sw * 0.35), M4.rz(-(ride === 1 ? 0.5 : ride === 3 ? 0.15 : 0) * armK)));
   const head = chain(torso, M4.tr(0, 1.02, 0.02), M4.ry(-SK * 0.85), M4.rx(Math.sin(t * 1.1) * 0.04 - hitK * 0.12), M4.ry(Math.sin(t * 0.6) * 0.08 * (1 - hitK)));
   const waving = emo === 2 || !!P.wave;
   const armM = chain(torso, M4.tr(0.2, 0.55, 0), M4.rz((waving ? Math.sin(t * 9) * 0.35 : 0) + (ride === 1 ? 0.3 : 0) * armK));
-  const dk = P.drink || 0, armPts = emo === 1 || waving ? ARM_UP_R : item === 0 ? lerpPts(ARM_HOLD, ARM_HIT, hitK) : item === 1 ? (dk > 0 ? lerpPts(ARM_R, ARM_HIT, dk) : ARM_R) : ARM_FREE;
+  const dk = P.drink || 0, armPts = emo === 1 || waving || P.zip ? ARM_UP_R : item === 0 ? lerpPts(ARM_HOLD, ARM_HIT, hitK) : item === 1 ? (dk > 0 ? lerpPts(ARM_R, ARM_HIT, dk) : ARM_R) : ARM_FREE;
   draw(wiggleArm(P.armR, armPts, tS, 2.1, item !== 2, item === 2 ? wig * 1.3 : wig * (1 - hitK * 0.8), item === 0, AVt), armM);
   draw(swimming ? AVt.swimHead || (AVt.swimHead = buildHead({ ...AVt.look, acc: 8 })) : AVt.head, head);
   P.headPos = apply(head, 0, 0.9, 0);   // (for the name over their head)
@@ -4028,7 +4149,7 @@ function frame(now) {
   if (me.zip >= 0) {   // ON THE ZIPLINE: you hang under the cable and fly down it, faster and faster
     me.zipV = Math.min(34, me.zipV + 11 * dt); me.zip += (me.zipV * dt) / ZIP.len;
     const q = zipAt(Math.min(1, me.zip));
-    me.x = q[0]; me.z = q[2]; me.y = q[1] - 2.25; me.vy = 0; me.speed = 0; me.swim = false; me.dive = 0;
+    me.x = q[0]; me.z = q[2]; me.y = q[1] - 3.4;   // (hanging from a handle under the cable: the cable stays above your head) me.vy = 0; me.speed = 0; me.swim = false; me.dive = 0;
     me.yaw = Math.atan2(ZIP.b[0] - ZIP.a[0], ZIP.b[2] - ZIP.a[2]);
     if (me.zip >= 1) { me.zip = -1; toast("🎉 WELCOME TO THE STAGE"); burst("win"); }
   }
@@ -4147,10 +4268,10 @@ function frame(now) {
   drawStageBits(t, pulse); visPulse = pulse; visStep(t); wheelStep(); atkCardStep(); musicBoxStep();
   // ---- YOU (your character, what you ride) and the deck
   const base = T(me.x, me.y, me.z, me.yaw);
-  const mine = mineRef; Object.assign(mine, { wave: waveT > 0, tilt: me.tilt || 0, drink: DRINK.t >= 0 && DRINK.t < 1.1 ? Math.min(1, DRINK.t / 0.35) : 0, flip: me.flip, av: AV, x: me.x, y: me.y, z: me.z, yaw: me.yaw, walk: me.walk, moving, speed: me.speed, ride, item, hitK, lean: me.lean, emote, armL, armR, exhale: exhaleNow, hidden: fp });
+  const mine = mineRef; Object.assign(mine, { wave: waveT > 0, tilt: me.tilt || 0, drink: DRINK.t >= 0 && DRINK.t < 1.1 ? Math.min(1, DRINK.t / 0.35) : 0, flip: me.flip, av: AV, x: me.x, y: me.y, z: me.z, yaw: me.yaw, walk: me.walk, moving, speed: me.speed, ride, item, hitK, lean: me.lean, emote, armL, armR, exhale: exhaleNow, hidden: fp, zip: me.zip >= 0 });
   if (!(SHOT && SHOT.hideMe)) drawAvatar(mine, t, dt, pulse); myBody = fp ? null : mine;   // (the stage screens are cut out around you)
   drawPlayers(t, dt, pulse);   // everyone else online
-  drawArcade(t); zipStep(); drawMuseum(); museumStep();
+  drawArcade(t); zipStep(); if (me.zip >= 0) { const q = zipAt(Math.min(1, me.zip)); draw(ZIP_GRIP, T(q[0], q[1], q[2], me.yaw)); } drawMuseum(); museumStep();
   { // the DJ deck: yours, and the deck of anyone else who's DJing (PINKMANE, his mods)
     const decks = [];
     if (deckOn && !fp) decks.push(chain(base, M4.tr(0, seat + (ride === 2 ? 0.55 : 1.15) + bob * 0.6, ride === 2 ? 0.75 : 0.62), M4.rx(-0.3)));
