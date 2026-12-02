@@ -421,7 +421,7 @@ export function startWorld(root, opts = {}) {
 <div id="toast"></div>
 <div id="deckVj" class="hidden"><b>🎛 DJ DESK · EVERYONE SEES IT</b><label>TRIP<input type="range" id="dkTrip" min="0" max="1" step="0.01" value="0"></label><label>COLOUR<input type="range" id="dkHue" min="0" max="1" step="0.01" value="0"></label><label>MELT<input type="range" id="dkWarp" min="0" max="1" step="0.01" value="0"></label><label>LIGHTS<input type="range" id="dkLights" min="0" max="1" step="0.01" value="0.5"></label><button id="dkFlash">⚡ FLASH</button></div>
 <button id="fsBtn" class="hidden">⛶ FULL SCREEN</button>
-<div id="dockBar" class="hidden"><span id="dockMsg">📺 NOW PLAYING</span><button id="dockFull">⛶</button><button id="dockMin">–</button></div>
+<div id="dockBar" class="hidden"><span id="dockMsg">📺 NOW PLAYING</span><button id="dockMin">–</button></div>
 <div id="quake"></div>
 <div id="reqList" class="hidden"></div>
 <div id="shoutLayer"></div>
@@ -458,7 +458,7 @@ export function startWorld(root, opts = {}) {
     <button id="pCam" data-key="KeyV">🎥</button>
     <button id="pDrink" class="hidden">🧪</button>
   </div>
-  <div id="topBtns"><button id="pHelp">?</button><button id="pChar">✎</button><button id="pNet" class="hidden">🌐</button></div>
+  <div id="topBtns"><button id="pHelp">?</button><button id="pChar">✎</button><button id="pNet" class="hidden">🌐</button><button id="pFull">⛶</button></div>
 </div>
 <input id="file" type="file" accept="audio/*" class="hidden" />
 <input id="vidFile" type="file" accept="video/*" class="hidden" />`;
@@ -2928,6 +2928,11 @@ const me = { x: 0, z: 22, y: 0, vy: 0, fly: 2, yaw: 0, look: 0, pitch: -0.08, wa
 me.y = groundH(me.x, me.z);
 try { if (new URLSearchParams(location.search).has("local")) window.__pw = { me, terrainH, zipAt: (u) => zipAt(u) }; } catch {}   // (local test mode only: lets a test script move you)
 const keys = {};
+// if the page loses the keyboard (you tapped / clicked into a video player, switched app...), the "key up" never arrives,
+// so you'd keep walking by yourself. Let go of everything, and take the keyboard back from the player.
+function letGoAll() { for (const k in keys) keys[k] = false; if (typeof joy !== "undefined") { joy.x = joy.y = 0; joy.id = null; const kn = $("knob"); if (kn) kn.style.transform = ""; } }
+on(window, "blur", () => { letGoAll(); setTimeout(() => { const a = document.activeElement; if (a && a.tagName === "IFRAME") { try { a.blur(); } catch {} try { window.focus(); } catch {} } }, 400); });
+on(window, "visibilitychange", () => { if (document.hidden) letGoAll(); });
 let locked = false, lastSpot = SPOTS.stones;
 on(window, "keydown", (e) => {
   if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
@@ -3186,7 +3191,7 @@ on(window, "pointerdown", goMouse);
   const endJoy = (e) => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.y = 0; kn.style.transform = ""; };
   st.addEventListener("pointerdown", (e) => { joy.id = e.pointerId; try { st.setPointerCapture(e.pointerId); } catch {} moveJoy(e); ensureAudio(); actx.resume(); $("hint").classList.add("hidden"); e.preventDefault(); });
   st.addEventListener("pointermove", (e) => { if (e.pointerId === joy.id) moveJoy(e); });
-  st.addEventListener("pointerup", endJoy); st.addEventListener("pointercancel", endJoy);
+  st.addEventListener("pointerup", endJoy); st.addEventListener("pointercancel", endJoy); st.addEventListener("lostpointercapture", endJoy);
   // buttons you hold (jump / carpet up, carpet down, camera)
   for (const b of document.querySelectorAll("#btns button[data-key]")) {
     const code = b.dataset.key; let held = false;
@@ -3937,7 +3942,7 @@ let DOCK_MINI = false, dockTxt = "";
 function placeScreen() {
   reqTable();
   const scOn = !!media && !$("screen").classList.contains("hidden"), dock = scOn && onPhone() && !FULLV;
-  $("fsBtn").classList.toggle("hidden", !scOn || dock);
+  $("fsBtn").classList.toggle("hidden", !FS_OK || onPhone()); $("pFull").classList.toggle("hidden", !FS_OK);
   $("screen").classList.toggle("dock", dock); $("screen").classList.toggle("mini", dock && DOCK_MINI);
   $("dockBar").classList.toggle("hidden", !dock); $("dockBar").classList.toggle("mini", DOCK_MINI);
   if (dock) {
@@ -4620,10 +4625,20 @@ function vjSend(d) {
 }
 for (const [id, k] of [["vjTrip", "trip"], ["vjHue", "hue"], ["vjWarp", "warp"], ["vjLights", "lights"]]) $(id).addEventListener("input", (e) => vjSend({ [k]: Number(e.target.value) }));
 for (const [id, k] of [["dkTrip", "trip"], ["dkHue", "hue"], ["dkWarp", "warp"], ["dkLights", "lights"]]) $(id).addEventListener("input", (e) => { if (deckOn && canDeck()) vjSend({ [k]: Number(e.target.value) }); });
-$("fsBtn").onclick = () => fullVideo(!FULLV);
-$("dockFull").onclick = () => fullVideo(true);
+// FULL SCREEN: the whole game fills the screen (no tabs, no address bar). Esc (or the button again) to leave
+const FS_OK = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+function toggleFs() {
+  try {
+    if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else { const d = document.documentElement, r = (d.requestFullscreen || d.webkitRequestFullscreen).call(d); if (r && r.catch) r.catch(() => toast("FULL SCREEN ISN'T ALLOWED HERE")); }
+  } catch { toast("FULL SCREEN ISN'T ALLOWED HERE"); }
+}
+const fsLook = () => { const on = !!fsEl(); $("fsBtn").textContent = on ? "✕ EXIT FULL SCREEN" : "⛶ FULL SCREEN"; $("fsBtn").classList.toggle("on", on); $("pFull").textContent = on ? "✕" : "⛶"; };
+on(document, "fullscreenchange", fsLook); on(document, "webkitfullscreenchange", fsLook);
+$("fsBtn").onclick = toggleFs; $("pFull").onclick = toggleFs;
 $("dockMin").onclick = () => { DOCK_MINI = !DOCK_MINI; };
-for (const id of ["dockFull", "dockMin", "dockBar"]) $(id).addEventListener("pointerdown", (e) => e.stopPropagation());
+for (const id of ["dockMin", "dockBar", "pFull"]) $(id).addEventListener("pointerdown", (e) => e.stopPropagation());
 // REQUESTS (PINKMANE's panel): open / close them (no games needed: a chill mode), skip to the next one, clear the line
 $("hReq").onclick = () => {
   if (!amHost) return;
