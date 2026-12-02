@@ -419,6 +419,7 @@ export function startWorld(root, opts = {}) {
     <div class="nsl">VJ · EVERYONE SEES THIS</div>
     <div class="vj"><label>TRIP<input type="range" id="vjTrip" min="0" max="1" step="0.01" value="0"></label><label>COLOUR<input type="range" id="vjHue" min="0" max="1" step="0.01" value="0"></label><label>MELT<input type="range" id="vjWarp" min="0" max="1" step="0.01" value="0"></label><label>LIGHTS<input type="range" id="vjLights" min="0" max="1" step="0.01" value="0.5"></label></div>
     <div class="vj" style="display:flex;align-items:center;gap:6px;margin:6px 0"><label style="display:flex;align-items:center;gap:6px">🎨 STAGE COLOUR<input type="color" id="vjStage" value="#7df9ff" style="width:44px;height:26px;padding:0;border:2px solid #fff;background:none;cursor:pointer"></label><button id="vjRainbow">🌈 RAINBOW</button></div>
+    <div class="vj" style="display:flex;align-items:center;gap:6px;margin:6px 0"><label style="display:flex;align-items:center;gap:6px">🌌 SKY COLOUR<input type="color" id="vjSky" value="#ff46c8" style="width:44px;height:26px;padding:0;border:2px solid #fff;background:none;cursor:pointer"></label><button id="vjSkyRb">🌈</button><button id="vjSkyOff" title="the sky's own colours">ORIGINAL</button></div>
     <button id="vjFlash">⚡ FLASH</button><button id="vjReset">RESET VJ</button></div>
   <div style="display:flex;gap:6px"><button id="hStage" style="flex:1">GO TO THE STAGE</button><button id="hChill" style="flex:1">GO TO THE CHILL ROOM</button></div>
   <div id="netMsg"></div>
@@ -663,7 +664,7 @@ void main(){
 }`;
 const SKY_VS = `attribute vec2 aPos; varying vec2 vUv; void main(){ vUv = aPos; gl_Position = vec4(aPos, 0.9999, 1.0); }`;
 const SKY_FS = `precision highp float;
-varying vec2 vUv; uniform float uTime, uYaw, uPitch, uAsp, uFov, uPulse, uTrip; uniform vec3 uFog; uniform float uZoom; uniform vec3 uMorph;
+varying vec2 vUv; uniform float uTime, uYaw, uPitch, uAsp, uFov, uPulse, uTrip; uniform vec3 uFog; uniform float uZoom; uniform vec3 uMorph; uniform vec4 uSkyT;
 vec3 pal(float t);
 float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // neon static: short diagonal streaks of green, pink, cyan, yellow and violet on black, flickering, drifting, with dark patches
@@ -745,7 +746,8 @@ void main(){
   c = mix(c, st * 1.15 + kal * 0.18, topK * uTrip);   // the neon static: TRIP MODE only
   c = c * (1.0 - 0.25 * smoothstep(0.05, 0.4, el)) + kal * (0.85 + 0.35 * uTrip) * smoothstep(0.05, 0.4, el) * vec3(1.0, 0.8, 1.0);
   if (uTrip > 0.01) c = mix(c, kaleido(az * 2.0, el * 0.6 + 0.4, 6.0, 2.2, -0.06) * 1.4, uTrip * 0.35 * smoothstep(-0.02, 0.25, el));
-  c = c / (1.0 + max(c - 0.8, 0.0));   // keep the brightest bits from burning out   // a second, wilder layer lower down
+  c = c / (1.0 + max(c - 0.8, 0.0));   // keep the brightest bits from burning out
+  if (uSkyT.a > 0.0) { float L = dot(c, vec3(0.3, 0.5, 0.2)); c = mix(c, uSkyT.rgb * (0.12 + L * 1.9) + vec3(L * L * 0.35), uSkyT.a); }   // PINKMANE's SKY COLOUR: the same sky, in his colour   // a second, wilder layer lower down
   c = mix(uFog, c, smoothstep(-0.1, 0.06, el));
   gl_FragColor = vec4(c, 1.0);
 }`;
@@ -3691,7 +3693,7 @@ if (NETAPI) {
 // ---- VJ: PINKMANE plays with everyone's picture live (the host's sliders, or TouchDesigner sending "vj" messages)
 //   trip 0..1 (everyone trips), hue 0..1 (shift all colours), warp 0..1 (the picture melts), lights 0..1 (spotlights
 //   brighter and faster), flash (a pink-white flash), beat 0..1 (the music's level from TouchDesigner: everything pulses to it)
-const VJ = { trip: 0, hue: 0, warp: 0, lights: 0.5, flash: 0, beat: 0, beatT: 0, on: false, vid: true, stage: "#7df9ff" };   // stage = the stage colour ("#rrggbb", or "rainbow")
+const VJ = { sky: "", trip: 0, hue: 0, warp: 0, lights: 0.5, flash: 0, beat: 0, beatT: 0, on: false, vid: true, stage: "#7df9ff" };   // stage = the stage colour ("#rrggbb", or "rainbow")
 const VJS = { trip: 0, hue: 0, warp: 0, lights: 0.5 };   // smoothed, so changes glide
 let lightT = 0;
 // chat / winner effects: short bursts on top of the VJ that fade by themselves
@@ -3786,7 +3788,14 @@ function applyVj(d) {
   const b = n(d.beat); if (b !== null) { VJ.beat = b; VJ.beatT = performance.now(); }
   if (typeof d.vis === "number") setVis(d.vis);
   if (typeof d.stage === "string" && /^(#[0-9a-f]{6}|rainbow)$/i.test(d.stage)) { VJ.stage = d.stage.toLowerCase(); const el = $("vjStage"); if (el && VJ.stage[0] === "#") el.value = VJ.stage; }
+  if (typeof d.sky === "string" && /^(#[0-9a-f]{6}|rainbow|)$/i.test(d.sky)) { VJ.sky = d.sky.toLowerCase(); const el = $("vjSky"); if (el && VJ.sky[0] === "#") el.value = VJ.sky; }
   VJ.on = true;
+}
+// the sky colour this frame: [r, g, b, how much] (nothing = the sky's own colours)
+function skyTint(t) {
+  const v = VJ.sky; if (!v) return [0, 0, 0, 0];
+  if (v === "rainbow") return [...hsv((t * 0.04) % 1), 0.85];
+  return [...[1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16) / 255), 0.85];
 }
 function vjStep(dt) {
   burstStep(dt); fxStep(dt);
@@ -4268,7 +4277,7 @@ function drawStageBits(t, pulse) {
 let vjBeatSent = 0;
 function hostStep() {
   if (SHOW.ph === "res" || SHOW.ph === "ok" || SHOW.ph === "song" || SHOW.ph === "off") SHOW.pull = "";   // (the kart race is over: nobody else gets pulled into it)
-  if (amHost && (VJ.on || VIS >= 0) && online && performance.now() - vjBeatSent > 4000) { vjBeatSent = performance.now(); online.wire.send("vj", { trip: VJ.trip, hue: VJ.hue, warp: VJ.warp, lights: VJ.lights, vis: VIS, stage: VJ.stage, vid: VJ.vid }); }   // (so people who just arrived get it too)
+  if (amHost && (VJ.on || VIS >= 0) && online && performance.now() - vjBeatSent > 4000) { vjBeatSent = performance.now(); online.wire.send("vj", { trip: VJ.trip, hue: VJ.hue, warp: VJ.warp, lights: VJ.lights, vis: VIS, stage: VJ.stage, vid: VJ.vid, sky: VJ.sky }); }   // (so people who just arrived get it too)
   if (!amHost || SHOW.ph === "off") return;
   const now = showNow(), el = (now - SHOW.t0) / 1000;
   let moved = false;
@@ -4701,6 +4710,9 @@ $("musView").addEventListener("click", (e) => { const sb = e.target.closest(".mv
 $("vjStage").addEventListener("input", (e) => { vjSend({ stage: e.target.value }); try { localStorage.setItem("pw-stagecol", e.target.value); } catch {} });
 $("vjRainbow").onclick = () => { vjSend({ stage: "rainbow" }); try { localStorage.setItem("pw-stagecol", "rainbow"); } catch {} };
 try { const sc = localStorage.getItem("pw-stagecol"); if (sc) applyVj({ stage: sc }); } catch {}
+const skySet = (v) => { vjSend({ sky: v }); try { localStorage.setItem("pw-skycol", v); } catch {} };
+$("vjSky").addEventListener("input", (e) => skySet(e.target.value)); $("vjSkyRb").onclick = () => skySet("rainbow"); $("vjSkyOff").onclick = () => skySet("");
+try { const kc = localStorage.getItem("pw-skycol"); if (kc) applyVj({ sky: kc }); } catch {}
 $("vjReset").onclick = () => { for (const [id, v] of [["vjTrip", 0], ["vjHue", 0], ["vjWarp", 0], ["vjLights", 0.5]]) $(id).value = v; vjSend({ trip: 0, hue: 0, warp: 0, lights: 0.5 }); };
 
 // ---------------------------------------------------------------- DRAWING A CHARACTER (you, and everyone else online)
@@ -4937,7 +4949,8 @@ function frame(now) {
   gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
   gl.useProgram(SKY.p);
   gl.uniform1f(SKY.u.uTime, FX.t); fxUni(SKY); gl.uniform1f(SKY.u.uYaw, yaw); gl.uniform1f(SKY.u.uPitch, pitch); gl.uniform1f(SKY.u.uAsp, RW / RH); gl.uniform1f(SKY.u.uFov, fov);
-  gl.uniform1f(SKY.u.uTrip, trip); gl.uniform1f(SKY.u.uPulse, pulse); gl.uniform3fv(SKY.u.uFog, fog);
+  const skyT = skyTint(t); if (skyT[3] > 0) fog = fog.map((v, i) => v * 0.45 + skyT[i] * 0.4);   // (the haze on the horizon goes with the sky colour)
+  gl.uniform1f(SKY.u.uTrip, trip); gl.uniform1f(SKY.u.uPulse, pulse); gl.uniform3fv(SKY.u.uFog, fog); gl.uniform4fv(SKY.u.uSkyT, skyT);
   fullscreen(SKY);
   gl.enable(gl.DEPTH_TEST); gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.useProgram(P.p);
