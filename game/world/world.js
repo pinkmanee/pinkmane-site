@@ -104,6 +104,14 @@ export function startWorld(root, opts = {}) {
   #deckVj label { display: flex; flex-direction: column; gap: 2px; } #deckVj input { width: 100%; accent-color: #ff46c8; }
   #deckVj button { font-family: var(--pw-font, monospace); font-size: 11px; padding: 6px; cursor: pointer; color: #fff; background: #ff46c8; border: 2px solid #12041c; border-radius: 999px; }
   .touch #deckVj { top: auto; bottom: 150px; transform: none; width: 170px; }
+  /* ---- shout-outs from the DJ deck */
+  #shoutLayer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 7; }
+  .shoutFly { position: absolute; left: 100%; white-space: nowrap; font-size: 26px; font-weight: bold; color: #fff; text-shadow: 0 0 12px #ff46c8, 3px 3px 0 #12041c; animation: shoutFly 8s linear forwards; }
+  @keyframes shoutFly { to { transform: translateX(calc(-100vw - 100%)); } }
+  #shoutBox { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); z-index: 33; display: flex; flex-direction: column; gap: 6px; padding: 10px; background: #170622; border: 2px solid #3ce8f0; border-radius: 10px; color: #9ff8ff; font-size: 11px; }
+  #shoutBox.hidden { display: none; } #shoutBox div { display: flex; gap: 6px; }
+  #shoutBox input { width: 260px; font-family: var(--pw-font, monospace); font-size: 13px; padding: 6px; background: #12041c; color: #fff; border: 1px solid #ff46c8; }
+  #shoutBox button { font-family: var(--pw-font, monospace); font-size: 12px; padding: 6px 10px; cursor: pointer; color: #fff; background: #ff46c8; border: 2px solid #12041c; border-radius: 999px; }
   /* ---- you won a round: pick where your song gets played */
   #winPick { position: absolute; inset: 0; z-index: 32; display: flex; align-items: center; justify-content: center; padding: 12px; box-sizing: border-box; background: rgba(8, 2, 16, 0.6); }
   #winPick.hidden { display: none; }
@@ -387,6 +395,8 @@ export function startWorld(root, opts = {}) {
 <div id="showBar" class="hidden"></div>
 <div id="toast"></div>
 <div id="deckVj" class="hidden"><b>🎛 DJ DESK · EVERYONE SEES IT</b><label>TRIP<input type="range" id="dkTrip" min="0" max="1" step="0.01" value="0"></label><label>COLOUR<input type="range" id="dkHue" min="0" max="1" step="0.01" value="0"></label><label>MELT<input type="range" id="dkWarp" min="0" max="1" step="0.01" value="0"></label><label>LIGHTS<input type="range" id="dkLights" min="0" max="1" step="0.01" value="0.5"></label><button id="dkFlash">⚡ FLASH</button></div>
+<div id="shoutLayer"></div>
+<div id="shoutBox" class="hidden"><b>📣 SHOUT-OUT · EVERYONE SEES IT (MAX 40)</b><div><input maxlength="40" placeholder="TYPE YOUR MESSAGE" autocomplete="off" spellcheck="false"><button id="shoutGo">SEND</button><button id="shoutNo">✕</button></div></div>
 <div id="winPick" class="hidden"><div class="wpIn"><h2>🏆 YOU WIN!</h2><p>WHERE DO YOU WANT YOUR SONG PLAYED?</p><div class="wpBtns"><button data-v="chill"><img alt=""><b>🛋 CHILL ROOM</b><span>EVERYONE SITS DOWN ON CUSHIONS AND VIBES</span></button><button data-v="stage"><img alt=""><b>🎤 STAGE</b><span>THE BIG SHOW ON THE DANCE FLOOR</span></button></div></div></div>
 <div id="poolBox" class="hidden"><div class="plIn"><div class="plTop"><b>🎱 8-BALL POOL</b><span id="poolMsg"></span></div><canvas id="poolCv" width="1092" height="592"></canvas><div class="plBar"><div class="plPowW"><div id="poolPow"></div></div><button id="poolCpu">NEW GAME · VS CPU</button><button id="poolTwo">NEW GAME · 2 PLAYERS</button><button id="poolClose">✕ BACK TO THE WORLD</button></div><i>AIM WITH THE MOUSE (OR FINGER) · HOLD TO CHARGE · LET GO TO SHOOT</i></div></div>
 <div id="gtvBox" class="hidden"><div class="gtvIn"><b>📺 VIDEO SCREEN · PICK A VIDEO</b><div id="gtvList"></div><div class="gtvBtns"><button id="gtvStop">⏹ STOP</button><button id="gtvClose">✕ BACK TO THE WORLD</button></div></div></div>
@@ -2644,6 +2654,11 @@ gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.37, 0.001, 0.185, 0, 1, 0.37
 let wtPos = 0;
 // the deck screen's controls (in its 512 x 256 picture): 4 sliders and a FLASH button
 const DK_X0 = 342, DK_X1 = 496, DK_FY0 = 164, DK_FY1 = 188;
+const DK_BTNS = [
+  ...[["flames", "🔥", "FLAMES", "#ff7a1a"], ["confetti", "🎉", "CONFETTI", "#ffd84a"], ["fog", "💨", "FOG", "#b8c0d8"], ["leaves", "🍃", "LEAVES", "#5ee06a"], ["bubbles", "🫧", "BUBBLES", "#7fe8ff"]].map(([fx, ico, name, col], i) => ({ fx, ico, name, col, x: 12 + i * 53, y: 30, w: 49, h: 38 })),
+  ...[["", "✕", "NO WEATHER", "#8a94a4"], ["rain", "🌧", "PINK RAIN", "#ff46c8"], ["snow", "❄", "SNOW", "#e8f4ff"], ["storm", "⛈", "STORM", "#9a6bff"]].map(([wx, ico, name, col], i) => ({ wx, ico, name, col, x: 12 + i * 66, y: 74, w: 62, h: 34 })),
+  { shout: true, ico: "📣", name: "SHOUT-OUT · A MESSAGE FOR EVERYONE", col: "#3ce8f0", x: 12, y: 114, w: 260, h: 38 },
+];
 const DK_SL = [{ k: "trip", name: "TRIP", y: 48, col: "#ff46c8" }, { k: "hue", name: "COLOUR", y: 76, col: "#ffd84a" }, { k: "warp", name: "MELT", y: 104, col: "#3ce8f0" }, { k: "lights", name: "LIGHTS", y: 132, col: "#9a6bff" }];
 let DECK_M = null, deckDrag = null, dkFlashT = 0, deckEat = false;   // (DECK_M: where your own deck's screen is, this frame)
 function deckPx(cx, cy) {   // a point on the screen -> where it is on your deck's screen picture (or null: not on it)
@@ -2660,6 +2675,13 @@ C.addEventListener("pointerdown", (e) => {
   if (!(deckOn && canDeck())) return;
   const q = deckPx(e.clientX, e.clientY); if (!q) return;
   const [px, py] = q;
+  for (const bt of DK_BTNS) if (px >= bt.x && px <= bt.x + bt.w && py >= bt.y && py <= bt.y + bt.h) {
+    bt.hitT = performance.now(); deckEat = true; e.preventDefault(); e.stopPropagation();
+    if (bt.fx) vjSend({ fx: bt.fx, by: online ? online.name : "PINKMANE" });
+    else if (bt.wx !== undefined) vjSend({ wx: bt.wx });
+    else if (bt.shout) shoutAsk();
+    return;
+  }
   if (px >= DK_X0 - 56 && px <= DK_X1 + 6 && py >= DK_FY0 - 4 && py <= DK_FY1 + 4) { vjSend({ flash: 1 }); dkFlashT = performance.now(); deckEat = true; e.preventDefault(); e.stopPropagation(); return; }
   for (const sl of DK_SL) if (Math.abs(py - sl.y) < 13 && px >= DK_X0 - 56 && px <= DK_X1 + 12) { deckDrag = sl.k; deckSet(px); deckEat = true; try { C.setPointerCapture(e.pointerId); } catch {} e.preventDefault(); e.stopPropagation(); return; }
 }, true);
@@ -2673,19 +2695,20 @@ function drawDeck(t, spec, wave) {
   x.fillStyle = "#9aa4b4"; x.font = "bold 12px " + PW_FONT; x.fillText("PINKMANE  ·  WT OSC A", 10, 15);
   x.fillStyle = "#e05cc8"; x.fillText(songName ? songName.slice(0, 30).toUpperCase() : "NO SONG LOADED", 250, 15);
   wtPos = (wtPos + 0.01 + (spec ? spec[2] / 4000 : 0)) % 1;
-  for (let f = 17; f >= 0; f--) {
-    const k = f / 18, cur = Math.abs(k - wtPos) < 0.5 / 18;
-    x.strokeStyle = cur ? "#ffffff" : `rgba(80,200,255,${0.25 + 0.5 * (1 - k)})`; x.lineWidth = cur ? 2 : 1;
-    x.beginPath();
-    for (let i = 0; i <= 64; i++) {
-      const p = i / 64;
-      let v = Math.sin(p * Math.PI * 2 * (1 + k * 3) + t * (1 + k)) * (1 - k * 0.5) + Math.sin(p * Math.PI * 6 + k * 4) * k * 0.6;
-      if (wave && cur) v = (wave[Math.floor(p * (wave.length - 1))] - 128) / 70;
-      const px = 30 + p * 220 + f * 6, py = 190 - f * 7 - v * 28;
-      i ? x.lineTo(px, py) : x.moveTo(px, py);
-    }
-    x.stroke();
+  // THE PADS (left): effects, weather, a shout-out. Tap them on the deck (PINKMANE and his mods)
+  const nowP = performance.now();
+  for (const bt of DK_BTNS) {
+    const lit = nowP - (bt.hitT || 0) < 300, on = bt.wx !== undefined && WX === bt.wx;
+    x.fillStyle = lit ? "#ffffff" : on ? bt.col : "#2a2e36"; x.fillRect(bt.x, bt.y, bt.w, bt.h);
+    x.strokeStyle = bt.col; x.lineWidth = 2; x.strokeRect(bt.x + 1, bt.y + 1, bt.w - 2, bt.h - 2);
+    x.textAlign = "center"; x.fillStyle = lit || on ? "#12041c" : "#e8ecf4";
+    x.font = "15px " + PW_FONT; x.fillText(bt.ico, bt.x + bt.w / 2, bt.y + (bt.h > 30 ? 18 : 17));
+    x.font = "bold 7px " + PW_FONT; if (bt.h > 30 || bt.wx !== undefined || bt.fx) x.fillText(bt.name, bt.x + bt.w / 2, bt.y + bt.h - 4);
+    x.textAlign = "left";
   }
+  x.strokeStyle = "#4cc8ff"; x.lineWidth = 2; x.beginPath();   // a small live wave under the pads
+  for (let i = 0; i <= 64; i++) { const p = i / 64; let v = Math.sin(p * Math.PI * 6 + t * 3) * 0.6; if (wave) v = (wave[Math.floor(p * (wave.length - 1))] - 128) / 70; const px = 12 + p * 260, py = 182 + v * 18; i ? x.lineTo(px, py) : x.moveTo(px, py); }
+  x.stroke();
   // THE VJ SLIDERS, right on the deck: PINKMANE and his mods grab and slide them here (everyone sees them move)
   for (const sl of DK_SL) {
     const v = VJ[sl.k] ?? 0, hot = deckDrag === sl.k;
@@ -3241,8 +3264,13 @@ function onPacket(p) {
   if (p.n === "show" || p.n === "fin") { onShowPacket(p); return; }
   if (p.n === "venue") { onVenue(p); return; }
   if (p.n === "vj") {
-    if (isHostName(p.from) && p.d) applyVj(p.d);
-    else if (MODS.has(p.from) && p.d) applyVj({ trip: p.d.trip, hue: p.d.hue, warp: p.d.warp, lights: p.d.lights, flash: p.d.flash });   // (a mod at the deck: only the 4 sliders and FLASH)
+    if (isHostName(p.from) && p.d) applyVj(typeof p.d.shout === "string" ? { shout: p.d.shout, by: "PINKMANE" } : p.d);
+    else if (MODS.has(p.from) && p.d) {   // (a mod at the deck: the 4 sliders, FLASH, the effect pads, the weather and shout-outs. Nothing else)
+      const who = playerName(p.from), now = performance.now();
+      if (typeof p.d.shout === "string") { if (now - (SHOUT.seen.get(p.from) || -1e9) > 18000) { SHOUT.seen.set(p.from, now); applyVj({ shout: p.d.shout, by: who }); } return; }
+      if (typeof p.d.fx === "string" && ["flames", "confetti", "fog", "leaves", "bubbles", "flash"].includes(p.d.fx)) { applyVj({ fx: p.d.fx, by: who }); return; }
+      applyVj({ trip: p.d.trip, hue: p.d.hue, warp: p.d.warp, lights: p.d.lights, flash: p.d.flash, wx: typeof p.d.wx === "string" ? p.d.wx : undefined });
+    }
     return;
   }
   if (p.n === "mods") { if (isHostName(p.from) && p.d && Array.isArray(p.d.ids)) { MODS.clear(); for (const id of p.d.ids.slice(0, 50)) if (typeof id === "string") MODS.add(id.slice(0, 60)); if (!amHost) { CHAT.muted = new Set(Array.isArray(p.d.muted) ? p.d.muted.slice(0, 50).map(String) : []); CHAT.on = p.d.chat !== false; } } return; }
@@ -3599,6 +3627,7 @@ function burst(fx, by) {
   else if (fx === "melt") BURST.warp = 1;
   else if (fx === "color") BURST.hueGo += 0.33;
   else if (fx === "flash") VJ.flash = 1;
+  else if (["flames", "confetti", "fog", "leaves", "bubbles"].includes(fx)) { FXQ.push({ k: fx, until: performance.now() + (fx === "fog" ? 7000 : 4500) }); if (who) toast({ flames: `🔥 ${who} SET THE STAGE ON FIRE`, confetti: `🎉 ${who} DROPPED CONFETTI`, fog: `💨 ${who} TURNED ON THE FOG`, leaves: `🍃 ${who} MADE IT RAIN LEAVES`, bubbles: `🫧 ${who} BLEW BUBBLES` }[fx]); return; }
   else if (fx === "win") { VJ.flash = Math.max(VJ.flash, 0.35); BURST.trip = Math.max(BURST.trip, 0.6); BURST.hueGo += 0.2; }   // (a soft glow, not a hard flash)
   else return;
   if (who) toast({ trip: `🍄 ${who} TRIPPED THE WORLD`, melt: `🫠 ${who} MELTED EVERYTHING`, color: `🌈 ${who} FLIPPED THE COLOURS`, flash: `⚡ ${who} FLASHED`, win: "" }[fx] || "");
@@ -3611,7 +3640,64 @@ function burstStep(dt) {
   else if ((BURST.hold = Math.max(0, (BURST.hold || 0) - dt)) <= 0 && BURST.hue > 0) { BURST.hue += dt * 0.3; if (BURST.hue >= 1) BURST.hue = 0; }   // (on round to 1 = back to the real colours)
   if (toastT && performance.now() - toastT > 3500) { $("toast").classList.remove("on"); toastT = 0; }
 }
+// DJ DECK EFFECTS, WEATHER, SHOUT-OUTS: sent by PINKMANE or a mod from the deck's pads, seen by everyone
+const FXQ = [];   // effects running now: { k, until }
+let WX = "", wxT = 0, wxBolt = 0;   // the weather ("" / rain / snow / storm)
+function fxStep(dt) {
+  const now = performance.now(), R = (a) => (Math.random() - 0.5) * a, cx = camPos[0], cy = camPos[1], cz = camPos[2];
+  const indoors = inMuseum(cx, cz, 1) && cy < MUS_FL + MUS_WALL + 1;
+  for (let i = FXQ.length - 1; i >= 0; i--) {
+    const f = FXQ[i]; if (now > f.until) { FXQ.splice(i, 1); continue; }
+    const n = Math.random() < dt * 60 ? 2 : 1;
+    for (let k = 0; k < n; k++) {
+      if (f.k === "flames") {   // from the front of the stage if you're near it, otherwise in a ring round you
+        const near = Math.hypot(cx - 140, cz - 15) < 70, x = near ? 137 + R(1) : cx + Math.cos(Math.random() * 6.28) * 9, z = near ? 15 + R(16) : cz + Math.sin(Math.random() * 6.28) * 9, y = near ? 2.3 : groundH(x, z);
+        const h = Math.random(); puffs.push({ p: [x, y, z], v: [R(0.6), 4 + Math.random() * 4, R(0.6)], life: 0.7 + Math.random() * 0.5, s: 0.35, g: 0.9, a: 0.95, col: h < 0.3 ? [1.6, 1.4, 0.5] : h < 0.7 ? [1.6, 0.6, 0.1] : [1.5, 0.25, 0.5] });
+      } else if (f.k === "confetti") {
+        const C = [[1.4, 0.3, 1.2], [0.3, 1.3, 1.4], [1.4, 1.2, 0.3], [0.5, 1.4, 0.5], [1.4, 0.5, 0.3]];
+        puffs.push({ p: [cx + R(26), cy + 7 + Math.random() * 4, cz + R(26)], v: [R(1.2), -2.2 - Math.random(), R(1.2)], life: 4.5, s: 0.18, g: 0, a: 1, col: C[Math.floor(Math.random() * 5)] });
+      } else if (f.k === "fog") {
+        const x = cx + R(30), z = cz + R(30), y = indoors ? musFloorY(musLevel(cy - 1.5)) : groundH(x, z);
+        if (Math.random() < 0.5) puffs.push({ p: [x, y + 0.3, z], v: [R(0.4), 0.15, R(0.4)], life: 6, s: 1.4, g: 0.5, a: 0.28, col: [0.85, 0.82, 0.95] });
+      } else if (f.k === "leaves") {
+        puffs.push({ p: [cx + R(24), cy + 7 + Math.random() * 4, cz + R(24)], v: [R(1.6), -1.6 - Math.random() * 0.8, R(1.6)], life: 5, s: 0.24, g: 0, a: 1, col: Math.random() < 0.7 ? [0.35, 1.2, 0.3] : [0.2, 0.8, 0.2] });
+      } else if (f.k === "bubbles") {
+        puffs.push({ p: [cx + R(16), cy - 1.4, cz + R(16)], v: [R(0.6), 0.9 + Math.random() * 0.8, R(0.6)], life: 5, s: 0.18 + Math.random() * 0.2, g: 0.04, a: 0.45, col: [0.7, 1.2, 1.4] });
+      }
+    }
+  }
+  if (WX && !indoors) {   // the weather, round wherever you are (not inside the gallery)
+    const rate = WX === "snow" ? 70 : 120;
+    for (let k = 0; k < rate * dt; k++) {
+      if (WX === "snow") puffs.push({ p: [cx + R(40), cy + 9 + Math.random() * 6, cz + R(40)], v: [R(0.8), -1.3 - Math.random() * 0.6, R(0.8)], life: 9, s: 0.13, g: 0, a: 0.95, col: [1.2, 1.2, 1.3] });
+      else puffs.push({ p: [cx + R(36), cy + 10 + Math.random() * 6, cz + R(36)], v: [0.4, -18 - Math.random() * 6, 0.2], life: 0.9, s: 0.075, g: 0, a: 0.85, col: WX === "storm" ? [0.75, 0.8, 1.2] : [1.4, 0.45, 1.1] });
+    }
+    if (WX === "storm" && now > wxBolt) { wxBolt = now + 3500 + Math.random() * 6000; VJ.flash = Math.max(VJ.flash, 0.55); setTimeout(() => (VJ.flash = Math.max(VJ.flash, 0.35)), 140); }   // lightning
+  }
+  if (amHost && online && WX && now - wxT > 12000) { wxT = now; online.wire.send("vj", { wx: WX }); }   // (people who come in later get the weather too)
+}
+// SHOUT-OUTS: a short message that flies across everyone's screen. Max 40 letters, links taken out, one per 20 seconds each
+const SHOUT = { seen: new Map(), mine: 0 };
+function shoutShow(text, who) {
+  const el = document.createElement("div"); el.className = "shoutFly"; el.textContent = `📣 ${who}: ${text}`;
+  el.style.top = (14 + Math.random() * 30) + "%";
+  $("shoutLayer").appendChild(el); setTimeout(() => el.remove(), 8200);
+}
+function shoutAsk() {
+  const b = $("shoutBox"); b.classList.remove("hidden");
+  const inp = b.querySelector("input"); inp.value = ""; setTimeout(() => inp.focus(), 30);
+}
+function shoutSend() {
+  const b = $("shoutBox"), inp = b.querySelector("input");
+  const text = chatClean(inp.value).toUpperCase().slice(0, 40); b.classList.add("hidden");
+  if (!text || !(deckOn && canDeck())) return;
+  if (performance.now() - SHOUT.mine < 20000) { toast("📣 ONE SHOUT-OUT EVERY 20 SECONDS"); return; }
+  SHOUT.mine = performance.now();
+  vjSend({ shout: text });
+}
 function applyVj(d) {
+  if (d && typeof d.shout === "string") { const t = chatClean(d.shout).toUpperCase().slice(0, 40); if (t) shoutShow(t, String(d.by || (online ? online.name : "PINKMANE")).replace(/[^A-Z0-9 _.\-]/gi, "").slice(0, 12)); return; }
+  if (d && typeof d.wx === "string" && ["", "rain", "snow", "storm"].includes(d.wx)) WX = d.wx;
   if (d && typeof d.fx === "string") { burst(d.fx, d.by); return; }
   const n = (v) => (typeof v === "number" && isFinite(v) ? Math.max(0, Math.min(1, v)) : null);
   for (const k of ["trip", "hue", "warp", "lights"]) { const v = n(d[k]); if (v !== null) { VJ[k] = v; for (const pre of ["vj", "dk"]) { const el = $(pre + { trip: "Trip", hue: "Hue", warp: "Warp", lights: "Lights" }[k]); if (el && document.activeElement !== el) el.value = v; } } }
@@ -3622,7 +3708,7 @@ function applyVj(d) {
   VJ.on = true;
 }
 function vjStep(dt) {
-  burstStep(dt);
+  burstStep(dt); fxStep(dt);
   for (const k of ["trip", "hue", "warp", "lights"]) VJS[k] += (VJ[k] - VJS[k]) * Math.min(1, dt * 4);
   VJ.flash = Math.max(0, VJ.flash - dt * 2.2);
   lightT += dt * (0.4 + VJS.lights * 2.6);
@@ -4415,6 +4501,9 @@ function vjSend(d) {
 }
 for (const [id, k] of [["vjTrip", "trip"], ["vjHue", "hue"], ["vjWarp", "warp"], ["vjLights", "lights"]]) $(id).addEventListener("input", (e) => vjSend({ [k]: Number(e.target.value) }));
 for (const [id, k] of [["dkTrip", "trip"], ["dkHue", "hue"], ["dkWarp", "warp"], ["dkLights", "lights"]]) $(id).addEventListener("input", (e) => { if (deckOn && canDeck()) vjSend({ [k]: Number(e.target.value) }); });
+$("shoutGo").onclick = shoutSend; $("shoutNo").onclick = () => $("shoutBox").classList.add("hidden");
+$("shoutBox").querySelector("input").onkeydown = (e) => { if (e.key === "Enter") shoutSend(); if (e.key === "Escape") $("shoutBox").classList.add("hidden"); };
+$("shoutBox").addEventListener("pointerdown", (e) => e.stopPropagation());
 $("dkFlash").onclick = () => { if (deckOn && canDeck()) vjSend({ flash: 1 }); };
 $("deckVj").addEventListener("pointerdown", (e) => e.stopPropagation());
 $("vjFlash").onclick = () => vjSend({ flash: 1 });
@@ -4809,7 +4898,7 @@ function frame(now) {
     gl.uniform3fv(PUFF.u.uC, q.p); gl.uniform1f(PUFF.u.uS, q.s); gl.uniform1f(PUFF.u.uA, Math.min(1, q.life / q.L) * (q.a ?? 0.32));
     gl.drawArrays(gl.TRIANGLES, 0, 6);
   }
-  if (puffs.length > 420) puffs.splice(0, puffs.length - 420);
+  if (puffs.length > 900) puffs.splice(0, puffs.length - 900);
   // the temple head's joint smokes (big slow puffs)
   if (Math.hypot(me.x - HEAD_EMBER[0], me.z - HEAD_EMBER[2]) < 160 && Math.random() < dt * 3) puffs.push({ p: [...HEAD_EMBER], v: [(Math.random() - 0.5) * 0.4, 0.9, (Math.random() - 0.5) * 0.4], life: 7, s: 0.6, g: 0.9, a: 0.22, col: [0.78, 0.76, 0.84] });
   // TRIP: a rainbow trail behind you
