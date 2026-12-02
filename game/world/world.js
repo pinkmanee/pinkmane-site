@@ -3387,6 +3387,7 @@ function onPacket(p) {
   if (p.n === "venue") { onVenue(p); return; }
   if (p.n === "req") { onReq(p); return; }
   if (p.n === "vj") {
+    if (isHostName(p.from) && p.d) verCheck(p.d);
     if (isHostName(p.from) && p.d) applyVj(typeof p.d.shout === "string" ? { shout: p.d.shout, by: "PINKMANE" } : p.d);
     else if (MODS.has(p.from) && p.d) {   // (a mod at the deck: the 4 sliders, FLASH, the effect pads, the weather and shout-outs. Nothing else)
       const who = playerName(p.from), now = performance.now();
@@ -4448,7 +4449,7 @@ function drawStageBits(t, pulse) {
 let vjBeatSent = 0;
 function hostStep() {
   if (SHOW.ph === "res" || SHOW.ph === "ok" || SHOW.ph === "song" || SHOW.ph === "off") SHOW.pull = "";   // (the kart race is over: nobody else gets pulled into it)
-  if (amHost && (VJ.on || VIS >= 0) && online && performance.now() - vjBeatSent > 4000) { vjBeatSent = performance.now(); online.wire.send("vj", { trip: VJ.trip, hue: VJ.hue, warp: VJ.warp, lights: VJ.lights, vis: VIS, stage: VJ.stage, vid: VJ.vid, sky: VJ.sky, b8: VJ.b8, qk: VJ.qk }); }   // (so people who just arrived get it too)
+  if (amHost && online && performance.now() - vjBeatSent > 4000) { vjBeatSent = performance.now(); online.wire.send("vj", { ver: PW_VER, trip: VJ.trip, hue: VJ.hue, warp: VJ.warp, lights: VJ.lights, vis: VIS, stage: VJ.stage, vid: VJ.vid, sky: VJ.sky, b8: VJ.b8, qk: VJ.qk }); }   // (so people who just arrived get it too)
   if (!amHost || SHOW.ph === "off") return;
   const now = showNow(), el = (now - SHOW.t0) / 1000;
   let moved = false;
@@ -4580,17 +4581,29 @@ try {
   $("hKart").addEventListener("input", (e) => { SHOW.kart = e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4); e.target.value = SHOW.kart; if (amHost && SHOW.ph !== "off") sendShow(); });
   $("hLudo").addEventListener("input", (e) => { SHOW.ludo = e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4); e.target.value = SHOW.ludo; if (amHost && SHOW.ph !== "off") sendShow(); });
 } catch {}
+// THE VERSION of the world. PINKMANE's packets carry it: anyone whose page is older (a tab left open from before an
+// update) is told to refresh, so everybody sees the same stage.
+const PW_VER = 298;
+let verWarned = false;
+function verCheck(d) {
+  if (verWarned || !d || typeof d.ver !== "number" || d.ver <= PW_VER) return;
+  verWarned = true;
+  const b = document.createElement("div"); b.id = "verBar"; b.textContent = "🔄 THE WORLD WAS UPDATED · TAP HERE OR PRESS F5 TO GET THE NEW VERSION";
+  b.style.cssText = "position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:40;cursor:pointer;font:bold 12px var(--pw-font,monospace);color:#12041c;background:#ffd84a;border:2px solid #fff;padding:8px 14px;box-shadow:0 0 18px #ffd84a";
+  b.onclick = () => location.reload();
+  ($("pad") ? $("pad").parentNode : document.body).appendChild(b);
+}
 function sendShow() {
   showSentT = showNow();
   if (SHOW.kart) try { localStorage.setItem("pw-show-kart", JSON.stringify({ code: SHOW.kart, at: Date.now() })); } catch {}   // (the host too: his Pink Kart tab knows it's the world's race)
   SHOW.rq = REQ.map((r) => ({ name: r.name }));
-  online.wire.send("show", { req: SHOW.req, rq: SHOW.rq, ph: SHOW.ph, t0: SHOW.t0, now: showNow(), song: SHOW.song, q: SHOW.q, res: SHOW.res, cap: SHOW.cap, kart: SHOW.kart, ludo: SHOW.ludo, race: SHOW.race, vid: SHOW.vid, atk: SHOW.atk, pull: SHOW.ph === "kart" ? SHOW.pull : "" }, { latest: true });
+  online.wire.send("show", { ver: PW_VER, req: SHOW.req, rq: SHOW.rq, ph: SHOW.ph, t0: SHOW.t0, now: showNow(), song: SHOW.song, q: SHOW.q, res: SHOW.res, cap: SHOW.cap, kart: SHOW.kart, ludo: SHOW.ludo, race: SHOW.race, vid: SHOW.vid, atk: SHOW.atk, pull: SHOW.ph === "kart" ? SHOW.pull : "" }, { latest: true });
   enterPhase();
 }
 function onShowPacket(p) {
   if (p.n === "fin") { if (amHost && SHOW.ph === "race" && !fins.has(p.from) && p.d && p.d.ms > 15000) fins.set(p.from, p.d.ms); return; }
   if (p.n !== "show" || !isHostName(p.from) || amHost) return;
-  const d = p.d;
+  const d = p.d; verCheck(d);
   if (!d || typeof d.ph !== "string" || typeof d.t0 !== "number") return;
   if (typeof d.now === "number") { const o = d.now - Date.now(); showOff = Math.abs(o - showOff) > 1500 || !showOff ? o : showOff * 0.8 + o * 0.2; }
   const txt = (v, n) => String(v ?? "").replace(/[^A-Za-z0-9 _.\-()/&',!]/g, "").slice(0, n);   // (plain text only, whatever arrives)
