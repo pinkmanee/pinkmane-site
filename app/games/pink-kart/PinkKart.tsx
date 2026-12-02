@@ -419,9 +419,14 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
   useEffect(() => {
     try {
       // (only when you really just came from there: the note is a few hours old at most. An old one is thrown away.)
+      // the surest sign: PINKMANE WORLD's links say so in the address (?auto=1 from the wheel, ?w=1 from JOIN THE RACE),
+      // and this tab remembers it for every heat after that
+      const q = new URLSearchParams(window.location.search);
+      if (q.has("auto") || q.has("w")) sessionStorage.setItem("pw-kart-tab", "1");
+      const tab = sessionStorage.getItem("pw-kart-tab") === "1";
       const fresh = localStorage.getItem("pw-kart-from") === "1" && Date.now() - Number(localStorage.getItem("pw-kart-from-t") || 0) < 4 * 3600 * 1000;
       if (!fresh) localStorage.removeItem("pw-kart-from");
-      setFromWorld(fresh);
+      setFromWorld(fresh || tab);
     } catch {}
   }, []);
 
@@ -446,7 +451,7 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
   };
   const [backIn, setBackIn] = useState(-1); // seconds left (-1 = not counting, -2 = you chose to stay)
   // YOU WON (top 2, with a song link): pick where your song plays in the world, the chill room or the stage
-  const iWon = !!view && view.phase === "results" && worldRace && !view.isHost && !!link && (view.results || []).filter((r) => !r.bot && r.time !== null).slice(0, 2).some((r) => r.id === view.me);
+  const iWon = !!view && view.phase === "results" && worldRace && !view.isHost && (view.results || []).filter((r) => !r.bot && r.time !== null).slice(0, 2).some((r) => r.id === view.me);
   const pickVenue = (v: "chill" | "stage") => {
     try {
       localStorage.setItem("pw-venue", JSON.stringify({ v, at: Date.now() }));
@@ -963,7 +968,10 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
           )}
           <div style={{ flex: w ? "none" : 1, display: "flex", justifyContent: "center" }}>
             {isHost ? (
-              btn(view.stream ? "NEXT HEAT · NEXT MAP" : "BACK TO LOBBY", () => { if (view.stream) s.setTrack((view.track + 1) % TRACKS.length); s.next(); }, { big: !w })
+              <div style={{ display: "grid", gap: 6, justifyItems: "center" }}>
+                {btn(view.stream ? "NEXT HEAT · NEXT MAP" : "BACK TO LOBBY", () => { if (view.stream) s.setTrack((view.track + 1) % TRACKS.length); s.next(); }, { big: !w })}
+                {view.stream && showKart === view.code && <div style={{ fontSize: 7, opacity: 0.85 }}>🏆 THE TOP 2 ARE PICKING · CHILL ROOM OR STAGE</div>}
+              </div>
             ) : (
               <div style={{ display: "grid", gap: 6, justifyItems: "center" }}>
                 {iWon && (

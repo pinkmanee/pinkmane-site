@@ -4096,6 +4096,7 @@ try {
 } catch {}
 function sendShow() {
   showSentT = showNow();
+  if (SHOW.kart) try { localStorage.setItem("pw-show-kart", JSON.stringify({ code: SHOW.kart, at: Date.now() })); } catch {}   // (the host too: his Pink Kart tab knows it's the world's race)
   online.wire.send("show", { ph: SHOW.ph, t0: SHOW.t0, now: showNow(), song: SHOW.song, q: SHOW.q, res: SHOW.res, cap: SHOW.cap, kart: SHOW.kart, ludo: SHOW.ludo, race: SHOW.race, vid: SHOW.vid, atk: SHOW.atk, pull: SHOW.ph === "kart" ? SHOW.pull : "" }, { latest: true });
   enterPhase();
 }
@@ -4163,7 +4164,7 @@ function showHud() {
   let h = "";
   if (SHOW.ph === "song" && SHOW.song) h = `<b>♪ NOW PLAYING</b> ${SHOW.song.name}${site(SHOW.song.link) ? ` <a href="${SHOW.song.link}" target="_blank" rel="noopener noreferrer">${site(SHOW.song.link)} ↗</a>` : ""}${SHOW.q.length ? `<span> · UP NEXT: ${SHOW.q[0].name}</span>` : `<span> · THEN: THE NEXT GAME</span>`}`;
   else if (SHOW.ph === "kart") {   // between songs: the games you can join (whichever lobbies PINKMANE has open)
-    const k = SHOW.kart ? `<b>🏁 PINK KART</b> <span>· LOBBY ${SHOW.kart}</span> <a href="/games/pink-kart?join=${SHOW.kart}" id="joinKart">JOIN THE RACE ▶</a>` : "";
+    const k = SHOW.kart ? `<b>🏁 PINK KART</b> <span>· LOBBY ${SHOW.kart}</span> <a href="/games/pink-kart?join=${SHOW.kart}&w=1" id="joinKart">JOIN THE RACE ▶</a>` : "";
     const l = SHOW.ludo ? `<b>🎲 PINK LUDO</b> <span>· LOBBY ${SHOW.ludo}</span> <a href="/games/pink-ludo?join=${SHOW.ludo}" id="joinLudo">JOIN THE GAME ▶</a>` : "";
     const r = SHOW.race ? `<b>👻 GHOST RACE: ${RACE_GAMES[SHOW.race.game]}</b> <span>· LOBBY ${SHOW.race.code}</span> <a href="/?play=${SHOW.race.game}&race=${SHOW.race.code}" id="joinRace">JOIN THE RACE ▶</a>` : "";
     h = k || l || r ? [k, r, l].filter(Boolean).join(` <span>·</span> `) + ` <span>· WINNERS GET PLAYED ON STAGE</span>` : `<b>🎮 NEXT: A GAME</b> <span>· WAITING FOR PINKMANE'S LOBBY</span>`;
