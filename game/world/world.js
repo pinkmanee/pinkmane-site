@@ -2020,8 +2020,9 @@ const PORTAL_Y = stairH(129.9) + 9;
     const h = stairH(z);
     world.box(T(10, h - 0.4, z + 0.8), 6, 0.8, 1.6, [1, 1, 1], TILE.brick, 0, 1.6);
     if (Math.round(z / 1.6) % 5 === 0) for (const s of [-1, 1]) {
-      world.cyl(T(10 + s * 3.4, h, z), 0.08, 0.06, 1.3, 6, [1, 1, 1], TILE.bark);
-      glass.sphere(T(10 + s * 3.4, h + 1.45, z), 0.2, 0.34, 0.2, 8, 5, [1, 0.6, 0.15], TILE.none, 2.5);
+      world.box(T(10 + s * 2.72, h + 0.04, z + 0.8), 0.36, 0.08, 0.36, [0.25, 0.2, 0.3]);                           // (standing ON the stairs, not beside them)
+      world.cyl(T(10 + s * 2.72, h + 0.7, z + 0.8), 0.08, 0.06, 1.3, 6, [1, 1, 1], TILE.bark);
+      glass.sphere(T(10 + s * 2.72, h + 1.5, z + 0.8), 0.2, 0.34, 0.2, 8, 5, [1, 0.6, 0.15], TILE.none, 2.5);
     }
   }
   const pts = []; for (let i = 0; i <= 48; i++) { const a = (i / 48) * Math.PI * 2; pts.push([10 + Math.cos(a) * 9, PORTAL_Y + Math.sin(a) * 9, 132]); }
@@ -2044,7 +2045,8 @@ for (const g of GAME_PORTALS) {
     for (const s of [-1, 1]) world.box(T(x + g.dz * s * (ROAD_W - 0.1), h + 0.06, z - g.dx * s * (ROAD_W - 0.1), g.ry), 0.22, 0.14, STEP + 0.05, glow, TILE.none, 1.8);
     if (h < WATER + 2.6 && i % 4 === 0) for (const s of [-1, 1]) world.cyl(T(x + g.dz * s * (ROAD_W - 0.5), h - 6.4, z - g.dx * s * (ROAD_W - 0.5)), 0.28, 0.28, 6.2, 8, [0.95, 0.8, 0.95], TILE.stone, 0, 1.5);
     if (i % 7 === 3) for (const s of [-1, 1]) {   // lamps
-      const lx = x + g.dz * s * (ROAD_W + 0.3), lz = z - g.dx * s * (ROAD_W + 0.3);
+      const lx = x + g.dz * s * (ROAD_W - 0.42), lz = z - g.dx * s * (ROAD_W - 0.42);   // (on the bridge itself, just inside the glowing edge)
+      world.box(T(lx, h + 0.04, lz, g.ry), 0.34, 0.08, 0.34, [0.25, 0.2, 0.3]);
       world.cyl(T(lx, h + 0.7, lz), 0.07, 0.05, 1.4, 6, [0.25, 0.2, 0.3]);
       glass.sphere(T(lx, h + 1.6, lz), 0.26, 0.3, 0.26, 8, 5, glow, TILE.none, 2.6);
     }
