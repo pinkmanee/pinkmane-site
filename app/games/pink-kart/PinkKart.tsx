@@ -425,16 +425,35 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
     } catch {}
   }, []);
 
-  // ...and when the race is over, you're taken back to the world's stage by yourself after a few seconds
-  const backToWorld = () => {
+  // ...or this is the lobby PINKMANE WORLD's show is running right now (the world tells this browser its code), even if
+  // the note above got lost: its racers still get "back to the world"
+  const [showKart, setShowKart] = useState("");
+  useEffect(() => {
     try {
-      localStorage.setItem("pw-spawn", "stage");
+      const o = JSON.parse(localStorage.getItem("pw-show-kart") || "null");
+      if (o && typeof o.code === "string" && Date.now() - Number(o.at || 0) < 4 * 3600 * 1000) setShowKart(o.code);
+    } catch {}
+  }, []);
+  const worldRace = fromWorld || (!!view && view.stream && !!showKart && view.code === showKart);
+
+  // ...and when the race is over, you're taken back to the world's stage by yourself after a few seconds
+  const backToWorld = (where?: unknown) => {
+    try {
+      localStorage.setItem("pw-spawn", where === "chill" ? "chill" : "stage");
       localStorage.removeItem("pw-kart-from");
     } catch {}
     window.location.href = "/games/pink-world";
   };
   const [backIn, setBackIn] = useState(-1); // seconds left (-1 = not counting, -2 = you chose to stay)
-  const resultsUp = !!view && view.phase === "results" && !view.isHost && fromWorld;
+  // YOU WON (top 2, with a song link): pick where your song plays in the world, the chill room or the stage
+  const iWon = !!view && view.phase === "results" && worldRace && !view.isHost && !!link && (view.results || []).filter((r) => !r.bot && r.time !== null).slice(0, 2).some((r) => r.id === view.me);
+  const pickVenue = (v: "chill" | "stage") => {
+    try {
+      localStorage.setItem("pw-venue", JSON.stringify({ v, at: Date.now() }));
+    } catch {}
+    backToWorld(v);
+  };
+  const resultsUp = !!view && view.phase === "results" && !view.isHost && worldRace && !iWon;
   useEffect(() => {
     if (!resultsUp) {
       setBackIn(-1);
@@ -457,7 +476,7 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
     setPlayHere(false);
     setSongOff(false);
   }, [winSong]);
-  const songBox = winSong && !fromWorld && !songOff && (!asOwner || playHere) ? songPlayer(winSong) : null;
+  const songBox = winSong && !worldRace && !songOff && (!asOwner || playHere) ? songPlayer(winSong) : null;
   const songOn = !!songBox;
   useEffect(() => {
     gameRef.current?.songPlaying(songOn);
@@ -937,7 +956,7 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
           )}
           {w?.link && (
             <div style={{ display: "grid", gap: 6 }}>
-              {asOwner && !playHere && !fromWorld && songPlayer(w.link) && btn("▶ PLAY HERE", () => setPlayHere(true))}
+              {asOwner && !playHere && !worldRace && songPlayer(w.link) && btn("▶ PLAY HERE", () => setPlayHere(true))}
               {btn(`OPEN ON ${musicSite(w.link)}`, () => window.open(w.link, "_blank", "noopener,noreferrer"), { dim: !!songBox })}
               {!songBox && btn(copied === "song" ? "COPIED!" : "COPY LINK", () => copy(w.link!, "song"), { dim: true })}
             </div>
@@ -947,9 +966,23 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
               btn(view.stream ? "NEXT HEAT · NEXT MAP" : "BACK TO LOBBY", () => { if (view.stream) s.setTrack((view.track + 1) % TRACKS.length); s.next(); }, { big: !w })
             ) : (
               <div style={{ display: "grid", gap: 6, justifyItems: "center" }}>
-                {fromWorld && btn(backIn > 0 ? `◀ BACK TO THE STAGE IN ${backIn}` : "◀ BACK TO PINKMANE WORLD", backToWorld, { big: true })}
+                {iWon && (
+                  <div style={{ display: "grid", gap: 8, justifyItems: "center", padding: 10, background: "rgba(14,4,26,0.92)", border: "2px solid #ffe23c" }}>
+                    <div style={{ fontSize: 14, color: "#ffe23c", textShadow: `2px 2px 0 ${INK}` }}>🏆 YOU WIN!</div>
+                    <div style={{ fontSize: 8 }}>WHERE DO YOU WANT YOUR SONG PLAYED?</div>
+                    <div style={{ display: "flex", gap: 8 }}>
+                      {(["chill", "stage"] as const).map((v) => (
+                        <button key={v} onClick={() => pickVenue(v)} style={{ fontFamily: font, color: PALE, background: "rgba(255,255,255,0.06)", border: "2px solid #3ce8f0", padding: 6, cursor: "pointer", display: "grid", gap: 4, width: 150 }}>
+                          <img alt="" src={v === "chill" ? "/previews/world-chill.webp" : "/previews/world-stage.webp"} style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover" }} />
+                          <span style={{ fontSize: 10 }}>{v === "chill" ? "🛋 CHILL ROOM" : "🎤 STAGE"}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {worldRace && !iWon && btn(backIn > 0 ? `◀ BACK TO THE STAGE IN ${backIn}` : "◀ BACK TO PINKMANE WORLD", backToWorld, { big: true })}
                 {backIn > 0 && btn("STAY HERE", () => setBackIn(-2), { dim: true })}
-                <div style={{ fontSize: 8, padding: 10, background: "rgba(14,4,26,0.85)" }}>{fromWorld ? "THE TOP 2 GET PLAYED ON THE WORLD'S STAGE" : view.stream ? "THE HOST STARTS THE NEXT HEAT ON A NEW MAP" : "WAITING FOR THE HOST..."}</div>
+                <div style={{ fontSize: 8, padding: 10, background: "rgba(14,4,26,0.85)" }}>{worldRace ? "THE TOP 2 GET PLAYED IN PINKMANE WORLD" : view.stream ? "THE HOST STARTS THE NEXT HEAT ON A NEW MAP" : "WAITING FOR THE HOST..."}</div>
               </div>
             )}
           </div>

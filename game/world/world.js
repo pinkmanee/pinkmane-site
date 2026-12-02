@@ -3190,8 +3190,8 @@ const NETAPI = opts.net || null;   // only on pinkmane.site
 const players = new Map();
 let online = null, netT = 0, netCountT = 0;
 let mySong = "";   // my song link for the stage (SoundCloud / YouTube / Spotify), set in the online box
-let spawnStage = false;   // came back from a Pink Kart race: you land on the dance floor in front of the stage
-try { spawnStage = localStorage.getItem("pw-spawn") === "stage"; localStorage.removeItem("pw-spawn"); } catch {}
+let spawnStage = false;   // came back from a Pink Kart race: you land on the dance floor in front of the stage (or in the chill room, if you won and picked it)
+try { const sp = localStorage.getItem("pw-spawn"); spawnStage = sp === "stage" || sp === "chill" ? sp : false; localStorage.removeItem("pw-spawn"); } catch {}
 const WORLD_MAX = 15;      // people in one world (PINKMANE always gets in)
 const MAX_PLAYERS = 20;
 let joining = false, wasBusy = false;
@@ -3457,7 +3457,8 @@ async function netGo() {
       if (!online) return;
       if (players.size >= WORLD_MAX) { netLeave(); msg.textContent = `THE WORLD IS FULL (${WORLD_MAX}/${WORLD_MAX}) · SORRY! TRY AGAIN IN A BIT`; return; }
       try { sessionStorage.setItem("pw-in", "1"); } catch {}
-      if (spawnStage) { spawnStage = false; placeCrowd(); toast("🎤 BACK AT THE STAGE"); }
+      if (spawnStage === "chill") { spawnStage = false; placeChillSeat(); toast("🛋 IN THE CHILL ROOM · YOUR SONG PLAYS HERE"); }
+      else if (spawnStage) { spawnStage = false; placeCrowd(); toast("🎤 BACK AT THE STAGE"); }
     }
     msg.textContent = "";
     $("netForm").classList.add("hidden");
@@ -3904,7 +3905,9 @@ function enterPhase() {
   }
   if ((ph === "res" || ph === "ok") && online && !amHost) {   // you're one of the winners: where do you want your song played?
     const it = SHOW.q.find((t) => t.name.toUpperCase() === online.name.toUpperCase()), key = it ? it.id + "|" + SHOW.q.map((t) => t.id).join(",") : "";
-    if (it && !it.v && WIN.asked !== key) { WIN.asked = key; winAsk(it); }
+    let pre = null; try { pre = JSON.parse(localStorage.getItem("pw-venue") || "null"); } catch {}
+    if (it && !it.v && pre && Date.now() - pre.at < 15 * 60000) { WIN.asked = key; try { localStorage.removeItem("pw-venue"); } catch {} online.wire.send("venue", { v: pre.v === "chill" ? "chill" : "stage" }); }   // (you already picked, on Pink Kart's results)
+    else if (it && !it.v && WIN.asked !== key) { WIN.asked = key; winAsk(it); }
   }
   if (ph === "song" && SHOW.song && SHOW.song.name !== "PINKMANE") { burst("win"); toast(`🎤 ${SHOW.song.name} ON STAGE`); }
   if (ph === "song" && SHOW.song) {
@@ -4112,6 +4115,7 @@ function onShowPacket(p) {
   SHOW.pull = typeof d.pull === "string" ? d.pull.replace(/[^a-z0-9]/g, "").slice(0, 24) : "";
   SHOW.vid = d.vid !== false;
   SHOW.kart = typeof d.kart === "string" ? d.kart.replace(/[^A-Z]/g, "").slice(0, 4) : "";
+  if (SHOW.kart) try { localStorage.setItem("pw-show-kart", JSON.stringify({ code: SHOW.kart, at: Date.now() })); } catch {}   // (Pink Kart: this lobby is the world's show, so its racers get "back to the world")
   SHOW.ludo = typeof d.ludo === "string" ? d.ludo.replace(/[^A-Z]/g, "").slice(0, 4) : "";
   SHOW.race = d.race && RACE_GAMES[d.race.game] && typeof d.race.code === "string" && /^[A-Z]{4}$/.test(d.race.code) ? { game: d.race.game, code: d.race.code } : null;
   SHOW.t0 = d.t0; SHOW.song = clean(d.song); SHOW.q = Array.isArray(d.q) ? d.q.map(clean).filter(Boolean).slice(0, 3) : []; SHOW.res = Array.isArray(d.res) ? d.res.slice(0, 3).map((r) => ({ name: txt(r && r.name, 12), ms: r && typeof r.ms === "number" ? r.ms : 0, pts: txt(r && r.pts, 10) })) : []; SHOW.cap = !!d.cap;
