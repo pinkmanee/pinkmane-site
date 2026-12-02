@@ -82,6 +82,11 @@ export function startWorld(root, opts = {}) {
   #wPriv { color: rgba(255, 230, 247, 0.55); font-size: 10px; }
   #welcome #wSolo { background: none; border: none; color: rgba(255, 230, 247, 0.6); font-family: var(--pw-font, monospace); font-size: 11px; text-decoration: underline; cursor: pointer; }
   #net { position: absolute; right: 12px; bottom: 12px; width: 250px; background: rgba(10, 4, 20, 0.8); border: 2px solid #3ce8f0; padding: 10px; font-size: 12px; }
+  #net { max-height: calc(100% - 76px); overflow-y: auto; scrollbar-width: thin; }   /* (it never reaches up to the FULL SCREEN button in the top right corner) */
+  #net.gone { display: none !important; }
+  #net .nt #netHide { float: right; margin: -3px 0 0; padding: 2px 7px; font-size: 10px; background: #2a2e36; color: #fff; border: 1px solid #3ce8f0; }
+  #netPill { position: absolute; right: 12px; bottom: 12px; z-index: 5; font-family: var(--pw-font, monospace); font-size: 11px; padding: 7px 12px; cursor: pointer; color: #fff; background: rgba(14, 4, 26, 0.85); border: 2px solid #3ce8f0; border-radius: 999px; }
+  #netPill.hidden { display: none; } .touch #netPill { bottom: auto; top: 60px; right: 10px; }
   #net .nt { color: #3ce8f0; margin-bottom: 6px; letter-spacing: 1px; }
   #net input { display: block; width: 100%; box-sizing: border-box; margin: 4px 0; padding: 6px; font-family: var(--pw-font, monospace); font-size: 12px; background: rgba(0,0,0,0.5); color: #fff; border: 1px solid #ece6ff; }
   #net button { font-family: var(--pw-font, monospace); font-size: 12px; background: #3ce8f0; color: #12041c; border: none; padding: 6px 10px; margin-top: 4px; cursor: pointer; font-weight: bold; }
@@ -105,7 +110,7 @@ export function startWorld(root, opts = {}) {
   #deckVj button { font-family: var(--pw-font, monospace); font-size: 11px; padding: 6px; cursor: pointer; color: #fff; background: #ff46c8; border: 2px solid #12041c; border-radius: 999px; }
   .touch #deckVj { top: auto; bottom: 150px; transform: none; width: 170px; }
   /* ---- FULL SCREEN: the song / video playing now, filling your whole screen */
-  #fsBtn { position: absolute; right: 12px; bottom: 96px; z-index: 34; font-family: var(--pw-font, monospace); font-size: 12px; padding: 8px 12px; cursor: pointer; color: #fff; background: rgba(14, 4, 26, 0.85); border: 2px solid #3ce8f0; border-radius: 999px; }
+  #fsBtn { position: absolute; right: 12px; top: 10px; z-index: 34; font-family: var(--pw-font, monospace); font-size: 12px; padding: 8px 12px; cursor: pointer; color: #fff; background: rgba(14, 4, 26, 0.85); border: 2px solid #3ce8f0; border-radius: 999px; }
   /* phones / iPads: the video sits in a clean little player on the right (not stuck onto the 3D screen) */
   #screen.dock { left: auto !important; right: 12px !important; top: 37vh !important; width: min(36vw, 400px, 60vh) !important; height: auto !important; aspect-ratio: 640 / 353; transform: none !important; opacity: 1 !important; z-index: 33 !important; border-radius: 10px; -webkit-mask: none !important; mask: none !important; }
   #screen.dock.mini { width: 4px !important; opacity: 0.01 !important; pointer-events: none !important; }
@@ -383,8 +388,9 @@ export function startWorld(root, opts = {}) {
     </div>
   </div>
 </div>
+<button id="netPill" class="hidden">⚙ SHOW MY PANEL · U</button>
 <div id="net" class="hidden">
-  <div class="nt">ONLINE</div>
+  <div class="nt">ONLINE<button id="netHide" title="hide this panel (U)">– HIDE · U</button></div>
   <div id="netForm"><input id="netName" maxlength="12" placeholder="YOUR NAME" autocomplete="off"><input id="netRoom" maxlength="4" placeholder="ROOM CODE (EMPTY = PUBLIC WORLD)" autocomplete="off"><input id="netOwner" type="password" autocomplete="new-password" data-lpignore="true" data-1p-ignore="true" placeholder="OWNER CODE" class="hidden"><button id="netGo">GO ONLINE</button></div>
   <div id="netLive" class="hidden"><span id="netWho"></span> <button id="netLeave">LEAVE</button></div>
   <div id="songBox" class="hidden">
@@ -2018,7 +2024,7 @@ const STG = { booth: [146.5, 15], perform: [148, 15], top: 2.2, screen: { x: 151
     glass.box(T(141.98, 8.4, 15 + s * 11.4 + s * -1.72), 0.05, 12.2, 0.08, [1, 0.27, 0.78], TILE.none, 2);           // glowing trim
   }
 }
-const SPK_CONE = new Mesh().cyl(M4.rz(Math.PI / 2), 0.7, 0.3, 0.3, 16, [1, 0.3, 0.85], TILE.none, 1.3).upload();
+const SPK_CONE = new Mesh().cyl(M4.rz(Math.PI / 2), 0.7, 0.3, 0.3, 16, [0.62, 0.2, 0.55], TILE.none, 0.35).upload();   // (a soft glow, not blinding)
 const DISCO_TILE = new Mesh().box(M4.id(), 3.6, 0.05, 3.6, [1, 1, 1], TILE.none, 1).upload();
 const PIX = new Mesh().box(M4.id(), 0.42, 0.42, 0.42, [1, 1, 1], TILE.none, 1).upload();   // one "pixel" of a flame
 // the stage colour (PINKMANE picks it in his VJ panel: "what colour does this song feel like"), or RAINBOW
@@ -2954,7 +2960,8 @@ on(window, "keydown", (e) => {
   if (e.code === "KeyM") { tripOn = !tripOn; status(tripOn ? "TRIP MODE ON" : "trip mode off"); }
   if (e.code === "KeyP") { portrait = !portrait; makeTargets(); }
   if (e.code === "KeyJ") { fxSpeedNext(); return; }
-  if (e.code === "KeyL") { REQ_HIDE = !REQ_HIDE; return; }   // (hide / show the request queue)
+  if (e.code === "KeyL") { REQ_HIDE = !REQ_HIDE; return; }
+  if (e.code === "KeyU") { netPanel(); return; }   // (hide / show the panel on the right: your online + host / mod controls)   // (hide / show the request queue)
   if (e.code === "KeyG") { qi = qi === QUALITY.length - 1 ? -1 : qi + 1; makeTargets(); status(qi === -1 ? "quality: AUTO (picks itself)" : "quality: " + ["normal", "softer, more retro", "sharp"][qi]); }
   if (e.code === "Enter" && online && !crOpen) { e.preventDefault(); if (document.pointerLockElement) document.exitPointerLock(); $("chat").classList.remove("shut"); $("chatIn").focus(); return; }
   if (e.code === "KeyF" && GTV.near) { gtvOpen(true); return; }
@@ -3939,7 +3946,11 @@ let FULLV = false;
 function fullVideo(on) { FULLV = !!on && !!media; $("screen").classList.toggle("fullv", FULLV); $("fsBtn").classList.toggle("on", FULLV); $("fsBtn").textContent = FULLV ? "✕ BACK TO THE WORLD" : "⛶ FULL SCREEN"; if (FULLV && document.pointerLockElement) document.exitPointerLock(); }
 // (in the chill room: whatever's playing shows on its TV)
 let DOCK_MINI = false, dockTxt = "";
+// the panel on the right (online, PINKMANE's show controls, the mods' stuff): U or its button hides it, the little pill brings it back
+let NET_GONE = false;
+function netPanel(on) { NET_GONE = on === undefined ? !NET_GONE : !on; $("net").classList.toggle("gone", NET_GONE); }
 function placeScreen() {
+  $("netPill").classList.toggle("hidden", !NET_GONE || $("net").classList.contains("hidden"));
   reqTable();
   const scOn = !!media && !$("screen").classList.contains("hidden"), dock = scOn && onPhone() && !FULLV;
   $("fsBtn").classList.toggle("hidden", !FS_OK || onPhone()); $("pFull").classList.toggle("hidden", !FS_OK);
@@ -4233,8 +4244,8 @@ function drawRace(t) {
 function drawStageBits(t, pulse) {
   const k = 1 + pulse * 0.35, base = stageRGB(), rainbow = !base;
   const colAt = (h) => (rainbow ? hsv(h % 1) : base);
-  // the speaker cones: 4 big ones up each tower, all thumping on the bass
-  for (const s of [-1, 1]) for (const y of [4.2, 7.0, 9.8, 12.6]) draw(SPK_CONE, chain(T(141.98, y, 15 + s * 11.4), M4.sc(1, 1.8 * k, 1.8 * k)), { vis: true });
+  // the speaker cones: 4 big ones up each tower (they stay still now: the thumping was too much)
+  for (const s of [-1, 1]) for (const y of [4.2, 7.0, 9.8, 12.6]) draw(SPK_CONE, chain(T(141.98, y, 15 + s * 11.4), M4.sc(1, 1.8, 1.8)), { vis: true });
   // THE DISCO FLOOR: every tile in the stage colour, in waves and flashes on the beat
   for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) {
     const w = 0.5 + 0.5 * Math.sin(t * 2.2 + i * 1.3 + j * 0.9), hit = ((i * 7 + j * 3 + Math.floor(t * 4)) % 5 === 0 ? pulse : 0);
@@ -4636,6 +4647,8 @@ function toggleFs() {
 }
 const fsLook = () => { const on = !!fsEl(); $("fsBtn").textContent = on ? "✕ EXIT FULL SCREEN" : "⛶ FULL SCREEN"; $("fsBtn").classList.toggle("on", on); $("pFull").textContent = on ? "✕" : "⛶"; };
 on(document, "fullscreenchange", fsLook); on(document, "webkitfullscreenchange", fsLook);
+$("netHide").onclick = () => netPanel(false); $("netPill").onclick = () => netPanel(true);
+for (const id of ["netHide", "netPill"]) $(id).addEventListener("pointerdown", (e) => e.stopPropagation());
 $("fsBtn").onclick = toggleFs; $("pFull").onclick = toggleFs;
 $("dockMin").onclick = () => { DOCK_MINI = !DOCK_MINI; };
 for (const id of ["dockMin", "dockBar", "pFull"]) $(id).addEventListener("pointerdown", (e) => e.stopPropagation());
