@@ -210,6 +210,7 @@ export function startWorld(root, opts = {}) {
   #screen.novid::after { content: "♪ SOUND ONLY"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: bold; letter-spacing: 3px; color: #fff; text-shadow: 0 0 12px #ff46c8; background: radial-gradient(circle at 50% 40%, #6a1470, #12041c); }
   #vscreen { position: absolute; background: #000; border: 2px solid #ff46c8; box-shadow: 0 0 30px rgba(255, 70, 200, 0.5); overflow: hidden; pointer-events: none; }
   #vscreen canvas, #vscreen video { width: 100%; height: 100%; display: block; object-fit: cover; image-rendering: pixelated; }
+  #screen > * { filter: var(--vf, none); transform: var(--vt, none); transform-origin: 50% 50%; }   /* the VJ on the videos */
   #screen video { width: 100%; height: 100%; display: block; object-fit: contain; background: #000; }
   #wheelBox { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 7; display: flex; flex-direction: column; align-items: center; gap: 14px; pointer-events: none; }
   #wheelBox.hidden { display: none; }
@@ -2677,6 +2678,7 @@ const DK_BTNS = [
   ...[["flames", "🔥", "FLAMES", "#ff7a1a"], ["confetti", "🎉", "CONFETTI", "#ffd84a"], ["fog", "💨", "FOG", "#b8c0d8"], ["leaves", "🍃", "LEAVES", "#5ee06a"], ["bubbles", "🫧", "BUBBLES", "#7fe8ff"]].map(([fx, ico, name, col], i) => ({ fx, ico, name, col, x: 12 + i * 53, y: 30, w: 49, h: 38 })),
   ...[["", "✕", "NO WEATHER", "#8a94a4"], ["rain", "🌧", "PINK RAIN", "#ff46c8"], ["snow", "❄", "SNOW", "#e8f4ff"], ["storm", "⛈", "STORM", "#9a6bff"]].map(([wx, ico, name, col], i) => ({ wx, ico, name, col, x: 12 + i * 66, y: 74, w: 62, h: 34 })),
   { shout: true, ico: "📣", name: "SHOUT-OUT · A MESSAGE FOR EVERYONE", col: "#3ce8f0", x: 12, y: 114, w: 260, h: 38 },
+  { vid: true, ico: "", name: "FX ON VIDEOS", col: "#ff46c8", x: 290, y: 194, w: 206, h: 20 },   // (TRIP / COLOUR / MELT also bend the video screens: on or off)
 ];
 const DK_SL = [{ k: "trip", name: "TRIP", y: 48, col: "#ff46c8" }, { k: "hue", name: "COLOUR", y: 76, col: "#ffd84a" }, { k: "warp", name: "MELT", y: 104, col: "#3ce8f0" }, { k: "lights", name: "LIGHTS", y: 132, col: "#9a6bff" }];
 let DECK_M = null, deckDrag = null, dkFlashT = 0, deckEat = false;   // (DECK_M: where your own deck's screen is, this frame)
@@ -2699,6 +2701,7 @@ C.addEventListener("pointerdown", (e) => {
     if (bt.fx) vjSend({ fx: bt.fx, by: online ? online.name : "PINKMANE" });
     else if (bt.wx !== undefined) vjSend({ wx: bt.wx });
     else if (bt.shout) shoutAsk();
+    else if (bt.vid) vjSend({ vid: !VJ.vid });
     return;
   }
   if (px >= DK_X0 - 56 && px <= DK_X1 + 6 && py >= DK_FY0 - 4 && py <= DK_FY1 + 4) { vjSend({ fx: "quake", by: online ? online.name : "PINKMANE" }); dkFlashT = performance.now(); deckEat = true; e.preventDefault(); e.stopPropagation(); return; }
@@ -2717,7 +2720,8 @@ function drawDeck(t, spec, wave) {
   // THE PADS (left): effects, weather, a shout-out. Tap them on the deck (PINKMANE and his mods)
   const nowP = performance.now();
   for (const bt of DK_BTNS) {
-    const lit = nowP - (bt.hitT || 0) < 300, on = bt.wx !== undefined && WX === bt.wx;
+    const lit = nowP - (bt.hitT || 0) < 300, on = (bt.wx !== undefined && WX === bt.wx) || (bt.vid && VJ.vid);
+    if (bt.vid) { x.fillStyle = lit ? "#ffffff" : on ? bt.col : "#2a2e36"; x.fillRect(bt.x, bt.y, bt.w, bt.h); x.strokeStyle = bt.col; x.lineWidth = 2; x.strokeRect(bt.x + 1, bt.y + 1, bt.w - 2, bt.h - 2); x.textAlign = "center"; x.fillStyle = lit || on ? "#12041c" : "#e8ecf4"; x.font = "bold 10px " + PW_FONT; x.fillText("🎬 FX ON VIDEOS · " + (VJ.vid ? "ON" : "OFF"), bt.x + bt.w / 2, bt.y + 14); x.textAlign = "left"; continue; }
     x.fillStyle = lit ? "#ffffff" : on ? bt.col : "#2a2e36"; x.fillRect(bt.x, bt.y, bt.w, bt.h);
     x.strokeStyle = bt.col; x.lineWidth = 2; x.strokeRect(bt.x + 1, bt.y + 1, bt.w - 2, bt.h - 2);
     x.textAlign = "center"; x.fillStyle = lit || on ? "#12041c" : "#e8ecf4";
@@ -2738,7 +2742,7 @@ function drawDeck(t, spec, wave) {
   }
   x.fillStyle = performance.now() - dkFlashT < 250 ? "#ffffff" : "#e05cc8"; x.fillRect(DK_X0 - 52, DK_FY0, DK_X1 - DK_X0 + 52, DK_FY1 - DK_FY0);
   x.fillStyle = "#12041c"; x.font = "bold 12px " + PW_FONT; x.fillText("💥 BASSQUAKE", DK_X0 + 22, DK_FY0 + 16);
-  for (let i = 0; i < 64; i++) { const v = spec ? spec[i * 3] / 255 : 0.2 + 0.2 * Math.sin(t * 3 + i * 0.3); x.fillStyle = i % 2 ? "#4cc8ff" : "#e05cc8"; x.fillRect(8 + i * 7.8, 252 - v * 40, 5, v * 40); }
+  for (let i = 0; i < 64; i++) { const v = spec ? spec[i * 3] / 255 : 0.2 + 0.2 * Math.sin(t * 3 + i * 0.3); x.fillStyle = i % 2 ? "#4cc8ff" : "#e05cc8"; x.fillRect(8 + i * 7.8, 252 - v * 32, 5, v * 32); }
   gl.bindTexture(gl.TEXTURE_2D, deckTex);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, deckC);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -3291,7 +3295,7 @@ function onPacket(p) {
       const who = playerName(p.from), now = performance.now();
       if (typeof p.d.shout === "string") { if (now - (SHOUT.seen.get(p.from) || -1e9) > 18000) { SHOUT.seen.set(p.from, now); applyVj({ shout: p.d.shout, by: who }); } return; }
       if (typeof p.d.fx === "string" && ["flames", "confetti", "fog", "leaves", "bubbles", "flash", "quake"].includes(p.d.fx)) { applyVj({ fx: p.d.fx, by: who }); return; }
-      applyVj({ trip: p.d.trip, hue: p.d.hue, warp: p.d.warp, lights: p.d.lights, flash: p.d.flash, wx: typeof p.d.wx === "string" ? p.d.wx : undefined });
+      applyVj({ trip: p.d.trip, hue: p.d.hue, warp: p.d.warp, lights: p.d.lights, flash: p.d.flash, vid: typeof p.d.vid === "boolean" ? p.d.vid : undefined, wx: typeof p.d.wx === "string" ? p.d.wx : undefined });
     }
     return;
   }
@@ -3666,7 +3670,7 @@ if (NETAPI) {
 // ---- VJ: PINKMANE plays with everyone's picture live (the host's sliders, or TouchDesigner sending "vj" messages)
 //   trip 0..1 (everyone trips), hue 0..1 (shift all colours), warp 0..1 (the picture melts), lights 0..1 (spotlights
 //   brighter and faster), flash (a pink-white flash), beat 0..1 (the music's level from TouchDesigner: everything pulses to it)
-const VJ = { trip: 0, hue: 0, warp: 0, lights: 0.5, flash: 0, beat: 0, beatT: 0, on: false, stage: "#7df9ff" };   // stage = the stage colour ("#rrggbb", or "rainbow")
+const VJ = { trip: 0, hue: 0, warp: 0, lights: 0.5, flash: 0, beat: 0, beatT: 0, on: false, vid: true, stage: "#7df9ff" };   // stage = the stage colour ("#rrggbb", or "rainbow")
 const VJS = { trip: 0, hue: 0, warp: 0, lights: 0.5 };   // smoothed, so changes glide
 let lightT = 0;
 // chat / winner effects: short bursts on top of the VJ that fade by themselves
@@ -3757,6 +3761,7 @@ function applyVj(d) {
   const n = (v) => (typeof v === "number" && isFinite(v) ? Math.max(0, Math.min(1, v)) : null);
   for (const k of ["trip", "hue", "warp", "lights"]) { const v = n(d[k]); if (v !== null) { VJ[k] = v; for (const pre of ["vj", "dk"]) { const el = $(pre + { trip: "Trip", hue: "Hue", warp: "Warp", lights: "Lights" }[k]); if (el && document.activeElement !== el) el.value = v; } } }
   if (d.flash) VJ.flash = 1;
+  if (typeof d.vid === "boolean") VJ.vid = d.vid;
   const b = n(d.beat); if (b !== null) { VJ.beat = b; VJ.beatT = performance.now(); }
   if (typeof d.vis === "number") setVis(d.vis);
   if (typeof d.stage === "string" && /^(#[0-9a-f]{6}|rainbow)$/i.test(d.stage)) { VJ.stage = d.stage.toLowerCase(); const el = $("vjStage"); if (el && VJ.stage[0] === "#") el.value = VJ.stage; }
@@ -3767,6 +3772,20 @@ function vjStep(dt) {
   for (const k of ["trip", "hue", "warp", "lights"]) VJS[k] += (VJ[k] - VJS[k]) * Math.min(1, dt * 4);
   VJ.flash = Math.max(0, VJ.flash - dt * 2.2);
   lightT += dt * (0.4 + VJS.lights * 2.6);
+  vidFx();
+}
+// THE VJ ON THE VIDEOS: COLOUR turns their colours round, TRIP makes them glow and breathe, MELT bends and wobbles them, FLASH lights them up
+let vidFxKey = "";
+function vidFx() {
+  const sc = $("screen"); if (!sc) return;
+  const hue = (VJS.hue + BURST.hue) % 1, tr = Math.min(1, trip), wp = Math.min(1, VJS.warp + BURST.warp), fl = VJ.flash;
+  if (!VJ.vid || (hue < 0.004 && tr < 0.02 && wp < 0.02 && fl < 0.02)) { if (vidFxKey !== "none") { vidFxKey = "none"; sc.style.setProperty("--vf", "none"); sc.style.setProperty("--vt", "none"); } return; }
+  const t = performance.now() / 1000, f2 = (v) => v.toFixed(3);
+  const vf = `hue-rotate(${(hue * 360).toFixed(1)}deg) saturate(${f2(1 + tr * 1.4 + wp * 0.3)}) contrast(${f2(1 + tr * 0.18)}) brightness(${f2(1 + fl * 0.7 + tr * 0.06 * Math.sin(t * 5))})` + (wp > 0.05 ? ` blur(${f2(wp * 0.9)}px)` : "");
+  const sx = Math.sin(t * 1.7) * 7 * wp + Math.sin(t * 4.3) * 1.2 * tr, sy = Math.cos(t * 1.3) * 4 * wp;
+  const vt = `perspective(700px) rotateX(${f2(Math.sin(t * 1.1) * 9 * wp)}deg) rotateY(${f2(Math.cos(t * 0.9) * 11 * wp)}deg) skew(${f2(sx)}deg, ${f2(sy)}deg) scale(${f2(1 + wp * 0.22 + tr * (0.03 + 0.025 * Math.sin(t * 2.6)))}, ${f2(1 + wp * (0.22 + 0.06 * Math.sin(t * 2.2)) + tr * 0.03)})`;
+  const key = vf + vt; if (key === vidFxKey) return; vidFxKey = key;
+  sc.style.setProperty("--vf", vf); sc.style.setProperty("--vt", vt);
 }
 const REQ = [];   // (the host's) the request queue: { id, name, link }. Everyone else sees just the names (SHOW.rq)
 let REQ_HIDE = false;   // L hides / shows the queue table
@@ -4212,7 +4231,7 @@ function drawStageBits(t, pulse) {
 let vjBeatSent = 0;
 function hostStep() {
   if (SHOW.ph === "res" || SHOW.ph === "ok" || SHOW.ph === "song" || SHOW.ph === "off") SHOW.pull = "";   // (the kart race is over: nobody else gets pulled into it)
-  if (amHost && (VJ.on || VIS >= 0) && online && performance.now() - vjBeatSent > 4000) { vjBeatSent = performance.now(); online.wire.send("vj", { trip: VJ.trip, hue: VJ.hue, warp: VJ.warp, lights: VJ.lights, vis: VIS, stage: VJ.stage }); }   // (so people who just arrived get it too)
+  if (amHost && (VJ.on || VIS >= 0) && online && performance.now() - vjBeatSent > 4000) { vjBeatSent = performance.now(); online.wire.send("vj", { trip: VJ.trip, hue: VJ.hue, warp: VJ.warp, lights: VJ.lights, vis: VIS, stage: VJ.stage, vid: VJ.vid }); }   // (so people who just arrived get it too)
   if (!amHost || SHOW.ph === "off") return;
   const now = showNow(), el = (now - SHOW.t0) / 1000;
   let moved = false;
