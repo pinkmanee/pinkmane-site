@@ -229,6 +229,7 @@ export function startWorld(root, opts = {}) {
   #atkCard input { font: inherit; font-size: 14px; padding: 9px; background: #1a0a2a; color: #fff; border: 2px solid #ff46c8; text-align: center; }
   #atkCardRow { display: flex; gap: 8px; justify-content: center; } #atkCard button { font: inherit; font-weight: bold; font-size: 15px; padding: 9px 16px; border: 0; cursor: pointer; background: #ff46c8; color: #fff; } #atkCard #atkCardNo { background: #33204a; font-size: 12px; }
   #wheelText { font-size: clamp(16px, 3.4vh, 30px); font-weight: bold; color: #ffd84a; text-shadow: 3px 3px 0 #000, 0 0 18px #ff46c8; text-align: center; background: rgba(10, 4, 20, 0.8); padding: 6px 16px; border: 2px solid #ff46c8; }
+  #hVenue { display: flex; align-items: center; gap: 4px; font-size: 10px; color: #ffe6f7; margin: 0 0 6px; } #hVenue button { flex: 1; font-size: 10px; padding: 5px 4px; opacity: 0.55; } #hVenue button.on { opacity: 1; outline: 2px solid #fff; }
   #hLinkRow { display: flex; flex-direction: column; gap: 4px; margin: 0 0 6px; } #hLink { font-size: 9px; color: #3ce8f0; word-break: break-all; user-select: text; } #hLink:empty { display: none; }
   #hLinkIn { flex: 1; min-width: 0; font-size: 10px; padding: 5px; background: #12041c; color: #fff; border: 1px solid #3ce8f0; } #hLinkGo { font-size: 10px; padding: 5px 8px; }
   #hNow { font-size: 11px; color: #ffe6f7; margin: 2px 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -373,6 +374,7 @@ export function startWorld(root, opts = {}) {
     <div class="nsl">♪ MUSIC · THE ONE PLACE FOR SONGS</div>
     <div id="hNow">NOTHING PLAYING</div>
     <div id="hLinkRow"><a id="hLink" target="_blank" rel="noopener noreferrer"></a><div style="display:flex;gap:4px"><input id="hLinkIn" placeholder="PASTE A LINK OR SOUNDCLOUD EMBED CODE" autocomplete="off" spellcheck="false"><button id="hLinkGo">▶ PLAY</button></div></div>
+    <div id="hVenue">PLAY IN: <button data-v="" class="on">🎤 STAGE</button><button data-v="chill">🛋 CHILL ROOM</button></div>
     <div id="hMusicRow"><button id="hPlay">▶ PLAY</button><button id="hSkip">⏭ SKIP</button><button id="hRace" title="one of your songs, on the stage, for everyone">🎤 MINE ON STAGE</button></div>
     <div class="nsl">👻 GHOST RACE · SAME TRACK, EVERYONE AT ONCE, TOP 2 GET PLAYED</div>
     <div id="hRaceRow"><select id="hRaceGame"><option value="jungle">PINK JUNGLE</option><option value="jet">PINK JETPACK</option></select><button id="hRaceOpen" title="opens the game in a new tab with your lobby">OPEN MY LOBBY ↗</button></div>
@@ -4449,7 +4451,10 @@ function musicBoxStep() {
 function stageStop() { if (SHOW.ph === "song") songEnded = true; else stopMedia(); }
 $("hPlay").onclick = () => { if (!amHost) return; if (stagePlaying()) stageStop(); else bgToggle(); };
 $("hStart").onclick = () => { if (!amHost) return; SHOW.q = []; SHOW.song = null; SHOW.ph = "kart"; SHOW.t0 = showNow(); sendShow(); };
-$("hRace").onclick = () => { if (!amHost || !SONGS.length) return; const s = stageSong(); SHOW.song = { id: myId(), name: "PINKMANE", link: s.file, title: s.title }; SHOW.ph = "song"; SHOW.t0 = showNow(); sendShow(); };
+// PLAY IN: where the songs and videos YOU start play (and where everyone is taken): the stage or the chill room
+let HOST_V = "";
+$("hVenue").addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-v]"); if (!b) return; HOST_V = b.dataset.v === "chill" ? "chill" : ""; $("hVenue").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); toast(HOST_V ? "🛋 WHAT YOU PLAY NOW GOES TO THE CHILL ROOM" : "🎤 WHAT YOU PLAY NOW GOES TO THE STAGE"); });
+$("hRace").onclick = () => { if (!amHost || !SONGS.length) return; const s = stageSong(); SHOW.song = { id: myId(), name: "PINKMANE", link: s.file, title: s.title, v: HOST_V }; SHOW.ph = "song"; SHOW.t0 = showNow(); sendShow(); };
 $("hSkip").onclick = () => { if (!amHost) return; if (stagePlaying()) stageStop(); else bgSkip(); };
 $("hOk").onclick = () => { if (!amHost || SHOW.ph !== "ok" || !SHOW.q.length) return; SHOW.song = SHOW.q.shift(); SHOW.ph = "song"; SHOW.t0 = showNow(); sendShow(); };
 $("hNo").onclick = () => { if (!amHost || SHOW.ph !== "ok") return; SHOW.q.shift(); if (!SHOW.q.length) { SHOW.ph = "kart"; SHOW.t0 = showNow(); } sendShow(); };
@@ -4458,7 +4463,7 @@ $("hVid").onclick = () => { if (!amHost) return; SHOW.vid = !SHOW.vid; $("hVid")
   const vp = $("hVidPick"), sp = $("hVisPick");
   vp.innerHTML = VIDEOS.length ? VIDEOS.map((v, i) => `<option value="${i}">${String(v.title || v.file).replace(/</g, "")}</option>`).join("") : "<option>(NO VIDEOS YET · PUT MP4s IN public/videos)</option>";
   sp.innerHTML = `<option value="-1">LIVE PINK TUNNEL (MOVES WITH THE MUSIC)</option>` + VISUALS.map((v, i) => `<option value="${i}">${String(v.title || v.file).replace(/</g, "")}</option>`).join("");
-  $("hVidPlay").onclick = () => { const v = VIDEOS[Number(vp.value)]; if (!amHost || !v) return; SHOW.song = { id: myId(), name: "PINKMANE", link: v.file, title: v.title || "VIDEO" }; SHOW.ph = "song"; SHOW.t0 = showNow(); sendShow(); };
+  $("hVidPlay").onclick = () => { const v = VIDEOS[Number(vp.value)]; if (!amHost || !v) return; SHOW.song = { id: myId(), name: "PINKMANE", link: v.file, title: v.title || "VIDEO", v: HOST_V }; SHOW.ph = "song"; SHOW.t0 = showNow(); sendShow(); };
   $("hVidPc").onclick = () => $("bVidBig").click();
   sp.onchange = () => { if (!amHost) return; vjSend({ vis: Number(sp.value) }); };
 }
@@ -4486,7 +4491,7 @@ $("hLinkGo").onclick = () => {
   else v = (NETAPI && NETAPI.cleanLink ? NETAPI.cleanLink(v) : v) || (/^https:\/\/api\.soundcloud\.com\//.test(v) ? v : "");
   if (!v || !mediaKind(v)) { toast("THAT LINK CAN'T BE PLAYED"); return; }
   const base = SHOW.ph === "song" && SHOW.song ? SHOW.song : { id: myId(), name: "PINKMANE", title: "" };
-  SHOW.song = { ...base, link: v.slice(0, 300) }; SHOW.ph = "song"; SHOW.t0 = showNow(); $("hLinkIn").value = ""; sendShow(); toast("▶ PLAYING THE LINK FOR EVERYONE");
+  SHOW.song = { ...base, link: v.slice(0, 300), v: base.name === "PINKMANE" ? HOST_V : base.v }; SHOW.ph = "song"; SHOW.t0 = showNow(); $("hLinkIn").value = ""; sendShow(); toast("▶ PLAYING THE LINK FOR EVERYONE");
 };
 $("hChill").onclick = () => placeChillSeat();
 // VJ sliders (host only): changes apply here straight away and go out to everyone, at most ~8 times a second
