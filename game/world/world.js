@@ -355,6 +355,8 @@ export function startWorld(root, opts = {}) {
       <button id="bMusic" class="hidden"></button><button id="bPlay" class="hidden"></button>
       <button id="bVidBig" class="boss vdrop" title="pick a video from your computer (or drop one here)"><i>🎬</i><span>VIDEO → BIG SCREEN</span></button>
       <button id="bVidTop" class="boss vdrop" title="pick a loop from your computer (or drop one here)"><i>✨</i><span>LOOP → TOP SCREEN</span></button>
+      <button id="bVidLeft" class="boss vdrop" title="pick a loop from your computer (or drop one here)"><i>◧</i><span>LOOP → LEFT SCREEN</span></button>
+      <button id="bVidRight" class="boss vdrop" title="pick a loop from your computer (or drop one here)"><i>◨</i><span>LOOP → RIGHT SCREEN</span></button>
       <button id="bVidChill" class="boss vdrop" title="pick a video from your computer (or drop one here)"><i>🛋</i><span>VIDEO → CHILL ROOM</span></button>
       <button id="bVidStop" class="boss"><i>⏹</i><span>STOP VIDEOS</span></button>
     </div>
@@ -1619,15 +1621,31 @@ function gtvStep(inside) {
   if (s) { GTV.label.style.transform = `translate(${s[0]}px, ${s[1]}px) translate(-50%, 0)`; GTV.label.textContent = ($("pad").parentNode.classList.contains("touch") ? "📺 TAP TO PICK A VIDEO" : "📺 VIDEO SCREEN · PRESS F") + (GTV.title ? " · NOW: " + GTV.title.toUpperCase().slice(0, 30) : ""); }
 }
 // the side screens show exactly what the top screen shows (the live pink tunnel, a loop video, or the scoreboard)
+// ...unless PINKMANE gives one of them its own loop (menu: LOOP → LEFT / RIGHT SCREEN): then it plays that
 let sideTex = null, sideT = 0;
+const SIDE = [{ vid: null, url: "", tex: null }, { vid: null, url: "", tex: null }];   // 0 = the left one (as you face the stage), 1 = the right one
+function sideLoop(i, url) {
+  const S = SIDE[i];
+  if (S.url) URL.revokeObjectURL(S.url);
+  if (S.vid) { S.vid.pause(); S.vid.removeAttribute("src"); S.vid.load(); }
+  S.url = url || "";
+  if (!url) { S.vid = null; return; }
+  const v = document.createElement("video"); v.src = url; v.muted = true; v.loop = true; v.playsInline = true; v.autoplay = true; v.play().catch(() => {}); S.vid = v;
+}
+const texNew = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, val] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, val); return t; };
 function sideScreens(quads) {
   if (Math.hypot(camPos[0] - 140, camPos[2] - 15) > 170) return;
   const box = $("vscreen"), v = box && box.querySelector("video"), cv = $("vsCanvas");
-  const src = v && v.readyState >= 2 ? v : cv; if (!src) return;
-  if (!sideTex) { sideTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, sideTex); for (const [k, val] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, val); }
-  const now = performance.now();
-  if (now - sideT > 30) { sideT = now; gl.bindTexture(gl.TEXTURE_2D, sideTex); try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); } catch {} }
-  for (const zc of SIDE_SCR_Z) quads.push([sideTex, chain(T(151.6, 22, zc, -Math.PI / 2), M4.sc(11.8, 5.6, 1))]);
+  const src = v && v.readyState >= 2 ? v : cv;
+  const now = performance.now(), fresh = now - sideT > 30; if (fresh) sideT = now;
+  if (!sideTex) sideTex = texNew();
+  if (fresh && src) { gl.bindTexture(gl.TEXTURE_2D, sideTex); try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); } catch {} }
+  SIDE_SCR_Z.forEach((zc, k) => {
+    const i = zc < 15 ? 0 : 1, S = SIDE[i];   // (facing the stage, the low-z screen is on your left)
+    let tx = src ? sideTex : null;
+    if (S.vid && S.vid.readyState >= 2) { if (!S.tex) S.tex = texNew(); if (fresh) { gl.bindTexture(gl.TEXTURE_2D, S.tex); try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, S.vid); } catch {} } tx = S.tex; }
+    if (tx) quads.push([tx, chain(T(151.6, 22, zc, -Math.PI / 2), M4.sc(11.8, 5.6, 1))]);
+  });
 }
 function drawMuseum() {
   const d = Math.hypot(camPos[0] - MUS[0], camPos[2] - MUS[1]);
@@ -2994,6 +3012,10 @@ on(window, "visibilitychange", () => { if (document.hidden) letGoAll(); });
 let locked = false, lastSpot = SPOTS.stones;
 on(window, "keydown", (e) => {
   if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
+  // THE MOUSE BACK: Alt or ` (the key under Esc) frees the arrow, so you can click the menu / panel without Esc
+  // (Esc would also throw you out of full screen). Click the world to grab the mouse again.
+  if (e.code === "AltLeft" || e.code === "AltRight" || e.code === "Backquote") { e.preventDefault(); if (document.pointerLockElement) document.exitPointerLock(); return; }
+  if (e.code === "Escape" && document.pointerLockElement) document.exitPointerLock();
   if (ARC.open && e.code !== "Escape") return;   // (playing the arcade: the world's keys rest)
   if (GTV.open) { if (e.code === "Escape" || e.code === "KeyF") gtvOpen(false); return; }   // (picking a video)
   if (POOL.open) { if (e.code === "Escape") poolOpen(false); return; }   // (playing pool)
@@ -3539,7 +3561,22 @@ function reqSend(raw) {
   if (!online) return;
   if (!SHOW.req) { chatLine("", "", "REQUESTS ARE CLOSED RIGHT NOW", true); return; }
   const link = NETAPI && NETAPI.cleanLink ? NETAPI.cleanLink(raw) : raw.trim();
-  if (!link) { chatLine("", "", "/r NEEDS A SOUNDCLOUD, YOUTUBE OR SPOTIFY LINK", true); return; }
+  if (!link || !mediaKind(link)) {   // no link: "/r artist - song" -> look it up on YouTube and request the first video
+    const q = raw.trim().slice(0, 100);
+    if (q.length < 2 || /^https?:|www\./i.test(q)) { chatLine("", "", "/r + A LINK, OR /r ARTIST - SONG", true); return; }
+    if (performance.now() - (reqSend.t || 0) < 5000) { chatLine("", "", "🔎 ONE SEARCH EVERY 5 SECONDS", true); return; }
+    reqSend.t = performance.now(); chatLine("", "", "🔎 LOOKING FOR " + q.toUpperCase().replace(/[<>]/g, "") + " ON YOUTUBE…", true);
+    fetch("/api/yt-search?q=" + encodeURIComponent(q)).then((r) => (r.ok ? r.json() : null)).then((j) => {
+      if (!j || !/^[\w-]{11}$/.test(j.id || "")) { chatLine("", "", "🔎 NOTHING FOUND · TRY ANOTHER NAME, OR PASTE A LINK", true); return; }
+      chatLine("", "", "🔎 FOUND: " + String(j.title || "").toUpperCase().replace(/[<>]/g, "").slice(0, 60), true);
+      reqGo("https://www.youtube.com/watch?v=" + j.id);
+    }).catch(() => chatLine("", "", "🔎 THE SEARCH DIDN'T WORK · PASTE A LINK INSTEAD", true));
+    return;
+  }
+  reqGo(link);
+}
+function reqGo(link) {
+  if (!online || !SHOW.req) return;
   if (amHost) { reqAdd(myId(), "PINKMANE", link); return; }
   online.wire.send("req", { l: link }); chatLine("", "", "🎵 REQUEST SENT · WATCH THE QUEUE (L)", true);
 }
@@ -4084,7 +4121,7 @@ function fullVideo(on) { FULLV = !!on && !!media; $("screen").classList.toggle("
 let DOCK_MINI = false, dockTxt = "";
 // the panel on the right (online, PINKMANE's show controls, the mods' stuff): U or its button hides it, the little pill brings it back
 let NET_GONE = false;
-function netPanel(on) { NET_GONE = on === undefined ? !NET_GONE : !on; $("net").classList.toggle("gone", NET_GONE); }
+function netPanel(on) { NET_GONE = on === undefined ? !NET_GONE : !on; $("net").classList.toggle("gone", NET_GONE); if (!NET_GONE && document.pointerLockElement) document.exitPointerLock(); }
 function placeScreen() {
   $("netPill").classList.toggle("hidden", !NET_GONE || $("net").classList.contains("hidden"));
   reqTable();
@@ -4213,9 +4250,11 @@ function setVis(i) { VIS = Number.isInteger(i) && i >= 0 && i < VISUALS.length ?
   $("bVidBig").onclick = () => { if (!isBoss()) return; pickFor = "big"; $("vidFile").click(); };
   $("bVidTop").onclick = () => { if (!isBoss()) return; pickFor = "top"; $("vidFile").click(); };
   $("bVidChill").onclick = () => { if (!isBoss()) return; pickFor = "chill"; $("vidFile").click(); };
+  $("bVidLeft").onclick = () => { if (!isBoss()) return; pickFor = "left"; $("vidFile").click(); };
+  $("bVidRight").onclick = () => { if (!isBoss()) return; pickFor = "right"; $("vidFile").click(); };
   $("vidFile").onchange = () => { const f = $("vidFile").files[0]; $("vidFile").value = ""; if (f) playLocal(f, pickFor); };
-  $("bVidStop").onclick = () => { if (!isBoss()) return; gtvPlay(-1); if (visLocal) { URL.revokeObjectURL(visLocal); visLocal = ""; } if (media && media.kind === "mp4" && !(SHOW.ph === "song" && SHOW.song && !String(SHOW.song.link).startsWith("blob:"))) stopMedia(); toast("⏹ VIDEOS STOPPED"); };
-  for (const [id, where] of [["bVidBig", "big"], ["bVidTop", "top"], ["bVidChill", "chill"]]) {
+  $("bVidStop").onclick = () => { if (!isBoss()) return; gtvPlay(-1); if (visLocal) { URL.revokeObjectURL(visLocal); visLocal = ""; } sideLoop(0, null); sideLoop(1, null); if (media && media.kind === "mp4" && !(SHOW.ph === "song" && SHOW.song && !String(SHOW.song.link).startsWith("blob:"))) stopMedia(); toast("⏹ VIDEOS STOPPED"); };
+  for (const [id, where] of [["bVidBig", "big"], ["bVidTop", "top"], ["bVidChill", "chill"], ["bVidLeft", "left"], ["bVidRight", "right"]]) {
     const t = $(id);
     t.ondragover = (e) => { if (!isBoss()) return; e.preventDefault(); e.stopPropagation(); t.classList.add("over"); };
     t.ondragleave = () => t.classList.remove("over");
@@ -4225,6 +4264,7 @@ function setVis(i) { VIS = Number.isInteger(i) && i >= 0 && i < VISUALS.length ?
 function playLocal(f, where) {   // a video from your computer: plays straight away, only on your screen
   if (!/^video\//.test(f.type)) { toast("THAT'S NOT A VIDEO FILE"); return; }
   const url = URL.createObjectURL(f), title = f.name.replace(/\.[^.]+$/, "").toUpperCase().slice(0, 40);
+  if (where === "left" || where === "right") { sideLoop(where === "left" ? 0 : 1, url); toast(`${where === "left" ? "◧ LEFT" : "◨ RIGHT"} SCREEN: ${title} (ONLY ON YOUR SCREEN)`); return; }
   if (where === "chill") { gtvPlaySrc(url, title); toast(`🛋 CHILL ROOM SCREEN: ${title} (ONLY ON YOUR SCREEN)`); return; }
   if (where === "top") { if (visLocal) URL.revokeObjectURL(visLocal); visLocal = url; toast(`✨ TOP SCREEN: ${title} (ONLY ON YOUR SCREEN)`); }
   else { startMedia({ link: url, title }, 0); toast(`🎬 BIG SCREEN: ${title} (ONLY ON YOUR SCREEN)`); }
@@ -4780,7 +4820,7 @@ const fsEl = () => document.fullscreenElement || document.webkitFullscreenElemen
 function toggleFs() {
   try {
     if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-    else { const d = document.documentElement, r = (d.requestFullscreen || d.webkitRequestFullscreen).call(d); if (r && r.catch) r.catch(() => toast("FULL SCREEN ISN'T ALLOWED HERE")); }
+    else { const d = document.documentElement, r = (d.requestFullscreen || d.webkitRequestFullscreen).call(d); if (r && r.then) r.then(() => { try { navigator.keyboard && navigator.keyboard.lock && navigator.keyboard.lock(["Escape"]).catch(() => {}); } catch {} toast("⛶ FULL SCREEN · ALT OR ` = MOUSE BACK · HOLD ESC TO LEAVE"); }).catch(() => toast("FULL SCREEN ISN'T ALLOWED HERE")); }
   } catch { toast("FULL SCREEN ISN'T ALLOWED HERE"); }
 }
 const fsLook = () => { const on = !!fsEl(); $("fsBtn").textContent = on ? "✕ EXIT FULL SCREEN" : "⛶ FULL SCREEN"; $("fsBtn").classList.toggle("on", on); $("pFull").textContent = on ? "✕" : "⛶"; };
