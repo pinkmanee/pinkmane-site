@@ -104,6 +104,11 @@ export function startWorld(root, opts = {}) {
   #deckVj label { display: flex; flex-direction: column; gap: 2px; } #deckVj input { width: 100%; accent-color: #ff46c8; }
   #deckVj button { font-family: var(--pw-font, monospace); font-size: 11px; padding: 6px; cursor: pointer; color: #fff; background: #ff46c8; border: 2px solid #12041c; border-radius: 999px; }
   .touch #deckVj { top: auto; bottom: 150px; transform: none; width: 170px; }
+  /* ---- BASSQUAKE: the screen's corners thump dark pink with the bass */
+  #quake { position: absolute; inset: 0; pointer-events: none; z-index: 6; opacity: 0;
+    background: radial-gradient(circle at 0 0, rgba(255, 30, 160, 0.85), transparent 32%), radial-gradient(circle at 100% 0, rgba(255, 30, 160, 0.85), transparent 32%), radial-gradient(circle at 0 100%, rgba(120, 20, 255, 0.85), transparent 32%), radial-gradient(circle at 100% 100%, rgba(120, 20, 255, 0.85), transparent 32%); }
+  #quake.on { animation: quake 2.5s ease-out forwards; }
+  @keyframes quake { 0% { opacity: 1; transform: scale(1.08); } 8% { opacity: 0.35; transform: scale(1); } 16% { opacity: 1; transform: scale(1.07); } 26% { opacity: 0.3; } 36% { opacity: 0.9; transform: scale(1.05); } 48% { opacity: 0.25; } 60% { opacity: 0.7; transform: scale(1.03); } 75% { opacity: 0.2; } 85% { opacity: 0.45; } 100% { opacity: 0; transform: scale(1); } }
   /* ---- shout-outs from the DJ deck */
   #shoutLayer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 7; }
   .shoutFly { position: absolute; left: 100%; white-space: nowrap; font-size: 26px; font-weight: bold; color: #fff; text-shadow: 0 0 12px #ff46c8, 3px 3px 0 #12041c; animation: shoutFly 8s linear forwards; }
@@ -397,6 +402,7 @@ export function startWorld(root, opts = {}) {
 <div id="showBar" class="hidden"></div>
 <div id="toast"></div>
 <div id="deckVj" class="hidden"><b>🎛 DJ DESK · EVERYONE SEES IT</b><label>TRIP<input type="range" id="dkTrip" min="0" max="1" step="0.01" value="0"></label><label>COLOUR<input type="range" id="dkHue" min="0" max="1" step="0.01" value="0"></label><label>MELT<input type="range" id="dkWarp" min="0" max="1" step="0.01" value="0"></label><label>LIGHTS<input type="range" id="dkLights" min="0" max="1" step="0.01" value="0.5"></label><button id="dkFlash">⚡ FLASH</button></div>
+<div id="quake"></div>
 <div id="shoutLayer"></div>
 <div id="shoutBox" class="hidden"><b>📣 SHOUT-OUT · EVERYONE SEES IT (MAX 40)</b><div><input maxlength="40" placeholder="TYPE YOUR MESSAGE" autocomplete="off" spellcheck="false"><button id="shoutGo">SEND</button><button id="shoutNo">✕</button></div></div>
 <div id="winPick" class="hidden"><div class="wpIn"><h2>🏆 YOU WIN!</h2><p>WHERE DO YOU WANT YOUR SONG PLAYED?</p><div class="wpBtns"><button data-v="chill"><img alt=""><b>🛋 CHILL ROOM</b><span>EVERYONE SITS DOWN ON CUSHIONS AND VIBES</span></button><button data-v="stage"><img alt=""><b>🎤 STAGE</b><span>THE BIG SHOW ON THE DANCE FLOOR</span></button></div></div></div>
@@ -2684,7 +2690,7 @@ C.addEventListener("pointerdown", (e) => {
     else if (bt.shout) shoutAsk();
     return;
   }
-  if (px >= DK_X0 - 56 && px <= DK_X1 + 6 && py >= DK_FY0 - 4 && py <= DK_FY1 + 4) { vjSend({ flash: 1 }); dkFlashT = performance.now(); deckEat = true; e.preventDefault(); e.stopPropagation(); return; }
+  if (px >= DK_X0 - 56 && px <= DK_X1 + 6 && py >= DK_FY0 - 4 && py <= DK_FY1 + 4) { vjSend({ fx: "quake", by: online ? online.name : "PINKMANE" }); dkFlashT = performance.now(); deckEat = true; e.preventDefault(); e.stopPropagation(); return; }
   for (const sl of DK_SL) if (Math.abs(py - sl.y) < 13 && px >= DK_X0 - 56 && px <= DK_X1 + 12) { deckDrag = sl.k; deckSet(px); deckEat = true; try { C.setPointerCapture(e.pointerId); } catch {} e.preventDefault(); e.stopPropagation(); return; }
 }, true);
 C.addEventListener("pointermove", (e) => { if (!deckDrag) return; const q = deckPx(e.clientX, e.clientY); if (q) deckSet(q[0]); });
@@ -2720,7 +2726,7 @@ function drawDeck(t, spec, wave) {
     x.fillStyle = hot ? "#ffffff" : "#e8ecf4"; x.beginPath(); x.arc(DK_X0 + (DK_X1 - DK_X0) * v, sl.y, hot ? 9 : 7, 0, Math.PI * 2); x.fill();
   }
   x.fillStyle = performance.now() - dkFlashT < 250 ? "#ffffff" : "#e05cc8"; x.fillRect(DK_X0 - 52, DK_FY0, DK_X1 - DK_X0 + 52, DK_FY1 - DK_FY0);
-  x.fillStyle = "#12041c"; x.font = "bold 12px " + PW_FONT; x.fillText("⚡ FLASH", DK_X0 + 40, DK_FY0 + 16);
+  x.fillStyle = "#12041c"; x.font = "bold 12px " + PW_FONT; x.fillText("💥 BASSQUAKE", DK_X0 + 22, DK_FY0 + 16);
   for (let i = 0; i < 64; i++) { const v = spec ? spec[i * 3] / 255 : 0.2 + 0.2 * Math.sin(t * 3 + i * 0.3); x.fillStyle = i % 2 ? "#4cc8ff" : "#e05cc8"; x.fillRect(8 + i * 7.8, 252 - v * 40, 5, v * 40); }
   gl.bindTexture(gl.TEXTURE_2D, deckTex);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, deckC);
@@ -3270,7 +3276,7 @@ function onPacket(p) {
     else if (MODS.has(p.from) && p.d) {   // (a mod at the deck: the 4 sliders, FLASH, the effect pads, the weather and shout-outs. Nothing else)
       const who = playerName(p.from), now = performance.now();
       if (typeof p.d.shout === "string") { if (now - (SHOUT.seen.get(p.from) || -1e9) > 18000) { SHOUT.seen.set(p.from, now); applyVj({ shout: p.d.shout, by: who }); } return; }
-      if (typeof p.d.fx === "string" && ["flames", "confetti", "fog", "leaves", "bubbles", "flash"].includes(p.d.fx)) { applyVj({ fx: p.d.fx, by: who }); return; }
+      if (typeof p.d.fx === "string" && ["flames", "confetti", "fog", "leaves", "bubbles", "flash", "quake"].includes(p.d.fx)) { applyVj({ fx: p.d.fx, by: who }); return; }
       applyVj({ trip: p.d.trip, hue: p.d.hue, warp: p.d.warp, lights: p.d.lights, flash: p.d.flash, wx: typeof p.d.wx === "string" ? p.d.wx : undefined });
     }
     return;
@@ -3629,6 +3635,7 @@ function burst(fx, by) {
   else if (fx === "melt") BURST.warp = 1;
   else if (fx === "color") BURST.hueGo += 0.33;
   else if (fx === "flash") VJ.flash = 1;
+  else if (fx === "quake") { QUAKE_T = performance.now(); const q = $("quake"); q.classList.remove("on"); void q.offsetWidth; q.classList.add("on"); if (who) toast(`💥 ${who} DROPPED A BASSQUAKE`); return; }
   else if (["flames", "confetti", "fog", "leaves", "bubbles"].includes(fx)) { FXQ.push({ k: fx, until: performance.now() + (fx === "fog" ? 7000 : 4500) }); if (who) toast({ flames: `🔥 ${who} SET THE STAGE ON FIRE`, confetti: `🎉 ${who} DROPPED CONFETTI`, fog: `💨 ${who} TURNED ON THE FOG`, leaves: `🍃 ${who} MADE IT RAIN LEAVES`, bubbles: `🫧 ${who} BLEW BUBBLES` }[fx]); return; }
   else if (fx === "win") { VJ.flash = Math.max(VJ.flash, 0.35); BURST.trip = Math.max(BURST.trip, 0.6); BURST.hueGo += 0.2; }   // (a soft glow, not a hard flash)
   else return;
@@ -3644,6 +3651,8 @@ function burstStep(dt) {
 }
 // DJ DECK EFFECTS, WEATHER, SHOUT-OUTS: sent by PINKMANE or a mod from the deck's pads, seen by everyone
 const FXQ = [];   // effects running now: { k, until }
+let QUAKE_T = -1e9;   // BASSQUAKE: the screen shakes and its corners thump (2.5 s)
+const quakeK = () => { const a = (performance.now() - QUAKE_T) / 2500; return a < 0 || a > 1 ? 0 : (1 - a) * (0.55 + 0.45 * Math.abs(Math.sin(a * Math.PI * 9))); };
 let WX = "", wxT = 0, wxBolt = 0;   // the weather ("" / rain / snow / storm)
 function fxStep(dt) {
   const now = performance.now(), R = (a) => (Math.random() - 0.5) * a, cx = camPos[0], cy = camPos[1], cz = camPos[2];
@@ -4931,7 +4940,7 @@ function frame(now) {
   gl.useProgram(COMP.p);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, scene.tex); gl.uniform1i(COMP.u.uTex, 0);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, bloomA.tex); gl.uniform1i(COMP.u.uBloom, 1);
-  gl.uniform1f(COMP.u.uUnder, underK); gl.uniform1f(COMP.u.uTrip, trip); gl.uniform1f(COMP.u.uHue, (VJS.hue + BURST.hue) % 1); gl.uniform1f(COMP.u.uFlash, VJ.flash); gl.uniform1f(COMP.u.uWarp, Math.min(1, VJS.warp + BURST.warp)); gl.uniform1f(COMP.u.uBloomK, SET.bloom * (1 + pulse + trip * 0.2 + VJ.flash * 2) * (inMuseum(camPos[0], camPos[2], 1) && camPos[1] < MUS_FL + MUS_WALL + 1 ? 0.12 : 1));   // (in the gallery: almost no glow, so the paintings keep their real colours) gl.uniform1f(COMP.u.uTime, FX.t); gl.uniform1f(COMP.u.uShake, pulse > 0.25 ? Math.sin(t * 90) * pulse : 0);
+  gl.uniform1f(COMP.u.uUnder, underK); gl.uniform1f(COMP.u.uTrip, trip); gl.uniform1f(COMP.u.uHue, (VJS.hue + BURST.hue) % 1); gl.uniform1f(COMP.u.uFlash, VJ.flash); gl.uniform1f(COMP.u.uWarp, Math.min(1, VJS.warp + BURST.warp)); gl.uniform1f(COMP.u.uBloomK, SET.bloom * (1 + pulse + trip * 0.2 + VJ.flash * 2) * (inMuseum(camPos[0], camPos[2], 1) && camPos[1] < MUS_FL + MUS_WALL + 1 ? 0.12 : 1));   // (in the gallery: almost no glow, so the paintings keep their real colours) gl.uniform1f(COMP.u.uTime, FX.t); gl.uniform1f(COMP.u.uShake, (pulse > 0.25 ? Math.sin(t * 90) * pulse : 0) + Math.sin(t * 70) * quakeK() * 3.2);
   fullscreen(COMP);
   gl.activeTexture(gl.TEXTURE0);
   menuStep(dt);   // (these run even before you click in)
