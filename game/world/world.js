@@ -219,6 +219,8 @@ export function startWorld(root, opts = {}) {
   #atkCard input { font: inherit; font-size: 14px; padding: 9px; background: #1a0a2a; color: #fff; border: 2px solid #ff46c8; text-align: center; }
   #atkCardRow { display: flex; gap: 8px; justify-content: center; } #atkCard button { font: inherit; font-weight: bold; font-size: 15px; padding: 9px 16px; border: 0; cursor: pointer; background: #ff46c8; color: #fff; } #atkCard #atkCardNo { background: #33204a; font-size: 12px; }
   #wheelText { font-size: clamp(16px, 3.4vh, 30px); font-weight: bold; color: #ffd84a; text-shadow: 3px 3px 0 #000, 0 0 18px #ff46c8; text-align: center; background: rgba(10, 4, 20, 0.8); padding: 6px 16px; border: 2px solid #ff46c8; }
+  #hLinkRow { display: flex; flex-direction: column; gap: 4px; margin: 0 0 6px; } #hLink { font-size: 9px; color: #3ce8f0; word-break: break-all; user-select: text; } #hLink:empty { display: none; }
+  #hLinkIn { flex: 1; min-width: 0; font-size: 10px; padding: 5px; background: #12041c; color: #fff; border: 1px solid #3ce8f0; } #hLinkGo { font-size: 10px; padding: 5px 8px; }
   #hNow { font-size: 11px; color: #ffe6f7; margin: 2px 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #hMusicRow { display: flex; gap: 4px; flex-wrap: wrap; }
   #hRaceRow { display: flex; gap: 4px; margin: 4px 0; } #hRaceRow select { flex: 1; min-width: 0; font: inherit; font-size: 10px; background: #12041c; color: #fff; border: 1px solid #ff46c8; }
@@ -360,6 +362,7 @@ export function startWorld(root, opts = {}) {
   <div id="showHost" class="hidden"><div class="nsl">THE SHOW (YOU'RE THE HOST)</div><input id="hKart" maxlength="4" placeholder="PINK KART LOBBY CODE (FILLS IN BY ITSELF)" autocomplete="off"><input id="hLudo" maxlength="4" placeholder="PINK LUDO LOBBY CODE (FILLS IN BY ITSELF)" autocomplete="off"><button id="hStart">START SHOW</button><button id="hEnd">END SHOW</button><button id="hVid">VIDEO: ON</button><button id="hChat">CHAT: ON</button>
     <div class="nsl">♪ MUSIC · THE ONE PLACE FOR SONGS</div>
     <div id="hNow">NOTHING PLAYING</div>
+    <div id="hLinkRow"><a id="hLink" target="_blank" rel="noopener noreferrer"></a><div style="display:flex;gap:4px"><input id="hLinkIn" placeholder="PASTE A LINK OR SOUNDCLOUD EMBED CODE" autocomplete="off" spellcheck="false"><button id="hLinkGo">▶ PLAY</button></div></div>
     <div id="hMusicRow"><button id="hPlay">▶ PLAY</button><button id="hSkip">⏭ SKIP</button><button id="hRace" title="one of your songs, on the stage, for everyone">🎤 MINE ON STAGE</button></div>
     <div class="nsl">👻 GHOST RACE · SAME TRACK, EVERYONE AT ONCE, TOP 2 GET PLAYED</div>
     <div id="hRaceRow"><select id="hRaceGame"><option value="jungle">PINK JUNGLE</option><option value="jet">PINK JETPACK</option></select><button id="hRaceOpen" title="opens the game in a new tab with your lobby">OPEN MY LOBBY ↗</button></div>
@@ -2637,6 +2640,30 @@ const deckQuad = gl.createBuffer();
 gl.bindBuffer(gl.ARRAY_BUFFER, deckQuad);
 gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.37, 0.001, 0.185, 0, 1, 0.37, 0.001, 0.185, 1, 1, 0.37, 0.001, -0.185, 1, 0, -0.37, 0.001, 0.185, 0, 1, 0.37, 0.001, -0.185, 1, 0, -0.37, 0.001, -0.185, 0, 0]), gl.STATIC_DRAW);
 let wtPos = 0;
+// the deck screen's controls (in its 512 x 256 picture): 4 sliders and a FLASH button
+const DK_X0 = 342, DK_X1 = 496, DK_FY0 = 164, DK_FY1 = 188;
+const DK_SL = [{ k: "trip", name: "TRIP", y: 48, col: "#ff46c8" }, { k: "hue", name: "COLOUR", y: 76, col: "#ffd84a" }, { k: "warp", name: "MELT", y: 104, col: "#3ce8f0" }, { k: "lights", name: "LIGHTS", y: 132, col: "#9a6bff" }];
+let DECK_M = null, deckDrag = null, dkFlashT = 0, deckEat = false;   // (DECK_M: where your own deck's screen is, this frame)
+function deckPx(cx, cy) {   // a point on the screen -> where it is on your deck's screen picture (or null: not on it)
+  if (!DECK_M) return null;
+  const at = (u, v) => { const p = projectAny(apply(DECK_M, -0.37 + 0.74 * u, 0.001, -0.185 + 0.37 * v)); return p ? (p[0] - cx) ** 2 + (p[1] - cy) ** 2 : 1e12; };
+  let bu = 0, bv = 0, bd = 1e12;
+  for (let i = 0; i <= 32; i++) for (let j = 0; j <= 16; j++) { const d = at(i / 32, j / 16); if (d < bd) { bd = d; bu = i / 32; bv = j / 16; } }
+  for (const st of [1 / 128, 1 / 512]) for (let it = 0; it < 4; it++) { let nu = bu, nv = bv; for (const [du, dv] of [[st, 0], [-st, 0], [0, st], [0, -st]]) { const d = at(bu + du, bv + dv); if (d < bd) { bd = d; nu = bu + du; nv = bv + dv; } } bu = nu; bv = nv; }
+  if (bd > 400) return null;
+  return [bu * 512, bv * 256];
+}
+function deckSet(px) { if (!deckDrag) return; const v = Math.max(0, Math.min(1, (px - DK_X0) / (DK_X1 - DK_X0))); vjSend({ [deckDrag]: Math.round(v * 100) / 100 }); }
+C.addEventListener("pointerdown", (e) => {
+  if (!(deckOn && canDeck())) return;
+  const q = deckPx(e.clientX, e.clientY); if (!q) return;
+  const [px, py] = q;
+  if (px >= DK_X0 - 56 && px <= DK_X1 + 6 && py >= DK_FY0 - 4 && py <= DK_FY1 + 4) { vjSend({ flash: 1 }); dkFlashT = performance.now(); deckEat = true; e.preventDefault(); e.stopPropagation(); return; }
+  for (const sl of DK_SL) if (Math.abs(py - sl.y) < 13 && px >= DK_X0 - 56 && px <= DK_X1 + 12) { deckDrag = sl.k; deckSet(px); deckEat = true; try { C.setPointerCapture(e.pointerId); } catch {} e.preventDefault(); e.stopPropagation(); return; }
+}, true);
+C.addEventListener("pointermove", (e) => { if (!deckDrag) return; const q = deckPx(e.clientX, e.clientY); if (q) deckSet(q[0]); });
+const deckLetGo = () => { deckDrag = null; };
+C.addEventListener("pointerup", deckLetGo); C.addEventListener("pointercancel", deckLetGo);
 function drawDeck(t, spec, wave) {
   const x = dx2;
   x.fillStyle = "#1b1e24"; x.fillRect(0, 0, 512, 256);
@@ -2657,14 +2684,16 @@ function drawDeck(t, spec, wave) {
     }
     x.stroke();
   }
-  const names = ["WT POS", "WARP", "UNISON", "DETUNE", "BLEND", "CUTOFF", "RES", "DRIVE"];
-  for (let i = 0; i < 8; i++) {
-    const cx = 300 + (i % 4) * 52, cy = 60 + Math.floor(i / 4) * 62, val = 0.25 + 0.6 * (spec ? spec[4 + i * 6] / 255 : 0.5 + 0.4 * Math.sin(t + i));
-    x.strokeStyle = "#3a404c"; x.lineWidth = 4; x.beginPath(); x.arc(cx, cy, 16, Math.PI * 0.75, Math.PI * 2.25); x.stroke();
-    x.strokeStyle = "#4cc8ff"; x.beginPath(); x.arc(cx, cy, 16, Math.PI * 0.75, Math.PI * (0.75 + 1.5 * val)); x.stroke();
-    x.fillStyle = "#2a2e36"; x.beginPath(); x.arc(cx, cy, 11, 0, Math.PI * 2); x.fill();
-    x.fillStyle = "#8a94a4"; x.font = "9px " + PW_FONT; x.fillText(names[i], cx - 20, cy + 30);
+  // THE VJ SLIDERS, right on the deck: PINKMANE and his mods grab and slide them here (everyone sees them move)
+  for (const sl of DK_SL) {
+    const v = VJ[sl.k] ?? 0, hot = deckDrag === sl.k;
+    x.fillStyle = "#8a94a4"; x.font = "bold 10px " + PW_FONT; x.fillText(sl.name, DK_X0 - 52, sl.y + 4);
+    x.fillStyle = "#3a404c"; x.fillRect(DK_X0, sl.y - 3, DK_X1 - DK_X0, 6);
+    x.fillStyle = sl.col; x.fillRect(DK_X0, sl.y - 3, (DK_X1 - DK_X0) * v, 6);
+    x.fillStyle = hot ? "#ffffff" : "#e8ecf4"; x.beginPath(); x.arc(DK_X0 + (DK_X1 - DK_X0) * v, sl.y, hot ? 9 : 7, 0, Math.PI * 2); x.fill();
   }
+  x.fillStyle = performance.now() - dkFlashT < 250 ? "#ffffff" : "#e05cc8"; x.fillRect(DK_X0 - 52, DK_FY0, DK_X1 - DK_X0 + 52, DK_FY1 - DK_FY0);
+  x.fillStyle = "#12041c"; x.font = "bold 12px " + PW_FONT; x.fillText("⚡ FLASH", DK_X0 + 40, DK_FY0 + 16);
   for (let i = 0; i < 64; i++) { const v = spec ? spec[i * 3] / 255 : 0.2 + 0.2 * Math.sin(t * 3 + i * 0.3); x.fillStyle = i % 2 ? "#4cc8ff" : "#e05cc8"; x.fillRect(8 + i * 7.8, 252 - v * 40, 5, v * 40); }
   gl.bindTexture(gl.TEXTURE_2D, deckTex);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, deckC);
@@ -2886,7 +2915,7 @@ on(window, "keydown", (e) => {
   if (["Space", "ArrowUp", "ArrowDown"].includes(e.code)) e.preventDefault();
 });
 on(window, "keyup", (e) => (keys[e.code] = false));
-C.addEventListener("click", () => { if (locked && item === 1) { drinkPotion(); return; } if (!crOpen) C.requestPointerLock?.(); ensureAudio(); actx.resume(); $("hint").classList.add("hidden"); });
+C.addEventListener("click", () => { if (deckEat) { deckEat = false; return; } if (deckOn && canDeck()) return; if (locked && item === 1) { drinkPotion(); return; } if (!crOpen) C.requestPointerLock?.(); ensureAudio(); actx.resume(); $("hint").classList.add("hidden"); });
 on(document, "pointerlockchange", () => (locked = document.pointerLockElement === C));
 const PMAX = 1.45;   // you can look almost straight up at the sky
 let dragging = false;
@@ -3616,6 +3645,26 @@ const isHostName = (from) => playerName(from) === "PINKMANE";
 const scripts = {};
 function loadScript(src) { if (!scripts[src]) scripts[src] = new Promise((ok, bad) => { const s = document.createElement("script"); s.src = src; s.async = true; s.onload = ok; s.onerror = bad; document.head.appendChild(s); }); return scripts[src]; }
 let media = null;   // { kind, stop() }
+// SOUNDCLOUD: what to give its player. Public songs: the normal link. PRIVATE songs (…/s-XXXX) and short share links
+// (on.soundcloud.com): the player only plays them from SoundCloud's embed address (the track's number + the secret
+// code), so ask SoundCloud's embed lookup for it, right here in the browser (the site's /api/link as a backup).
+// Also takes a pasted player address or SoundCloud "Embed" code (PINKMANE's PLAY THIS LINK box).
+function scPlayerSrc(link) {
+  const W = "https://w.soundcloud.com/player/?visual=true";
+  const fromPlayer = (src) => { try { const u = new URL(src.replace(/&amp;/g, "&")); const inner = u.searchParams.get("url"); if (!inner) return null; const sec = u.searchParams.get("secret_token") || (new URL(inner).searchParams.get("secret_token")); const iu = new URL(inner); iu.search = ""; return `${W}&url=${encodeURIComponent(iu.toString())}${sec ? "&secret_token=" + sec : ""}`; } catch { return null; } };
+  if (/w\.soundcloud\.com\/player/i.test(link)) { const m = /https:\/\/w\.soundcloud\.com\/player\/\?[^"'\s<>]+/i.exec(link); const p = m && fromPlayer(m[0]); if (p) return Promise.resolve(p); }
+  try {
+    const u = new URL(link);
+    if (u.hostname === "api.soundcloud.com") { const sec = u.searchParams.get("secret_token"); u.search = ""; return Promise.resolve(`${W}&url=${encodeURIComponent(u.toString())}${sec ? "&secret_token=" + sec : ""}`); }
+    if (/(^|\.)soundcloud\.com$/.test(u.hostname) && u.hostname !== "on.soundcloud.com") { u.hostname = "soundcloud.com"; for (const q of ["si", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "ref", "p", "c"]) u.searchParams.delete(q); u.hash = ""; link = u.toString(); }
+  } catch {}
+  const plain = `${W}&url=${encodeURIComponent(link)}`;
+  if (!/on\.soundcloud\.com\//i.test(link) && !/\/s-[A-Za-z0-9]+\/?(\?|$)/.test(link)) return Promise.resolve(plain);   // (a public song: as it is)
+  const viaSite = () => fetch(SITE + "/api/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link }) }).then((r) => r.json());
+  const lookup = (full) => fetch("https://soundcloud.com/oembed?format=json&url=" + encodeURIComponent(full)).then((r) => r.json()).then((j) => { const m = /src="([^"]+)"/.exec((j && j.html) || ""); const p = m && fromPlayer(m[1]); if (!p) throw 0; return p; });
+  const full = /on\.soundcloud\.com\//i.test(link) ? viaSite().then((j) => (j && j.link) || link).catch(() => link) : Promise.resolve(link);
+  return full.then((fl) => lookup(fl).catch(() => viaSite().then((j) => (j && j.player ? fromPlayer(`${W}&url=${encodeURIComponent(j.player)}`) || plain : plain)).catch(() => plain)));
+}
 function mediaKind(link) {
   if (typeof link === "string" && (link.startsWith("/music/") || link.startsWith("https://pinkmane.site/music/"))) return { kind: "mp3" };
   if (typeof link === "string" && link.startsWith("blob:")) return { kind: "mp4" };   // a video dragged onto the world (only on this screen)
@@ -3626,7 +3675,7 @@ function mediaKind(link) {
       const id = h === "youtu.be" ? u.pathname.slice(1) : u.searchParams.get("v") || (u.pathname.match(/\/(shorts|embed|live)\/([^/?]+)/) || [])[2];
       return id && /^[\w-]{6,20}$/.test(id) ? { kind: "yt", id } : null;
     }
-    if (h === "soundcloud.com" || h === "on.soundcloud.com") return { kind: "sc" };
+    if (h === "soundcloud.com" || h === "on.soundcloud.com" || h === "api.soundcloud.com" || h === "w.soundcloud.com") return { kind: "sc" };
     if (h === "open.spotify.com") { const m = u.pathname.match(/\/(?:intl-[a-z]+\/)?(track|episode)\/([A-Za-z0-9]+)/); return m ? { kind: "sp", type: m[1], id: m[2] } : null; }
   } catch {}
   return null;
@@ -3672,18 +3721,7 @@ function startMedia(song, offsetSec) {
     if (onPhone()) f.setAttribute("sandbox", "allow-scripts allow-same-origin allow-presentation");   // (phones: the player can play, but it can never open SoundCloud or take the page away)
     f.allow = "autoplay";
     holder.appendChild(f);
-    // the player only takes full soundcloud.com links: a short on.soundcloud.com one (the app's share button, also
-    // private songs) is opened by the site first; m.soundcloud.com and the tracking bits are tidied away
-    const tidy = (l) => { try { const u = new URL(l); u.hostname = "soundcloud.com"; for (const q of ["si", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "ref", "p", "c"]) u.searchParams.delete(q); u.hash = ""; return u.toString(); } catch { return l; } };
-    // (a PRIVATE song, .../s-XXXX, also needs the site: the player only plays it from SoundCloud's own embed address)
-    const full = /^https?:\/\/on\.soundcloud\.com\//i.test(song.link) || /\/s-[A-Za-z0-9]+\/?(\?|$)/.test(song.link)
-      ? fetch(SITE + "/api/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link: song.link }) }).then((r) => r.json()).then((j) => (j && typeof j.player === "string" ? j.player : j && typeof j.link === "string" ? j.link : tidy(song.link))).catch(() => tidy(song.link))
-      : Promise.resolve(tidy(song.link));
-    full.then((l) => {
-      if (dead) return;
-      const sec = (/\/(s-[A-Za-z0-9]+)\/?(\?|$)/.exec(song.link) || /secret_token=(s-[A-Za-z0-9]+)/.exec(l) || [])[1];   // (a private song's secret code, given to the player too)
-      f.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(l)}${sec ? "&secret_token=" + sec : ""}&auto_play=true&visual=true&hide_related=true&show_comments=false&show_teaser=false`;
-    })
+    scPlayerSrc(song.link).then((src) => { if (!dead) f.src = src + "&auto_play=true&hide_related=true&show_comments=false&show_teaser=false"; })
     .then(() => loadScript("https://w.soundcloud.com/player/api.js")).then(() => {
       if (dead || !window.SC) return;
       const w = window.SC.Widget(f);
@@ -3710,7 +3748,8 @@ const CHILL_SCR = (() => {
   const z = GTV_AT.z - 0.15, fl = musFloorY(MUS_N - 1), y0 = fl + GTV_AT.dy - GTV_AT.h / 2, y1 = fl + GTV_AT.dy + GTV_AT.h / 2, xa = GTV_AT.x + GTV_AT.w / 2, xb = GTV_AT.x - GTV_AT.w / 2;
   return { pts: [[xa, y1, z], [xb, y1, z], [xb, y0, z], [xa, y0, z]], behind: () => camPos[2] > z - 0.3, vis: () => inMuseum(camPos[0], camPos[2], 1) && camPos[1] < MUS_FL + MUS_WALL + 1 && musLevel(camPos[1] - 1.5) === MUS_N - 1 };
 })();
-function placeScreen() { const chillNow = SHOW.ph === "song" && SHOW.song && SHOW.song.v === "chill"; placeBox($("sboard"), STG.screen, 640, 353); placeBox($("screen"), chillNow ? CHILL_SCR : STG.screen, 640, 353); placeBox($("vscreen"), STG.vscreen, 640, 286); screenHoles(); }
+// (in the chill room: whatever's playing shows on its TV)
+function placeScreen() { const chillNow = CHILL_SCR.vis(); placeBox($("sboard"), STG.screen, 640, 353); placeBox($("screen"), chillNow ? CHILL_SCR : STG.screen, 640, 353); placeBox($("vscreen"), STG.vscreen, 640, 286); screenHoles(); }
 const onPhone = () => $("pad").parentNode.classList.contains("touch") || (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches);
 function projectAny(p) {   // like project(), but also for points off the edge of the picture (null only when it's behind you)
   const v = M4.mul(PROJ, M4.mul(VIEW, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, p[0], p[1], p[2], 1])).slice(12, 16);
@@ -4307,6 +4346,7 @@ function musicBoxStep() {
   const stage = stagePlaying(), bg = !!(BG.el && !BG.el.paused);
   const now = stage ? "🎤 ON STAGE: " + (SHOW.ph === "song" && SHOW.song ? (SHOW.song.title || SHOW.song.name) : "VIDEO FROM YOUR PC") : bg ? "♪ " + BG.title : "NOTHING PLAYING";
   if ($("hNow").textContent !== now) $("hNow").textContent = now;
+  { const l = SHOW.ph === "song" && SHOW.song ? String(SHOW.song.link || "") : ""; if ($("hLink").textContent !== l) { $("hLink").textContent = l; if (/^https:\/\//.test(l)) $("hLink").href = l; else $("hLink").removeAttribute("href"); } }
   const lab = stage || bg ? "⏹ STOP" : "▶ PLAY";
   if ($("hPlay").textContent !== lab) $("hPlay").textContent = lab;
 }
@@ -4341,6 +4381,17 @@ $("hEnd").onclick = () => {
   SHOW.ph = "off"; SHOW.song = null; SHOW.q = []; SHOW.atk = null; sendShow();
 };
 $("hStage").onclick = () => placeCrowd();
+// PLAY THIS LINK: the song on now didn't play? Paste its link (or SoundCloud's "Embed" code) and it starts again, for everyone
+$("hLinkGo").onclick = () => {
+  if (!amHost) return;
+  let v = $("hLinkIn").value.trim(); if (!v) return;
+  const m = /https:\/\/w\.soundcloud\.com\/player\/\?[^"'\s<>]+/i.exec(v);
+  if (m) { try { const u = new URL(m[0].replace(/&amp;/g, "&")), inner = new URL(u.searchParams.get("url")), sec = u.searchParams.get("secret_token") || inner.searchParams.get("secret_token"); inner.search = sec ? "?secret_token=" + sec : ""; v = inner.toString(); } catch {} }   // (an embed code: its track address + secret code)
+  else v = (NETAPI && NETAPI.cleanLink ? NETAPI.cleanLink(v) : v) || (/^https:\/\/api\.soundcloud\.com\//.test(v) ? v : "");
+  if (!v || !mediaKind(v)) { toast("THAT LINK CAN'T BE PLAYED"); return; }
+  const base = SHOW.ph === "song" && SHOW.song ? SHOW.song : { id: myId(), name: "PINKMANE", title: "" };
+  SHOW.song = { ...base, link: v.slice(0, 300) }; SHOW.ph = "song"; SHOW.t0 = showNow(); $("hLinkIn").value = ""; sendShow(); toast("▶ PLAYING THE LINK FOR EVERYONE");
+};
 $("hChill").onclick = () => placeChillSeat();
 // VJ sliders (host only): changes apply here straight away and go out to everyone, at most ~8 times a second
 let vjSendT = 0, vjQueued = null;
@@ -4488,7 +4539,7 @@ function frame(now) {
   if (!isBoss() && tripOn) tripOn = false;
   if (!isBoss() && (cine || portrait)) { cine = 0; cineInit = false; if (portrait) { portrait = false; makeTargets(); } }
   if (deckOn && !canDeck()) deckOn = false;
-  { const dk = $("deckVj"), want = deckOn && canDeck() && !crOpen; if (dk.classList.contains("hidden") === want) dk.classList.toggle("hidden", !want); }   // (the DJ desk shows while you're at the deck)
+  if (deckOn && canDeck() && document.pointerLockElement === C) document.exitPointerLock();   // (at the deck the mouse is free, to slide the sliders on it)
   const top = [6, 13, 18, 16][ride] * (me.swim ? 0.6 : 1) * (keys.ShiftLeft || keys.ShiftRight || Math.hypot(joy.x, joy.y) > 0.94 ? 1.7 : 1);
   let fwd = Math.max(-1, Math.min(1, (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.y)), side = Math.max(-1, Math.min(1, (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + joy.x));
   if (keys.ArrowLeft) me.yaw += 1.8 * dt; if (keys.ArrowRight) me.yaw -= 1.8 * dt;
@@ -4675,9 +4726,10 @@ function frame(now) {
   drawArcade(t); zipStep(); if (me.zip >= 0) { const q = zipAt(Math.min(1, me.zip)); draw(ZIP_GRIP, T(q[0], q[1], q[2], me.yaw)); } drawMuseum(); museumStep(); spawnArtStep();
   { // the DJ deck: yours, and the deck of anyone else who's DJing (PINKMANE, his mods)
     const decks = [];
-    if (deckOn && !fp) decks.push(chain(base, M4.tr(0, seat + (ride === 2 ? 0.55 : 1.15) + bob * 0.6, ride === 2 ? 0.75 : 0.62), M4.rx(-0.3)));
+    DECK_M = null;
+    if (deckOn && !fp) { decks.push(chain(base, M4.tr(0, seat + (ride === 2 ? 0.55 : 1.15) + bob * 0.6, ride === 2 ? 0.75 : 0.62), M4.rx(-0.3))); DECK_M = chain(decks[0], M4.ry(Math.PI)); }
     for (const pl of players.values()) if (pl.deck && pl.av) { const ps = pl.ride === 2 ? 2.15 : pl.ride === 1 ? 0.18 : pl.ride === 3 ? -0.62 : 0; decks.push(chain(T(pl.x, pl.y, pl.z, pl.yaw), M4.tr(0, ps + (pl.ride === 2 ? 0.55 : 1.15), pl.ride === 2 ? 0.75 : 0.62), M4.rx(-0.3))); }
-    if (deckOn && fp) decks.push(chain(base, M4.tr(0, seat + 1.15 + bob * 0.6, 0.62), M4.rx(-0.3)));
+    if (deckOn && fp) { decks.push(chain(base, M4.tr(0, seat + 1.15 + bob * 0.6, 0.62), M4.rx(-0.3))); DECK_M = chain(decks[decks.length - 1], M4.ry(Math.PI)); }
     if (decks.length) {
       drawDeck(t, analyser ? spec : null, analyser ? wave : null);
       for (const dm of decks) {
@@ -4697,7 +4749,7 @@ function frame(now) {
     }
   }
   // ---- first person: your noodle hand with the joint / the potion
-  if (fp && item < 2) {
+  if (fp && item < 2 && !deckOn) {   // (at the deck the hand steps aside, so it never covers the sliders)
     gl.clear(gl.DEPTH_BUFFER_BIT);
     const hb = Math.sin(me.walk * 1.7) * 0.008 * moving;
     fpHand.k += (hitK * 0.35 - fpHand.k) * Math.min(1, dt * 3);   // (the hit: just a small, slow lift in first person, so the hand doesn't swing at your face)
