@@ -1424,7 +1424,7 @@ function museumOpen(i) {
 const SPAWN_ART = [], SPAWN_LOOK = { near: -1, label: null }, spawnBoardM = new Mesh(), spawnBoardG = new Mesh();   // (their own shapes: they stay still in LIQUID mode, like the gallery's)
 {
   const R0 = 9.5, top = spawnTop();
-  DRAWINGS.forEach((p, i) => {
+  [].forEach((p, i) => {   // (no boards at the spawn any more: the drawings hang in the gallery)
     const th = (i - 2) * 0.5, x = SPAWN[0] + Math.sin(th) * R0, z = SPAWN[1] + Math.cos(th) * R0, g = groundH(x, z), yaw = th + Math.PI;
     const h = p.a > 1 ? 2.6 / p.a : 2.5, w = h * p.a, y = Math.max(g, top - 1) + 1.0 + h / 2, nx = Math.sin(yaw), nz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
     spawnBoardM.box(T(x - nx * 0.06, y, z - nz * 0.06, yaw), w + 0.3, h + 0.3, 0.14, [0.12, 0.06, 0.16], TILE.none);                                   // the board
@@ -1496,7 +1496,7 @@ function spawnArtStep() {
 seed = 23;
 for (let i = 0; i < 300; i++) {
   const x = (rnd() - 0.5) * 250, z = (rnd() - 0.5) * 250, h = terrainH(x, z);
-  if (h < 0.5 || inMuseum(x, z, 4) || Math.hypot(x - SPAWN[0], z - SPAWN[1]) < 13 || (h > 20 && rangeK(x, z) > 2) || onPortalPath(x, z, 2) || Math.hypot(x, z) < 24 || Math.hypot(x - SPOTS.lava[0], z - SPOTS.lava[1]) < 54 || Math.hypot(x - SPOTS.shrooms[0], z - SPOTS.shrooms[1]) < 38 || Math.hypot(x - BMP_TREE[0], z - BMP_TREE[1]) < 7 || z < -100 || (Math.abs(x - 10) < 8 && z > 70)) continue;
+  if (h < 0.5 || inMuseum(x, z, 4) || (h > 20 && rangeK(x, z) > 2) || onPortalPath(x, z, 2) || Math.hypot(x, z) < 24 || Math.hypot(x - SPOTS.lava[0], z - SPOTS.lava[1]) < 54 || Math.hypot(x - SPOTS.shrooms[0], z - SPOTS.shrooms[1]) < 38 || Math.hypot(x - BMP_TREE[0], z - BMP_TREE[1]) < 7 || z < -100 || (Math.abs(x - 10) < 8 && z > 70)) continue;
   const s = 0.8 + rnd() * 1.1;
   world.sway = h;
   if (Math.hypot(x - SPOTS.houses[0], z - SPOTS.houses[1]) < 50) {
@@ -1537,7 +1537,7 @@ for (let i = 0; i < 160; i++) {
 seed = 37;
 for (let i = 0; i < 4200; i++) {
   const x = (rnd() - 0.5) * 230, z = (rnd() - 0.5) * 230, h = terrainH(x, z);
-  if (h < WATER + 1.2 || inMuseum(x, z, 1.5) || Math.hypot(x - SPAWN[0], z - SPAWN[1]) < 13 || (h > 23 && rangeK(x, z) > 2) || Math.hypot(x - LAKE[0], z - LAKE[1]) < 14 || Math.hypot(x - SPOTS.lava[0], z - SPOTS.lava[1]) < 56 || Math.hypot(x - SPOTS.shrooms[0], z - SPOTS.shrooms[1]) < 30 || z < -100 || Math.hypot(x - SPOTS.houses[0], z - SPOTS.houses[1]) < 40) continue;
+  if (h < WATER + 1.2 || inMuseum(x, z, 1.5) || (h > 23 && rangeK(x, z) > 2) || Math.hypot(x - LAKE[0], z - LAKE[1]) < 14 || Math.hypot(x - SPOTS.lava[0], z - SPOTS.lava[1]) < 56 || Math.hypot(x - SPOTS.shrooms[0], z - SPOTS.shrooms[1]) < 30 || z < -100 || Math.hypot(x - SPOTS.houses[0], z - SPOTS.houses[1]) < 40) continue;
   if (Math.abs(x - 10) < 5 && z > 75) continue;
   const s = 0.6 + rnd() * 0.7, a = rnd() * Math.PI, k = 0.75 + rnd() * 0.4;
   for (const b of [a, a + Math.PI / 2]) {
