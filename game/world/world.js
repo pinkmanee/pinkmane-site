@@ -4802,7 +4802,7 @@ function frame(now) {
   const vjBeat = performance.now() - VJ.beatT < 1500;
   const b = vjBeat ? VJ.beat : showBeat ? 0.42 + 0.4 * Math.max(0, Math.sin(t * 12.566)) : analyser ? (spec[1] + spec[2] + spec[3]) / 765 : 0.3 + 0.1 * Math.sin(t * 2);
   bass += (b - bass) * 0.3;
-  const pulse = Math.max(0, bass - 0.45) * 1.6;
+  const pulse = 0;   // (the whole picture used to throb on the beat: glow, shake, flames, floor. PINKMANE hated it, so it's off for good)
 
   // ---- moving
   padStep();
