@@ -3722,8 +3722,8 @@ function startMedia(song, offsetSec) {
     let player = null;
     loadScript("https://www.youtube.com/iframe_api").then(() => new Promise((ok) => { const w = () => (window.YT && window.YT.Player ? ok() : setTimeout(w, 100)); w(); })).then(() => {
       if (dead) return;
-      player = new window.YT.Player(el, { videoId: k.id, width: "100%", height: "100%", playerVars: { autoplay: 1, start: Math.floor(off), playsinline: 1, rel: 0, modestbranding: 1 },
-        events: { onReady: (e) => { VOL.yt = e.target; try { e.target.setVolume(VOL.v * 100); } catch {} e.target.seekTo(off, true); e.target.playVideo(); }, onStateChange: (e) => { if (e.data === 0) end(); } } });
+      player = new window.YT.Player(el, { videoId: k.id, width: "100%", height: "100%", playerVars: { autoplay: 1, start: Math.floor(off), playsinline: 1, rel: 0, modestbranding: 1, controls: isBoss() ? 1 : 0, disablekb: isBoss() ? 0 : 1 },
+        events: { onReady: (e) => { VOL.yt = e.target; try { e.target.setVolume(VOL.v * 100); } catch {} e.target.seekTo(off, true); e.target.playVideo(); }, onStateChange: (e) => { if (e.data === 0) end(); else if (e.data === 2 && !isBoss() && !dead && SHOW.ph === "song") { try { e.target.seekTo(Math.max(0, (showNow() - SHOW.t0) / 1000), true); e.target.playVideo(); } catch {} } } } });
     }).catch(() => {});
     media = { kind: "yt", stop() { dead = true; try { player && player.destroy(); } catch {} } };
   } else if (k.kind === "sc") {
@@ -3804,7 +3804,7 @@ function placeBox(box, S, SW, SH) {
   const g = (sx * dy2 - dx2 * sy) / den, h = (dx1 * sy - sx * dy1) / den;
   const a = tr[0] - tl[0] + g * tr[0], b = bl[0] - tl[0] + h * bl[0], d = tr[1] - tl[1] + g * tr[1], e = bl[1] - tl[1] + h * bl[1];
   // (on a phone the player never takes your taps: a tap on a SoundCloud player there opens SoundCloud instead of moving you)
-  box.style.opacity = "1"; if (box.id === "screen") box.style.pointerEvents = onPhone() ? "none" : "auto";
+  box.style.opacity = "1"; if (box.id === "screen") box.style.pointerEvents = onPhone() || !isBoss() ? "none" : "auto";   // (only PINKMANE can touch the player: nobody else can pause it and fall out of step)
   box.style.left = "0"; box.style.top = "0"; box.style.width = SW + "px"; box.style.height = SH + "px"; box.style.transformOrigin = "0 0";
   box.style.transform = `matrix3d(${a / SW},${d / SW},0,${g / SW},${b / SH},${e / SH},0,${h / SH},0,0,1,0,${tl[0]},${tl[1]},0,1)`;
   box.dataset.on = "1"; box.dataset.r = [x0, y0, x1, y1].join(",");
