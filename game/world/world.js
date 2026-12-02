@@ -3675,8 +3675,9 @@ function startMedia(song, offsetSec) {
     // the player only takes full soundcloud.com links: a short on.soundcloud.com one (the app's share button, also
     // private songs) is opened by the site first; m.soundcloud.com and the tracking bits are tidied away
     const tidy = (l) => { try { const u = new URL(l); u.hostname = "soundcloud.com"; for (const q of ["si", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "ref", "p", "c"]) u.searchParams.delete(q); u.hash = ""; return u.toString(); } catch { return l; } };
-    const full = /^https?:\/\/on\.soundcloud\.com\//i.test(song.link)
-      ? fetch(SITE + "/api/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link: song.link }) }).then((r) => r.json()).then((j) => (j && typeof j.link === "string" ? j.link : song.link)).catch(() => song.link)
+    // (a PRIVATE song, .../s-XXXX, also needs the site: the player only plays it from SoundCloud's own embed address)
+    const full = /^https?:\/\/on\.soundcloud\.com\//i.test(song.link) || /\/s-[A-Za-z0-9]+\/?(\?|$)/.test(song.link)
+      ? fetch(SITE + "/api/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link: song.link }) }).then((r) => r.json()).then((j) => (j && typeof j.player === "string" ? j.player : j && typeof j.link === "string" ? j.link : tidy(song.link))).catch(() => tidy(song.link))
       : Promise.resolve(tidy(song.link));
     full.then((l) => { if (!dead) f.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(l)}&auto_play=true&visual=true&hide_related=true&show_comments=false&show_teaser=false`; })
     .then(() => loadScript("https://w.soundcloud.com/player/api.js")).then(() => {

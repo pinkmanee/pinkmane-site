@@ -1,15 +1,65 @@
-// SHORT SOUNDCLOUD LINKS -> the full link. The SoundCloud app's share button gives links like on.soundcloud.com/AbCd12
-// (also for PRIVATE songs). Those can't be played in a player as they are, so this opens the short link and answers
-// with the full soundcloud.com link it leads to (with a private song's secret code still in it, so it keeps playing).
+// SOUNDCLOUD LINKS -> something the SoundCloud player can actually play.
+//  1) SHORT links (on.soundcloud.com/AbCd12, from the app's share button): opened here, the full soundcloud.com link comes back.
+//  2) PRIVATE songs (soundcloud.com/artist/song/s-XXXX): the embedded player doesn't take that link as it is. SoundCloud's
+//     own embed lookup (oEmbed) gives the player address with the song's number and its secret code, and that one plays.
 //
-//   POST { link: "https://on.soundcloud.com/..." }  ->  { link: "https://soundcloud.com/artist/song/s-xxxx" }
+//   POST { link }  ->  { link: "<full soundcloud.com link>", player?: "<what to give the SoundCloud player, for private songs>" }
 //   any other link comes back as it was.
-// It only ever opens on.soundcloud.com links, and only accepts an answer on soundcloud.com.
+// It only ever opens on.soundcloud.com and soundcloud.com addresses.
 
 import { NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 const TRACKING = ["si", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "ref", "p", "c"];
+const UA = { "user-agent": "Mozilla/5.0 (pinkmane.site link check)" };
+
+async function expandShort(u: URL): Promise<string | null> {
+  let cur = "https://on.soundcloud.com" + u.pathname;
+  for (let hop = 0; hop < 4; hop++) {
+    let r: Response;
+    try {
+      r = await fetch(cur, { redirect: "manual", headers: UA, signal: AbortSignal.timeout(6000) });
+    } catch {
+      return null;
+    }
+    const loc = r.headers.get("location");
+    if (!loc) return null;
+    let next: URL;
+    try {
+      next = new URL(loc, cur);
+    } catch {
+      return null;
+    }
+    const host = next.hostname.toLowerCase().replace(/^(www|m)\./, "");
+    if (host === "soundcloud.com") return tidy(next);
+    if (host !== "on.soundcloud.com") return null; // (never follow it anywhere else)
+    cur = next.toString();
+  }
+  return null;
+}
+
+function tidy(u: URL): string {
+  for (const k of TRACKING) u.searchParams.delete(k);
+  return ("https://soundcloud.com" + u.pathname + (u.searchParams.toString() ? "?" + u.searchParams.toString() : "")).slice(0, 300);
+}
+
+// a private song: ask SoundCloud's embed lookup for the player address (it has the song's number + the secret code)
+async function privatePlayer(full: string): Promise<string | null> {
+  try {
+    const r = await fetch("https://soundcloud.com/oembed?format=json&url=" + encodeURIComponent(full), { headers: UA, signal: AbortSignal.timeout(6000) });
+    if (!r.ok) return null;
+    const j = (await r.json()) as { html?: string };
+    const src = /src="([^"]+)"/.exec(j.html || "")?.[1]?.replace(/&amp;/g, "&");
+    if (!src) return null;
+    const inner = new URL(src).searchParams.get("url");
+    if (!inner) return null;
+    const iu = new URL(inner);
+    if (iu.hostname !== "api.soundcloud.com" || !/^\/tracks\/\d+$/.test(iu.pathname)) return null;
+    return iu.toString().slice(0, 300);
+  } catch {
+    return null;
+  }
+}
 
 export async function POST(req: Request) {
   let b: Record<string, unknown>;
@@ -25,31 +75,13 @@ export async function POST(req: Request) {
   } catch {
     return NextResponse.json({ error: "not a link" }, { status: 400 });
   }
-  if (u.hostname.toLowerCase() !== "on.soundcloud.com") return NextResponse.json({ link: raw });
-  let cur = "https://on.soundcloud.com" + u.pathname;
-  for (let hop = 0; hop < 4; hop++) {
-    let r: Response;
-    try {
-      r = await fetch(cur, { redirect: "manual", headers: { "user-agent": "Mozilla/5.0 (pinkmane.site link check)" }, signal: AbortSignal.timeout(6000) });
-    } catch {
-      break;
-    }
-    const loc = r.headers.get("location");
-    if (!loc) break;
-    let next: URL;
-    try {
-      next = new URL(loc, cur);
-    } catch {
-      break;
-    }
-    const host = next.hostname.toLowerCase().replace(/^(www|m)\./, "");
-    if (host === "soundcloud.com") {
-      for (const k of TRACKING) next.searchParams.delete(k);
-      next.hash = "";
-      return NextResponse.json({ link: ("https://soundcloud.com" + next.pathname + next.search).slice(0, 300) });
-    }
-    if (host !== "on.soundcloud.com") break;   // (never follow it anywhere else)
-    cur = next.toString();
-  }
-  return NextResponse.json({ error: "couldn't open that link" }, { status: 422 });
+  const host = u.hostname.toLowerCase().replace(/^(www|m)\./, "");
+  let full: string | null = null;
+  if (host === "on.soundcloud.com") full = await expandShort(u);
+  else if (host === "soundcloud.com") full = tidy(u);
+  else return NextResponse.json({ link: raw });
+  if (!full) return NextResponse.json({ error: "couldn't open that link" }, { status: 422 });
+  const isPrivate = /\/s-[A-Za-z0-9]+\/?$/.test(new URL(full).pathname);
+  const player = isPrivate ? await privatePlayer(full) : null;
+  return NextResponse.json(player ? { link: full, player } : { link: full });
 }
