@@ -195,6 +195,21 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
     if (hostTrack >= 0) gameRef.current?.setTrack(hostTrack);
   }, [hostTrack]);
 
+  // a short SoundCloud link (the app's share button, also for PRIVATE songs): the site opens it and swaps in the full link
+  useEffect(() => {
+    const v = link.trim();
+    if (!/on\.soundcloud\.com\//i.test(v)) return;
+    const t = window.setTimeout(() => {
+      fetch("/api/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link: v }) })
+        .then((r) => r.json())
+        .then((j: { link?: string }) => {
+          if (typeof j.link === "string") setLink((cur) => (cur.trim() === v ? j.link! : cur));
+        })
+        .catch(() => {});
+    }, 500);
+    return () => clearTimeout(t);
+  }, [link]);
+
   const remember = () => {
     try {
       localStorage.setItem("pinkkart-name", cleanRacerName(name));

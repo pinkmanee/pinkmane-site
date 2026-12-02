@@ -3510,7 +3510,19 @@ if (NETAPI) {
   $("netLeave").onclick = () => { try { sessionStorage.removeItem("pw-in"); } catch {} netLeave(); };
   const songBox = $("netSong"), setSong = () => { const c = songBox.value.trim() ? (NETAPI.cleanLink ? NETAPI.cleanLink(songBox.value) : songBox.value.trim()) : ""; mySong = c || ""; $("netSongMsg").textContent = songBox.value.trim() && !c ? "THAT ISN'T A SOUNDCLOUD, YOUTUBE OR SPOTIFY LINK" : mySong ? "✓ YOUR SONG IS IN" : ""; try { localStorage.setItem("pw-song", songBox.value.trim()); } catch {} };
   try { songBox.value = localStorage.getItem("pw-song") || ""; } catch {}
-  songBox.addEventListener("input", setSong); setSong();
+  let fixT = 0;
+  const fixShort = () => {   // a short SoundCloud link (the app's share button, also for PRIVATE songs): the site opens it and gives back the full link
+    clearTimeout(fixT);
+    fixT = setTimeout(() => {
+      const v = songBox.value.trim(); if (!/on\.soundcloud\.com\//i.test(v)) return;
+      $("netSongMsg").textContent = "⏳ OPENING YOUR SOUNDCLOUD LINK...";
+      fetch("/api/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ link: v }) }).then((r) => r.json()).then((j) => {
+        if (songBox.value.trim() !== v) return;
+        if (j && typeof j.link === "string") { songBox.value = j.link; setSong(); } else $("netSongMsg").textContent = "COULDN'T OPEN THAT SOUNDCLOUD LINK · TRY THE FULL LINK";
+      }).catch(() => {});
+    }, 500);
+  };
+  songBox.addEventListener("input", () => { setSong(); fixShort(); }); setSong(); fixShort();
   on(window, "pagehide", netLeave);
 }
 
@@ -3669,7 +3681,12 @@ function startMedia(song, offsetSec) {
   }
 }
 // keep the screen glued over the stage's big screen (it's a real player window on top of the picture)
-function placeScreen() { placeBox($("sboard"), STG.screen, 640, 353); placeBox($("screen"), STG.screen, 640, 353); placeBox($("vscreen"), STG.vscreen, 640, 286); screenHoles(); }
+// THE CHILL ROOM's TV, as a flat rectangle: a winner's song picked for the chill room plays its player there instead of on the stage
+const CHILL_SCR = (() => {
+  const z = GTV_AT.z - 0.15, fl = musFloorY(MUS_N - 1), y0 = fl + GTV_AT.dy - GTV_AT.h / 2, y1 = fl + GTV_AT.dy + GTV_AT.h / 2, xa = GTV_AT.x + GTV_AT.w / 2, xb = GTV_AT.x - GTV_AT.w / 2;
+  return { pts: [[xa, y1, z], [xb, y1, z], [xb, y0, z], [xa, y0, z]], behind: () => camPos[2] > z - 0.3, vis: () => inMuseum(camPos[0], camPos[2], 1) && camPos[1] < MUS_FL + MUS_WALL + 1 && musLevel(camPos[1] - 1.5) === MUS_N - 1 };
+})();
+function placeScreen() { const chillNow = SHOW.ph === "song" && SHOW.song && SHOW.song.v === "chill"; placeBox($("sboard"), STG.screen, 640, 353); placeBox($("screen"), chillNow ? CHILL_SCR : STG.screen, 640, 353); placeBox($("vscreen"), STG.vscreen, 640, 286); screenHoles(); }
 const onPhone = () => $("pad").parentNode.classList.contains("touch") || (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches);
 function projectAny(p) {   // like project(), but also for points off the edge of the picture (null only when it's behind you)
   const v = M4.mul(PROJ, M4.mul(VIEW, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, p[0], p[1], p[2], 1])).slice(12, 16);
@@ -3700,10 +3717,11 @@ function screenBlocked(S) {
 function placeBox(box, S, SW, SH) {
   box.dataset.on = "";
   if (box.classList.contains("hidden")) return;
-  const tl = projectAny([S.x, S.y1, S.z0]), tr = projectAny([S.x, S.y1, S.z1]), br = projectAny([S.x, S.y0, S.z1]), bl = projectAny([S.x, S.y0, S.z0]);
+  const P = S.pts || [[S.x, S.y1, S.z0], [S.x, S.y1, S.z1], [S.x, S.y0, S.z1], [S.x, S.y0, S.z0]];   // (top-left, top-right, bottom-right, bottom-left)
+  const tl = projectAny(P[0]), tr = projectAny(P[1]), br = projectAny(P[2]), bl = projectAny(P[3]);
   const hide = () => { box.style.opacity = "0"; box.style.pointerEvents = "none"; };
-  if (!tl || !tr || !br || !bl || camPos[0] > S.x - 0.3) return hide();   // (behind you, or you're behind the screen)
-  if (screenBlocked(S)) return hide();   // (a hill, the ground or the gallery walls are in the way: you can't see it)
+  if (!tl || !tr || !br || !bl || (S.behind ? S.behind() : camPos[0] > S.x - 0.3)) return hide();   // (behind you, or you're behind the screen)
+  if (S.pts ? !S.vis() : screenBlocked(S)) return hide();   // (a hill, the ground or the gallery walls are in the way: you can't see it)
   const xs = [tl[0], tr[0], br[0], bl[0]], ys = [tl[1], tr[1], br[1], bl[1]];
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), r = C.getBoundingClientRect();
   if (x1 - x0 < 40 || x1 < r.left || x0 > r.right || y1 < r.top || y0 > r.bottom || x1 - x0 > 9000) return hide();
