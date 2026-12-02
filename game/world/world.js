@@ -109,6 +109,16 @@ export function startWorld(root, opts = {}) {
   #winPick button img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: #000; }
   #winPick button b { font-size: 20px; } #winPick button span { font-size: 11px; color: #9ff8ff; }
   @media (max-width: 560px) { #winPick .wpBtns { flex-direction: column; } #winPick h2 { font-size: 26px; } }
+  /* ---- 8-ball pool in the chill room */
+  #poolBox { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 8px; box-sizing: border-box; background: rgba(8, 2, 16, 0.6); }
+  #poolBox.hidden { display: none; }
+  #poolBox .plIn { width: min(1000px, 100%); display: flex; flex-direction: column; gap: 8px; padding: 10px; box-sizing: border-box; background: #170622; border: 3px solid #ff46c8; border-radius: 12px; color: #fff; }
+  #poolBox .plTop { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; } #poolBox .plTop b { color: #ff9be2; font-size: 16px; } #poolBox .plTop span { color: #9ff8ff; font-size: 13px; }
+  #poolCv { width: 100%; height: auto; display: block; touch-action: none; cursor: crosshair; border-radius: 6px; }
+  #poolBox .plBar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  #poolBox .plPowW { flex: 1; min-width: 120px; height: 12px; background: rgba(255, 255, 255, 0.1); border-radius: 6px; overflow: hidden; } #poolPow { height: 100%; width: 0; background: linear-gradient(90deg, #3ce8f0, #ff46c8); }
+  #poolBox button { font-family: var(--pw-font, monospace); font-size: 12px; padding: 8px 12px; cursor: pointer; color: #fff; background: #ff46c8; border: 2px solid #12041c; border-radius: 999px; }
+  #poolBox i { font-style: normal; font-size: 11px; color: #c9a8e0; }
   /* ---- the video screen in the gallery's bottom room: a list of PINKMANE's videos to put on the big screen */
   #gtvBox { position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 10px; box-sizing: border-box; background: rgba(8, 2, 16, 0.45); }
   #gtvBox.hidden { display: none; }
@@ -365,6 +375,7 @@ export function startWorld(root, opts = {}) {
 <div id="showBar" class="hidden"></div>
 <div id="toast"></div>
 <div id="winPick" class="hidden"><div class="wpIn"><h2>🏆 YOU WIN!</h2><p>WHERE DO YOU WANT YOUR SONG PLAYED?</p><div class="wpBtns"><button data-v="chill"><img alt=""><b>🛋 CHILL ROOM</b><span>EVERYONE SITS DOWN ON CUSHIONS AND VIBES</span></button><button data-v="stage"><img alt=""><b>🎤 STAGE</b><span>THE BIG SHOW ON THE DANCE FLOOR</span></button></div></div></div>
+<div id="poolBox" class="hidden"><div class="plIn"><div class="plTop"><b>🎱 8-BALL POOL</b><span id="poolMsg"></span></div><canvas id="poolCv" width="1092" height="592"></canvas><div class="plBar"><div class="plPowW"><div id="poolPow"></div></div><button id="poolCpu">NEW GAME · VS CPU</button><button id="poolTwo">NEW GAME · 2 PLAYERS</button><button id="poolClose">✕ BACK TO THE WORLD</button></div><i>AIM WITH THE MOUSE (OR FINGER) · HOLD TO CHARGE · LET GO TO SHOOT</i></div></div>
 <div id="gtvBox" class="hidden"><div class="gtvIn"><b>📺 VIDEO SCREEN · PICK A VIDEO</b><div id="gtvList"></div><div class="gtvBtns"><button id="gtvStop">⏹ STOP</button><button id="gtvClose">✕ BACK TO THE WORLD</button></div></div></div>
 <div id="arcade" class="hidden"><div class="arCab">
   <div class="arMarq"><i>★</i><b>PINKMANE ARCADE</b><i>★</i></div>
@@ -1107,7 +1118,7 @@ function solidStand(x, z, y, bodyH, step) {
   return stand;
 }
 // ---- THE ART GALLERY: the hall (white walls, a wooden floor, the way out) and the stone door in the hill
-const MUSEUM = [{"f": "1.webp", "t": "Kriváň in Spring", "y": "", "m": "oil on canvas", "w": 100, "h": 70, "a": 1.4545}, {"f": "2.webp", "t": "Kriváň", "y": "", "m": "oil on hardboard", "w": 70, "h": 50, "a": 1.4159}, {"f": "3.webp", "t": "Gerlach and Stredohrot", "y": "", "m": "oil on canvas", "w": 100, "h": 70, "a": 1.4545}, {"f": "4.webp", "t": "Vysoká and Rysy", "y": "", "m": "oil on canvas", "w": 100, "h": 70, "a": 1.4447}, {"f": "5.webp", "t": "Cold Valley", "y": "", "m": "oil on canvas", "w": 100, "h": 70, "a": 1.4496}, {"f": "6.webp", "t": "Misty Ridges of the Tatras", "y": "", "m": "oil on canvas", "w": 100, "h": 70, "a": 1.4562}, {"f": "7.webp", "t": "Ganek", "y": "", "m": "oil on canvas", "w": 100, "h": 70, "a": 1.4447}, {"f": "8.webp", "t": "Great Cold Valley (with the Yellow Tower and Stredohrot)", "y": "", "m": "oil on cardboard", "w": 70, "h": 50, "a": 1.4112}, {"f": "9.webp", "t": "Western Tatras", "y": "", "m": "oil on cardboard", "w": 70, "h": 50, "a": 1.4159}, {"f": "10.webp", "t": "Winter Forest", "y": "1990", "m": "oil on cardboard", "w": 70, "h": 50, "a": 1.4191}, {"f": "11.webp", "t": "Spring Forest", "y": "", "m": "oil on cardboard", "w": 50, "h": 35, "a": 1.4529}, {"f": "12.webp", "t": "Winter Forest Late in the Evening", "y": "", "m": "oil on cardboard", "w": 50, "h": 35, "a": 1.4545}, {"f": "13.webp", "t": "The Road of Life", "y": "", "m": "oil", "w": 50, "h": 35, "a": 1.3763}, {"f": "13a.webp", "t": "Yellow Maple", "y": "2003", "m": "oil", "w": 150, "h": 110, "a": 1.4097}, {"f": "13c.webp", "t": "Autumn Motif", "y": "1967", "m": "oil on hardboard", "w": 30, "h": 50, "a": 0.6125}, {"f": "14.webp", "t": "Ploughed Field (Day)", "y": "", "m": "oil on canvas", "w": 85, "h": 85, "a": 0.9977}, {"f": "14a.webp", "t": "Night", "y": "1980", "m": "oil on canvas", "w": 85, "h": 85, "a": 1.0111}, {"f": "15.webp", "t": "Red Kriváň (Evening)", "y": "", "m": "oil on canvas", "w": 85, "h": 85, "a": 1.0016}, {"f": "16.webp", "t": "Kriváň in the Morning", "y": "", "m": "oil on canvas", "w": 85, "h": 85, "a": 1.0031}, {"f": "17.webp", "t": "Javorové Peaks", "y": "", "m": "oil on canvas", "w": 80, "h": 140, "a": 0.5914}, {"f": "20a.webp", "t": "Kriváň – Storm", "y": "2010", "m": "oil", "w": 50, "h": 70, "a": 0.7119}, {"f": "21.webp", "t": "Stredohrot", "y": "", "m": "oil on hardboard", "w": 40, "h": 65, "a": 0.6689}, {"f": "22.webp", "t": "The Yellow Wall", "y": "", "m": "oil on hardboard", "w": 46, "h": 67, "a": 0.6692}, {"f": "23.webp", "t": "East Peak above the Iron Gate I", "y": "", "m": "oil on hardboard", "w": 40, "h": 60, "a": 0.6759}, {"f": "24.webp", "t": "East Peak above the Iron Gate II", "y": "", "m": "oil on hardboard", "w": 40, "h": 60, "a": 0.6753}, {"f": "25.webp", "t": "Diretissima (West Slab of Malý hrot)", "y": "", "m": "oil on hardboard", "w": 46, "h": 67, "a": 0.6655}, {"f": "25a.webp", "t": "Lomnický and Ľadový Peaks", "y": "1990", "m": "oil", "w": 50, "h": 70, "a": 0.7014}, {"f": "27.webp", "t": "Ždiarska vidla from Kopské Saddle", "y": "", "m": "oil", "w": 50, "h": 70, "a": 0.7051}, {"f": "28.webp", "t": "Peaks of the Winter Tatras – Day", "y": "", "m": "oil on cardboard", "w": 50, "h": 70, "a": 0.6961}, {"f": "29.webp", "t": "Peaks of the Winter Tatras – Night", "y": "1990", "m": "oil on cardboard", "w": 50, "h": 70, "a": 0.7098}, {"f": "29b.webp", "t": "Night", "y": "1968", "m": "oil on hardboard", "w": 30, "h": 50, "a": 0.6241}, {"f": "30.webp", "t": "Kysuce", "y": "1983", "m": "oil on hardboard", "w": 40, "h": 16, "a": 2.5419}, {"f": "31.webp", "t": "Brown Mountains", "y": "", "m": "oil on hardboard", "w": 40, "h": 16, "a": 2.5325}, {"f": "31a.webp", "t": "Night Landscape", "y": "1969", "m": "oil on hardboard", "w": 40, "h": 16, "a": 2.2784}, {"f": "32-7.webp", "t": "Little and Great Ľadový Peaks", "y": "2020", "m": "oil", "w": 70, "h": 50, "ns": 1, "a": 1.4475, "st": ["32-1.webp", "32-2.webp", "32-3.webp", "32-4.webp", "32-5.webp", "32-6.webp", "32-7.webp"]}, {"f": "32a.webp", "t": "On Klin", "y": "2020", "m": "oil", "a": 1.3937, "w": 70, "h": 50, "ns": 1}, {"f": "52.webp", "t": "Furkotská Valley", "y": "2025", "m": "acrylic on canvas", "a": 1.3953, "w": 70, "h": 50, "st": ["33b.webp", "52.webp"]}, {"f": "33c.webp", "t": "Skopelos", "y": "2009", "m": "oil on canvas", "a": 1.7716, "w": 140, "h": 85}, {"f": "34.webp", "t": "Hills", "y": "", "m": "oil on hardboard", "a": 5.1378, "w": 80, "h": 16}, {"f": "35.webp", "t": "High Tatras and the Liptov Hills", "y": "", "m": "oil on hardboard", "a": 5.167, "w": 80, "h": 16}, {"f": "36.webp", "t": "High and Western Tatras", "y": "", "m": "oil on hardboard", "a": 5.1035, "w": 80, "h": 16}, {"f": "37.webp", "t": "High Tatras from Štrba", "y": "", "m": "oil on hardboard", "a": 5.1475, "w": 80, "h": 16}, {"f": "38.webp", "t": "High Tatras in Winter Mist", "y": "", "m": "oil on hardboard", "a": 5.2325, "w": 80, "h": 16}, {"f": "39.webp", "t": "Blue Mountains (Tian Shan)", "y": "1976", "m": "oil on hardboard", "a": 5.183, "w": 80, "h": 16}, {"f": "40.webp", "t": "High Tatras in Winter Mist II", "y": "1991", "m": "oil on hardboard", "a": 5.4208, "w": 80, "h": 16}, {"f": "41.webp", "t": "Western Tatras", "y": "", "m": "oil on hardboard", "a": 5.1777, "w": 80, "h": 16}, {"f": "42.webp", "t": "High Tatras, Panorama in Brown", "y": "", "m": "oil on hardboard", "a": 5.441, "w": 80, "h": 16}, {"f": "43.webp", "t": "Blue Mountains (Tian Shan) II", "y": "", "m": "oil on hardboard", "a": 5.183, "w": 80, "h": 16}, {"f": "44.webp", "t": "Lynx in the Snow", "y": "1989", "m": "oil on canvas", "a": 1.4496, "w": 100, "h": 70}, {"f": "45.webp", "t": "Fallow Deer", "y": "1973", "m": "oil on hardboard", "a": 0.7411, "w": 34, "h": 45}, {"f": "46.webp", "t": "Eagle", "y": "1973", "m": "oil on hardboard", "a": 0.7525, "w": 34, "h": 45}, {"f": "47.webp", "t": "Eagle Owl", "y": "1973", "m": "oil on hardboard", "a": 0.7384, "w": 34, "h": 45}, {"f": "48.webp", "t": "Pheasants Fighting", "y": "1976", "m": "oil on canvas", "a": 0.6104, "w": 80, "h": 140}, {"f": "51.webp", "t": "Irises", "y": "1974", "m": "oil on hardboard", "a": 0.7817, "w": 50, "h": 70}, {"f": "53.webp", "t": "In the Little Carpathians", "y": "", "m": "oil on wood", "a": 2.0149, "w": 120, "h": 60}, {"f": "d3.webp", "t": "Szechuan Sauce", "y": "", "m": "ink on paper · PINKMANE", "w": 50, "h": 70, "a": 0.7057, "ns": 1, "draw": 1}];
+const MUSEUM = [{"f": "1.webp", "t": "Kriváň in Spring", "y": "", "m": "oil on canvas", "w": 100, "h": 70, "a": 1.4545}, {"f": "2.webp", "t": "Kriváň", "y": "", "m": "oil on hardboard", "w": 70, "h": 50, "a": 1.4159}, {"f": "3.webp", "t": "Gerlach and Stredohrot", "y": "", "m": "oil on canvas", "w": 100, "h": 70, "a": 1.4545}, {"f": "4.webp", "t": "Vysoká and Rysy", "y": "", "m": "oil on canvas", "w": 100, "h": 70, "a": 1.4447}, {"f": "5.webp", "t": "Cold Valley", "y": "", "m": "oil on canvas", "w": 100, "h": 70, "a": 1.4496}, {"f": "6.webp", "t": "Misty Ridges of the Tatras", "y": "", "m": "oil on canvas", "w": 100, "h": 70, "a": 1.4562}, {"f": "7.webp", "t": "Ganek", "y": "", "m": "oil on canvas", "w": 100, "h": 70, "a": 1.4447}, {"f": "8.webp", "t": "Great Cold Valley (with the Yellow Tower and Stredohrot)", "y": "", "m": "oil on cardboard", "w": 70, "h": 50, "a": 1.4112}, {"f": "9.webp", "t": "Western Tatras", "y": "", "m": "oil on cardboard", "w": 70, "h": 50, "a": 1.4159}, {"f": "10.webp", "t": "Winter Forest", "y": "1990", "m": "oil on cardboard", "w": 70, "h": 50, "a": 1.4191}, {"f": "11.webp", "t": "Spring Forest", "y": "", "m": "oil on cardboard", "w": 50, "h": 35, "a": 1.4529}, {"f": "12.webp", "t": "Winter Forest Late in the Evening", "y": "", "m": "oil on cardboard", "w": 50, "h": 35, "a": 1.4545}, {"f": "13.webp", "t": "The Road of Life", "y": "", "m": "oil", "w": 50, "h": 35, "a": 1.3763}, {"f": "13a.webp", "t": "Yellow Maple", "y": "2003", "m": "oil", "w": 150, "h": 110, "a": 1.4097}, {"f": "13c.webp", "t": "Autumn Motif", "y": "1967", "m": "oil on hardboard", "w": 30, "h": 50, "a": 0.6125}, {"f": "14.webp", "t": "Ploughed Field (Day)", "y": "", "m": "oil on canvas", "w": 85, "h": 85, "a": 0.9977}, {"f": "14a.webp", "t": "Night", "y": "1980", "m": "oil on canvas", "w": 85, "h": 85, "a": 1.0111}, {"f": "15.webp", "t": "Red Kriváň (Evening)", "y": "", "m": "oil on canvas", "w": 85, "h": 85, "a": 1.0016}, {"f": "16.webp", "t": "Kriváň in the Morning", "y": "", "m": "oil on canvas", "w": 85, "h": 85, "a": 1.0031}, {"f": "17.webp", "t": "Javorové Peaks", "y": "", "m": "oil on canvas", "w": 80, "h": 140, "a": 0.5914}, {"f": "20a.webp", "t": "Kriváň – Storm", "y": "2010", "m": "oil", "w": 50, "h": 70, "a": 0.7119}, {"f": "21.webp", "t": "Stredohrot", "y": "", "m": "oil on hardboard", "w": 40, "h": 65, "a": 0.6689}, {"f": "22.webp", "t": "The Yellow Wall", "y": "", "m": "oil on hardboard", "w": 46, "h": 67, "a": 0.6692}, {"f": "23.webp", "t": "East Peak above the Iron Gate I", "y": "", "m": "oil on hardboard", "w": 40, "h": 60, "a": 0.6759}, {"f": "24.webp", "t": "East Peak above the Iron Gate II", "y": "", "m": "oil on hardboard", "w": 40, "h": 60, "a": 0.6753}, {"f": "25.webp", "t": "Diretissima (West Slab of Malý hrot)", "y": "", "m": "oil on hardboard", "w": 46, "h": 67, "a": 0.6655}, {"f": "25a.webp", "t": "Lomnický and Ľadový Peaks", "y": "1990", "m": "oil", "w": 50, "h": 70, "a": 0.7014}, {"f": "27.webp", "t": "Ždiarska vidla from Kopské Saddle", "y": "", "m": "oil", "w": 50, "h": 70, "a": 0.7051}, {"f": "28.webp", "t": "Peaks of the Winter Tatras – Day", "y": "", "m": "oil on cardboard", "w": 50, "h": 70, "a": 0.6961}, {"f": "29.webp", "t": "Peaks of the Winter Tatras – Night", "y": "1990", "m": "oil on cardboard", "w": 50, "h": 70, "a": 0.7098}, {"f": "29b.webp", "t": "Night", "y": "1968", "m": "oil on hardboard", "w": 30, "h": 50, "a": 0.6241}, {"f": "30.webp", "t": "Kysuce", "y": "1983", "m": "oil on hardboard", "w": 40, "h": 16, "a": 2.5419}, {"f": "31.webp", "t": "Brown Mountains", "y": "", "m": "oil on hardboard", "w": 40, "h": 16, "a": 2.5325}, {"f": "31a.webp", "t": "Night Landscape", "y": "1969", "m": "oil on hardboard", "w": 40, "h": 16, "a": 2.2784}, {"f": "32-7.webp", "t": "Little and Great Ľadový Peaks", "y": "2020", "m": "oil", "w": 70, "h": 50, "ns": 1, "a": 1.4475, "st": ["32-1.webp", "32-2.webp", "32-3.webp", "32-4.webp", "32-5.webp", "32-6.webp", "32-7.webp"]}, {"f": "32a.webp", "t": "On Klin", "y": "2020", "m": "oil", "a": 1.3937, "w": 70, "h": 50, "ns": 1}, {"f": "52.webp", "t": "Furkotská Valley", "y": "2025", "m": "acrylic on canvas", "a": 1.3953, "w": 70, "h": 50, "st": ["33b.webp", "52.webp"]}, {"f": "33c.webp", "t": "Skopelos", "y": "2009", "m": "oil on canvas", "a": 1.7716, "w": 140, "h": 85}, {"f": "34.webp", "t": "Hills", "y": "", "m": "oil on hardboard", "a": 5.1378, "w": 80, "h": 16}, {"f": "35.webp", "t": "High Tatras and the Liptov Hills", "y": "", "m": "oil on hardboard", "a": 5.167, "w": 80, "h": 16}, {"f": "36.webp", "t": "High and Western Tatras", "y": "", "m": "oil on hardboard", "a": 5.1035, "w": 80, "h": 16}, {"f": "37.webp", "t": "High Tatras from Štrba", "y": "", "m": "oil on hardboard", "a": 5.1475, "w": 80, "h": 16}, {"f": "38.webp", "t": "High Tatras in Winter Mist", "y": "", "m": "oil on hardboard", "a": 5.2325, "w": 80, "h": 16}, {"f": "39.webp", "t": "Blue Mountains (Tian Shan)", "y": "1976", "m": "oil on hardboard", "a": 5.183, "w": 80, "h": 16}, {"f": "40.webp", "t": "High Tatras in Winter Mist II", "y": "1991", "m": "oil on hardboard", "a": 5.4208, "w": 80, "h": 16}, {"f": "41.webp", "t": "Western Tatras", "y": "", "m": "oil on hardboard", "a": 5.1777, "w": 80, "h": 16}, {"f": "42.webp", "t": "High Tatras, Panorama in Brown", "y": "", "m": "oil on hardboard", "a": 5.441, "w": 80, "h": 16}, {"f": "43.webp", "t": "Blue Mountains (Tian Shan) II", "y": "", "m": "oil on hardboard", "a": 5.183, "w": 80, "h": 16}, {"f": "44.webp", "t": "Lynx in the Snow", "y": "1989", "m": "oil on canvas", "a": 1.4496, "w": 100, "h": 70}, {"f": "45.webp", "t": "Fallow Deer", "y": "1973", "m": "oil on hardboard", "a": 0.7411, "w": 34, "h": 45}, {"f": "46.webp", "t": "Eagle", "y": "1973", "m": "oil on hardboard", "a": 0.7525, "w": 34, "h": 45}, {"f": "47.webp", "t": "Eagle Owl", "y": "1973", "m": "oil on hardboard", "a": 0.7384, "w": 34, "h": 45}, {"f": "48.webp", "t": "Pheasants Fighting", "y": "1976", "m": "oil on canvas", "a": 0.6104, "w": 80, "h": 140}, {"f": "51.webp", "t": "Irises", "y": "1974", "m": "oil on hardboard", "a": 0.7817, "w": 50, "h": 70}, {"f": "53.webp", "t": "In the Little Carpathians", "y": "", "m": "oil on wood", "a": 2.0149, "w": 120, "h": 60}];
 // PINKMANE's OWN DRAWINGS (ink on paper): on the gallery's top floor by the stairs, and on display boards round the spawn
 const DRAWINGS = [
   { f: "d1.webp", t: "Hail Ants", m: "ink on paper · PINKMANE", a: 1.4931, ns: 1, draw: 1 },
@@ -1120,6 +1131,7 @@ const artSrc = (p) => SITE + (p.draw ? "/chill/" : "/museum/") + p.f, artBig = (
 const GTV_AT = { x: MUS[0] - 12, z: MUS[1] + MUS_L / 2 - 0.4, dy: 4.9, w: 12, h: 6.75 };   // the bottom room's video screen (north wall, facing into the room)
 const CHILL_SEATS = [];   // THE CHILL ROOM (the gallery's bottom room): cushions in rows facing the video screen; a winner's crowd sits on them
 for (const dz of [15.5, 18.5, 21.5]) for (let k = 0; k < 8; k++) CHILL_SEATS.push([MUS[0] - 12 + (k - 3.5) * 2.4, MUS[1] + MUS_L / 2 - dz]);
+const POOL_AT = { x: MUS[0] + 8, z: MUS[1] - 3 };   // the chill room's pool table (long side along x)
 const ARC_HALL = { x: MUS[0] + MUS_W / 2 - 3.5, z: MUS[1] - 6, ry: Math.PI / 2 };          // ...and its arcade machine (by the east wall)
 const MUS_HANG = [], musM = new Mesh(), musG = new Mesh();   // (its own shapes: they stay still in LIQUID mode, so the paintings stay on the walls)   // where each painting hangs: { p (the painting), x, y, z, yaw, w, h }
 {
@@ -1135,7 +1147,8 @@ const MUS_HANG = [], musM = new Mesh(), musG = new Mesh();   // (its own shapes:
     return [
       ...(k === 0 ? [[W[0], mz - DOOR / 2 - 2, W[0], mz - L2 + 1, W[1]]] : [[W[0], mz + L2 - 1, W[0], mz - L2 + 1, W[1]]]),   // west (left of the way out)
       [mx - W2 + 1, mz - L2 + 0.3, mx + W2 - 1, mz - L2 + 0.3, 0],                    // south: the long wall
-      [mx + W2 - 0.3, mz - L2 + 1, mx + W2 - 0.3, mz + L2 - 9, -PI / 2],              // east (up to the stairs)
+      [mx + W2 - 0.3, mz - L2 + 1, mx + W2 - 0.3, mz + L2 - 1, -PI / 2],              // east (right up to the corner)
+      ...(k === 0 ? [[mx + W2 - 1, mz + L2 - 0.3, SX0 + 0.5, mz + L2 - 0.3, PI]] : []),  // north, above the stairs (top floor only: below, the flight down is in the way)
       [SX0 - 1.5, mz + L2 - 0.3, mx - W2 + 1, mz + L2 - 0.3, PI],                      // north (west of the stairs)
       ...(k === 0 ? [[W[0], mz + L2 - 1, W[0], mz + DOOR / 2 + 2, W[1]]] : []),        // west (right of the way out)
     ].map((sg) => [...sg, fl]);
@@ -1153,7 +1166,7 @@ const MUS_HANG = [], musM = new Mesh(), musG = new Mesh();   // (its own shapes:
   for (const g of sizes) {
     let full = false;
     for (;;) {
-      if (si >= segs.length) { if (lv >= 3) { full = true; break; } more(); }   // (3 floors at most)
+      if (si >= segs.length) { if (lv >= 2) { full = true; break; } more(); }   // (grandad's paintings: the top two floors; the bottom floor is the chill room)
       const len = Math.hypot(segs[si][2] - segs[si][0], segs[si][3] - segs[si][1]);
       if (group.length && used + g.w + GAP > len - GAP) { flush(); continue; }
       if (!group.length && g.w + 2 * GAP > len) { si++; continue; }   // (too wide for this bit of wall: the next one)
@@ -1163,14 +1176,13 @@ const MUS_HANG = [], musM = new Mesh(), musG = new Mesh();   // (its own shapes:
     group.push(g); used += g.w + GAP;
   }
   if (group.length) flush();
-  MUS_N = Math.max(2, lv);
-  { // PINKMANE's drawings on the top floor, on the empty walls by the stairs: four above the stairs (north wall), the big one on the east wall
-    const fl = MUS_FL, y = fl + 4.4, sz = (p) => { const h = p.a > 1 ? 3.0 : 3.2; return { p, w: h * p.a, h }; };
-    const north = DRAWINGS.slice(0, 4).filter((p) => p.f !== "d3.webp").map(sz),   // (Szechuan Sauce hangs downstairs, where Yellow Mood was)
-          gap = 1.6, tot = north.reduce((a, g) => a + g.w, 0) + gap * (north.length - 1);
-    let x = (SX0 + mx + W2) / 2 - tot / 2;
-    for (const g of north) { MUS_HANG.push({ ...g, x: x + g.w / 2, z: mz + L2 - 0.3, y, yaw: PI, lv: 0 }); x += g.w + gap; }
-    const big = sz(DRAWINGS[4]); MUS_HANG.push({ ...big, x: mx + W2 - 0.3, z: mz + L2 - 5, y, yaw: -PI / 2, lv: 0 });   // (between the last painting and the north corner)
+  MUS_N = 3;
+  { // THE CHILL ROOM (bottom floor): only PINKMANE's own drawings. Four along the south wall, the big one on the west wall
+    const fl = musFloorY(MUS_N - 1), y = fl + 4.4, sz = (p) => { const h = p.a > 1 ? 3.0 : 3.4; return { p, w: h * p.a, h }; };
+    const south = DRAWINGS.slice(0, 4).map(sz), gap = 2.2, tot = south.reduce((a, g) => a + g.w, 0) + gap * (south.length - 1);
+    let x = mx + 8 - tot / 2;
+    for (const g of south) { MUS_HANG.push({ ...g, x: x + g.w / 2, z: mz - L2 + 0.3, y, yaw: 0 }); x += g.w + gap; }
+    const big = sz(DRAWINGS[4]); big.h *= 1.25; big.w *= 1.25; MUS_HANG.push({ ...big, x: mx - W2 + 0.3, z: mz, y, yaw: PI / 2 });
   }
   for (const g of MUS_HANG) g.lv = Math.round((MUS_FL - (g.y - 4.4)) / LEV);
   // 2) BUILD every floor
@@ -1230,6 +1242,19 @@ const MUS_HANG = [], musM = new Mesh(), musG = new Mesh();   // (its own shapes:
       solidBox(tx, bz, 7, 1.1, fl, fl + 0.58);
     }
     solidBox(ARC_HALL.x, ARC_HALL.z, 1.5, 1.7, fl, fl + 2.6);   // (the arcade machine is solid)
+    { // THE POOL TABLE: dark wood, purple felt, black pockets, the balls racked on it
+      const px = POOL_AT.x, pz = POOL_AT.z, TW = 3.0, TD = 1.7, top = fl + 0.92, WOODD = [0.28, 0.14, 0.1];
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) musM.box(T(px + sx * (TW / 2 - 0.2), fl + 0.4, pz + sz * (TD / 2 - 0.2)), 0.22, 0.8, 0.22, WOODD, TILE.wood, 0, 1);
+      musM.box(T(px, top - 0.12, pz), TW, 0.24, TD, WOODD, TILE.wood, 0, 1);
+      musM.box(T(px, top + 0.01, pz), TW - 0.3, 0.02, TD - 0.3, [0.26, 0.1, 0.36], TILE.none);
+      for (const [ex, ez, w, d] of [[0, TD / 2 - 0.08, TW, 0.16], [0, -TD / 2 + 0.08, TW, 0.16], [TW / 2 - 0.08, 0, 0.16, TD], [-TW / 2 + 0.08, 0, 0.16, TD]]) musM.box(T(px + ex, top + 0.06, pz + ez), w, 0.12, d, [0.34, 0.17, 0.12], TILE.wood, 0, 1);
+      for (const [ex, ez] of [[-1, -1], [0, -1], [1, -1], [-1, 1], [0, 1], [1, 1]]) musM.box(T(px + ex * (TW / 2 - 0.2), top + 0.025, pz + ez * (TD / 2 - 0.2)), 0.16, 0.02, 0.16, [0.02, 0.02, 0.03], TILE.none);
+      const BC = [[1, 0.8, 0.1], [0.12, 0.37, 0.84], [0.88, 0.15, 0.17], [0.42, 0.17, 0.72], [0.94, 0.48, 0.07], [0.12, 0.6, 0.29], [0.54, 0.1, 0.14], [0.05, 0.05, 0.05]];
+      let k = 0; for (let row = 0; row < 5; row++) for (let i = 0; i <= row; i++) musM.sphere(T(px + 0.55 + row * 0.055, top + 0.045, pz + (i - row / 2) * 0.062), 0.03, 0.03, 0.03, 8, 6, BC[k++ % 8]);
+      musM.sphere(T(px - 0.75, top + 0.045, pz), 0.03, 0.03, 0.03, 8, 6, [1, 1, 1]);
+      musG.box(T(px, fl + 3.6, pz), 1.6, 0.08, 0.3, [1, 0.92, 0.7], TILE.none, 2.2);   // a lamp over it
+      solidBox(px, pz, TW, TD, fl, top + 0.1);
+    }
     const CC = [[1, 0.27, 0.78], [0.24, 0.9, 0.95], [0.6, 0.35, 1], [1, 0.85, 0.2]];
     CHILL_SEATS.forEach(([x, z], i) => { musM.box(T(x, fl + 0.12, z), 1.3, 0.24, 1.3, CC[i % 4].map((v) => v * 0.8), TILE.none); musG.box(T(x, fl + 0.25, z), 1.0, 0.03, 1.0, CC[i % 4], TILE.none, 0.5); });   // floor cushions to sit on
   }
@@ -1317,6 +1342,175 @@ function gtvOpen(open) {
     $("gtvBox").addEventListener("pointerdown", (e) => e.stopPropagation());
   }
 }
+// ---------------------------------------------------------------- 8-BALL POOL (the chill room's pool table): F at the table opens it
+// Top-down. Aim with the mouse (or finger), HOLD to charge, LET GO to shoot. VS CPU, or 2 PLAYERS on one screen.
+// Rules (8-ball, kept simple): the first ball you pot (not the 8) makes that your group (solids 1-7 or stripes 9-15).
+// Pot one of yours and you go again. Pot the cue ball (scratch), or hit nothing, and it's a foul: the other one gets the cue ball
+// back on the spot. Pot the 8 after all yours are down = you win; pot it any earlier (or scratch on it) = you lose.
+const POOL = { open: false, near: false, label: null, cv: null, g: null, mode: 0, raf: 0 };
+const PT = { W: 1000, H: 500, R: 11, PR: 24 };   // table size (inside the cushions), ball radius, pocket radius
+const P_COL = ["#fff", "#f5c518", "#1f5fd6", "#e0262b", "#6b2bb8", "#f07a12", "#1f9a4a", "#8a1a24", "#111"];
+function poolNew(mode) {
+  const b = [], R = PT.R, fx = PT.W * 0.72, fy = PT.H / 2;
+  b.push({ n: 0, x: PT.W * 0.25, y: fy, vx: 0, vy: 0, in: false });
+  // the rack: 8 in the middle of the third row, one solid and one stripe in the back corners, the rest mixed
+  const order = [1, 9, 2, 10, 8, 3, 11, 4, 12, 13, 5, 14, 6, 15, 7];
+  let k = 0;
+  for (let row = 0; row < 5; row++) for (let i = 0; i <= row; i++) {
+    b.push({ n: order[k++], x: fx + row * R * 1.75, y: fy + (i - row / 2) * R * 2.02, vx: 0, vy: 0, in: false });
+  }
+  POOL.g = { b, mode, turn: 0, group: [0, 0] /* 0 open, 1 solids, 2 stripes */, aim: 0, charge: -1, moving: false, shot: null, msg: "", over: -1, cpuT: 0, mx: 0, my: 0 };
+  poolSay();
+}
+const poolGroupOf = (n) => n === 0 || n === 8 ? 0 : n < 8 ? 1 : 2;
+const poolName = (p) => POOL.g.mode === 1 ? (p === 0 ? "PLAYER 1" : "PLAYER 2") : (p === 0 ? "YOU" : "CPU");
+function poolLeft(p) { const G = POOL.g, gr = G.group[p]; return gr ? G.b.filter((x) => !x.in && poolGroupOf(x.n) === gr).length : 7; }
+function poolSay(extra) {
+  const G = POOL.g; if (!G) return;
+  const gr = (p) => G.group[p] === 1 ? "SOLIDS" : G.group[p] === 2 ? "STRIPES" : "OPEN TABLE";
+  const who = (p) => poolName(p) === "YOU" ? "YOUR" : poolName(p) + "'S";
+  G.msg = G.over >= 0 ? `🏆 ${poolName(G.over)} WIN${poolName(G.over) === "YOU" ? "" : "S"}! · PRESS NEW GAME` : `${extra ? extra + " · " : ""}${who(G.turn)} TURN · ${gr(G.turn)}${G.group[G.turn] && poolLeft(G.turn) === 0 ? " · GO FOR THE 8" : ""}`;
+  const el = $("poolMsg"); if (el) el.textContent = G.msg;
+}
+function poolShoot(ang, pow) {
+  const G = POOL.g, c = G.b[0];
+  c.vx = Math.cos(ang) * pow; c.vy = Math.sin(ang) * pow;
+  G.moving = true; G.shot = { first: -1, potted: [], scratch: false };
+}
+function poolStep() {   // one small physics step (called many times a frame)
+  const G = POOL.g, B = G.b, R = PT.R, D = R * 2;
+  for (const b of B) { if (b.in) continue; b.x += b.vx; b.y += b.vy; }
+  for (let i = 0; i < B.length; i++) for (let j = i + 1; j < B.length; j++) {
+    const a = B[i], b = B[j]; if (a.in || b.in) continue;
+    const dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
+    if (d2 >= D * D || d2 === 0) continue;
+    const d = Math.sqrt(d2), nx = dx / d, ny = dy / d, ov = (D - d) / 2;
+    a.x -= nx * ov; a.y -= ny * ov; b.x += nx * ov; b.y += ny * ov;
+    const rv = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny; if (rv <= 0) continue;
+    a.vx -= rv * nx; a.vy -= rv * ny; b.vx += rv * nx; b.vy += rv * ny;
+    if (G.shot && G.shot.first < 0 && (a.n === 0 || b.n === 0)) G.shot.first = a.n === 0 ? b.n : a.n;
+  }
+  const pockets = poolPockets();
+  for (const b of B) {
+    if (b.in) continue;
+    for (const [px, py] of pockets) if ((b.x - px) ** 2 + (b.y - py) ** 2 < PT.PR * PT.PR) { b.in = true; b.vx = b.vy = 0; if (b.n === 0) G.shot.scratch = true; else G.shot.potted.push(b.n); break; }
+    if (b.in) continue;
+    if (b.x < R) { b.x = R; b.vx = -b.vx * 0.78; } if (b.x > PT.W - R) { b.x = PT.W - R; b.vx = -b.vx * 0.78; }
+    if (b.y < R) { b.y = R; b.vy = -b.vy * 0.78; } if (b.y > PT.H - R) { b.y = PT.H - R; b.vy = -b.vy * 0.78; }
+  }
+}
+const poolPockets = () => [[0, 0], [PT.W / 2, -4], [PT.W, 0], [0, PT.H], [PT.W / 2, PT.H + 4], [PT.W, PT.H]];
+function poolSettle() {   // everything stopped: apply the rules
+  const G = POOL.g, S = G.shot, p = G.turn, o = 1 - p; G.shot = null;
+  const mine = (n) => G.group[p] ? poolGroupOf(n) === G.group[p] : n !== 8;
+  if (S.potted.includes(8)) {   // the 8 went down
+    const cleared = G.group[p] && poolLeft(p) === 0;
+    G.over = cleared && !S.scratch ? p : o; poolSay(); return;
+  }
+  if (!G.group[p]) { const f = S.potted.find((n) => n !== 8); if (f) { G.group[p] = poolGroupOf(f); G.group[o] = 3 - G.group[p]; } }   // first pot sets the groups
+  const foul = S.scratch || S.first < 0;
+  if (S.scratch) { const c = G.b[0]; c.in = false; c.vx = c.vy = 0; c.x = PT.W * 0.25; c.y = PT.H / 2; poolFreeSpot(c); }
+  const again = !foul && S.potted.some(mine);
+  if (!again) G.turn = o;
+  poolSay(foul ? (S.scratch ? "SCRATCH · FOUL" : "MISSED EVERYTHING · FOUL") : again ? "NICE" : "");
+}
+function poolFreeSpot(c) { for (let t = 0; t < 40; t++) { if (!POOL.g.b.some((b) => b !== c && !b.in && Math.hypot(b.x - c.x, b.y - c.y) < PT.R * 2.1)) return; c.x -= PT.R * 1.2; if (c.x < PT.R) { c.x = PT.W * 0.25; c.y += PT.R * 2.2; } } }
+function poolCpu() {   // the CPU: tries every target ball into every pocket, takes the easiest cut, with a bit of human wobble
+  const G = POOL.g, c = G.b[0], R = PT.R;
+  const targets = G.b.filter((b) => !b.in && b.n !== 0 && (G.group[1] ? (poolLeft(1) === 0 ? b.n === 8 : poolGroupOf(b.n) === G.group[1]) : b.n !== 8));
+  let best = null;
+  const clear = (x0, y0, x1, y1, skip) => G.b.every((b) => { if (b.in || b === skip || b.n === 0) return true; const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy), t = Math.max(0, Math.min(1, ((b.x - x0) * dx + (b.y - y0) * dy) / (L * L))); return Math.hypot(x0 + dx * t - b.x, y0 + dy * t - b.y) > R * 2.05; });
+  for (const t of targets) for (const [px, py] of poolPockets()) {
+    const dx = px - t.x, dy = py - t.y, L = Math.hypot(dx, dy), gx = t.x - (dx / L) * R * 2, gy = t.y - (dy / L) * R * 2;
+    const ax = gx - c.x, ay = gy - c.y, aL = Math.hypot(ax, ay), cut = Math.acos(Math.max(-1, Math.min(1, (ax * dx + ay * dy) / (aL * L))));
+    if (cut > 1.25 || !clear(c.x, c.y, gx, gy, t) || !clear(t.x, t.y, px, py, t)) continue;
+    const score = cut * 2 + (aL + L) / 400;
+    if (!best || score < best.s) best = { s: score, ang: Math.atan2(ay, ax), pow: Math.min(8.5, 2.4 + (aL + L) / 150) };
+  }
+  if (!best) { const t = targets[0] || G.b.find((b) => !b.in && b.n !== 0); best = { ang: Math.atan2(t.y - c.y, t.x - c.x), pow: 5.5 }; }
+  poolShoot(best.ang + (Math.random() - 0.5) * 0.045, best.pow);
+}
+function poolDraw() {
+  const cv = POOL.cv, g = cv.getContext("2d"), G = POOL.g, M = 46, s = cv.width / (PT.W + M * 2);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
+  g.setTransform(s, 0, 0, s, M * s, M * s);
+  g.fillStyle = "#3a1c12"; g.fillRect(-M, -M, PT.W + M * 2, PT.H + M * 2);           // the wooden rails
+  g.fillStyle = "#6b2a63"; g.fillRect(-M * 0.45, -M * 0.45, PT.W + M * 0.9, PT.H + M * 0.9);   // the cushions
+  g.fillStyle = "#2c0f3a"; g.fillRect(0, 0, PT.W, PT.H);                               // purple felt
+  g.strokeStyle = "rgba(255,70,200,0.18)"; g.lineWidth = 2; g.beginPath(); g.moveTo(PT.W * 0.25, 0); g.lineTo(PT.W * 0.25, PT.H); g.stroke();
+  for (const [px, py] of poolPockets()) { g.fillStyle = "#000"; g.beginPath(); g.arc(px, py, PT.PR, 0, 7); g.fill(); }
+  for (const [x, y] of [[PT.W * 0.25, -M * 0.72], [PT.W * 0.5, -M * 0.72], [PT.W * 0.75, -M * 0.72], [PT.W * 0.25, PT.H + M * 0.72], [PT.W * 0.5, PT.H + M * 0.72], [PT.W * 0.75, PT.H + M * 0.72]]) { g.fillStyle = "#ff46c8"; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); }   // diamonds
+  const c = G.b[0];
+  if (!G.moving && G.over < 0 && !c.in && (G.mode === 1 || G.turn === 0)) {   // aim line + ghost ball
+    const ang = G.aim, dx = Math.cos(ang), dy = Math.sin(ang);
+    let hitT = 2000;
+    for (const b of G.b) { if (b.in || b === c) continue; const ox = b.x - c.x, oy = b.y - c.y, t = ox * dx + oy * dy, d2 = ox * ox + oy * oy - t * t, r2 = (PT.R * 2) ** 2; if (t > 0 && d2 < r2) hitT = Math.min(hitT, t - Math.sqrt(r2 - d2)); }
+    g.setLineDash([8, 8]); g.strokeStyle = "rgba(255,255,255,0.55)"; g.lineWidth = 2; g.beginPath(); g.moveTo(c.x, c.y); g.lineTo(c.x + dx * hitT, c.y + dy * hitT); g.stroke(); g.setLineDash([]);
+    if (hitT < 2000) { g.strokeStyle = "rgba(255,255,255,0.7)"; g.beginPath(); g.arc(c.x + dx * hitT, c.y + dy * hitT, PT.R, 0, 7); g.stroke(); }
+    const pull = G.charge >= 0 ? 12 + G.charge * 70 : 12;   // the cue stick
+    g.strokeStyle = "#e8c28a"; g.lineWidth = 7; g.beginPath(); g.moveTo(c.x - dx * (PT.R + pull), c.y - dy * (PT.R + pull)); g.lineTo(c.x - dx * (PT.R + pull + 330), c.y - dy * (PT.R + pull + 330)); g.stroke();
+    g.strokeStyle = "#ff46c8"; g.lineWidth = 7; g.beginPath(); g.moveTo(c.x - dx * (PT.R + pull), c.y - dy * (PT.R + pull)); g.lineTo(c.x - dx * (PT.R + pull + 14), c.y - dy * (PT.R + pull + 14)); g.stroke();
+  }
+  for (const b of G.b) {
+    if (b.in) continue;
+    const col = P_COL[b.n > 8 ? b.n - 8 : b.n];
+    g.fillStyle = b.n > 8 ? "#fff" : col; g.beginPath(); g.arc(b.x, b.y, PT.R, 0, 7); g.fill();
+    if (b.n > 8) { g.save(); g.beginPath(); g.arc(b.x, b.y, PT.R, 0, 7); g.clip(); g.fillStyle = col; g.fillRect(b.x - PT.R, b.y - PT.R * 0.55, PT.R * 2, PT.R * 1.1); g.restore(); }
+    if (b.n) { g.fillStyle = "#fff"; g.beginPath(); g.arc(b.x, b.y, PT.R * 0.48, 0, 7); g.fill(); g.fillStyle = "#000"; g.font = "bold 10px monospace"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(b.n, b.x, b.y + 0.5); }
+    g.fillStyle = "rgba(255,255,255,0.35)"; g.beginPath(); g.arc(b.x - PT.R * 0.35, b.y - PT.R * 0.35, PT.R * 0.25, 0, 7); g.fill();
+  }
+  // potted balls tray + power bar
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  const pb = $("poolPow"); if (pb) pb.style.width = (G.charge >= 0 ? G.charge * 100 : 0) + "%";
+}
+function poolFrame() {
+  if (!POOL.open) return;
+  const G = POOL.g;
+  if (G.charge >= 0) G.charge = Math.min(1, G.charge + 0.012);
+  if (G.moving) {
+    for (let k = 0; k < 16; k++) { poolStep(); for (const b of G.b) { const v = Math.hypot(b.vx, b.vy); if (v < 0.02) { b.vx = b.vy = 0; continue; } const k2 = Math.max(0, v * 0.999 - 0.001) / v; b.vx *= k2; b.vy *= k2; } }   // (16 small steps a frame: fast balls never jump through each other)
+    if (G.b.every((b) => b.in || (!b.vx && !b.vy))) { G.moving = false; poolSettle(); G.cpuT = performance.now(); }
+  } else if (G.over < 0 && G.mode === 0 && G.turn === 1 && performance.now() - G.cpuT > 900) poolCpu();
+  poolDraw();
+  POOL.raf = requestAnimationFrame(poolFrame);
+}
+function poolOpen(open) {
+  if (open === POOL.open) return;
+  POOL.open = open; $("poolBox").classList.toggle("hidden", !open);
+  for (const k in keys) keys[k] = false;
+  if (!open) { cancelAnimationFrame(POOL.raf); return; }
+  if (document.pointerLockElement) document.exitPointerLock();
+  me.speed = 0;
+  if (!POOL.cv) {
+    POOL.cv = $("poolCv");
+    const box = $("poolBox"), cv = POOL.cv;
+    const pos = (e) => { const r = cv.getBoundingClientRect(), M = 46, s = r.width / (PT.W + M * 2); return [(e.clientX - r.left) / s - M, (e.clientY - r.top) / s - M]; };
+    const myTurn = () => POOL.g && !POOL.g.moving && POOL.g.over < 0 && (POOL.g.mode === 1 || POOL.g.turn === 0);
+    cv.addEventListener("pointermove", (e) => { if (!myTurn()) return; const [x, y] = pos(e), c = POOL.g.b[0]; if (POOL.g.charge < 0) POOL.g.aim = Math.atan2(y - c.y, x - c.x); });
+    cv.addEventListener("pointerdown", (e) => { if (!myTurn()) return; e.preventDefault(); cv.setPointerCapture(e.pointerId); const [x, y] = pos(e), c = POOL.g.b[0]; POOL.g.aim = Math.atan2(y - c.y, x - c.x); POOL.g.charge = 0; });
+    const up = () => { const G = POOL.g; if (!G || G.charge < 0) return; const p = G.charge; G.charge = -1; if (p > 0.03) poolShoot(G.aim, 1.2 + p * 9.3); };
+    cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", () => { if (POOL.g) POOL.g.charge = -1; });
+    box.addEventListener("pointerdown", (e) => e.stopPropagation());
+    box.querySelector("#poolCpu").onclick = () => { poolNew(0); };
+    box.querySelector("#poolTwo").onclick = () => { poolNew(1); };
+    box.querySelector("#poolClose").onclick = () => poolOpen(false);
+  }
+  if (!POOL.g) poolNew(0);
+  poolSay(); POOL.raf = requestAnimationFrame(poolFrame);
+}
+function poolStepNear() {   // (in the chill room) walk up to the table: "8-BALL POOL · PRESS F"
+  if (!POOL.label) {
+    const el = document.createElement("div"); el.className = "arlabel"; el.style.display = "none";
+    el.addEventListener("click", () => poolOpen(true)); el.addEventListener("pointerdown", (e) => e.stopPropagation());
+    $("labels").appendChild(el); POOL.label = el;
+  }
+  const fl = musFloorY(MUS_N - 1), inHall = inMuseum(me.x, me.z) && me.y < MUS_FL + MUS_WALL && musLevel(me.y) === MUS_N - 1;
+  POOL.near = inHall && Math.abs(me.x - POOL_AT.x) < 3.4 && Math.abs(me.z - POOL_AT.z) < 2.8 && !POOL.open && !crOpen && !ARC.open && !GTV.open;
+  const s = POOL.near ? project([POOL_AT.x, fl + 1.9, POOL_AT.z]) : null;
+  POOL.label.style.display = s ? "block" : "none";
+  if (s) { POOL.label.style.transform = `translate(${s[0]}px, ${s[1]}px) translate(-50%, -100%)`; POOL.label.textContent = $("pad").parentNode.classList.contains("touch") ? "🎱 TAP TO PLAY POOL" : "🎱 8-BALL POOL · PRESS F"; }
+}
+
 function gtvStep(inside) {
   if (!GTV.label) {
     const el = document.createElement("div"); el.className = "arlabel"; el.style.display = "none";
@@ -1379,7 +1573,7 @@ function museumStep() {
   }
   MUS_LOOK.cool = Math.max(0, MUS_LOOK.cool - 1 / 60);
   const inside = inMuseum(me.x, me.z, 2) && me.y < MUS_FL + MUS_WALL;
-  gtvStep(inside);
+  gtvStep(inside); poolStepNear();
   if (!inside && me.zip < 0 && !MUS_LOOK.cool && Math.hypot(me.x - MUS_DOOR[0], me.z - (MUS_DOOR[1] + 0.9)) < 1.5 && me.y < MUS_DOOR[2] + 3) museumGo(true);    // walk in through the door
   if (inside && !MUS_LOOK.cool && musLevel(me.y) === 0 && me.x < MUS[0] - MUS_W / 2 + 1.4 && Math.abs(me.z - MUS[1]) < 2.2) museumGo(false);   // (the door is only on the entrance floor)                                    // ...and out again
   {
@@ -2645,6 +2839,7 @@ on(window, "keydown", (e) => {
   if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
   if (ARC.open && e.code !== "Escape") return;   // (playing the arcade: the world's keys rest)
   if (GTV.open) { if (e.code === "Escape" || e.code === "KeyF") gtvOpen(false); return; }   // (picking a video)
+  if (POOL.open) { if (e.code === "Escape") poolOpen(false); return; }   // (playing pool)
   if (MUS_LOOK.open) { const i = +$("musView").dataset.i; if (e.code === "Escape" || e.code === "KeyF") museumOpen(-1); else if (e.code === "ArrowUp" || e.code === "KeyW") museumStage(+($("musView").dataset.st || 0) + 1); else if (e.code === "ArrowDown" || e.code === "KeyS") museumStage(+($("musView").dataset.st || 0) - 1); else if (e.code === "ArrowRight" || e.code === "KeyD") museumOpen((i + 1) % ARTLIST.length); else if (e.code === "ArrowLeft" || e.code === "KeyA") museumOpen((i + ARTLIST.length - 1) % ARTLIST.length); return; }
   keys[e.code] = true;
   const wantRide = { Digit1: 0, Digit2: 1, Digit4: 3 }[e.code];   // (3 was the horse: it's gone)
@@ -2662,6 +2857,7 @@ on(window, "keydown", (e) => {
   if (e.code === "KeyG") { qi = qi === QUALITY.length - 1 ? -1 : qi + 1; makeTargets(); status(qi === -1 ? "quality: AUTO (picks itself)" : "quality: " + ["normal", "softer, more retro", "sharp"][qi]); }
   if (e.code === "Enter" && online && !crOpen) { e.preventDefault(); if (document.pointerLockElement) document.exitPointerLock(); $("chat").classList.remove("shut"); $("chatIn").focus(); return; }
   if (e.code === "KeyF" && GTV.near) { gtvOpen(true); return; }
+  if (e.code === "KeyF" && POOL.near) { poolOpen(true); return; }
   if (e.code === "KeyF" && ARC.near) { arcadeOpen(true); return; }
   if (e.code === "KeyF" && ZIP.near) { zipGo(); return; }
   if (e.code === "KeyF" && MUS_LOOK.near >= 0) { ARTLIST = MUS_HANG; museumOpen(MUS_LOOK.near); return; }
