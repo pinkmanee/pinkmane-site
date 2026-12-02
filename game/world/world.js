@@ -1050,7 +1050,7 @@ function solidStand(x, z, y, bodyH, step) {
   return stand;
 }
 // ---- THE ART GALLERY: the hall (white walls, a wooden floor, the way out) and the stone door in the hill
-const MUSEUM = [{"f": "1.webp", "t": "Jarný Kriváň", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4545}, {"f": "2.webp", "t": "Kriváň", "y": "", "m": "olej na sololite", "w": 70, "h": 50, "a": 1.4159}, {"f": "3.webp", "t": "Gerlach a Stredohrot", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4545}, {"f": "4.webp", "t": "Vysoká a Rysy", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4447}, {"f": "5.webp", "t": "Studená dolina", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4496}, {"f": "6.webp", "t": "Hmlisté hrebene Tatier", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4562}, {"f": "7.webp", "t": "Ganek", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4447}, {"f": "8.webp", "t": "Veľká Studená dolina (a Žltá veža, Stredohrot)", "y": "", "m": "olej na lepenke", "w": 70, "h": 50, "a": 1.4112}, {"f": "9.webp", "t": "Západné Tatry", "y": "", "m": "olej na lepenke", "w": 70, "h": 50, "a": 1.4159}, {"f": "10.webp", "t": "Zimný les", "y": "1990", "m": "olej na lepenke", "w": 70, "h": 50, "a": 1.4191}, {"f": "11.webp", "t": "Jarný les", "y": "", "m": "olej na lepenke", "w": 50, "h": 35, "a": 1.4529}, {"f": "12.webp", "t": "Zimný les neskoro večer", "y": "", "m": "olej na lepenke", "w": 50, "h": 35, "a": 1.4545}, {"f": "13.webp", "t": "Cesta životom", "y": "", "m": "olej", "w": 50, "h": 35, "a": 1.3763}, {"f": "13a.webp", "t": "Žltý javor", "y": "2003", "m": "olej", "w": 150, "h": 110, "a": 1.4097}, {"f": "13c.webp", "t": "Jesenný motív", "y": "1967", "m": "olej na sololite", "w": 30, "h": 50, "a": 0.6125}, {"f": "14.webp", "t": "Oráčina (Deň)", "y": "", "m": "olej na plátne", "w": 85, "h": 85, "a": 0.9977}, {"f": "14a.webp", "t": "Noc", "y": "1980", "m": "olej na plátne", "w": 85, "h": 85, "a": 1.0111}, {"f": "15.webp", "t": "Červený Kriváň (Večer)", "y": "", "m": "olej na plátne", "w": 85, "h": 85, "a": 1.0016}, {"f": "16.webp", "t": "Kriváň ráno", "y": "", "m": "olej na plátne", "w": 85, "h": 85, "a": 1.0031}, {"f": "17.webp", "t": "Javorové štíty", "y": "", "m": "olej na plátne", "w": 80, "h": 140, "a": 0.5914}];
+const MUSEUM = [{"f": "1.webp", "t": "Jarný Kriváň", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4545}, {"f": "2.webp", "t": "Kriváň", "y": "", "m": "olej na sololite", "w": 70, "h": 50, "a": 1.4159}, {"f": "3.webp", "t": "Gerlach a Stredohrot", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4545}, {"f": "4.webp", "t": "Vysoká a Rysy", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4447}, {"f": "5.webp", "t": "Studená dolina", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4496}, {"f": "6.webp", "t": "Hmlisté hrebene Tatier", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4562}, {"f": "7.webp", "t": "Ganek", "y": "", "m": "olej na plátne", "w": 100, "h": 70, "a": 1.4447}, {"f": "8.webp", "t": "Veľká Studená dolina (a Žltá veža, Stredohrot)", "y": "", "m": "olej na lepenke", "w": 70, "h": 50, "a": 1.4112}, {"f": "9.webp", "t": "Západné Tatry", "y": "", "m": "olej na lepenke", "w": 70, "h": 50, "a": 1.4159}, {"f": "10.webp", "t": "Zimný les", "y": "1990", "m": "olej na lepenke", "w": 70, "h": 50, "a": 1.4191}, {"f": "11.webp", "t": "Jarný les", "y": "", "m": "olej na lepenke", "w": 50, "h": 35, "a": 1.4529}, {"f": "12.webp", "t": "Zimný les neskoro večer", "y": "", "m": "olej na lepenke", "w": 50, "h": 35, "a": 1.4545}, {"f": "13.webp", "t": "Cesta životom", "y": "", "m": "olej", "w": 50, "h": 35, "a": 1.3763}, {"f": "13a.webp", "t": "Žltý javor", "y": "2003", "m": "olej", "w": 150, "h": 110, "a": 1.4097}, {"f": "13c.webp", "t": "Jesenný motív", "y": "1967", "m": "olej na sololite", "w": 30, "h": 50, "a": 0.6125}, {"f": "14.webp", "t": "Oráčina (Deň)", "y": "", "m": "olej na plátne", "w": 85, "h": 85, "a": 0.9977}, {"f": "14a.webp", "t": "Noc", "y": "1980", "m": "olej na plátne", "w": 85, "h": 85, "a": 1.0111}, {"f": "15.webp", "t": "Červený Kriváň (Večer)", "y": "", "m": "olej na plátne", "w": 85, "h": 85, "a": 1.0016}, {"f": "16.webp", "t": "Kriváň ráno", "y": "", "m": "olej na plátne", "w": 85, "h": 85, "a": 1.0031}, {"f": "17.webp", "t": "Javorové štíty", "y": "", "m": "olej na plátne", "w": 80, "h": 140, "a": 0.5914}, {"f": "20a.webp", "t": "Kriváň – búrka", "y": "2010", "m": "olej", "w": 50, "h": 70, "a": 0.7119}, {"f": "21.webp", "t": "Stredohrot", "y": "", "m": "olej na sololite", "w": 40, "h": 65, "a": 0.6689}, {"f": "22.webp", "t": "Žltá stena", "y": "", "m": "olej na sololite", "w": 46, "h": 67, "a": 0.6692}, {"f": "23.webp", "t": "Východný štít nad Železnou bránou I", "y": "", "m": "olej na sololite", "w": 40, "h": 60, "a": 0.6759}, {"f": "24.webp", "t": "Východný štít nad Železnou bránou II", "y": "", "m": "olej na sololite", "w": 40, "h": 60, "a": 0.6753}, {"f": "25.webp", "t": "Diretissima (Západná platňa Malého hrotu)", "y": "", "m": "olej na sololite", "w": 46, "h": 67, "a": 0.6655}, {"f": "25a.webp", "t": "Lomnický a Ľadový štít", "y": "1990", "m": "olej", "w": 50, "h": 70, "a": 0.7014}, {"f": "27.webp", "t": "Ždiarska vidla z Kopského sedla", "y": "", "m": "olej", "w": 50, "h": 70, "a": 0.7051}, {"f": "28.webp", "t": "Vrcholy zimných Tatier – deň", "y": "", "m": "olej na lepenke", "w": 50, "h": 70, "a": 0.6961}, {"f": "29.webp", "t": "Vrcholy zimných Tatier – noc", "y": "1990", "m": "olej na lepenke", "w": 50, "h": 70, "a": 0.7098}, {"f": "29b.webp", "t": "Noc", "y": "1968", "m": "olej na sololite", "w": 30, "h": 50, "a": 0.6241}, {"f": "30.webp", "t": "Kysuce", "y": "1983", "m": "olej na sololite", "w": 40, "h": 16, "a": 2.5419}, {"f": "31.webp", "t": "Hnedé hory", "y": "", "m": "olej na sololite", "w": 40, "h": 16, "a": 2.5325}, {"f": "31a.webp", "t": "Nočná krajina", "y": "1969", "m": "olej na sololite", "w": 40, "h": 16, "a": 2.2784}, {"f": "32-1.webp", "t": "Malý a Veľký Ľadový štít (1/4 · skica)", "y": "2020", "m": "olej", "w": 70, "h": 50, "a": 1.4434, "ns": 1}, {"f": "32-2.webp", "t": "Malý a Veľký Ľadový štít (2/4)", "y": "2020", "m": "olej", "w": 70, "h": 50, "a": 1.4354, "ns": 1}, {"f": "32-3.webp", "t": "Malý a Veľký Ľadový štít (3/4)", "y": "2020", "m": "olej", "w": 70, "h": 50, "a": 1.4363, "ns": 1}, {"f": "32-4.webp", "t": "Malý a Veľký Ľadový štít (4/4 · hotový obraz)", "y": "2020", "m": "olej", "w": 70, "h": 50, "a": 1.4429, "ns": 1}];
 const MUS_HANG = [], musM = new Mesh(), musG = new Mesh();   // (its own shapes: they stay still in LIQUID mode, so the paintings stay on the walls)   // where each painting hangs: { p (the painting), x, y, z, yaw, w, h }
 {
   const [mx, mz] = MUS, fl = MUS_FL, W2 = MUS_W / 2, L2 = MUS_L / 2, H = MUS_WALL, T2 = 0.5, DOOR = 4;
@@ -1066,13 +1066,17 @@ const MUS_HANG = [], musM = new Mesh(), musG = new Mesh();   // (its own shapes:
   for (const sz of [-1, 1]) musG.box(T(mx - W2 + 0.35, fl + 2.1, mz + sz * (DOOR / 2 + 0.15)), 0.2, 4.5, 0.3, [1, 0.27, 0.78], TILE.none, 2.2);
   musM.box(T(mx, fl + H + 0.3, mz), MUS_W + 1.2, 0.6, MUS_L + 1.2, [0.9, 0.88, 0.92], TILE.stone, 0, 3); solidBox(mx, mz, MUS_W + 1.2, MUS_L + 1.2, fl + H, fl + H + 0.6);   // the flat roof
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) musM.box(T(mx + sx * W2, fl + H / 2, mz + sz * L2), 0.9, H + 0.3, 0.9, TRIM, TILE.none);   // dark corners
-  // where the paintings hang: round the walls, inside, in order, starting left of the door
+  // two free-standing walls down the middle (more wall for paintings: both their sides are hung)
+  const PW = 24, PH = 8, PX = [mx - 15, mx + 15];
+  for (const px of PX) { musM.box(T(px, fl + PH / 2, mz), PW, PH, 0.5, WALL, TILE.none); solidBox(px, mz, PW, 0.5, fl, fl + PH); musM.box(T(px, fl + PH + 0.1, mz), PW + 0.3, 0.2, 0.7, TRIM, TILE.none); }
+  // where the paintings hang: round the walls, inside, in order, starting left of the door; then both middle walls
   const segs = [   // [x0, z0, x1, z1, yaw the painting faces]
     [mx - W2 + 0.3, mz - DOOR / 2 - 2, mx - W2 + 0.3, mz - L2 + 1, Math.PI / 2],
     [mx - W2 + 1, mz - L2 + 0.3, mx + W2 - 1, mz - L2 + 0.3, 0],
     [mx + W2 - 0.3, mz - L2 + 1, mx + W2 - 0.3, mz + L2 - 1, -Math.PI / 2],
     [mx + W2 - 1, mz + L2 - 0.3, mx - W2 + 1, mz + L2 - 0.3, Math.PI],
     [mx - W2 + 0.3, mz + L2 - 1, mx - W2 + 0.3, mz + DOOR / 2 + 2, Math.PI / 2],
+    ...PX.flatMap((px) => [[px - PW / 2 + 1, mz - 0.3, px + PW / 2 - 1, mz - 0.3, Math.PI], [px + PW / 2 - 1, mz + 0.3, px - PW / 2 + 1, mz + 0.3, 0]]),
   ];
   const K = 0.042, GAP = 2.2, sizes = MUSEUM.map((p) => { const h = p.h * K * (p.w * p.h > 6000 ? 1 : 1.25), w = h * p.a; return { p, w, h }; });   // (the small ones a bit bigger, so you can see them)
   let si = 0, used = 0, group = [];
@@ -1083,11 +1087,12 @@ const MUS_HANG = [], musM = new Mesh(), musG = new Mesh();   // (its own shapes:
     group = []; used = 0; si++;
   };
   for (const g of sizes) {
+    if (si >= segs.length) break;   // (no wall left: the rest waits for more wall)
     const len = Math.hypot(segs[si][2] - segs[si][0], segs[si][3] - segs[si][1]);
     if (group.length && used + g.w + GAP > len - GAP) flush();
     group.push(g); used += g.w + GAP;
   }
-  if (group.length) flush();
+  if (group.length && si < segs.length) flush();
   for (const g of MUS_HANG) {   // a dark wooden frame and a small lamp over each
     const nx = Math.sin(g.yaw), nz = Math.cos(g.yaw);
     musM.box(T(g.x - nx * 0.02, g.y, g.z - nz * 0.02, g.yaw), g.w + 0.36, g.h + 0.36, 0.1, [0.32, 0.22, 0.16], TILE.wood, 0, 0.5);
@@ -1173,12 +1178,12 @@ function museumStep() {
     if (sd) { MUS_LOOK.door.style.transform = `translate(${sd[0]}px, ${sd[1]}px) translate(-50%, -100%)`; MUS_LOOK.door.textContent = "🖼 ART GALLERY · WALK IN"; }
   }
   let best = -1, bd = 5.5;
-  if (!MUS_LOOK.open && inside) MUS_HANG.forEach((g, i) => { const dd = Math.hypot(me.x - g.x, me.z - g.z); if (dd < bd) { bd = dd; best = i; } });
+  if (!MUS_LOOK.open && inside) MUS_HANG.forEach((g, i) => { const dd = Math.hypot(me.x - g.x, me.z - g.z); if (dd < bd && (me.x - g.x) * Math.sin(g.yaw) + (me.z - g.z) * Math.cos(g.yaw) > 0) { bd = dd; best = i; } });   // (only paintings on your side of a wall)
   MUS_LOOK.near = best;
   const g = MUS_HANG[best], s = g ? project([g.x + Math.sin(g.yaw) * 0.2, g.y - g.h / 2 - 0.35, g.z + Math.cos(g.yaw) * 0.2]) : null;
   MUS_LOOK.label.style.display = s ? "block" : "none";
   if (s) {
-    const txt = `<b>${g.p.t}</b><span>${[g.p.y, g.p.m, g.p.w + " × " + g.p.h + " cm"].filter(Boolean).join(" · ")}</span><i>${$("pad").parentNode.classList.contains("touch") ? "TAP TO SEE IT BIG" : "F · SEE IT BIG"}</i>`;
+    const txt = `<b>${g.p.t}</b><span>${[g.p.y, g.p.m, g.p.ns ? "" : g.p.w + " × " + g.p.h + " cm"].filter(Boolean).join(" · ")}</span><i>${$("pad").parentNode.classList.contains("touch") ? "TAP TO SEE IT BIG" : "F · SEE IT BIG"}</i>`;
     if (MUS_LOOK.label.dataset.h !== txt) { MUS_LOOK.label.innerHTML = txt; MUS_LOOK.label.dataset.h = txt; }
     MUS_LOOK.label.style.transform = `translate(${s[0]}px, ${s[1]}px) translate(-50%, 0)`;
   }
@@ -1192,7 +1197,7 @@ function museumOpen(i) {
   img.src = SITE + "/museum/big/" + g.p.f; img.classList.remove("zoom"); img.style.transformOrigin = "50% 50%";
   if (!document.fullscreenElement && box.requestFullscreen) box.requestFullscreen().catch(() => {});
   box.querySelector("b").textContent = g.p.t;
-  box.querySelector("span").textContent = [g.p.y, g.p.m, g.p.w + " × " + g.p.h + " cm"].filter(Boolean).join(" · ");
+  box.querySelector("span").textContent = [g.p.y, g.p.m, g.p.ns ? "" : g.p.w + " × " + g.p.h + " cm"].filter(Boolean).join(" · ");
   box.dataset.i = i;
 }
 // ---- THE SPAWN: where everyone arrives. A round stone platform with a glowing pink rune on it, in a ring of
@@ -3906,7 +3911,9 @@ function frame(now) {
   let fwd = Math.max(-1, Math.min(1, (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - joy.y)), side = Math.max(-1, Math.min(1, (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0) + joy.x));
   if (keys.ArrowLeft) me.yaw += 1.8 * dt; if (keys.ArrowRight) me.yaw -= 1.8 * dt;
   if (crOpen || (racing() && SHOW.ph === "count")) { fwd = 0; side = 0; }
-  if (ride > 0) { me.yaw -= side * 1.6 * dt; side = 0; }
+  const inGallery = inMuseum(me.x, me.z) && me.y < MUS_FL + MUS_WALL;   // (in the gallery A / D step sideways, the view doesn't turn)
+  if (inGallery) { /* keep side: you walk (or skate, or fly) left and right */ }
+  else if (ride > 0) { me.yaw -= side * 1.6 * dt; side = 0; }
   else if (fwd !== 0) { me.yaw -= side * 2.2 * dt * Math.sign(fwd); side = 0; }   // walking: A / D steer while you go forward (standing still they step sideways)
   me.speed += (fwd * top - me.speed) * Math.min(1, dt * (ride === 1 ? 1.5 : ride === 2 ? 2.2 : ride === 3 ? 1.2 : 8));
   const fx = Math.sin(me.yaw), fz = Math.cos(me.yaw);
