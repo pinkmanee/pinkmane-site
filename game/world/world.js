@@ -2097,6 +2097,15 @@ const STG = { booth: [146.5, 15], perform: [148, 15], top: 2.2, screen: { x: 151
   for (const z of [7, 23]) for (const x of [139, 151]) world.cyl(T(x, -3.2, z), 0.4, 0.4, 3.4, 8, [1, 1, 1], TILE.bark, 0, 1.5);
   glass.box(T(138.04, 2.05, 15), 0.1, 0.14, 18, [1, 0.3, 0.85], TILE.none, 1.6);                                    // glowing front edge
   world.box(T(137.2, 1.25, 15), 1.6, 0.7, 4, [0.36, 0.3, 0.42], TILE.brick, 0, 1);                                   // a step up
+  // RAILINGS along the back and both sides of the stage (the front stays open to jump down into the crowd): no more
+  // falling off behind the DJ into the sea
+  for (const [x, z, w, d] of [[151.75, 15, 0.3, 18], [145.25, 6.15, 13.5, 0.3], [145.25, 23.85, 13.5, 0.3]]) {
+    solidBox(x, z, w, d, 2.2, 4.4);
+    glass.box(T(x, 3.35, z), w * 0.6, 0.09, d * (d > 1 ? 1 : 0.6), [1, 0.3, 0.85], TILE.none, 1.4);                     // a glowing rail
+    world.box(T(x, 2.3, z), w * 0.8, 0.2, d * (d > 1 ? 1 : 0.8), [0.12, 0.12, 0.15]);                                 // and a dark kick-board
+    const n = Math.round(Math.max(w, d) / 2.2);
+    for (let k = 0; k <= n; k++) { const f = k / n - 0.5; world.cyl(T(x + (w > 1 ? f * w : 0), 2.8, z + (d > 1 ? f * d : 0)), 0.06, 0.06, 1.15, 6, [0.75, 0.75, 0.8]); }
+  }
   world.box(T(146.5, 2.75, 15), 1.2, 1.1, 4, [0.12, 0.12, 0.15]);                                                    // DJ booth
   solidBox(146.5, 15, 1.2, 4, 2.2, 3.3);
   glass.box(T(145.88, 2.75, 15), 0.02, 0.9, 3.8, [0.3, 0.9, 1], TILE.none, 0.9);
@@ -4622,7 +4631,7 @@ try {
 } catch {}
 // THE VERSION of the world. PINKMANE's packets carry it: anyone whose page is older (a tab left open from before an
 // update) is told to refresh, so everybody sees the same stage.
-const PW_VER = 300;
+const PW_VER = 301;
 let verWarned = false;
 function verCheck(d) {
   if (verWarned || !d || typeof d.ver !== "number" || d.ver <= PW_VER) return;
@@ -5092,8 +5101,14 @@ function frame(now) {
   } else if (ride === 3) {   // the carpet floats: SPACE flies up, C comes down; it never touches the ground or the sea
     me.fly = Math.max(0, Math.min(45, me.fly + ((keys.Space ? 1 : 0) - (keys.KeyC || keys.ControlLeft ? 1 : 0)) * 7 * dt));
     let want = (hall ? gh : Math.max(gh, WATER + 0.3)) + 0.9 + me.fly + Math.sin(t * 1.5) * 0.15;
+    if (!hall) {   // (the ground a little ahead too, so the carpet lifts BEFORE a hill instead of sliding into it)
+      let ahead = -999; for (const d of [1.5, 3, 5]) ahead = Math.max(ahead, groundH(me.x + fx * d * Math.sign(me.speed || 1), me.z + fz * d * Math.sign(me.speed || 1)));
+      want = Math.max(want, ahead + 1.1);
+      if (ahead > me.y + 2.5 && Math.abs(me.speed) > 0) { me.x = ox; me.z = oz; me.speed *= 0.4; }   // a wall of rock right ahead: stop, fly up first
+    }
     if (hall) want = Math.min(want, musFloorY(musLevel(me.y)) + MUS_WALL - 2.6);   // (in the gallery the carpet stays under the ceiling)
     me.y += (want - me.y) * Math.min(1, dt * 3); me.vy = 0;
+    if (!hall) me.y = Math.max(me.y, groundH(me.x, me.z) + 0.7, gh + 0.5);   // (never under the ground, even for a moment)
   } else { me.dive = 0; me.vy -= 14 * dt; me.y += me.vy * dt; if (me.y < gh) { me.y = gh; me.vy = 0; if (me.flip > 0.7) me.flip = 0; } }
   if (me.zip >= 0) {   // ON THE ZIPLINE: you hang under the cable and fly down it, faster and faster
     me.zipV = Math.min(34, me.zipV + 11 * dt); me.zip += (me.zipV * dt) / ZIP.len;
