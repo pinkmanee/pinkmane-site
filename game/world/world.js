@@ -412,6 +412,8 @@ export function startWorld(root, opts = {}) {
     <div id="hNow">NOTHING PLAYING</div>
     <div id="hLinkRow"><a id="hLink" target="_blank" rel="noopener noreferrer"></a><div style="display:flex;gap:4px"><input id="hLinkIn" placeholder="PASTE A LINK OR SOUNDCLOUD EMBED CODE" autocomplete="off" spellcheck="false"><button id="hLinkGo">▶ PLAY</button></div></div>
     <div id="hReqRow"><button id="hReq">🎵 REQUESTS: OFF</button><button id="hReqNext">⏭ NEXT REQUEST</button><button id="hReqClear">CLEAR</button></div>
+    <div id="hMixRow" style="display:flex;gap:4px;margin:4px 0"><input id="hMixIn" placeholder="AUTOPLAY: PASTE YOUR YOUTUBE MIX / PLAYLIST LINK" style="flex:1;min-width:0" /><button id="hMixGo">📻 SET</button></div>
+    <div id="hMixInfo" class="nsl" style="display:none"></div>
     <div id="hVenue">PLAY IN: <button data-v="" class="on">🎤 STAGE</button><button data-v="chill">🛋 CHILL ROOM</button></div>
     <div id="hMusicRow"><button id="hPlay">▶ PLAY</button><button id="hSkip">⏭ SKIP</button><button id="hRace" title="one of your songs, on the stage, for everyone">🎤 MINE ON STAGE</button></div>
     <div class="nsl">👻 GHOST RACE · SAME TRACK, EVERYONE AT ONCE, TOP 2 GET PLAYED</div>
@@ -1115,7 +1117,7 @@ function extraH(x, z) {
   const [px, pz] = SPOTS.pier;
   if (x > px - 34 && x < px + 30 && Math.abs(z - pz) < 2.2) h = 0.9;
   if (Math.abs(x - 10) < 3 && z > 78 && z < 130) h = Math.max(h, stairH(z));
-  if (x > 121 && x < 137 && Math.abs(z - 15) < 12) h = Math.max(h, 0.9);          // the dance floor
+  if (x > 121 && x < 138.2 && Math.abs(z - 15) < 12) h = Math.max(h, 0.9);        // the dance floor (it reaches right up to the stage: no gap to fall into)
   if (x >= 136.4 && x < 138 && Math.abs(z - 15) < 2) h = Math.max(h, 1.6);         // the step
   if (x >= 138 && x < 152 && Math.abs(z - 15) < 9) h = Math.max(h, 2.2);           // the stage
   if (Math.hypot(x, z) > 38) h = Math.max(h, roadH(x, z));                          // the roads to the game portals
@@ -2089,7 +2091,7 @@ for (const g of GAME_PORTALS) {
 const SIDE_SCR_Z = [-1.5, 31.5];   // the two side screens next to the top one (their middles)
 const STG = { booth: [146.5, 15], perform: [148, 15], top: 2.2, screen: { x: 151.6, y0: 9.2, y1: 17.8, z0: 7.2, z1: 22.8 }, vscreen: { x: 151.6, y0: 19.2, y1: 24.8, z0: 8.7, z1: 21.3 } };
 {
-  world.box(T(129, 0.78, 15), 16, 0.24, 24, [0.55, 0.48, 0.6], TILE.wood, 0, 2);                                   // dance floor
+  world.box(T(129.6, 0.78, 15), 17.2, 0.24, 24, [0.55, 0.48, 0.6], TILE.wood, 0, 2);                                   // dance floor
   for (const x of [122, 136]) for (const z of [4, 15, 26]) world.cyl(T(x, -3.2, z), 0.32, 0.32, 4, 8, [1, 1, 1], TILE.bark, 0, 1.5);
   const TILES = [[1, 0.3, 0.85], [0.25, 0.9, 1], [1, 0.85, 0.25], [0.6, 0.35, 1]];
   // (the dance floor's glowing tiles are drawn every frame, in the stage colour: see drawStageBits)
@@ -3609,6 +3611,32 @@ function reqSend(raw) {
   }
   reqGo(link);
 }
+// PINKMANE'S AUTOPLAY MIX: paste a YouTube mix / playlist link in the panel. A hidden, silent player reads which videos
+// are in it; whenever requests are open and nobody is in line, the next one plays for everyone. A request always goes
+// first: it starts as soon as the current video ends.
+const MIX = { ids: [], i: 0, pl: null };
+function mixLook() { const e = $("hMixInfo"); if (!e) return; e.style.display = MIX.ids.length ? "" : "none"; e.textContent = MIX.ids.length ? `📻 AUTOPLAY ON · ${MIX.ids.length} VIDEOS · NEXT: #${(MIX.i % MIX.ids.length) + 1}` : ""; const b = $("hMixGo"); if (b) b.textContent = MIX.ids.length ? "📻 OFF" : "📻 SET"; }
+function mixSet(raw) {
+  if (MIX.pl) { try { MIX.pl.destroy(); } catch {} MIX.pl = null; }
+  MIX.ids = []; MIX.i = 0; mixLook();
+  const list = (/[?&]list=([\w-]+)/.exec(raw || "") || [])[1], vid = (/[?&]v=([\w-]{11})/.exec(raw || "") || /youtu\.be\/([\w-]{11})/.exec(raw || "") || [])[1];
+  if (!raw) { try { localStorage.removeItem("pw-mix"); } catch {} toast("📻 AUTOPLAY OFF"); return; }
+  if (!list) { toast("📻 THAT LINK HAS NO PLAYLIST IN IT (IT NEEDS list=... IN IT)"); return; }
+  try { localStorage.setItem("pw-mix", raw); } catch {}
+  toast("📻 READING YOUR MIX…");
+  const host = document.createElement("div"); host.style.cssText = "position:absolute;left:-9999px;top:0;width:200px;height:120px"; const el = document.createElement("div"); host.appendChild(el); document.body.appendChild(host);
+  let tries = 0, done = false;
+  const read = () => {
+    if (done || !MIX.pl) return;
+    let ids = []; try { ids = MIX.pl.getPlaylist() || []; } catch {}
+    if (ids.length) { done = true; MIX.ids = ids.filter((x) => /^[\w-]{11}$/.test(x)).slice(0, 200); try { MIX.pl.destroy(); } catch {} MIX.pl = null; host.remove(); mixLook(); toast(`📻 AUTOPLAY ON · ${MIX.ids.length} VIDEOS${SHOW.req ? "" : " · TURN REQUESTS ON TO START"}`); return; }
+    if (++tries > 20) { done = true; try { MIX.pl.destroy(); } catch {} MIX.pl = null; host.remove(); toast("📻 COULDN'T READ THAT MIX · TRY A NORMAL PLAYLIST LINK (YOUTUBE HIDES SOME AUTO-MIXES)"); return; }
+    setTimeout(read, 500);
+  };
+  loadScript("https://www.youtube.com/iframe_api").then(() => new Promise((ok) => { const w = () => (window.YT && window.YT.Player ? ok() : setTimeout(w, 100)); w(); })).then(() => {
+    MIX.pl = new window.YT.Player(el, { width: 200, height: 120, playerVars: { mute: 1 }, events: { onReady: (e) => { try { e.target.mute(); e.target.cuePlaylist({ listType: "playlist", list, index: 0 }); } catch {} setTimeout(read, 800); }, onError: () => {} } });
+  }).catch(() => toast("📻 YOUTUBE DIDN'T LOAD"));
+}
 function reqGo(link) {
   if (!online || !SHOW.req) return;
   if (amHost) { reqAdd(myId(), "PINKMANE", link); return; }
@@ -4512,7 +4540,7 @@ function hostStep() {
       else go(SHOW.req ? "req" : "kart");
     }
   }
-  else if (SHOW.ph === "req") { if (REQ.length) nextReq(); } else if (SHOW.ph === "res") {
+  else if (SHOW.ph === "req") { if (REQ.length) nextReq(); else if (MIX.ids.length && el > 2) { const id = MIX.ids[MIX.i++ % MIX.ids.length]; mixLook(); SHOW.song = { id: "mix:" + id, name: "PINKMANE", link: "https://www.youtube.com/watch?v=" + id, title: "MIX", v: HOST_V }; go("song"); } } else if (SHOW.ph === "res") {
     if (el > 7) {
       if (SHOW.q.length) go("ok");
       else if (SONGS.length) { const s = stageSong(); SHOW.song = { id: myId(), name: "PINKMANE", link: s.file, title: s.title }; go("song"); }
@@ -4631,7 +4659,7 @@ try {
 } catch {}
 // THE VERSION of the world. PINKMANE's packets carry it: anyone whose page is older (a tab left open from before an
 // update) is told to refresh, so everybody sees the same stage.
-const PW_VER = 302;
+const PW_VER = 303;
 let verWarned = false;
 function verCheck(d) {
   if (verWarned || !d || typeof d.ver !== "number" || d.ver <= PW_VER) return;
@@ -4911,6 +4939,9 @@ $("dkFlash").onclick = () => { if (deckOn && canDeck()) vjSend({ flash: 1 }); };
 $("deckVj").addEventListener("pointerdown", (e) => e.stopPropagation());
 $("vjFlash").onclick = () => vjSend({ flash: 1 });
 $("b8Listen").onclick = b8Listen;
+$("hMixGo").onclick = () => { if (!amHost && NETAPI) return; if (MIX.ids.length) { mixSet(""); return; } mixSet($("hMixIn").value.trim()); };
+$("hMixIn").onkeydown = (e) => { e.stopPropagation(); if (e.key === "Enter") $("hMixGo").click(); };
+try { const mx = localStorage.getItem("pw-mix"); if (mx) $("hMixIn").value = mx; } catch {}
 $("mZoomB").onclick = () => { FX.lock = !FX.lock; fxLabel(); };
 $("mFxB").onclick = () => fxSpeedNext();
 fxLabel();
@@ -5113,7 +5144,8 @@ function frame(now) {
   if (me.zip >= 0) {   // ON THE ZIPLINE: you hang under the cable and fly down it, faster and faster
     me.zipV = Math.min(34, me.zipV + 11 * dt); me.zip += (me.zipV * dt) / ZIP.len;
     const q = zipAt(Math.min(1, me.zip));
-    me.x = q[0]; me.z = q[2]; me.y = q[1] - 3.4;   // (hanging from a handle under the cable: the cable stays above your head) me.vy = 0; me.speed = 0; me.swim = false; me.dive = 0;
+    me.x = q[0]; me.z = q[2]; me.y = q[1] - 3.4;   // (hanging from a handle under the cable: the cable stays above your head)
+    me.vy = 0; me.speed = 0; me.swim = false; me.dive = 0;
     me.yaw = Math.atan2(ZIP.b[0] - ZIP.a[0], ZIP.b[2] - ZIP.a[2]);
     if (me.zip >= 1) { me.zip = -1; toast("🎉 WELCOME TO THE STAGE"); burst("win"); }
   }
