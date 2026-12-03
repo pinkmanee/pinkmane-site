@@ -1627,33 +1627,48 @@ function gtvStep(inside) {
 }
 // the side screens show exactly what the top screen shows (the live pink tunnel, a loop video, or the scoreboard)
 // ...unless PINKMANE gives one of them its own loop (menu: LOOP → LEFT / RIGHT SCREEN): then it plays that
-let sideTex = null, sideT = 0;
-const SIDE = [{ vid: null, url: "", tex: null }, { vid: null, url: "", tex: null }];   // 0 = the left one (as you face the stage), 1 = the right one
+// (speed: each picture goes through a small 512x256 canvas first (the GPU shrinks it), and is refreshed 15 times a second.
+//  Uploading a full-size video frame twice every frame is what made the world stutter with big loops.)
+const SIDE = [{ vid: null, url: "", shared: "" }, { vid: null, url: "", shared: "" }];   // 0 = the left one (as you face the stage), 1 = the right one
+const VCACHE = new Map();   // site loop file -> one muted looping <video> (both side screens share it if they show the same loop)
+function loopVid(file) {
+  let v = VCACHE.get(file);
+  if (!v) { v = document.createElement("video"); v.src = file; v.muted = true; v.loop = true; v.playsInline = true; v.preload = "auto"; v.autoplay = true; v.play().catch(() => {}); VCACHE.set(file, v); }
+  return v;
+}
 function sideLoop(i, url) {
   const S = SIDE[i];
-  if (S.url) URL.revokeObjectURL(S.url);
-  if (S.vid) { S.vid.pause(); S.vid.removeAttribute("src"); S.vid.load(); }
-  S.url = url || ""; S.shared = "";
-  if (!url) { S.vid = null; return; }
+  if (S.url) { URL.revokeObjectURL(S.url); if (S.vid) { S.vid.pause(); S.vid.removeAttribute("src"); S.vid.load(); } }
+  S.vid = null; S.url = url || ""; S.shared = "";
+  if (!url) return;
   const v = document.createElement("video"); v.src = url; v.muted = true; v.loop = true; v.playsInline = true; v.autoplay = true; v.play().catch(() => {}); S.vid = v;
 }
 const texNew = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, val] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, val); return t; };
+const PICS = new Map();   // source element -> { tex, cv, t }
+function picTex(src, now) {
+  let P = PICS.get(src);
+  if (!P) { const cv = document.createElement("canvas"); cv.width = 512; cv.height = 256; P = { tex: texNew(), cv, g: cv.getContext("2d"), t: 0 }; PICS.set(src, P); if (PICS.size > 12) PICS.delete(PICS.keys().next().value); }
+  if (now - P.t > 66) {
+    P.t = now;
+    try { P.g.drawImage(src, 0, 0, 512, 256); gl.bindTexture(gl.TEXTURE_2D, P.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, P.cv); } catch {}
+  }
+  return P.tex;
+}
+let sideFar = true;
 function sideScreens(quads) {
-  if (Math.hypot(camPos[0] - 140, camPos[2] - 15) > 170) return;
+  const far = Math.hypot(camPos[0] - 140, camPos[2] - 15) > 150;
+  if (far) { if (!sideFar) { sideFar = true; for (const v of VCACHE.values()) v.pause(); for (const S of SIDE) if (S.vid) S.vid.pause(); } return; }   // (far away: the loops rest)
+  sideFar = false;
   const box = $("vscreen"), v = box && box.querySelector("video"), cv = $("vsCanvas");
-  const src = v && v.readyState >= 2 ? v : cv;
-  const now = performance.now(), fresh = now - sideT > 30; if (fresh) sideT = now;
-  if (!sideTex) sideTex = texNew();
-  if (fresh && src) { gl.bindTexture(gl.TEXTURE_2D, sideTex); try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); } catch {} }
-  SIDE_SCR_Z.forEach((zc, k) => {
+  const top = v && v.readyState >= 2 ? v : cv, now = performance.now();
+  SIDE_SCR_Z.forEach((zc) => {
     const i = zc < 15 ? 0 : 1, S = SIDE[i];   // (facing the stage, the low-z screen is on your left)
-    let tx = src ? sideTex : null;
-    const vi = VJ[i ? "visR" : "visL"], want = !S.url && vi >= 0 && VISUALS[vi] ? String(VISUALS[vi].file) : "";
-    if (!S.url && want !== (S.shared || "")) { S.shared = want; if (S.vid) { S.vid.pause(); S.vid.removeAttribute("src"); S.vid.load(); S.vid = null; } if (want) { const v = document.createElement("video"); v.src = want; v.muted = true; v.loop = true; v.playsInline = true; v.autoplay = true; v.play().catch(() => {}); S.vid = v; } }
+    if (!S.url) { const vi = VJ[i ? "visR" : "visL"], want = vi >= 0 && VISUALS[vi] ? String(VISUALS[vi].file) : ""; if (want !== S.shared) { S.shared = want; S.vid = want ? loopVid(want) : null; } }
     if (S.vid && S.vid.paused) S.vid.play().catch(() => {});
-    if (S.vid && S.vid.readyState >= 2) { if (!S.tex) S.tex = texNew(); if (fresh) { gl.bindTexture(gl.TEXTURE_2D, S.tex); try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, S.vid); } catch {} } tx = S.tex; }
-    if (tx) quads.push([tx, chain(T(151.6, 22, zc, -Math.PI / 2), M4.sc(11.8, 5.6, 1))]);
+    const src = S.vid && S.vid.readyState >= 2 ? S.vid : top;
+    if (src) quads.push([picTex(src, now), chain(T(151.6, 22, zc, -Math.PI / 2), M4.sc(11.8, 5.6, 1))]);
   });
+  for (const [f, vv] of VCACHE) if (!SIDE.some((S) => S.vid === vv)) { vv.pause(); }   // (loops nobody shows any more stop decoding)
 }
 function drawMuseum() {
   const d = Math.hypot(camPos[0] - MUS[0], camPos[2] - MUS[1]);
@@ -1668,8 +1683,7 @@ function drawMuseum() {
   if (inHall && lv === MUS_N - 1) {   // the video screen: the playing video, or its "pick a video" picture
     let tx = null;
     if (GTV.vid && GTV.title && GTV.vid.readyState >= 2) {
-      if (!GTV.tex) { GTV.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, GTV.tex); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
-      gl.bindTexture(gl.TEXTURE_2D, GTV.tex); try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, GTV.vid); tx = GTV.tex; } catch {}
+      tx = picTex(GTV.vid, performance.now());   // (through the small canvas, 15x a second: light)
     }
     if (!tx && SHOW.ph === "song" && SHOW.song && SHOW.song.v === "chill") { const sg = SHOW.song; tx = musTexFor("gtv:now:" + sg.name + "|" + (sg.title || ""), () => gtvNow(sg), 1024); }
     if (!tx) tx = musTexFor("gtv:idle", gtvIdle, 1024);
@@ -4608,7 +4622,7 @@ try {
 } catch {}
 // THE VERSION of the world. PINKMANE's packets carry it: anyone whose page is older (a tab left open from before an
 // update) is told to refresh, so everybody sees the same stage.
-const PW_VER = 299;
+const PW_VER = 300;
 let verWarned = false;
 function verCheck(d) {
   if (verWarned || !d || typeof d.ver !== "number" || d.ver <= PW_VER) return;
