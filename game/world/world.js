@@ -3846,7 +3846,7 @@ const FXQ = [];   // effects running now: { k, until }
 let QUAKE_T = -1e9;   // BASSQUAKE: the screen shakes and its corners thump (2.5 s)
 const quakeK = () => { const a = (performance.now() - QUAKE_T) / 2500; return a < 0 || a > 1 ? 0 : (1 - a) * (0.55 + 0.45 * Math.abs(Math.sin(a * Math.PI * 9))); };
 let WX = "", wxT = 0, wxBolt = 0;   // the weather ("" / rain / snow / storm)
-function fxStep(dt) {
+function padFxStep(dt) {   // (the deck's effect pads + weather; was called fxStep too, which stopped the visuals' own clock)
   const now = performance.now(), R = (a) => (Math.random() - 0.5) * a, cx = camPos[0], cy = camPos[1], cz = camPos[2];
   const indoors = inMuseum(cx, cz, 1) && cy < MUS_FL + MUS_WALL + 1;
   for (let i = FXQ.length - 1; i >= 0; i--) {
@@ -3997,7 +3997,7 @@ async function b8Devices() {
 try { if (localStorage.getItem("pw-b8src")) setTimeout(() => b8Devices().catch(() => {}), 3000); } catch {}
 function b8Look() { const b = $("b8Listen"); if (b) { b.textContent = B808.stream ? "🎧 808 FX: LISTENING · STOP" : "🎧 808 FX: HEAR THE MUSIC"; b.classList.toggle("on", !!B808.stream); } }
 function vjStep(dt) {
-  burstStep(dt); fxStep(dt); B808.k = Math.max(0, B808.k - dt * 3.2);
+  burstStep(dt); padFxStep(dt); B808.k = Math.max(0, B808.k - dt * 3.2);
   for (const k of ["trip", "hue", "warp", "lights"]) VJS[k] += (VJ[k] - VJS[k]) * Math.min(1, dt * 4);
   VJ.flash = Math.max(0, VJ.flash - dt * 2.2);
   lightT += dt * (0.4 + VJS.lights * 2.6);
@@ -4631,7 +4631,7 @@ try {
 } catch {}
 // THE VERSION of the world. PINKMANE's packets carry it: anyone whose page is older (a tab left open from before an
 // update) is told to refresh, so everybody sees the same stage.
-const PW_VER = 301;
+const PW_VER = 302;
 let verWarned = false;
 function verCheck(d) {
   if (verWarned || !d || typeof d.ver !== "number" || d.ver <= PW_VER) return;
