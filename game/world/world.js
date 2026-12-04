@@ -361,6 +361,7 @@ export function startWorld(root, opts = {}) {
       <button id="bVidTop" class="boss vdrop" title="pick a loop from your computer (or drop one here)"><i>✨</i><span>LOOP → TOP SCREEN</span></button>
       <button id="bVidLeft" class="boss vdrop" title="pick a loop from your computer (or drop one here)"><i>◧</i><span>LOOP → LEFT SCREEN</span></button>
       <button id="bVidRight" class="boss vdrop" title="pick a loop from your computer (or drop one here)"><i>◨</i><span>LOOP → RIGHT SCREEN</span></button>
+      <button id="bVidSky" class="boss vdrop" title="a video as the whole sky"><i>🌌</i><span>VIDEO → SKY</span></button>
       <button id="bVidChill" class="boss vdrop" title="pick a video from your computer (or drop one here)"><i>🛋</i><span>VIDEO → CHILL ROOM</span></button>
       <button id="bVidStop" class="boss"><i>⏹</i><span>STOP VIDEOS</span></button>
     </div>
@@ -678,7 +679,7 @@ void main(){
 }`;
 const SKY_VS = `attribute vec2 aPos; varying vec2 vUv; void main(){ vUv = aPos; gl_Position = vec4(aPos, 0.9999, 1.0); }`;
 const SKY_FS = `precision highp float;
-varying vec2 vUv; uniform float uTime, uYaw, uPitch, uAsp, uFov, uPulse, uTrip; uniform vec3 uFog; uniform float uZoom; uniform vec3 uMorph; uniform vec4 uSkyT;
+varying vec2 vUv; uniform float uTime, uYaw, uPitch, uAsp, uFov, uPulse, uTrip; uniform vec3 uFog; uniform float uZoom; uniform vec3 uMorph; uniform vec4 uSkyT; uniform sampler2D uSkyV; uniform float uVidK, uVidP;
 vec3 pal(float t);
 float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 // neon static: short diagonal streaks of green, pink, cyan, yellow and violet on black, flickering, drifting, with dark patches
@@ -761,6 +762,15 @@ void main(){
   c = c * (1.0 - 0.25 * smoothstep(0.05, 0.4, el)) + kal * (0.85 + 0.35 * uTrip) * smoothstep(0.05, 0.4, el) * vec3(1.0, 0.8, 1.0);
   if (uTrip > 0.01) c = mix(c, kaleido(az * 2.0, el * 0.6 + 0.4, 6.0, 2.2, -0.06) * 1.4, uTrip * 0.35 * smoothstep(-0.02, 0.25, el));
   c = c / (1.0 + max(c - 0.8, 0.0));   // keep the brightest bits from burning out
+  if (uVidK > 0.0) {   // A VIDEO AS THE SKY: folded into 6 mirrored slices round the top of the sky (a kaleidoscope dome, no seams), slowly turning
+    float vr = (1.5708 - el) / 1.5708;
+    float va = az + uTime * 0.025; float vseg = 6.2832 / 6.0; va = mod(va, vseg); va = abs(va - vseg * 0.5);
+    vec2 vq = vec2(cos(va), sin(va)) * vr * (1.0 - 0.07 * uVidP) * vec2(0.95, 1.7) + vec2(0.06, 0.08);
+    vq = 1.0 - abs(1.0 - mod(vq, 2.0));
+    vec3 vid = texture2D(uSkyV, vq).rgb;
+    vid = mix(vid, uFog, smoothstep(0.7, 1.0, vr) * 0.8);
+    c = mix(c, vid * 0.9, uVidK * (1.0 - smoothstep(0.9, 1.06, vr)));
+  }
   if (uSkyT.a > 0.0) { float L = dot(c, vec3(0.3, 0.5, 0.2)); c = mix(c, uSkyT.rgb * (0.12 + L * 1.9) + vec3(L * L * 0.35), uSkyT.a); }   // PINKMANE's SKY COLOUR: the same sky, in his colour   // a second, wilder layer lower down
   c = mix(uFog, c, smoothstep(-0.1, 0.06, el));
   gl_FragColor = vec4(c, 1.0);
@@ -1631,6 +1641,13 @@ function gtvStep(inside) {
 // ...unless PINKMANE gives one of them its own loop (menu: LOOP → LEFT / RIGHT SCREEN): then it plays that
 // (speed: each picture goes through a small 512x256 canvas first (the GPU shrinks it), and is refreshed 15 times a second.
 //  Uploading a full-size video frame twice every frame is what made the world stutter with big loops.)
+const SKYV = { vid: null, url: "", shared: "", k: 0 };   // the video sky
+function skyLoop(url) {
+  if (SKYV.url) { URL.revokeObjectURL(SKYV.url); if (SKYV.vid) { SKYV.vid.pause(); SKYV.vid.removeAttribute("src"); SKYV.vid.load(); } }
+  SKYV.vid = null; SKYV.url = url || ""; SKYV.shared = "";
+  if (!url) return;
+  const v = document.createElement("video"); v.src = url; v.muted = true; v.loop = true; v.playsInline = true; v.autoplay = true; v.play().catch(() => {}); SKYV.vid = v;
+}
 const SIDE = [{ vid: null, url: "", shared: "" }, { vid: null, url: "", shared: "" }];   // 0 = the left one (as you face the stage), 1 = the right one
 const VCACHE = new Map();   // site loop file -> one muted looping <video> (both side screens share it if they show the same loop)
 function loopVid(file) {
@@ -1647,19 +1664,19 @@ function sideLoop(i, url) {
 }
 const texNew = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, val] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, val); return t; };
 const PICS = new Map();   // source element -> { tex, cv, t }
-function picTex(src, now) {
+function picTex(src, now, big) {
   let P = PICS.get(src);
-  if (!P) { const cv = document.createElement("canvas"); cv.width = 512; cv.height = 256; P = { tex: texNew(), cv, g: cv.getContext("2d"), t: 0 }; PICS.set(src, P); if (PICS.size > 12) PICS.delete(PICS.keys().next().value); }
+  if (!P) { const cv = document.createElement("canvas"); cv.width = big ? 1024 : 512; cv.height = big ? 512 : 256; P = { tex: texNew(), cv, g: cv.getContext("2d"), t: 0 }; PICS.set(src, P); if (PICS.size > 12) PICS.delete(PICS.keys().next().value); }
   if (now - P.t > 66) {
     P.t = now;
-    try { P.g.drawImage(src, 0, 0, 512, 256); gl.bindTexture(gl.TEXTURE_2D, P.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, P.cv); } catch {}
+    try { P.g.drawImage(src, 0, 0, P.cv.width, P.cv.height); gl.bindTexture(gl.TEXTURE_2D, P.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, P.cv); } catch {}
   }
   return P.tex;
 }
 let sideFar = true;
 function sideScreens(quads) {
   const far = Math.hypot(camPos[0] - 140, camPos[2] - 15) > 150;
-  if (far) { if (!sideFar) { sideFar = true; for (const v of VCACHE.values()) v.pause(); for (const S of SIDE) if (S.vid) S.vid.pause(); } return; }   // (far away: the loops rest)
+  if (far) { if (!sideFar) { sideFar = true; for (const v of VCACHE.values()) if (v !== SKYV.vid) v.pause(); for (const S of SIDE) if (S.vid) S.vid.pause(); } return; }   // (far away: the loops rest)
   sideFar = false;
   const box = $("vscreen"), v = box && box.querySelector("video"), cv = $("vsCanvas");
   const top = v && v.readyState >= 2 ? v : cv, now = performance.now();
@@ -1670,7 +1687,7 @@ function sideScreens(quads) {
     const src = S.vid && S.vid.readyState >= 2 ? S.vid : top;
     if (src) quads.push([picTex(src, now), chain(T(151.6, 22, zc, -Math.PI / 2), M4.sc(11.8, 5.6, 1))]);
   });
-  for (const [f, vv] of VCACHE) if (!SIDE.some((S) => S.vid === vv)) { vv.pause(); }   // (loops nobody shows any more stop decoding)
+  for (const [f, vv] of VCACHE) if (!SIDE.some((S) => S.vid === vv) && SKYV.vid !== vv) { vv.pause(); }   // (loops nobody shows any more stop decoding)
 }
 function drawMuseum() {
   const d = Math.hypot(camPos[0] - MUS[0], camPos[2] - MUS[1]);
@@ -3842,7 +3859,7 @@ if (NETAPI) {
 // ---- VJ: PINKMANE plays with everyone's picture live (the host's sliders, or TouchDesigner sending "vj" messages)
 //   trip 0..1 (everyone trips), hue 0..1 (shift all colours), warp 0..1 (the picture melts), lights 0..1 (spotlights
 //   brighter and faster), flash (a pink-white flash), beat 0..1 (the music's level from TouchDesigner: everything pulses to it)
-const VJ = { visL: -1, visR: -1, qk: 0.3, b8: true, sky: "", trip: 0, hue: 0, warp: 0, lights: 0.5, flash: 0, beat: 0, beatT: 0, on: false, vid: true, stage: "#7df9ff" };   // stage = the stage colour ("#rrggbb", or "rainbow")
+const VJ = { skyV: -1, visL: -1, visR: -1, qk: 0.3, b8: true, sky: "", trip: 0, hue: 0, warp: 0, lights: 0.5, flash: 0, beat: 0, beatT: 0, on: false, vid: true, stage: "#7df9ff" };   // stage = the stage colour ("#rrggbb", or "rainbow")
 const VJS = { trip: 0, hue: 0, warp: 0, lights: 0.5 };   // smoothed, so changes glide
 let lightT = 0;
 // chat / winner effects: short bursts on top of the VJ that fade by themselves
@@ -3939,7 +3956,7 @@ function applyVj(d) {
   if (d.h8) on808(false);
   const b = n(d.beat); if (b !== null) { VJ.beat = b; VJ.beatT = performance.now(); }
   if (typeof d.vis === "number") setVis(d.vis);
-  for (const k of ["visL", "visR"]) if (typeof d[k] === "number" && Number.isInteger(d[k])) VJ[k] = d[k] >= 0 && d[k] < VISUALS.length ? d[k] : -1;
+  for (const k of ["visL", "visR", "skyV"]) if (typeof d[k] === "number" && Number.isInteger(d[k])) VJ[k] = d[k] >= 0 && d[k] < VISUALS.length ? d[k] : -1;
   if (typeof d.stage === "string" && /^(#[0-9a-f]{6}|rainbow)$/i.test(d.stage)) { VJ.stage = d.stage.toLowerCase(); const el = $("vjStage"); if (el && VJ.stage[0] === "#") el.value = VJ.stage; }
   if (typeof d.sky === "string" && /^(#[0-9a-f]{6}|rainbow|)$/i.test(d.sky)) { VJ.sky = d.sky.toLowerCase(); const el = $("vjSky"); if (el && VJ.sky[0] === "#") el.value = VJ.sky; }
   VJ.on = true;
@@ -4314,16 +4331,18 @@ function setVis(i) { VIS = Number.isInteger(i) && i >= 0 && i < VISUALS.length ?
   $("bVidTop").onclick = () => { if (!isBoss()) return; loopPick("top"); };
   $("bVidChill").onclick = () => { if (!isBoss()) return; pickFor = "chill"; $("vidFile").click(); };
   $("bVidLeft").onclick = () => { if (!isBoss()) return; loopPick("left"); };
+  $("bVidSky").onclick = () => { if (!isBoss()) return; loopPick("sky"); };
   $("bVidRight").onclick = () => { if (!isBoss()) return; loopPick("right"); };
   // THE LOOP CHOOSER: loops from the site (public/visuals) play for EVERYONE; a file from your computer only for you
   function loopPick(where) {
-    const box = $("loopPick"), list = $("lpList"), cur = where === "top" ? VIS : VJ[where === "left" ? "visL" : "visR"];
-    $("lpTitle").textContent = { top: "✨ LOOP → TOP SCREEN", left: "◧ LOOP → LEFT SCREEN", right: "◨ LOOP → RIGHT SCREEN" }[where];
-    const opts = [[-1, where === "top" ? "✨ LIVE PINK TUNNEL (MOVES WITH THE MUSIC)" : "↔ SAME AS THE TOP SCREEN"]].concat(VISUALS.map((v, i) => [i, "🎞 " + String(v.title || v.file).toUpperCase()]));
+    const box = $("loopPick"), list = $("lpList"), cur = where === "top" ? VIS : VJ[where === "sky" ? "skyV" : where === "left" ? "visL" : "visR"];
+    $("lpTitle").textContent = { top: "✨ LOOP → TOP SCREEN", left: "◧ LOOP → LEFT SCREEN", right: "◨ LOOP → RIGHT SCREEN", sky: "🌌 VIDEO → THE WHOLE SKY" }[where];
+    const opts = [[-1, where === "top" ? "✨ LIVE PINK TUNNEL (MOVES WITH THE MUSIC)" : where === "sky" ? "☁ THE NORMAL SKY" : "↔ SAME AS THE TOP SCREEN"]].concat(VISUALS.map((v, i) => [i, "🎞 " + String(v.title || v.file).toUpperCase()]));
     list.innerHTML = `<i>EVERYONE SEES THESE:</i>` + opts.map(([i, t]) => `<button data-i="${i}" class="${i === cur ? "on" : ""}">${t.replace(/</g, "")}</button>`).join("") + (VISUALS.length ? "" : `<i>(NO LOOPS ON THE SITE YET · PUT MP4 LOOPS IN pinkmane-site\\public\\visuals AND PUSH: THEY SHOW UP HERE FOR EVERYONE)</i>`);
     for (const b of list.querySelectorAll("button")) b.onclick = () => {
       const i = Number(b.dataset.i);
       if (where === "top") { if (visLocal) { URL.revokeObjectURL(visLocal); visLocal = ""; } vjSend({ vis: i }); }
+      else if (where === "sky") { skyLoop(null); vjSend({ skyV: i }); }
       else { sideLoop(where === "left" ? 0 : 1, null); vjSend({ [where === "left" ? "visL" : "visR"]: i }); }
       box.classList.add("hidden"); toast(i < 0 ? "✨ BACK TO THE DEFAULT" : "🎞 EVERYONE NOW SEES IT");
     };
@@ -4332,8 +4351,8 @@ function setVis(i) { VIS = Number.isInteger(i) && i >= 0 && i < VISUALS.length ?
     box.classList.remove("hidden"); if (document.pointerLockElement) document.exitPointerLock();
   }
   $("vidFile").onchange = () => { const f = $("vidFile").files[0]; $("vidFile").value = ""; if (f) playLocal(f, pickFor); };
-  $("bVidStop").onclick = () => { if (!isBoss()) return; gtvPlay(-1); if (visLocal) { URL.revokeObjectURL(visLocal); visLocal = ""; } sideLoop(0, null); sideLoop(1, null); if (media && media.kind === "mp4" && !(SHOW.ph === "song" && SHOW.song && !String(SHOW.song.link).startsWith("blob:"))) stopMedia(); toast("⏹ VIDEOS STOPPED"); };
-  for (const [id, where] of [["bVidBig", "big"], ["bVidTop", "top"], ["bVidChill", "chill"], ["bVidLeft", "left"], ["bVidRight", "right"]]) {
+  $("bVidStop").onclick = () => { if (!isBoss()) return; gtvPlay(-1); if (visLocal) { URL.revokeObjectURL(visLocal); visLocal = ""; } sideLoop(0, null); sideLoop(1, null); skyLoop(null); if (VJ.skyV >= 0) vjSend({ skyV: -1 }); if (media && media.kind === "mp4" && !(SHOW.ph === "song" && SHOW.song && !String(SHOW.song.link).startsWith("blob:"))) stopMedia(); toast("⏹ VIDEOS STOPPED"); };
+  for (const [id, where] of [["bVidBig", "big"], ["bVidTop", "top"], ["bVidChill", "chill"], ["bVidLeft", "left"], ["bVidRight", "right"], ["bVidSky", "sky"]]) {
     const t = $(id);
     t.ondragover = (e) => { if (!isBoss()) return; e.preventDefault(); e.stopPropagation(); t.classList.add("over"); };
     t.ondragleave = () => t.classList.remove("over");
@@ -4343,6 +4362,7 @@ function setVis(i) { VIS = Number.isInteger(i) && i >= 0 && i < VISUALS.length ?
 function playLocal(f, where) {   // a video from your computer: plays straight away, only on your screen
   if (!/^video\//.test(f.type)) { toast("THAT'S NOT A VIDEO FILE"); return; }
   const url = URL.createObjectURL(f), title = f.name.replace(/\.[^.]+$/, "").toUpperCase().slice(0, 40);
+  if (where === "sky") { skyLoop(url); toast(`🌌 SKY: ${title} (ONLY ON YOUR SCREEN)`); return; }
   if (where === "left" || where === "right") { sideLoop(where === "left" ? 0 : 1, url); toast(`${where === "left" ? "◧ LEFT" : "◨ RIGHT"} SCREEN: ${title} (ONLY ON YOUR SCREEN)`); return; }
   if (where === "chill") { gtvPlaySrc(url, title); toast(`🛋 CHILL ROOM SCREEN: ${title} (ONLY ON YOUR SCREEN)`); return; }
   if (where === "top") { if (visLocal) URL.revokeObjectURL(visLocal); visLocal = url; toast(`✨ TOP SCREEN: ${title} (ONLY ON YOUR SCREEN)`); }
@@ -4525,7 +4545,7 @@ function drawStageBits(t, pulse) {
 let vjBeatSent = 0;
 function hostStep() {
   if (SHOW.ph === "res" || SHOW.ph === "ok" || SHOW.ph === "song" || SHOW.ph === "off") SHOW.pull = "";   // (the kart race is over: nobody else gets pulled into it)
-  if (amHost && online && performance.now() - vjBeatSent > 4000) { vjBeatSent = performance.now(); online.wire.send("vj", { ver: PW_VER, trip: VJ.trip, hue: VJ.hue, warp: VJ.warp, lights: VJ.lights, vis: VIS, stage: VJ.stage, vid: VJ.vid, sky: VJ.sky, b8: VJ.b8, qk: VJ.qk, visL: VJ.visL, visR: VJ.visR }); }   // (so people who just arrived get it too)
+  if (amHost && online && performance.now() - vjBeatSent > 4000) { vjBeatSent = performance.now(); online.wire.send("vj", { ver: PW_VER, trip: VJ.trip, hue: VJ.hue, warp: VJ.warp, lights: VJ.lights, vis: VIS, stage: VJ.stage, vid: VJ.vid, sky: VJ.sky, b8: VJ.b8, qk: VJ.qk, visL: VJ.visL, visR: VJ.visR, skyV: VJ.skyV }); }   // (so people who just arrived get it too)
   if (!amHost || SHOW.ph === "off") return;
   const now = showNow(), el = (now - SHOW.t0) / 1000;
   let moved = false;
@@ -4659,7 +4679,7 @@ try {
 } catch {}
 // THE VERSION of the world. PINKMANE's packets carry it: anyone whose page is older (a tab left open from before an
 // update) is told to refresh, so everybody sees the same stage.
-const PW_VER = 303;
+const PW_VER = 304;
 let verWarned = false;
 function verCheck(d) {
   if (verWarned || !d || typeof d.ver !== "number" || d.ver <= PW_VER) return;
@@ -5222,6 +5242,15 @@ function frame(now) {
   gl.uniform1f(SKY.u.uTime, FX.t); fxUni(SKY); gl.uniform1f(SKY.u.uYaw, yaw); gl.uniform1f(SKY.u.uPitch, pitch); gl.uniform1f(SKY.u.uAsp, RW / RH); gl.uniform1f(SKY.u.uFov, fov);
   const skyT = skyTint(t); if (skyT[3] > 0) fog = fog.map((v, i) => v * 0.45 + skyT[i] * 0.4);   // (the haze on the horizon goes with the sky colour)
   gl.uniform1f(SKY.u.uTrip, trip); gl.uniform1f(SKY.u.uPulse, pulse); gl.uniform3fv(SKY.u.uFog, fog); gl.uniform4fv(SKY.u.uSkyT, skyT);
+  {   // the video sky (PINKMANE's menu: VIDEO → SKY): a loop from the site for everyone, or a file only on his screen
+    const want = SKYV.url ? "" : VJ.skyV >= 0 && VISUALS[VJ.skyV] ? String(VISUALS[VJ.skyV].file) : "";
+    if (!SKYV.url && want !== SKYV.shared) { SKYV.shared = want; SKYV.vid = want ? loopVid(want) : null; }
+    const v = SKYV.vid, ok = v && v.readyState >= 2;
+    if (v && v.paused) v.play().catch(() => {});
+    SKYV.k += ((ok ? 1 : 0) - SKYV.k) * Math.min(1, dt * 1.5);   // (it fades in and out)
+    gl.uniform1f(SKY.u.uVidK, SKYV.k); gl.uniform1f(SKY.u.uVidP, B808.k);
+    if (ok) { const tx = picTex(v, performance.now(), true); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tx); gl.uniform1i(SKY.u.uSkyV, 2); gl.activeTexture(gl.TEXTURE0); }
+  }
   fullscreen(SKY);
   gl.enable(gl.DEPTH_TEST); gl.clear(gl.DEPTH_BUFFER_BIT);
   gl.useProgram(P.p);
