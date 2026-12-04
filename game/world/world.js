@@ -120,6 +120,18 @@ export function startWorld(root, opts = {}) {
   #screen.dock.mini { width: 4px !important; opacity: 0.01 !important; pointer-events: none !important; }
   #dockBar { position: absolute; right: 12px; top: calc(37vh - 38px); width: min(36vw, 400px, 60vh); display: flex; gap: 6px; align-items: center; z-index: 34; font-family: var(--pw-font, monospace); }
   #dockBar.hidden { display: none; } #dockBar.mini { width: auto; } #dockBar.mini #dockMsg, #dockBar.mini #dockFull { display: none; }
+  #escMenu { position: absolute; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(10, 2, 20, 0.6); backdrop-filter: blur(4px); font-family: var(--pw-font, monospace); }
+  #escMenu.hidden { display: none; }
+  #escMenu .escBox { width: min(440px, 92%); max-height: 88%; overflow-y: auto; box-sizing: border-box; padding: 18px; color: #fff; background: rgba(18, 4, 30, 0.97); border: 3px solid #ff46c8; box-shadow: 0 0 40px rgba(255, 70, 200, 0.5); }
+  #escMenu .escT { display: block; text-align: center; font-size: 22px; color: #ffd84a; margin-bottom: 10px; }
+  #escMenu .escSec { margin: 14px 0 4px; font-size: 11px; color: #3ce8f0; border-bottom: 1px solid rgba(60, 232, 240, 0.3); padding-bottom: 3px; }
+  #escMenu label { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 11px; margin: 7px 0; }
+  #escMenu input[type=range] { width: 50%; accent-color: #ff46c8; }
+  #escMenu button { font-family: inherit; font-size: 11px; padding: 6px 12px; color: #fff; background: rgba(255, 255, 255, 0.08); border: 2px solid rgba(255, 70, 200, 0.6); cursor: pointer; }
+  #escMenu button.on { background: #ff46c8; color: #12041c; }
+  #escMenu > .escBox > button { display: block; width: 100%; margin: 6px 0; padding: 10px; }
+  #escMenu button.big { font-size: 15px; background: #ff46c8; color: #12041c; }
+  #escKeyList { font-size: 10px; line-height: 1.7; color: #cfe; padding: 6px 2px; } #escKeyList.hidden { display: none; }
   #tapSound { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); z-index: 46; font-family: var(--pw-font, monospace); font-size: 16px; font-weight: bold; padding: 16px 26px; color: #12041c; background: #ffd84a; border: 3px solid #fff; border-radius: 999px; box-shadow: 0 0 30px #ffd84a; cursor: pointer; animation: tapPulse 1s ease-in-out infinite; }
   #tapSound.hidden { display: none; }
   @keyframes tapPulse { 50% { transform: translateX(-50%) scale(1.07); } }
@@ -134,6 +146,7 @@ export function startWorld(root, opts = {}) {
   #quake { position: absolute; inset: 0; pointer-events: none; z-index: 6; opacity: 0;
     background: radial-gradient(circle at 0 0, rgba(255, 30, 160, 0.85), transparent 32%), radial-gradient(circle at 100% 0, rgba(255, 30, 160, 0.85), transparent 32%), radial-gradient(circle at 0 100%, rgba(120, 20, 255, 0.85), transparent 32%), radial-gradient(circle at 100% 100%, rgba(120, 20, 255, 0.85), transparent 32%); }
   #quake.on { animation: quake 2.5s ease-out forwards; }
+  body.calm #quake { display: none; }
   #quake { filter: opacity(calc(var(--qk, 0.3) * 1.7)); }   /* (the QUAKE slider: how strong the corners thump) */
   @keyframes quake { 0% { opacity: 1; transform: scale(1.08); } 8% { opacity: 0.35; transform: scale(1); } 16% { opacity: 1; transform: scale(1.07); } 26% { opacity: 0.3; } 36% { opacity: 0.9; transform: scale(1.05); } 48% { opacity: 0.25; } 60% { opacity: 0.7; transform: scale(1.03); } 75% { opacity: 0.2; } 85% { opacity: 0.45; } 100% { opacity: 0; transform: scale(1); } }
   /* ---- shout-outs from the DJ deck */
@@ -445,6 +458,25 @@ export function startWorld(root, opts = {}) {
 <div id="toast"></div>
 <div id="deckVj" class="hidden"><b>🎛 DJ DESK · EVERYONE SEES IT</b><label>TRIP<input type="range" id="dkTrip" min="0" max="1" step="0.01" value="0"></label><label>COLOUR<input type="range" id="dkHue" min="0" max="1" step="0.01" value="0"></label><label>MELT<input type="range" id="dkWarp" min="0" max="1" step="0.01" value="0"></label><label>LIGHTS<input type="range" id="dkLights" min="0" max="1" step="0.01" value="0.5"></label><button id="dkFlash">⚡ FLASH</button></div>
 <button id="fsBtn" class="hidden">⛶ FULL SCREEN</button>
+<div id="escMenu" class="hidden"><div class="escBox">
+  <b class="escT">⏸ PAUSED <small id="escVer" style="font-size:10px;color:#9fe8ff"></small></b>
+  <button id="escResume" class="big">▶ RESUME</button>
+  <div class="escSec">🔊 SOUND</div>
+  <label>VOLUME <input id="sVol" type="range" min="0" max="100"></label>
+  <label>ISLAND MUSIC <button id="sBg"></button></label>
+  <div class="escSec">🖱 CONTROLS</div>
+  <label>LOOK SPEED <input id="sSens" type="range" min="20" max="300"></label>
+  <label>INVERT UP / DOWN <button id="sInv"></button></label>
+  <label>FIELD OF VIEW <input id="sFov" type="range" min="70" max="140"></label>
+  <div class="escSec">✨ PICTURE</div>
+  <label>QUALITY <button id="sQual"></button></label>
+  <label>CALM MODE (NO SHAKE / FLASH / 808 WOBBLE) <button id="sCalm"></button></label>
+  <label>FULL SCREEN <button id="sFull"></button></label>
+  <button id="escKeys">⌨ ALL THE KEYS</button>
+  <div id="escKeyList" class="hidden">WASD / STICK = WALK · MOUSE = LOOK · SPACE = JUMP · SHIFT = RUN · F = USE (ZIPLINE, ARCADE, POOL, PAINTINGS, TV) · 4 = CARPET · 7 DANCE · 8 WAVE · 9 SIT · 0 LOOK · V = CAMERA · H = MENU · L = SONG LINE · U = SIDE PANEL · ALT or \` = MOUSE BACK · ENTER = CHAT · 1-5 = EMOJI IN PINK KART</div>
+  <button id="escReset">↺ RESET SETTINGS</button>
+  <button id="escGames">← BACK TO THE GAMES</button>
+</div></div>
 <button id="tapSound" class="hidden">🔊 TAP HERE FOR THE SOUND</button>
 <div id="dockBar" class="hidden"><span id="dockMsg">📺 NOW PLAYING</span><button id="dockMin">–</button></div>
 <div id="quake"></div>
@@ -483,7 +515,7 @@ export function startWorld(root, opts = {}) {
     <button id="pCam" data-key="KeyV">🎥</button>
     <button id="pDrink" class="hidden">🧪</button>
   </div>
-  <div id="topBtns"><button id="pHelp">?</button><button id="pChar">✎</button><button id="pNet" class="hidden">🌐</button><button id="pFull">⛶</button></div>
+  <div id="topBtns"><button id="pHelp">?</button><button id="pChar">✎</button><button id="pNet" class="hidden">🌐</button><button id="pFull">⛶</button><button id="pPause">⏸</button></div>
 </div>
 <input id="file" type="file" accept="audio/*" class="hidden" />
 <input id="vidFile" type="file" accept="video/*" class="hidden" />
@@ -775,7 +807,7 @@ void main(){
     vid = mix(vid, uFog, smoothstep(0.7, 1.0, vr) * 0.8);
     c = mix(c, vid * 0.9, uVidK * (1.0 - smoothstep(0.9, 1.06, vr)));
   }
-  if (uSkyT.a > 0.0) { float L = dot(c, vec3(0.3, 0.5, 0.2)); c = mix(c, uSkyT.rgb * (0.12 + L * 1.9) + vec3(L * L * 0.35), uSkyT.a); }   // PINKMANE's SKY COLOUR: the same sky, in his colour   // a second, wilder layer lower down
+  if (uSkyT.a > 0.0) { float L = dot(c, vec3(0.3, 0.5, 0.2)); vec3 tc = uSkyT.rgb / max(0.2, max(uSkyT.r, max(uSkyT.g, uSkyT.b))); tc = mix(vec3(dot(tc, vec3(0.33))), tc, 1.6); tc = clamp(tc, 0.0, 1.0); c = mix(c, tc * (0.1 + L * 1.6) + vec3(L * L * 0.25), uSkyT.a); }   // (pale colours get their colour pushed up, so the sky never turns flat grey)   // PINKMANE's SKY COLOUR: the same sky, in his colour   // a second, wilder layer lower down
   c = mix(uFog, c, smoothstep(-0.1, 0.06, el));
   gl_FragColor = vec4(c, 1.0);
 }`;
@@ -3067,6 +3099,9 @@ function letGoAll() { for (const k in keys) keys[k] = false; if (typeof joy !== 
 on(window, "blur", () => { letGoAll(); setTimeout(() => { const a = document.activeElement; if (a && a.tagName === "IFRAME" && a.closest && a.closest("#screen")) { try { a.blur(); } catch {} try { window.focus(); } catch {} } }, 400); });
 on(window, "visibilitychange", () => { if (document.hidden) letGoAll(); });
 let locked = false, lastSpot = SPOTS.stones;
+// ---- PLAYER SETTINGS (the Esc menu), saved in this browser
+const PSET = Object.assign({ sens: 1, inv: false, fov: 1, calm: false }, (() => { try { return JSON.parse(localStorage.getItem("pw-set") || "{}"); } catch { return {}; } })());
+const setSave = () => { try { localStorage.setItem("pw-set", JSON.stringify(PSET)); } catch {} };
 on(window, "keydown", (e) => {
   if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
   // THE MOUSE BACK: Alt or ` (the key under Esc) frees the arrow, so you can click the menu / panel without Esc
@@ -3103,6 +3138,7 @@ on(window, "keydown", (e) => {
   if (e.code === "KeyF" && SPAWN_LOOK.near >= 0) { ARTLIST = SPAWN_ART; museumOpen(SPAWN_LOOK.near); return; }
   if (e.code === "Space" && me.zip >= 0 && me.zip > 0.03) { me.zip = -1; me.vy = 0; toast("YOU LET GO!"); return; }   // (let go of the zipline whenever you like)
   if (e.code === "Escape" && ARC.open) { arcadeOpen(false); return; }
+  if (e.code === "Escape") { escMenu(); return; }
   if (ARC.open) return;
   if (e.code === "KeyH") toggleMenu();
   if (e.code === "KeyN") bgToggle();
@@ -3124,11 +3160,11 @@ let dragging = false;
 C.addEventListener("mousedown", () => (dragging = true));
 on(window, "mouseup", () => (dragging = false));
 let crDrag = 0;
-on(window, "mousemove", (e) => { if (crOpen && dragging) { crDrag -= e.movementX * 0.01; return; } if (!locked && !dragging) return; me.yaw -= e.movementX * 0.0022; me.pitch = Math.max(-1.1, Math.min(PMAX, me.pitch - e.movementY * 0.0022)); });
+on(window, "mousemove", (e) => { if (crOpen && dragging) { crDrag -= e.movementX * 0.01; return; } if (!locked && !dragging) return; me.yaw -= e.movementX * 0.0022 * PSET.sens; me.pitch = Math.max(-1.1, Math.min(PMAX, me.pitch - e.movementY * 0.0022 * PSET.sens * (PSET.inv ? -1 : 1))); });
 C.addEventListener("wheel", (e) => { if (keys.KeyZ || FX.lock) { FX.amt = Math.max(1.5, Math.min(8, FX.amt * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); e.preventDefault(); return; } me.pitch = Math.max(-1.1, Math.min(PMAX, me.pitch - e.deltaY * 0.0015)); e.preventDefault(); }, { passive: false });
 let touchX = null, touchY = null;
 C.addEventListener("touchstart", (e) => { const t = e.targetTouches[0]; touchX = t.clientX; touchY = t.clientY; ensureAudio(); actx.resume(); $("hint").classList.add("hidden"); });
-C.addEventListener("touchmove", (e) => { const t = e.targetTouches[0]; if (!t) return; if (crOpen) { crDrag -= (t.clientX - touchX) * 0.012; } else { me.yaw -= (t.clientX - touchX) * 0.006; me.pitch = Math.max(-1.1, Math.min(PMAX, me.pitch - (t.clientY - touchY) * 0.005)); } touchX = t.clientX; touchY = t.clientY; e.preventDefault(); }, { passive: false });
+C.addEventListener("touchmove", (e) => { const t = e.targetTouches[0]; if (!t) return; if (crOpen) { crDrag -= (t.clientX - touchX) * 0.012; } else { me.yaw -= (t.clientX - touchX) * 0.006 * PSET.sens; me.pitch = Math.max(-1.1, Math.min(PMAX, me.pitch - (t.clientY - touchY) * 0.005 * PSET.sens * (PSET.inv ? -1 : 1))); } touchX = t.clientX; touchY = t.clientY; e.preventDefault(); }, { passive: false });
 
 // ---------------------------------------------------------------- THE MENU (H): tiles you click, or their keys
 function zipGo() { if (me.zip >= 0) return; ride = 0; emote = 0; me.zip = 0; me.zipV = 6; toast("🚡 ZIPLINE TO THE STAGE · SPACE = LET GO"); }
@@ -3980,7 +4016,7 @@ function skyTint(t) {
 const B808 = { k: 0, node: null, stream: null, sent: 0 };
 function on808(mine) {
   if (!VJ.b8) return;
-  B808.k = 1;
+  if (!PSET.calm) B808.k = 1;
   if (mine && amHost && online) online.wire.send("vj", { h8: 1 });   // (PINKMANE's tab hears it and tells everyone)
 }
 function make808(sr) {
@@ -4210,6 +4246,18 @@ function fullVideo(on) { FULLV = !!on && !!media; $("screen").classList.toggle("
 let DOCK_MINI = false, dockTxt = "";
 // the panel on the right (online, PINKMANE's show controls, the mods' stuff): U or its button hides it, the little pill brings it back
 let NET_GONE = false;
+function escMenu(open) {
+  const m = $("escMenu"), on = open === undefined ? m.classList.contains("hidden") : open;
+  m.classList.toggle("hidden", !on);
+  if (on) { if (document.pointerLockElement) document.exitPointerLock(); for (const k in keys) keys[k] = false; escLook(); }
+}
+function escLook() {
+  $("escVer").textContent = "· WORLD v" + PW_VER;
+  $("sVol").value = Math.round(VOL.v * 100); $("sSens").value = Math.round(PSET.sens * 100); $("sFov").value = Math.round(PSET.fov * 100);
+  const tg = (id, on, a, b) => { $(id).textContent = on ? a : b; $(id).classList.toggle("on", !!on); };
+  tg("sBg", BG.on, "ON", "OFF"); tg("sInv", PSET.inv, "ON", "OFF"); tg("sCalm", PSET.calm, "ON", "OFF"); tg("sFull", !!fsEl(), "ON", "OFF");
+  $("sQual").textContent = qi === -1 ? "AUTO" : ["NORMAL", "SOFTER", "SHARP"][qi];
+}
 function netPanel(on) { NET_GONE = on === undefined ? !NET_GONE : !on; $("net").classList.toggle("gone", NET_GONE); if (!NET_GONE && document.pointerLockElement) document.exitPointerLock(); }
 function placeScreen() {
   { const need = !!(media && media.kick && !media.started && performance.now() - (media.t0 || 0) > 2000 && VOL.v > 0.01); $("tapSound").classList.toggle("hidden", !need); }
@@ -4330,7 +4378,7 @@ async function camOn(where, dev) {
     else { const S = SIDE[where === "left" ? 0 : 1]; sideLoop(where === "left" ? 0 : 1, null); S.url = "cam"; S.vid = CAM.vid; }
     CAM.on[where] = true; visShown = -3;
     toast(`📷 CAMERA ON THE ${where.toUpperCase()} SCREEN (ONLY YOU + YOUR STREAM SEE IT)`);
-  } catch { toast("📷 COULDN'T OPEN THAT CAMERA · IS ANOTHER APP (OBS, ZOOM…) USING IT?"); }
+  } catch (er) { const n = (er && er.name) || ""; toast(n === "NotReadableError" || n === "AbortError" ? "📷 THAT CAMERA IS BUSY · CLOSE IT IN OBS / DISCORD / ZOOM / THE DROIDCAM PREVIEW, THEN TRY AGAIN" : n === "OverconstrainedError" || n === "NotFoundError" ? "📷 THAT CAMERA ISN'T THERE ANY MORE · IS DROIDCAM STILL CONNECTED?" : n === "NotAllowedError" ? "📷 NO CAMERA ALLOWED · CLICK THE CAMERA ICON IN THE ADDRESS BAR AND ALLOW IT" : "📷 COULDN'T OPEN THAT CAMERA (" + n + ")"); }
 }
 function camOff(where) {
   if (!CAM.on[where]) return; CAM.on[where] = false; visShown = -3;
@@ -4389,12 +4437,17 @@ function setVis(i) { VIS = Number.isInteger(i) && i >= 0 && i < VISUALS.length ?
     $("lpCam").style.display = where === "sky" ? "none" : "";
     $("lpCam").onclick = async () => {   // 1) ask for a camera once (so the names show), 2) list them, 3) pick one
       try {
-        const tmp = await navigator.mediaDevices.getUserMedia({ video: true }); tmp.getTracks().forEach((t) => t.stop());
+        // (asking once makes the camera NAMES show up. If the default camera is busy or broken that ask fails, but the
+        //  list still works: so carry on either way, and only stop if there really are no cameras)
+        let why = "";
+        try { const tmp = await navigator.mediaDevices.getUserMedia({ video: true }); tmp.getTracks().forEach((t) => t.stop()); } catch (er) { why = (er && er.name) || ""; }
+        if (why === "NotAllowedError" || why === "SecurityError") throw new Error("denied");
         const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
+        if (!cams.length) { toast("📷 NO CAMERA FOUND · START DROIDCAM ON YOUR PC + PHONE, THEN TRY AGAIN"); return; }
         let last = ""; try { last = localStorage.getItem("pw-cam") || ""; } catch {}
-        list.innerHTML = `<i>PICK YOUR CAMERA (DROIDCAM: KEEP THE APP OPEN ON YOUR PHONE + PC):</i>` + cams.map((d, k) => `<button data-c="${d.deviceId.replace(/"/g, "")}" class="${d.deviceId === last ? "on" : ""}">📷 ${(d.label || "CAMERA " + (k + 1)).replace(/[<>&]/g, "").toUpperCase().slice(0, 50)}</button>`).join("");
+        list.innerHTML = `<i>PICK YOUR CAMERA (DROIDCAM: KEEP THE APP OPEN ON YOUR PHONE + PC):</i>` + cams.map((d, k) => `<button data-c="${d.deviceId.replace(/"/g, "")}" class="${d.deviceId === last || (!last && /droid/i.test(d.label)) ? "on" : ""}">📷 ${(d.label || "CAMERA " + (k + 1)).replace(/[<>&]/g, "").toUpperCase().slice(0, 50)}</button>`).join("");
         for (const b of list.querySelectorAll("button")) b.onclick = () => { box.classList.add("hidden"); camOn(where, b.dataset.c); };
-      } catch { toast("📷 NO CAMERA ALLOWED · CLICK THE CAMERA ICON IN THE ADDRESS BAR AND ALLOW IT"); }
+      } catch (er) { toast(er && er.message === "denied" ? "📷 NO CAMERA ALLOWED · CLICK THE CAMERA ICON IN THE ADDRESS BAR AND ALLOW IT" : "📷 COULDN'T LIST THE CAMERAS · TRY AGAIN"); }
     };
     $("lpNo").onclick = () => box.classList.add("hidden");
     box.classList.remove("hidden"); if (document.pointerLockElement) document.exitPointerLock();
@@ -4542,8 +4595,11 @@ function enterPhase() {
     startMedia(SHOW.song, (showNow() - SHOW.t0) / 1000);
     const mine = SHOW.song.id === myId() || (online && SHOW.song.name.toUpperCase() === online.name.toUpperCase());
     const chill = SHOW.song.v === "chill";
-    if (mine) { if (chill) placeChillStar(); else { placeMe(STG.perform[0], STG.perform[1], -Math.PI / 2, 0); emote = 1; } }
-    else if (!amHost) { if (chill) { placeChillSeat(); toast(`🛋 ${SHOW.song.name}'S SONG · IN THE CHILL ROOM`); } else placeCrowd(); }
+    const auto = String(SHOW.song.id).startsWith("mix:");   // (autoplay from the mix: nobody gets moved, it's just the next song)
+    // PINKMANE himself is never moved when he plays something (he keeps his camera view for the stream); winners and requesters still go on stage
+    if (amHost || auto) {}
+    else if (mine) { if (chill) placeChillStar(); else { placeMe(STG.perform[0], STG.perform[1], -Math.PI / 2, 0); emote = 1; } }
+    else if (!amHost) { if (chill) { placeChillSeat(); toast(`🛋 ${SHOW.song.name}'S SONG · IN THE CHILL ROOM`); } else if (Math.hypot(me.x - 130, me.z - 15) > 40) placeCrowd(); }   // (already at the stage: you stay where you stand)
     $("winPick").classList.add("hidden");
   } else stopMedia();
   if (ph === "count") { ringIdx = 0; raceDone = false; raceMs = 0; if (!amHost) placeGrid(); }
@@ -4731,7 +4787,7 @@ try {
 } catch {}
 // THE VERSION of the world. PINKMANE's packets carry it: anyone whose page is older (a tab left open from before an
 // update) is told to refresh, so everybody sees the same stage.
-const PW_VER = 307;
+const PW_VER = 312;
 let verWarned = false;
 function verCheck(d) {
   if (verWarned || !d || typeof d.ver !== "number" || d.ver <= PW_VER) return;
@@ -4992,6 +5048,23 @@ on(document, "fullscreenchange", fsLook); on(document, "webkitfullscreenchange",
 $("netHide").onclick = () => netPanel(false); $("netPill").onclick = () => netPanel(true);
 for (const id of ["netHide", "netPill"]) $(id).addEventListener("pointerdown", (e) => e.stopPropagation());
 $("fsBtn").onclick = toggleFs; $("pFull").onclick = toggleFs;
+$("escResume").onclick = () => escMenu(false);
+$("pPause").onclick = () => escMenu(true); $("pPause").addEventListener("pointerdown", (e) => e.stopPropagation());
+$("escMenu").onclick = (e) => { if (e.target.id === "escMenu") escMenu(false); };
+$("escMenu").addEventListener("pointerdown", (e) => e.stopPropagation());
+$("escMenu").onkeydown = (e) => { if (e.code !== "Escape") e.stopPropagation(); };
+document.body.classList.toggle("calm", PSET.calm);
+$("sVol").oninput = (e) => { const v = $("vol"); v.value = e.target.value; v.dispatchEvent(new Event("input", { bubbles: true })); };
+$("sSens").oninput = (e) => { PSET.sens = e.target.value / 100; setSave(); };
+$("sFov").oninput = (e) => { PSET.fov = e.target.value / 100; setSave(); };
+$("sBg").onclick = () => { bgToggle(); escLook(); };
+$("sInv").onclick = () => { PSET.inv = !PSET.inv; setSave(); escLook(); };
+$("sCalm").onclick = () => { PSET.calm = !PSET.calm; setSave(); if (PSET.calm) B808.k = 0; document.body.classList.toggle("calm", PSET.calm); escLook(); };
+$("sFull").onclick = () => { toggleFs(); setTimeout(escLook, 400); };
+$("sQual").onclick = () => { qi = qi === QUALITY.length - 1 ? -1 : qi + 1; makeTargets(); escLook(); };
+$("escKeys").onclick = () => $("escKeyList").classList.toggle("hidden");
+$("escReset").onclick = () => { Object.assign(PSET, { sens: 1, inv: false, fov: 1, calm: false }); setSave(); escLook(); toast("↺ SETTINGS RESET"); };
+$("escGames").onclick = () => { location.href = "/"; };
 $("tapSound").onclick = (e) => { e.stopPropagation(); if (actx) actx.resume(); if (media && media.kick) media.kick(); if (media) media.t0 = performance.now(); };   // (the tap itself is what lets a phone play sound)
 $("tapSound").addEventListener("pointerdown", (e) => e.stopPropagation());
 $("dockMsg").onclick = () => $("tapSound").click();
@@ -5281,7 +5354,7 @@ function frame(now) {
   vjStep(dt);
   trip += (Math.max(tripOn ? 1 : 0, VJS.trip, BURST.trip) - trip) * Math.min(1, dt * (VJ.on ? 3 : 0.8));
   fxStep(dt); FX.zoom += (FX.zoomWant() - FX.zoom) * Math.min(1, dt * 6);
-  const fov = SHOT && SHOT.fov ? SHOT.fov : (portrait ? 1.2 : 1.0) / FX.zoom;
+  const fov = SHOT && SHOT.fov ? SHOT.fov : (portrait ? 1.2 : 1.0) * PSET.fov / FX.zoom;
   if (SHOT) { [cx, cy, cz] = SHOT.cam; const dx = SHOT.look[0] - cx, dy = SHOT.look[1] - cy, dz = SHOT.look[2] - cz; yaw = Math.atan2(dx, dz); pitch = Math.atan2(dy, Math.hypot(dx, dz)); }
   VIEW = chain(M4.rz(-me.lean * (fp ? 1 : cine ? 0 : 0.4)), M4.rx(-pitch), M4.ry(Math.PI - yaw), M4.tr(-cx, -cy, -cz)); camPos[0] = cx; camPos[1] = cy; camPos[2] = cz;
   PROJ = M4.persp(fov, RW / RH, 0.08, 600);
@@ -5294,9 +5367,15 @@ function frame(now) {
   // ---- the scene
   gl.bindFramebuffer(gl.FRAMEBUFFER, scene.fb); gl.viewport(0, 0, RW, RH);
   gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
+  gl.colorMask(true, true, true, true); gl.clearColor(fog[0], fog[1], fog[2], 1); gl.clear(gl.COLOR_BUFFER_BIT);   // (a fresh picture every frame: if anything ever fails to draw, it can't leave smeared copies of old frames behind)
+  for (const u of [0, 1, 2]) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, null); } gl.activeTexture(gl.TEXTURE0);   // (no old picture left plugged in while drawing a new one)
   gl.useProgram(SKY.p);
   gl.uniform1f(SKY.u.uTime, FX.t); fxUni(SKY); gl.uniform1f(SKY.u.uYaw, yaw); gl.uniform1f(SKY.u.uPitch, pitch); gl.uniform1f(SKY.u.uAsp, RW / RH); gl.uniform1f(SKY.u.uFov, fov);
-  const skyT = skyTint(t); if (skyT[3] > 0) fog = fog.map((v, i) => v * 0.45 + skyT[i] * 0.4);   // (the haze on the horizon goes with the sky colour)
+  const skyT = skyTint(t);
+  if (skyT[3] > 0) {   // (the haze on the horizon takes the sky colour's HUE, but keeps its own darkness: a pale sky colour no longer washes the whole world grey)
+    const lum = (c) => c[0] * 0.3 + c[1] * 0.5 + c[2] * 0.2, lf = lum(fog), lt = Math.max(0.05, lum(skyT));
+    fog = fog.map((v, i) => v * 0.5 + Math.min(1, skyT[i] * lf / lt) * 0.5);
+  }
   gl.uniform1f(SKY.u.uTrip, trip); gl.uniform1f(SKY.u.uPulse, pulse); gl.uniform3fv(SKY.u.uFog, fog); gl.uniform4fv(SKY.u.uSkyT, skyT);
   {   // the video sky (PINKMANE's menu: VIDEO → SKY): a loop from the site for everyone, or a file only on his screen
     const want = SKYV.url ? "" : VJ.skyV >= 0 && VISUALS[VJ.skyV] ? String(VISUALS[VJ.skyV].file) : "";
@@ -5304,7 +5383,7 @@ function frame(now) {
     const v = SKYV.vid, ok = v && v.readyState >= 2;
     if (v && v.paused) v.play().catch(() => {});
     SKYV.k += ((ok ? 1 : 0) - SKYV.k) * Math.min(1, dt * 1.5);   // (it fades in and out)
-    gl.uniform1f(SKY.u.uVidK, SKYV.k); gl.uniform1f(SKY.u.uVidP, B808.k);
+    gl.uniform1f(SKY.u.uVidK, SKYV.k); gl.uniform1f(SKY.u.uVidP, B808.k); gl.uniform1i(SKY.u.uSkyV, 2);   // (always unit 2: left on unit 0 it pointed at the picture being drawn, a "feedback loop" the GPU refuses)
     if (ok) { const tx = picTex(v, performance.now(), true); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, tx); gl.uniform1i(SKY.u.uSkyV, 2); gl.activeTexture(gl.TEXTURE0); }
   }
   fullscreen(SKY);
@@ -5459,7 +5538,7 @@ function frame(now) {
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, scene.tex); gl.uniform1i(COMP.u.uTex, 0);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, bloomA.tex); gl.uniform1i(COMP.u.uBloom, 1);
   gl.uniform1f(COMP.u.uUnder, underK); gl.uniform1f(COMP.u.uTrip, trip); gl.uniform1f(COMP.u.uHue, (VJS.hue + BURST.hue) % 1); gl.uniform1f(COMP.u.uFlash, VJ.flash); gl.uniform1f(COMP.u.uWarp, Math.min(1, VJS.warp + BURST.warp + B808.k * 0.55)); gl.uniform1f(COMP.u.uBloomK, SET.bloom * (1 + pulse + trip * 0.2 + VJ.flash * 2) * (inMuseum(camPos[0], camPos[2], 1) && camPos[1] < MUS_FL + MUS_WALL + 1 ? 0.12 : 1));   // (in the gallery: almost no glow, so the paintings keep their real colours)
-  gl.uniform1f(COMP.u.uTime, FX.t); gl.uniform1f(COMP.u.uShake, Math.sin(t * 70) * quakeK() * 3.2 * VJ.qk);   // (the QUAKE slider sets how hard: 0 = no shake at all)
+  gl.uniform1f(COMP.u.uTime, FX.t); gl.uniform1f(COMP.u.uShake, PSET.calm ? 0 : Math.sin(t * 70) * quakeK() * 3.2 * VJ.qk);   // (the QUAKE slider sets how hard: 0 = no shake at all)
   fullscreen(COMP);
   gl.activeTexture(gl.TEXTURE0);
   menuStep(dt);   // (these run even before you click in)
