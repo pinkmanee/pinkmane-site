@@ -4595,11 +4595,8 @@ function enterPhase() {
     startMedia(SHOW.song, (showNow() - SHOW.t0) / 1000);
     const mine = SHOW.song.id === myId() || (online && SHOW.song.name.toUpperCase() === online.name.toUpperCase());
     const chill = SHOW.song.v === "chill";
-    const auto = String(SHOW.song.id).startsWith("mix:");   // (autoplay from the mix: nobody gets moved, it's just the next song)
-    // PINKMANE himself is never moved when he plays something (he keeps his camera view for the stream); winners and requesters still go on stage
-    if (amHost || auto) {}
-    else if (mine) { if (chill) placeChillStar(); else { placeMe(STG.perform[0], STG.perform[1], -Math.PI / 2, 0); emote = 1; } }
-    else if (!amHost) { if (chill) { placeChillSeat(); toast(`🛋 ${SHOW.song.name}'S SONG · IN THE CHILL ROOM`); } else if (Math.hypot(me.x - 130, me.z - 15) > 40) placeCrowd(); }   // (already at the stage: you stay where you stand)
+    if (mine) { if (chill) placeChillStar(); else { placeMe(STG.perform[0], STG.perform[1], -Math.PI / 2, 0); emote = 1; } }
+    else if (!amHost) { if (chill) { placeChillSeat(); toast(`🛋 ${SHOW.song.name}'S SONG · IN THE CHILL ROOM`); } else placeCrowd(); }
     $("winPick").classList.add("hidden");
   } else stopMedia();
   if (ph === "count") { ringIdx = 0; raceDone = false; raceMs = 0; if (!amHost) placeGrid(); }
@@ -4787,7 +4784,7 @@ try {
 } catch {}
 // THE VERSION of the world. PINKMANE's packets carry it: anyone whose page is older (a tab left open from before an
 // update) is told to refresh, so everybody sees the same stage.
-const PW_VER = 312;
+const PW_VER = 311;
 let verWarned = false;
 function verCheck(d) {
   if (verWarned || !d || typeof d.ver !== "number" || d.ver <= PW_VER) return;
