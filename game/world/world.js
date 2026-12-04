@@ -432,7 +432,7 @@ export function startWorld(root, opts = {}) {
     <div id="hMixRow" style="display:flex;gap:4px;margin:4px 0"><input id="hMixIn" placeholder="AUTOPLAY: PASTE YOUR YOUTUBE MIX / PLAYLIST LINK" style="flex:1;min-width:0" /><button id="hMixGo">📻 SET</button></div>
     <div id="hMixInfo" class="nsl" style="display:none"></div>
     <div id="hVenue">PLAY IN: <button data-v="" class="on">🎤 STAGE</button><button data-v="chill">🛋 CHILL ROOM</button></div>
-    <div id="hMusicRow"><button id="hPlay">▶ PLAY</button><button id="hSkip">⏭ SKIP</button><button id="hRace" title="one of your songs, on the stage, for everyone">🎤 MINE ON STAGE</button></div>
+    <div id="hMusicRow"><button id="hPause" title="pause the song / video for everyone, and carry on from the same spot">⏸ PAUSE</button><button id="hPlay">▶ PLAY</button><button id="hSkip">⏭ SKIP</button><button id="hRace" title="one of your songs, on the stage, for everyone">🎤 MINE ON STAGE</button></div>
     <div class="nsl">👻 GHOST RACE · SAME TRACK, EVERYONE AT ONCE, TOP 2 GET PLAYED</div>
     <div id="hRaceRow"><select id="hRaceGame"><option value="jungle">PINK JUNGLE</option><option value="jet">PINK JETPACK</option></select><button id="hRaceOpen" title="opens the game in a new tab with your lobby">OPEN MY LOBBY ↗</button></div>
     <div class="nsl">🎯 SCORE ATTACK · ONE LIFE EACH, HIGHEST SCORE WINS, TOP 2 GET PLAYED</div>
@@ -442,7 +442,7 @@ export function startWorld(root, opts = {}) {
     <div class="nsl hidden">✨ TOP SCREEN · VISUALS</div>
     <div id="hVisRow" style="display:none"><select id="hVisPick"></select></div>
     <div id="hNext" class="hidden"><div class="nsl">🎤 NEXT SONG · CHECK IT FIRST</div><div id="hNextWho"></div><a id="hNextLink" target="_blank" rel="noopener noreferrer">LISTEN TO IT ↗</a><div><button id="hOk">✔ APPROVE · PLAY</button><button id="hNo">✕ SKIP IT</button></div></div>
-    <div class="nsl">MODS (THEY GET THE DJ DECK · Q)</div>
+    <div class="nsl">PEOPLE HERE · TAP A NAME = MOD (DJ DECK) · ✕ = KICK</div>
     <div id="hMods" style="display:flex;flex-wrap:wrap;gap:4px;font-size:10px"></div>
     <div class="nsl">VJ · EVERYONE SEES THIS</div>
     <div class="vj"><label>TRIP<input type="range" id="vjTrip" min="0" max="1" step="0.01" value="0"></label><label>COLOUR<input type="range" id="vjHue" min="0" max="1" step="0.01" value="0"></label><label>MELT<input type="range" id="vjWarp" min="0" max="1" step="0.01" value="0"></label><label>LIGHTS<input type="range" id="vjLights" min="0" max="1" step="0.01" value="0.5"></label></div>
@@ -1735,6 +1735,19 @@ function drawMuseum() {
   if (!musQuad) { musQuad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, musQuad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5, -0.5, 0, 0, 1, 0.5, -0.5, 0, 1, 1, 0.5, 0.5, 0, 1, 0, -0.5, -0.5, 0, 0, 1, 0.5, 0.5, 0, 1, 0, -0.5, 0.5, 0, 0, 0]), gl.STATIC_DRAW); }
   const quads = [];
   const inHall = inMuseum(camPos[0], camPos[2], 1) && camPos[1] < MUS_FL + MUS_WALL + 1, lv = musLevel(me.y);
+  if (inHall && lv === MUS_N - 1) {   // THE CHILL ROOM, DRAWN BY PINKMANE: his wall drawing on all four walls, his wood on the floor
+    const fl = musFloorY(MUS_N - 1), W2 = MUS_W / 2 - 0.25, L2 = MUS_L / 2 - 0.25, H = MUS_WALL, [mx, mz] = MUS;
+    const wt = musTexFor(SITE + "/chill/room-wall.webp", null, 2048), ft = musTexFor(SITE + "/chill/room-floor.webp", null, 2048);
+    if (wt) {
+      for (const k of [-1, 0, 1]) {   // the long walls: the drawing three times side by side
+        quads.push([wt, chain(T(mx + k * 24, fl + H / 2, mz - L2 + 0.1, 0), M4.sc(24, H, 1)), 1]);
+        quads.push([wt, chain(T(mx + k * 24, fl + H / 2, mz + L2 - 0.1, Math.PI), M4.sc(24, H, 1)), 1]);
+      }
+      quads.push([wt, chain(T(mx - W2 + 0.1, fl + H / 2, mz, Math.PI / 2), M4.sc(MUS_L, H, 1)), 1]);
+      quads.push([wt, chain(T(mx + W2 - 0.1, fl + H / 2, mz, -Math.PI / 2), M4.sc(MUS_L, H, 1)), 1]);
+    }
+    if (ft) quads.push([ft, chain(T(mx, fl + 0.04, mz, 0, -Math.PI / 2), M4.sc(MUS_W, MUS_L, 1)), 1]);
+  }
   if (inHall) for (const g of MUS_HANG) { if (g.lv !== lv) continue; const tx = musTexFor(artSrc(g.p), null, g.h > 2.6 || g.w > 3.4 ? 1024 : 512); if (tx) quads.push([tx, chain(T(g.x + Math.sin(g.yaw) * 0.16, g.y, g.z + Math.cos(g.yaw) * 0.16, g.yaw), M4.sc(g.w, g.h, 1))]); }
   if (inHall && lv === MUS_N - 1) {   // the video screen: the playing video, or its "pick a video" picture
     let tx = null;
@@ -1756,7 +1769,9 @@ function drawMuseum() {
   const tp = TEX.a("aPos"), tu = TEX.a("aUv");
   gl.enableVertexAttribArray(tp); gl.vertexAttribPointer(tp, 3, gl.FLOAT, false, 20, 0);
   gl.enableVertexAttribArray(tu); gl.vertexAttribPointer(tu, 2, gl.FLOAT, false, 20, 12);
-  for (const [tx, m] of quads) { gl.bindTexture(gl.TEXTURE_2D, tx); gl.uniform1i(TEX.u.uTex, 0); gl.uniformMatrix4fv(TEX.u.uM, false, m); gl.drawArrays(gl.TRIANGLES, 0, 6); }
+  gl.enable(gl.POLYGON_OFFSET_FILL);   // (the wallpaper sits a hair in front of the wall, the pictures a hair in front of the wallpaper: no stripes)
+  for (const [tx, m, back] of quads) { gl.polygonOffset(back ? -1 : -3, back ? -1 : -3); gl.bindTexture(gl.TEXTURE_2D, tx); gl.uniform1i(TEX.u.uTex, 0); gl.uniformMatrix4fv(TEX.u.uM, false, m); gl.drawArrays(gl.TRIANGLES, 0, 6); }
+  gl.disable(gl.POLYGON_OFFSET_FILL);
   for (let i = 0; i < 8; i++) gl.disableVertexAttribArray(i);
   gl.useProgram(P.p); gl.bindTexture(gl.TEXTURE_2D, atlasTex);
 }
@@ -3474,6 +3489,9 @@ const r2 = (v) => Math.round(v * 100) / 100;
 const playerName = (from) => { const i = from.indexOf("~"); return (i >= 0 ? from.slice(i + 1) : "?").slice(0, 12); };
 function onPacket(p) {
   if (p.n === "bye") { dropPlayer(p.from); return; }
+  if (p.n === "rc") { rcHostPacket(p); return; }
+  if (p.n === "rcs") { rcShow(p); return; }
+  if (RC && p.n !== "show" && p.n !== "vj" && p.n !== "mods") return;   // (the remote shows no world: it needs no players)
   if (p.n === "show" || p.n === "fin") { onShowPacket(p); return; }
   if (p.n === "venue") { onVenue(p); return; }
   if (p.n === "req") { onReq(p); return; }
@@ -3488,7 +3506,9 @@ function onPacket(p) {
     }
     return;
   }
-  if (p.n === "mods") { if (isHostName(p.from) && p.d && Array.isArray(p.d.ids)) { MODS.clear(); for (const id of p.d.ids.slice(0, 50)) if (typeof id === "string") MODS.add(id.slice(0, 60)); if (!amHost) { CHAT.muted = new Set(Array.isArray(p.d.muted) ? p.d.muted.slice(0, 50).map(String) : []); CHAT.on = p.d.chat !== false; } } return; }
+  if (p.n === "mods") { if (isHostName(p.from) && p.d && Array.isArray(p.d.ids)) { MODS.clear(); for (const id of p.d.ids.slice(0, 50)) if (typeof id === "string") MODS.add(id.slice(0, 60)); if (!amHost) { CHAT.muted = new Set(Array.isArray(p.d.muted) ? p.d.muted.slice(0, 50).map(String) : []); CHAT.on = p.d.chat !== false;
+      if (online && online.name !== "PINKMANE" && Array.isArray(p.d.ban) && p.d.ban.map(String).includes(online.name)) { netLeave(); $("netMsg").textContent = "🚪 PINKMANE REMOVED YOU FROM THE WORLD"; toast("🚪 PINKMANE REMOVED YOU FROM THE WORLD"); }
+    } } return; }
   if (p.n === "c") { chatIn(p); return; }
   if (p.n === "fart") { const pl = players.get(p.from); if (pl && performance.now() - (pl.fartAt || 0) > 1500) { pl.fartAt = performance.now(); fartAt(pl.x, pl.y, pl.z, pl.yaw, 1.4); } return; }
   if (p.n === "radio") { if (isHostName(p.from)) onRadio(p.d); return; }
@@ -3760,18 +3780,30 @@ function modsStep(dt) {
   if (!amHost) return;
   MODS.clear();
   for (const [id, pl] of players) if (MOD_NAMES.has(pl.name)) MODS.add(id);
-  const key = [...MODS].sort().join(","), names = [...players.values()].map((p) => p.name).sort().join(",");
+  const key = [...MODS].sort().join(","), names = [...players.values()].map((p) => p.name).sort().join(",") + "|" + [...BAN].join(",");
   modsT += dt;
-  if (key !== modsKey || modsT > 5 || CHAT.dirty) { CHAT.dirty = false; modsT = 0; online.wire.send("mods", { ids: [...MODS], muted: [...CHAT.muted], chat: CHAT.on }, { latest: true }); }
+  if (key !== modsKey || modsT > 5 || CHAT.dirty) { CHAT.dirty = false; modsT = 0; online.wire.send("mods", { ids: [...MODS], muted: [...CHAT.muted], chat: CHAT.on, ban: [...BAN] }, { latest: true }); }
   if (key + names !== $("hMods").dataset.k) {   // redraw the list
     $("hMods").dataset.k = key + names;
     const list = [...players.values()].map((p) => p.name).filter((n, i, a) => n !== "PINKMANE" && a.indexOf(n) === i);
-    $("hMods").innerHTML = list.length ? list.map((n) => `<button data-mod="${n}" class="${MOD_NAMES.has(n) ? "mod" : ""}">${MOD_NAMES.has(n) ? "★ " : ""}${n}</button>`).join("") : "<i>NOBODY ELSE ONLINE YET</i>";
+    $("hMods").innerHTML = (list.length ? list.map((n) => `<span style="display:inline-flex"><button data-mod="${n}" class="${MOD_NAMES.has(n) ? "mod" : ""}">${MOD_NAMES.has(n) ? "★ " : ""}${n}</button><button data-kick="${n}" title="kick ${n} out of the world" style="background:#7a1030;color:#fff">✕</button></span>`).join("") : "<i>NOBODY ELSE ONLINE YET</i>")
+      + [...BAN].map((n) => `<button data-unban="${n}" title="let ${n} come back" style="opacity:0.7">↩ ${n} (KICKED)</button>`).join("");
   }
   modsKey = key;
 }
+// KICK: PINKMANE's ✕ next to a name (tap twice). The name goes on a list that everyone's page gets every few seconds:
+// that player's page leaves by itself, and can't come back in until PINKMANE taps "↩ NAME (KICKED)".
+const BAN = new Set((() => { try { return JSON.parse(sessionStorage.getItem("pw-ban") || "[]"); } catch { return []; } })());
+const banSave = () => { try { sessionStorage.setItem("pw-ban", JSON.stringify([...BAN])); } catch {} $("hMods").dataset.k = ""; CHAT.dirty = true; };
 $("hMods").addEventListener("click", (e) => {
-  const n = e.target && e.target.dataset && e.target.dataset.mod; if (!n || !amHost) return;
+  if (!amHost) return;
+  const kb = e.target && e.target.dataset && e.target.dataset.kick, ub = e.target && e.target.dataset && e.target.dataset.unban;
+  if (ub) { BAN.delete(ub); banSave(); toast("↩ " + ub + " CAN COME BACK"); return; }
+  if (kb) {
+    if (e.target.dataset.sure !== "1") { e.target.dataset.sure = "1"; e.target.textContent = "KICK?"; setTimeout(() => { if (e.target.isConnected) { e.target.dataset.sure = ""; e.target.textContent = "✕"; } }, 3000); return; }
+    BAN.add(kb); MOD_NAMES.delete(kb); banSave(); toast("🚪 " + kb + " WAS KICKED"); return;
+  }
+  const n = e.target && e.target.dataset && e.target.dataset.mod; if (!n) return;
   if (MOD_NAMES.has(n)) MOD_NAMES.delete(n); else MOD_NAMES.add(n);
   try { localStorage.setItem("pw-mods", JSON.stringify([...MOD_NAMES])); } catch {}
   $("hMods").dataset.k = "";
@@ -3807,6 +3839,14 @@ async function netGo() {
     const c = await NETAPI.connect({ name, room, owner });
     try { localStorage.setItem("pw-name", name); } catch {}
     accSave();
+    if (RC) {   // the remote: must be PINKMANE (the site checked the owner code); it only ever sends "rc" (and "bye")
+      if (c.name !== "PINKMANE") { try { c.wire.close(); } catch {} msg.textContent = "THE REMOTE IS ONLY FOR PINKMANE · TYPE YOUR OWNER CODE"; return; }
+      const send0 = c.wire.send.bind(c.wire); c.wire.send = (n, d, o) => { if (n === "rc" || n === "bye") send0(n, d, o); };
+      online = c; amHost = false; c.wire.onPacket = onPacket; c.wire.onStatus = (live) => (msg.textContent = live ? "" : "RECONNECTING...");
+      showHostPanel(); msg.textContent = ""; rcSend([]);
+      $("netForm").classList.add("hidden"); $("netLive").classList.remove("hidden");
+      return;
+    }
     online = c;
     amHost = c.name === "PINKMANE";
     earnOrb();
@@ -4124,6 +4164,15 @@ const atkPts = (g, n) => (g && g.time ? (n / 100).toFixed(2) + " s" : String(Mat
 const mmss = (ms) => { const x = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(x / 60) + ":" + String(x % 60).padStart(2, "0"); };   // ph "ok" = a winner's song waits for PINKMANE's APPROVE
 let showOff = 0;                       // how far my clock is from the host's (ms)
 const showNow = () => Date.now() + showOff;
+// PAUSE (PINKMANE's ⏸ button): pz = how many seconds into the song it was paused (0 = playing), pt = the time spent paused so far.
+// Both only count for the song they were set on (pt0 = that song's start time).
+const showPaused = () => SHOW.ph === "song" && SHOW.pt0 === SHOW.t0 && SHOW.pz > 0;
+const songEl = () => { const mine = SHOW.pt0 === SHOW.t0; return mine && SHOW.pz > 0 ? SHOW.pz : Math.max(0, (showNow() - SHOW.t0 - (mine ? SHOW.pt || 0 : 0)) / 1000); };
+// THE REMOTE (pinkmane.site/games/pink-world/controlsipad): PINKMANE's control panel alone, on his iPad. It logs in as PINKMANE
+// (owner code), draws no world, and has no character. Every tap on it is sent to his real tab, which does it; the real
+// tab sends back how the panel looks, so the iPad always shows the true state.
+const RC = typeof location !== "undefined" && /controlsipad/i.test(location.pathname + location.search);
+const RCH = { seen: -1e9, sentT: 0, last: "", helloT: 0, dirty: new Set(), thr: {} };
 let amHost = false, showSentT = 0, songEnded = false, fins = new Map(), ringIdx = 0, raceDone = false, raceMs = 0, lastPh = "off", lastSongKey = "";
 const myId = () => (online ? online.clientId : "");
 const isHostName = (from) => playerName(from) === "PINKMANE";
@@ -4179,7 +4228,7 @@ function startMedia(song, offsetSec) {
   if (k.kind === "mp3") {
     const a = volMedia(new Audio(song.link), 1); a.currentTime = off; a.play().catch(() => {}); a.onended = end; a.onplaying = () => { if (media) media.started = true; };
     box.innerHTML = `<div class="scrmsg">♪ ${song.title || "PINKMANE"}<br><span>PINKMANE</span></div>`;
-    media = { kind: "mp3", t0: performance.now(), kick() { a.play().catch(() => {}); }, stop() { a.pause(); } };
+    media = { kind: "mp3", t0: performance.now(), kick() { a.play().catch(() => {}); }, pause() { a.pause(); }, resume(o) { try { a.currentTime = o; } catch {} a.play().catch(() => {}); }, stop() { a.pause(); } };
     return;
   }
   if (k.kind === "mp4") {
@@ -4190,7 +4239,7 @@ function startMedia(song, offsetSec) {
     box.appendChild(v);
     v.play().catch(() => { v.muted = true; v.play().catch(() => {}); toast("🔇 CLICK ANYWHERE FOR THE VIDEO'S SOUND"); const un = () => { v.muted = false; root.removeEventListener("pointerdown", un); }; root.addEventListener("pointerdown", un); });
     v.addEventListener("playing", () => { if (media && !v.muted) media.started = true; });
-    media = { kind: "mp4", t0: performance.now(), kick() { v.muted = false; v.play().catch(() => {}); media.started = true; }, stop() { v.pause(); v.removeAttribute("src"); v.load(); } };
+    media = { kind: "mp4", t0: performance.now(), kick() { v.muted = false; v.play().catch(() => {}); media.started = true; }, pause() { v.pause(); }, resume(o) { try { v.currentTime = o; } catch {} v.play().catch(() => {}); }, stop() { v.pause(); v.removeAttribute("src"); v.load(); } };
     return;
   }
   const holder = document.createElement("div"); holder.className = "scrin"; box.appendChild(holder);
@@ -4201,9 +4250,9 @@ function startMedia(song, offsetSec) {
     loadScript("https://www.youtube.com/iframe_api").then(() => new Promise((ok) => { const w = () => (window.YT && window.YT.Player ? ok() : setTimeout(w, 100)); w(); })).then(() => {
       if (dead) return;
       player = new window.YT.Player(el, { videoId: k.id, width: "100%", height: "100%", playerVars: { autoplay: 1, start: Math.floor(off), playsinline: 1, rel: 0, modestbranding: 1, controls: isBoss() ? 1 : 0, disablekb: isBoss() ? 0 : 1 },
-        events: { onReady: (e) => { VOL.yt = e.target; try { e.target.setVolume(VOL.v * 100); } catch {} e.target.seekTo(off, true); e.target.playVideo(); }, onStateChange: (e) => { if (e.data === 1 && !dead && media && media.kind === "yt") { let mu = false; try { mu = e.target.isMuted(); } catch {} media.started = !mu; } if (e.data === 0) end(); else if (e.data === 2 && !isBoss() && !dead && SHOW.ph === "song" && media && media.started) { try { e.target.seekTo(Math.max(0, (showNow() - SHOW.t0) / 1000), true); e.target.playVideo(); } catch {} } } } });
+        events: { onReady: (e) => { VOL.yt = e.target; try { e.target.setVolume(VOL.v * 100); } catch {} e.target.seekTo(off, true); if (showPaused()) e.target.pauseVideo(); else e.target.playVideo(); }, onStateChange: (e) => { if (e.data === 1 && !dead && media && media.kind === "yt") { let mu = false; try { mu = e.target.isMuted(); } catch {} media.started = !mu; } if (e.data === 0) end(); else if (e.data === 2 && !isBoss() && !dead && SHOW.ph === "song" && !showPaused() && media && media.started) { try { e.target.seekTo(songEl(), true); e.target.playVideo(); } catch {} } } } });
     }).catch(() => {});
-    media = { kind: "yt", t0: performance.now(), kick() { try { player.unMute(); player.setVolume(VOL.v * 100); player.playVideo(); } catch {} }, stop() { dead = true; try { player && player.destroy(); } catch {} } };
+    media = { kind: "yt", t0: performance.now(), kick() { try { player.unMute(); player.setVolume(VOL.v * 100); player.playVideo(); } catch {} }, pause() { try { player.pauseVideo(); } catch {} }, resume(o) { try { player.seekTo(o, true); player.playVideo(); } catch {} }, stop() { dead = true; try { player && player.destroy(); } catch {} } };
   } else if (k.kind === "sc") {
     const f = document.createElement("iframe");
     if (onPhone()) f.setAttribute("sandbox", "allow-scripts allow-same-origin allow-presentation");   // (phones: the player can play, but it can never open SoundCloud or take the page away)
@@ -4213,13 +4262,13 @@ function startMedia(song, offsetSec) {
     .then(() => loadScript("https://w.soundcloud.com/player/api.js")).then(() => {
       if (dead || !window.SC) return;
       const w = window.SC.Widget(f);
-      w.bind(window.SC.Widget.Events.READY, () => { VOL.sc = w; w.setVolume(VOL.v * 100); w.seekTo(off * 1000); w.play(); });
+      w.bind(window.SC.Widget.Events.READY, () => { VOL.sc = w; w.setVolume(VOL.v * 100); w.seekTo(off * 1000); if (!showPaused()) w.play(); });
       w.bind(window.SC.Widget.Events.FINISH, end);
       w.bind(window.SC.Widget.Events.PLAY, () => { if (!dead && media && media.kind === "sc") media.started = true; });
       scW = w;
     }).catch(() => {});
     let scW = null;
-    media = { kind: "sc", t0: performance.now(), kick() { try { scW && (scW.setVolume(VOL.v * 100), scW.play()); } catch {} }, stop() { dead = true; f.src = "about:blank"; } };
+    media = { kind: "sc", t0: performance.now(), kick() { try { scW && (scW.setVolume(VOL.v * 100), scW.play()); } catch {} }, pause() { try { scW && scW.pause(); } catch {} }, resume(o) { try { scW && (scW.seekTo(o * 1000), scW.play()); } catch {} }, stop() { dead = true; f.src = "about:blank"; } };
   } else if (k.kind === "sp") {
     const el = document.createElement("div"); holder.appendChild(el);
     let ctrl = null;
@@ -4230,7 +4279,7 @@ function startMedia(song, offsetSec) {
     });
     if (window.__spApi) make(window.__spApi);
     else { window.onSpotifyIframeApiReady = (api) => { window.__spApi = api; if (!dead) make(api); }; loadScript("https://open.spotify.com/embed/iframe-api/v1").catch(() => {}); }
-    media = { kind: "sp", t0: performance.now(), kick() { try { ctrl && ctrl.play(); } catch {} }, stop() { dead = true; try { ctrl && ctrl.destroy(); } catch {} } };
+    media = { kind: "sp", t0: performance.now(), kick() { try { ctrl && ctrl.play(); } catch {} }, pause() { try { ctrl && ctrl.pause(); } catch {} }, resume(o) { try { ctrl && (ctrl.seek(o), ctrl.resume()); } catch {} }, stop() { dead = true; try { ctrl && ctrl.destroy(); } catch {} } };
   }
 }
 // keep the screen glued over the stage's big screen (it's a real player window on top of the picture)
@@ -4260,7 +4309,8 @@ function escLook() {
 }
 function netPanel(on) { NET_GONE = on === undefined ? !NET_GONE : !on; $("net").classList.toggle("gone", NET_GONE); if (!NET_GONE && document.pointerLockElement) document.exitPointerLock(); }
 function placeScreen() {
-  { const need = !!(media && media.kick && !media.started && performance.now() - (media.t0 || 0) > 2000 && VOL.v > 0.01); $("tapSound").classList.toggle("hidden", !need); }
+  if (media && media.pause) { const pzd = showPaused(); if (!!media.pzd !== pzd) { media.pzd = pzd; if (pzd) media.pause(); else media.resume(songEl()); } }   // (PINKMANE paused / resumed it)
+  { const need = !!(media && media.kick && !showPaused() && !media.started && performance.now() - (media.t0 || 0) > 2000 && VOL.v > 0.01); $("tapSound").classList.toggle("hidden", !need); }
   $("netPill").classList.toggle("hidden", !NET_GONE || $("net").classList.contains("hidden"));
   reqTable();
   const scOn = !!media && !$("screen").classList.contains("hidden"), dock = scOn && onPhone() && !FULLV;
@@ -4594,7 +4644,7 @@ function enterPhase() {
   }
   if (ph === "song" && SHOW.song && SHOW.song.name !== "PINKMANE") { burst("win"); toast(`🎤 ${SHOW.song.name} ON STAGE`); }
   if (ph === "song" && SHOW.song) {
-    startMedia(SHOW.song, (showNow() - SHOW.t0) / 1000);
+    startMedia(SHOW.song, songEl());
     const mine = SHOW.song.id === myId() || (online && SHOW.song.name.toUpperCase() === online.name.toUpperCase());
     const chill = SHOW.song.v === "chill";
     const auto = String(SHOW.song.id).startsWith("mix:");   // (autoplay from the mix: nobody gets moved, it's just the next song)
@@ -4655,13 +4705,14 @@ function hostStep() {
   if (SHOW.ph === "res" || SHOW.ph === "ok" || SHOW.ph === "song" || SHOW.ph === "off") SHOW.pull = "";   // (the kart race is over: nobody else gets pulled into it)
   if (amHost && online && performance.now() - vjBeatSent > 4000) { vjBeatSent = performance.now(); online.wire.send("vj", { ver: PW_VER, trip: VJ.trip, hue: VJ.hue, warp: VJ.warp, lights: VJ.lights, vis: VIS, stage: VJ.stage, vid: VJ.vid, sky: VJ.sky, b8: VJ.b8, qk: VJ.qk, visL: VJ.visL, visR: VJ.visR, skyV: VJ.skyV }); }   // (so people who just arrived get it too)
   if (!amHost || SHOW.ph === "off") return;
-  const now = showNow(), el = (now - SHOW.t0) / 1000;
+  const now = showNow(), el = SHOW.ph === "song" ? songEl() : (now - SHOW.t0) / 1000;
   let moved = false;
   const go = (ph) => { SHOW.ph = ph; SHOW.t0 = now; moved = true; };
   const nextReq = () => { const r = REQ.shift(); SHOW.song = { id: "req:" + r.id, name: r.name, link: r.link, title: "REQUEST", v: HOST_V }; go("song"); };
   const nextMix = () => { const id = MIX.ids[MIX.i++ % MIX.ids.length]; mixLook(); SHOW.song = { id: "mix:" + id + ":" + MIX.i, name: "PINKMANE", link: "https://www.youtube.com/watch?v=" + id, title: "MIX", v: HOST_V }; go("song"); };
   if (SHOW.ph === "song") {
-    if (songEnded || (SHOW.cap && el > 90) || el > 480) {
+    if (showPaused() && !songEnded) {}   // (paused: it waits)
+    else if (songEnded || (SHOW.cap && el > 90) || el > 480) {
       songEnded = false;
       SHOW.song = null;
       if (SHOW.q.length) go("ok");
@@ -4789,7 +4840,7 @@ try {
 } catch {}
 // THE VERSION of the world. PINKMANE's packets carry it: anyone whose page is older (a tab left open from before an
 // update) is told to refresh, so everybody sees the same stage.
-const PW_VER = 313;
+const PW_VER = 314;
 let verWarned = false;
 function verCheck(d) {
   if (verWarned || !d || typeof d.ver !== "number" || d.ver <= PW_VER) return;
@@ -4804,7 +4855,7 @@ function sendShow() {
   if (SHOW.kart) try { localStorage.setItem("pw-show-kart", JSON.stringify({ code: SHOW.kart, at: Date.now() })); } catch {}   // (the host too: his Pink Kart tab knows it's the world's race)
   SHOW.rq = REQ.map((r) => ({ name: r.name }));
   SHOW.mix = MIX.ids.length > 0;
-  online.wire.send("show", { ver: PW_VER, mix: SHOW.mix, req: SHOW.req, rq: SHOW.rq, ph: SHOW.ph, t0: SHOW.t0, now: showNow(), song: SHOW.song, q: SHOW.q, res: SHOW.res, cap: SHOW.cap, kart: SHOW.kart, ludo: SHOW.ludo, race: SHOW.race, vid: SHOW.vid, atk: SHOW.atk, pull: SHOW.ph === "kart" ? SHOW.pull : "" }, { latest: true });
+  online.wire.send("show", { ver: PW_VER, pz: SHOW.pz || 0, pt: SHOW.pt || 0, pt0: SHOW.pt0 || 0, mix: SHOW.mix, req: SHOW.req, rq: SHOW.rq, ph: SHOW.ph, t0: SHOW.t0, now: showNow(), song: SHOW.song, q: SHOW.q, res: SHOW.res, cap: SHOW.cap, kart: SHOW.kart, ludo: SHOW.ludo, race: SHOW.race, vid: SHOW.vid, atk: SHOW.atk, pull: SHOW.ph === "kart" ? SHOW.pull : "" }, { latest: true });
   enterPhase();
 }
 function onShowPacket(p) {
@@ -4816,6 +4867,7 @@ function onShowPacket(p) {
   const txt = (v, n) => String(v ?? "").replace(/[^A-Za-z0-9 _.\-()/&',!]/g, "").slice(0, n);   // (plain text only, whatever arrives)
   const clean = (s) => s && typeof s.link === "string" && typeof s.name === "string" ? { id: String(s.id || "").slice(0, 60), name: txt(s.name, 12), link: s.link.replace(/["'<>\s]/g, "").slice(0, 300), title: txt(s.title, 60), v: s.v === "chill" ? "chill" : "" } : null;
   SHOW.ph = ["off", "kart", "res", "ok", "song", "atk", "req"].includes(d.ph) ? d.ph : "off";
+  SHOW.pz = Number(d.pz) || 0; SHOW.pt = Number(d.pt) || 0; SHOW.pt0 = Number(d.pt0) || 0;
   SHOW.req = !!d.req; SHOW.mix = !!d.mix; SHOW.rq = Array.isArray(d.rq) ? d.rq.slice(0, 30).map((r) => ({ name: txt(r && r.name, 12) })).filter((r) => r.name) : [];
   const a = d.atk;
   SHOW.atk = a && typeof a.id === "string" && /^[a-z0-9]{4,24}$/.test(a.id) && atkGame(a.game) && typeof a.t0 === "number" && typeof a.end === "number"
@@ -4964,7 +5016,78 @@ $("atkCardGo").onclick = () => {
   atkNote(); location.href = "/?play=" + SHOW.atk.game;
 };
 // ---- the host's buttons (only for PINKMANE)
-function showHostPanel() { $("showHost").classList.toggle("hidden", !amHost); }
+function showHostPanel() { $("showHost").classList.toggle("hidden", !(amHost || (RC && online))); }
+const rcRef = (el) => { if (el.id) return { id: el.id }; const a = el.parentElement && el.parentElement.closest("[id]"); if (!a) return null; return { id: a.id, i: [...a.querySelectorAll("button,input,select,a")].indexOf(el) }; };
+const rcFind = (r) => { if (!r || typeof r.id !== "string") return null; const a = $(r.id); if (!a || !$("showHost").contains(a)) return null; return typeof r.i === "number" ? a.querySelectorAll("button,input,select,a")[r.i] || null : a; };
+// ...on PINKMANE's real tab: do what the iPad asked (only things inside the show panel), and send the panel's look back
+function rcHostPacket(p) {
+  if (!amHost || RC || !isHostName(p.from) || p.from === myId() || !p.d) return;
+  RCH.seen = performance.now();
+  for (const o of Array.isArray(p.d.ops) ? p.d.ops.slice(0, 20) : []) {
+    const el = rcFind(o.r); if (!el || el.id === "b8Listen" || el.id === "hRaceOpen") continue;
+    if (o.t === "click") el.click();
+    else if (o.t === "val") el.value = String(o.v ?? "").slice(0, 400);
+    else if (o.t === "input" || o.t === "change") { el.value = String(o.v ?? "").slice(0, 400); el.dispatchEvent(new Event(o.t, { bubbles: true })); }
+    else if (o.t === "enter") el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true }));
+  }
+  RCH.sentT = 0;
+}
+function rcHostStep() {
+  if (!amHost || RC || !online) return;
+  const now = performance.now(); if (now - RCH.seen > 15000 || now - RCH.sentT < 400) return;
+  const snap = {};
+  for (const el of $("showHost").querySelectorAll("[id]")) {
+    const o = { c: el.className, d: el.style.display }, tag = el.tagName;
+    if (tag === "INPUT" || tag === "SELECT") { if (el.type !== "password" && el.type !== "file") o.v = el.value; if (tag === "SELECT") o.h = el.innerHTML; }
+    else if (!el.querySelector("[id]")) { o.h = el.innerHTML; if (tag === "A") o.f = el.getAttribute("href") || ""; }
+    snap[el.id] = o;
+  }
+  const js = JSON.stringify(snap);
+  if (js === RCH.last && now - RCH.sentT < 4000) return;
+  RCH.last = js; RCH.sentT = now;
+  if (js.length < 60000) online.wire.send("rcs", { s: js }, { latest: true });
+}
+// ...on the iPad: show what the real tab says
+function rcShow(p) {
+  if (!RC || !isHostName(p.from) || !p.d || typeof p.d.s !== "string") return;
+  let snap; try { snap = JSON.parse(p.d.s); } catch { return; }
+  const now = performance.now();
+  for (const id in snap) {
+    const el = $(id), o = snap[id]; if (!el || !$("showHost").contains(el)) continue;
+    if (el.id === "b8Listen" || el.id === "b8Src" || el.id === "hRaceOpen") { el.style.display = "none"; continue; }
+    if (el.className !== o.c) el.className = o.c;
+    if (el.style.display !== (o.d || "")) el.style.display = o.d || "";
+    const busy = (el.tagName === "INPUT" || el.tagName === "SELECT") && (document.activeElement === el || now - (el._rcT || 0) < 2500 || RCH.dirty.has(el));
+    if (typeof o.h === "string" && el.innerHTML !== o.h && !busy) el.innerHTML = o.h;
+    if (typeof o.v === "string" && el.value !== o.v && !busy) el.value = o.v;
+    if (typeof o.f === "string") { if (/^https:\/\//.test(o.f)) el.href = o.f; else el.removeAttribute("href"); }
+  }
+}
+function rcSend(ops) { if (online) online.wire.send("rc", { ops }); }
+function rcFlush() { const ops = []; for (const el of RCH.dirty) { const r = rcRef(el); if (r) ops.push({ t: "val", r, v: el.value }); } RCH.dirty.clear(); return ops; }
+if (RC) {
+  const sh = $("showHost"), isText = (el) => el.tagName === "INPUT" && !["range", "color", "checkbox"].includes(el.type);
+  sh.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest("button"); if (!b || !sh.contains(b)) return;
+    e.stopPropagation(); e.preventDefault(); const r = rcRef(b); if (!r) return;
+    rcSend([...rcFlush(), { t: "click", r }]); b.style.outline = "3px solid #fff"; setTimeout(() => (b.style.outline = ""), 200);
+  }, true);
+  for (const t of ["input", "change"]) sh.addEventListener(t, (e) => {
+    const el = e.target; if (!el || !sh.contains(el)) return; e.stopPropagation(); el._rcT = performance.now();
+    if (isText(el)) { RCH.dirty.add(el); if (t === "change") rcSend(rcFlush()); return; }
+    const r = rcRef(el); if (!r) return; const k = (r.id || "") + (r.i ?? "");
+    if (t === "change" || performance.now() - (RCH.thr[k] || 0) > 90) { RCH.thr[k] = performance.now(); rcSend([{ t, r, v: el.value }]); }
+  }, true);
+  const KD = "key" + "down";   // (capture phase needed here)
+  sh.addEventListener(KD, (e) => { e.stopPropagation(); const el = e.target; if (e.key === "Enter" && el && isText(el)) { const r = rcRef(el); RCH.dirty.add(el); if (r) rcSend([...rcFlush(), { t: "enter", r }]); el.blur(); } }, true);
+  // the page is only the panel
+  const net = $("net"); for (const el of net.parentNode.children) if (el !== net && el.id !== "toast") el.style.display = "none";
+  net.classList.remove("hidden", "shut", "gone"); net.style.cssText = "position:absolute;inset:0;width:auto;max-width:none;max-height:none;overflow-y:auto;font-size:15px;padding:16px;box-sizing:border-box;z-index:99;-webkit-overflow-scrolling:touch";
+  const st = document.createElement("style"); st.textContent = "#net button, #net input, #net select { font-size: 15px !important; padding: 10px !important; min-height: 42px; } #net input[type=range] { width: 100%; min-height: 34px; } #net .nsl { font-size: 13px; margin-top: 14px; } #net #hStage, #net #hChill, #net #netHide, #net #songBox { display: none !important; } #net #netRoom { display: none; }";
+  document.head.appendChild(st);
+  net.querySelector(".nt").firstChild.textContent = "🎛 PINKMANE'S REMOTE ";
+  $("netName").value = "PINKMANE";
+}
 // THE ONE MUSIC BOX (host panel): what's playing right now, and PLAY / STOP / SKIP for it.
 //   a song or video on the stage  -> STOP ends it, SKIP ends it (the next winner's song is next)
 //   otherwise your background music -> STOP / PLAY switches it, SKIP = the next track
@@ -4975,6 +5098,7 @@ function musicBoxStep() {
   const now = stage ? "🎤 ON STAGE: " + (SHOW.ph === "song" && SHOW.song ? (SHOW.song.title || SHOW.song.name) : "VIDEO FROM YOUR PC") : bg ? "♪ " + BG.title : "NOTHING PLAYING";
   if ($("hNow").textContent !== now) $("hNow").textContent = now;
   { const l = SHOW.ph === "song" && SHOW.song ? String(SHOW.song.link || "") : ""; if ($("hLink").textContent !== l) { $("hLink").textContent = l; if (/^https:\/\//.test(l)) $("hLink").href = l; else $("hLink").removeAttribute("href"); } }
+  { const pl = showPaused() ? "▶ RESUME" : "⏸ PAUSE"; if ($("hPause").textContent !== pl) { $("hPause").textContent = pl; $("hPause").classList.toggle("on", showPaused()); } }
   const lab = stage || bg ? "⏹ STOP" : "▶ PLAY";
   if ($("hPlay").textContent !== lab) $("hPlay").textContent = lab;
 }
@@ -4985,6 +5109,12 @@ $("hStart").onclick = () => { if (!amHost) return; SHOW.q = []; SHOW.song = null
 let HOST_V = "";
 $("hVenue").addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-v]"); if (!b) return; HOST_V = b.dataset.v === "chill" ? "chill" : ""; $("hVenue").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); toast(HOST_V ? "🛋 WHAT YOU PLAY NOW GOES TO THE CHILL ROOM" : "🎤 WHAT YOU PLAY NOW GOES TO THE STAGE"); });
 $("hRace").onclick = () => { if (!amHost || !SONGS.length) return; const s = stageSong(); SHOW.song = { id: myId(), name: "PINKMANE", link: s.file, title: s.title, v: HOST_V }; SHOW.ph = "song"; SHOW.t0 = showNow(); sendShow(); };
+$("hPause").onclick = () => {
+  if (!amHost || SHOW.ph !== "song") { toast("⏸ NOTHING ON THE STAGE TO PAUSE"); return; }
+  if (showPaused()) { SHOW.pt = showNow() - SHOW.t0 - SHOW.pz * 1000; SHOW.pz = 0; toast("▶ PLAYING AGAIN"); }
+  else { SHOW.pz = Math.max(0.01, songEl()); SHOW.pt0 = SHOW.t0; toast("⏸ PAUSED FOR EVERYONE"); }
+  sendShow();
+};
 $("hSkip").onclick = () => { if (!amHost) return; if (stagePlaying()) stageStop(); else bgSkip(); };
 $("hOk").onclick = () => { if (!amHost || SHOW.ph !== "ok" || !SHOW.q.length) return; SHOW.song = SHOW.q.shift(); SHOW.ph = "song"; SHOW.t0 = showNow(); sendShow(); };
 $("hNo").onclick = () => { if (!amHost || SHOW.ph !== "ok") return; SHOW.q.shift(); if (!SHOW.q.length) { SHOW.ph = "kart"; SHOW.t0 = showNow(); } sendShow(); };
@@ -5209,6 +5339,10 @@ function fullscreen(pr) { gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf); const a = pr.
 const puffs = [];
 let last = performance.now(), bass = 0;
 function frame(now) {
+  if (RC) {   // the remote draws nothing: it just says "I'm here" to the real tab every few seconds
+    if (online && now - RCH.helloT > 4000) { RCH.helloT = now; rcSend([]); }
+    requestAnimationFrame(frame); return;
+  }
   autoQuality(now);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   const t = now / 1000;
@@ -5548,7 +5682,7 @@ function frame(now) {
   $("songBox").classList.toggle("hidden", !online || amHost || SHOW.ph === "off");   // (the song box: only while a show is on)
   { const want = guardLook(myLook, isBoss()); if (lookCode(want) !== AV.code) AV = buildAvatar(want, AV); }
   $("crMine").classList.toggle("hidden", isBoss() || !isPinkmaneLook(myLook));
-  netStep(dt); hostStep(); showHud(); placeScreen(); if (online) updateLabels(); else portalLabels();
+  netStep(dt); hostStep(); rcHostStep(); showHud(); placeScreen(); if (online) updateLabels(); else portalLabels();
   if (!dead) requestAnimationFrame(frame);
 }
 window.__pw = { hang: () => MUS_HANG.map((g) => [g.p.f, g.lv, +g.x.toFixed(1), +g.z.toFixed(1)]), musN: () => MUS_N, info: () => JSON.parse(JSON.stringify({ houses: houses.map((h) => [h.x, h.yNow || h.y, h.z]), portals: GAME_PORTALS.map((g) => [g.name, g.A, g.B, g.hB, g.ry]), stg: STG, door: MUS_DOOR, arc: [ARC.x, ARC.z], lake: LAKE, mt: MT, spawn: SPAWN, spawnTop: spawnTop(), spots: SPOTS })), shot: (o) => { SHOT = o; }, clean: (v) => { CLEAN = v; }, mus: () => ({ n: musM.n, up: musM.up, hang: MUS_HANG.length, cam: [...camPos] }), floorAt, groundH, solidStand, ride: () => ride, setRide: (r) => { ride = r; }, terrainH, zipAt: (u) => zipAt(u), item: () => item, drink: DRINK, me, bmp, bobo, show: () => JSON.parse(JSON.stringify({ ...SHOW, ringIdx, raceDone, amHost })), rings: RINGS, net: () => ({ online: !!online, players: players.size, mine: AV.code, theirs: [...players.values()].map((p) => p.code + " " + p.name), decks: [...players.values()].filter((p) => p.deck).map((p) => p.name), ride, deckOn }), set: (o) => { if ("ride" in o) ride = o.ride; if ("item" in o) item = o.item; if ("deck" in o) deckOn = o.deck; if ("cam" in o) cam = o.cam; if ("cine" in o) { cine = o.cine; cineT0 = performance.now() / 1000 - (o.ct || 0); cineInit = false; } if ("trip" in o) { tripOn = o.trip; trip = o.trip ? 1 : 0; } if ("portrait" in o) { portrait = o.portrait; makeTargets(); } }, SPOTS, groundH };
