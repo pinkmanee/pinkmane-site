@@ -4369,8 +4369,9 @@ async function camOn(where, dev) {
   try {
     if (!CAM.stream || CAM.dev !== dev) {
       camStop();
-      CAM.stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: dev ? { exact: dev } : undefined, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
-      CAM.dev = dev; try { localStorage.setItem("pw-cam", dev); } catch {}
+      CAM.stream = dev === "window" ? await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: false })   // (a window instead of a camera, e.g. an OBS projector window showing DroidCam)
+        : await navigator.mediaDevices.getUserMedia({ video: { deviceId: dev ? { exact: dev } : undefined, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+      CAM.dev = dev; try { if (dev !== "window") localStorage.setItem("pw-cam", dev); } catch {}
       const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.autoplay = true; v.srcObject = CAM.stream; v.play().catch(() => {}); CAM.vid = v;
       CAM.stream.getVideoTracks()[0].onended = () => { camStop(); toast("📷 THE CAMERA DISCONNECTED"); };
     }
@@ -4443,9 +4444,10 @@ function setVis(i) { VIS = Number.isInteger(i) && i >= 0 && i < VISUALS.length ?
         try { const tmp = await navigator.mediaDevices.getUserMedia({ video: true }); tmp.getTracks().forEach((t) => t.stop()); } catch (er) { why = (er && er.name) || ""; }
         if (why === "NotAllowedError" || why === "SecurityError") throw new Error("denied");
         const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
-        if (!cams.length) { toast("📷 NO CAMERA FOUND · START DROIDCAM ON YOUR PC + PHONE, THEN TRY AGAIN"); return; }
+        const winBtn = `<i>OR, IF A CAMERA WON'T OPEN:</i><button data-c="window">🪟 A WINDOW ON MY PC (E.G. AN OBS PROJECTOR WINDOW)</button>`;
+        if (!cams.length) { list.innerHTML = `<i>NO CAMERA FOUND.</i>` + winBtn; for (const b of list.querySelectorAll("button")) b.onclick = () => { box.classList.add("hidden"); camOn(where, b.dataset.c); }; return; }
         let last = ""; try { last = localStorage.getItem("pw-cam") || ""; } catch {}
-        list.innerHTML = `<i>PICK YOUR CAMERA (DROIDCAM: KEEP THE APP OPEN ON YOUR PHONE + PC):</i>` + cams.map((d, k) => `<button data-c="${d.deviceId.replace(/"/g, "")}" class="${d.deviceId === last || (!last && /droid/i.test(d.label)) ? "on" : ""}">📷 ${(d.label || "CAMERA " + (k + 1)).replace(/[<>&]/g, "").toUpperCase().slice(0, 50)}</button>`).join("");
+        list.innerHTML = `<i>PICK YOUR CAMERA (DROIDCAM: KEEP THE APP OPEN ON YOUR PHONE + PC):</i>` + cams.map((d, k) => `<button data-c="${d.deviceId.replace(/"/g, "")}" class="${d.deviceId === last || (!last && /droid/i.test(d.label)) ? "on" : ""}">📷 ${(d.label || "CAMERA " + (k + 1)).replace(/[<>&]/g, "").toUpperCase().slice(0, 50)}</button>`).join("") + winBtn;
         for (const b of list.querySelectorAll("button")) b.onclick = () => { box.classList.add("hidden"); camOn(where, b.dataset.c); };
       } catch (er) { toast(er && er.message === "denied" ? "📷 NO CAMERA ALLOWED · CLICK THE CAMERA ICON IN THE ADDRESS BAR AND ALLOW IT" : "📷 COULDN'T LIST THE CAMERAS · TRY AGAIN"); }
     };
@@ -4595,8 +4597,11 @@ function enterPhase() {
     startMedia(SHOW.song, (showNow() - SHOW.t0) / 1000);
     const mine = SHOW.song.id === myId() || (online && SHOW.song.name.toUpperCase() === online.name.toUpperCase());
     const chill = SHOW.song.v === "chill";
-    if (mine) { if (chill) placeChillStar(); else { placeMe(STG.perform[0], STG.perform[1], -Math.PI / 2, 0); emote = 1; } }
-    else if (!amHost) { if (chill) { placeChillSeat(); toast(`🛋 ${SHOW.song.name}'S SONG · IN THE CHILL ROOM`); } else placeCrowd(); }
+    const auto = String(SHOW.song.id).startsWith("mix:");   // (autoplay from the mix: nobody gets moved, it's just the next song)
+    // PINKMANE himself is never moved when he plays something (he keeps his camera view for the stream); winners and requesters still go on stage
+    if (amHost || auto) {}
+    else if (mine) { if (chill) placeChillStar(); else { placeMe(STG.perform[0], STG.perform[1], -Math.PI / 2, 0); emote = 1; } }
+    else if (!amHost) { if (chill) { placeChillSeat(); toast(`🛋 ${SHOW.song.name}'S SONG · IN THE CHILL ROOM`); } else if (Math.hypot(me.x - 130, me.z - 15) > 40) placeCrowd(); }   // (already at the stage: you stay where you stand)
     $("winPick").classList.add("hidden");
   } else stopMedia();
   if (ph === "count") { ringIdx = 0; raceDone = false; raceMs = 0; if (!amHost) placeGrid(); }
@@ -4784,7 +4789,7 @@ try {
 } catch {}
 // THE VERSION of the world. PINKMANE's packets carry it: anyone whose page is older (a tab left open from before an
 // update) is told to refresh, so everybody sees the same stage.
-const PW_VER = 311;
+const PW_VER = 313;
 let verWarned = false;
 function verCheck(d) {
   if (verWarned || !d || typeof d.ver !== "number" || d.ver <= PW_VER) return;
