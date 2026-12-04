@@ -487,7 +487,7 @@ export function startWorld(root, opts = {}) {
 </div>
 <input id="file" type="file" accept="audio/*" class="hidden" />
 <input id="vidFile" type="file" accept="video/*" class="hidden" />
-<div id="loopPick" class="hidden"><b id="lpTitle">LOOP → TOP SCREEN</b><div id="lpList"></div><button id="lpPc">📂 FROM MY COMPUTER · ONLY YOU SEE IT</button><button id="lpNo">CLOSE</button></div>`;
+<div id="loopPick" class="hidden"><b id="lpTitle">LOOP → TOP SCREEN</b><div id="lpList"></div><button id="lpCam">📷 MY CAMERA (DROIDCAM, WEBCAM…) · ONLY YOU + YOUR STREAM SEE IT</button><button id="lpPc">📂 FROM MY COMPUTER · ONLY YOU SEE IT</button><button id="lpNo">CLOSE</button></div>`;
   const $ = (id) => root.querySelector("#" + id);
   let dead = false;
   const offs = [];
@@ -1661,7 +1661,8 @@ function loopVid(file) {
 }
 function sideLoop(i, url) {
   const S = SIDE[i];
-  if (S.url) { URL.revokeObjectURL(S.url); if (S.vid) { S.vid.pause(); S.vid.removeAttribute("src"); S.vid.load(); } }
+  if (S.url === "cam") { S.url = ""; S.vid = null; const w = S === SIDE[0] ? "left" : "right"; if (CAM.on[w]) { CAM.on[w] = false; if (!CAM.on.top && !CAM.on.left && !CAM.on.right) camStop(); } }
+  else if (S.url) { URL.revokeObjectURL(S.url); if (S.vid) { S.vid.pause(); S.vid.removeAttribute("src"); S.vid.load(); } }
   S.vid = null; S.url = url || ""; S.shared = "";
   if (!url) return;
   const v = document.createElement("video"); v.src = url; v.muted = true; v.loop = true; v.playsInline = true; v.autoplay = true; v.play().catch(() => {}); S.vid = v;
@@ -4314,6 +4315,35 @@ function screenHoles() {
 
 // ---- THE TOP SCREEN: visuals. -1 = drawn live (pink tunnel that moves with the music and the VJ), 0.. = one of VISUALS (looping mp4)
 let VIS = -1, visShown = -2, visPulse = 0, visLocal = "";   // visLocal: a loop dragged onto the world (only on this screen)
+// ---- PINKMANE'S CAMERA on a stage screen (DroidCam, a webcam, OBS virtual camera...). Only on his own screen = on his stream.
+const CAM = { stream: null, dev: "", vid: null, on: { top: false, left: false, right: false } };
+async function camOn(where, dev) {
+  try {
+    if (!CAM.stream || CAM.dev !== dev) {
+      camStop();
+      CAM.stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: dev ? { exact: dev } : undefined, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+      CAM.dev = dev; try { localStorage.setItem("pw-cam", dev); } catch {}
+      const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.autoplay = true; v.srcObject = CAM.stream; v.play().catch(() => {}); CAM.vid = v;
+      CAM.stream.getVideoTracks()[0].onended = () => { camStop(); toast("📷 THE CAMERA DISCONNECTED"); };
+    }
+    if (where === "top") { if (visLocal) { URL.revokeObjectURL(visLocal); visLocal = ""; } }
+    else { const S = SIDE[where === "left" ? 0 : 1]; sideLoop(where === "left" ? 0 : 1, null); S.url = "cam"; S.vid = CAM.vid; }
+    CAM.on[where] = true; visShown = -3;
+    toast(`📷 CAMERA ON THE ${where.toUpperCase()} SCREEN (ONLY YOU + YOUR STREAM SEE IT)`);
+  } catch { toast("📷 COULDN'T OPEN THAT CAMERA · IS ANOTHER APP (OBS, ZOOM…) USING IT?"); }
+}
+function camOff(where) {
+  if (!CAM.on[where]) return; CAM.on[where] = false; visShown = -3;
+  if (where !== "top") { const S = SIDE[where === "left" ? 0 : 1]; if (S.url === "cam") { S.url = ""; S.vid = null; S.shared = ""; } }
+  if (!CAM.on.top && !CAM.on.left && !CAM.on.right) camStop();
+}
+function camStop() {
+  if (CAM.stream) CAM.stream.getTracks().forEach((t) => t.stop());
+  CAM.stream = null; CAM.dev = ""; CAM.vid = null;
+  for (const k of ["top", "left", "right"]) CAM.on[k] = false;
+  for (const S of SIDE) if (S.url === "cam") { S.url = ""; S.vid = null; S.shared = ""; }
+  visShown = -3;
+}
 function setVis(i) { VIS = Number.isInteger(i) && i >= 0 && i < VISUALS.length ? i : -1; if (amHost || !online) { if (visLocal) URL.revokeObjectURL(visLocal); visLocal = ""; } }
 
 // ---- DRAG AND DROP (PINKMANE only): drag an mp4 from your computer onto the world, drop it on BIG SCREEN or TOP SCREEN.
@@ -4350,17 +4380,27 @@ function setVis(i) { VIS = Number.isInteger(i) && i >= 0 && i < VISUALS.length ?
     list.innerHTML = `<i>EVERYONE SEES THESE:</i>` + opts.map(([i, t]) => `<button data-i="${i}" class="${i === cur ? "on" : ""}">${t.replace(/</g, "")}</button>`).join("") + (VISUALS.length ? "" : `<i>(NO LOOPS ON THE SITE YET · PUT MP4 LOOPS IN pinkmane-site\\public\\visuals AND PUSH: THEY SHOW UP HERE FOR EVERYONE)</i>`);
     for (const b of list.querySelectorAll("button")) b.onclick = () => {
       const i = Number(b.dataset.i);
-      if (where === "top") { if (visLocal) { URL.revokeObjectURL(visLocal); visLocal = ""; } vjSend({ vis: i }); }
+      if (where === "top") { camOff("top"); if (visLocal) { URL.revokeObjectURL(visLocal); visLocal = ""; } vjSend({ vis: i }); }
       else if (where === "sky") { skyLoop(null); vjSend({ skyV: i }); }
       else { sideLoop(where === "left" ? 0 : 1, null); vjSend({ [where === "left" ? "visL" : "visR"]: i }); }
       box.classList.add("hidden"); toast(i < 0 ? "✨ BACK TO THE DEFAULT" : "🎞 EVERYONE NOW SEES IT");
     };
     $("lpPc").onclick = () => { box.classList.add("hidden"); pickFor = where; $("vidFile").click(); };
+    $("lpCam").style.display = where === "sky" ? "none" : "";
+    $("lpCam").onclick = async () => {   // 1) ask for a camera once (so the names show), 2) list them, 3) pick one
+      try {
+        const tmp = await navigator.mediaDevices.getUserMedia({ video: true }); tmp.getTracks().forEach((t) => t.stop());
+        const cams = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
+        let last = ""; try { last = localStorage.getItem("pw-cam") || ""; } catch {}
+        list.innerHTML = `<i>PICK YOUR CAMERA (DROIDCAM: KEEP THE APP OPEN ON YOUR PHONE + PC):</i>` + cams.map((d, k) => `<button data-c="${d.deviceId.replace(/"/g, "")}" class="${d.deviceId === last ? "on" : ""}">📷 ${(d.label || "CAMERA " + (k + 1)).replace(/[<>&]/g, "").toUpperCase().slice(0, 50)}</button>`).join("");
+        for (const b of list.querySelectorAll("button")) b.onclick = () => { box.classList.add("hidden"); camOn(where, b.dataset.c); };
+      } catch { toast("📷 NO CAMERA ALLOWED · CLICK THE CAMERA ICON IN THE ADDRESS BAR AND ALLOW IT"); }
+    };
     $("lpNo").onclick = () => box.classList.add("hidden");
     box.classList.remove("hidden"); if (document.pointerLockElement) document.exitPointerLock();
   }
   $("vidFile").onchange = () => { const f = $("vidFile").files[0]; $("vidFile").value = ""; if (f) playLocal(f, pickFor); };
-  $("bVidStop").onclick = () => { if (!isBoss()) return; gtvPlay(-1); if (visLocal) { URL.revokeObjectURL(visLocal); visLocal = ""; } sideLoop(0, null); sideLoop(1, null); skyLoop(null); if (VJ.skyV >= 0) vjSend({ skyV: -1 }); if (media && media.kind === "mp4" && !(SHOW.ph === "song" && SHOW.song && !String(SHOW.song.link).startsWith("blob:"))) stopMedia(); toast("⏹ VIDEOS STOPPED"); };
+  $("bVidStop").onclick = () => { if (!isBoss()) return; camStop(); gtvPlay(-1); if (visLocal) { URL.revokeObjectURL(visLocal); visLocal = ""; } sideLoop(0, null); sideLoop(1, null); skyLoop(null); if (VJ.skyV >= 0) vjSend({ skyV: -1 }); if (media && media.kind === "mp4" && !(SHOW.ph === "song" && SHOW.song && !String(SHOW.song.link).startsWith("blob:"))) stopMedia(); toast("⏹ VIDEOS STOPPED"); };
   for (const [id, where] of [["bVidBig", "big"], ["bVidTop", "top"], ["bVidChill", "chill"], ["bVidLeft", "left"], ["bVidRight", "right"], ["bVidSky", "sky"]]) {
     const t = $(id);
     t.ondragover = (e) => { if (!isBoss()) return; e.preventDefault(); e.stopPropagation(); t.classList.add("over"); };
@@ -4374,7 +4414,7 @@ function playLocal(f, where) {   // a video from your computer: plays straight a
   if (where === "sky") { skyLoop(url); toast(`🌌 SKY: ${title} (ONLY ON YOUR SCREEN)`); return; }
   if (where === "left" || where === "right") { sideLoop(where === "left" ? 0 : 1, url); toast(`${where === "left" ? "◧ LEFT" : "◨ RIGHT"} SCREEN: ${title} (ONLY ON YOUR SCREEN)`); return; }
   if (where === "chill") { gtvPlaySrc(url, title); toast(`🛋 CHILL ROOM SCREEN: ${title} (ONLY ON YOUR SCREEN)`); return; }
-  if (where === "top") { if (visLocal) URL.revokeObjectURL(visLocal); visLocal = url; toast(`✨ TOP SCREEN: ${title} (ONLY ON YOUR SCREEN)`); }
+  if (where === "top") { camOff("top"); if (visLocal) URL.revokeObjectURL(visLocal); visLocal = url; toast(`✨ TOP SCREEN: ${title} (ONLY ON YOUR SCREEN)`); }
   else { startMedia({ link: url, title }, 0); toast(`🎬 BIG SCREEN: ${title} (ONLY ON YOUR SCREEN)`); }
 }
 function drawBoard(cv, brd) {   // the scoreboard, on a stage screen
@@ -4404,18 +4444,19 @@ function visStep(t) {
   box.classList.toggle("hidden", !near);
   if (!near) { $("sboard").classList.add("hidden"); if (visShown >= 0) { box.innerHTML = '<canvas id="vsCanvas" width="256" height="120"></canvas>'; visShown = -2; } return; }
   const brd = scoreLines();   // SCORE ATTACK / the winners: the top screen is the scoreboard
-  const want = brd ? -1 : visLocal ? "L" + visLocal : VIS;
+  const want = brd ? -1 : CAM.on.top && CAM.stream ? "CAM" : visLocal ? "L" + visLocal : VIS;
   // ...and the big screen too, whenever nothing is playing on it
   const sb = $("sboard"), sbOn = !!brd && near && $("screen").classList.contains("hidden");
   sb.classList.toggle("hidden", !sbOn); if (sbOn) drawBoard(sb, brd);
   if (want !== visShown) {
     visShown = want;
-    if (visLocal) box.innerHTML = `<video src="${visLocal}" autoplay muted loop playsinline></video>`;
+    if (want === "CAM") { box.innerHTML = ""; const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.autoplay = true; v.srcObject = CAM.stream; v.style.objectFit = "cover"; box.appendChild(v); }
+    else if (visLocal) box.innerHTML = `<video src="${visLocal}" autoplay muted loop playsinline></video>`;
     else if (VIS >= 0) box.innerHTML = `<video src="${String(VISUALS[VIS].file).replace(/["<>]/g, "")}" autoplay muted loop playsinline></video>`;
     else box.innerHTML = '<canvas id="vsCanvas" width="256" height="120"></canvas>';
     const v = box.querySelector("video"); if (v) v.play().catch(() => {});
   }
-  if (!brd && (VIS >= 0 || visLocal)) return;
+  if (!brd && (VIS >= 0 || visLocal || want === "CAM")) return;
   const cv = $("vsCanvas"); if (!cv) return;   // (drawn even when the top screen is out of view: the side screens show it too)
   if (brd) { drawBoard(cv, brd); return; }
   const g = cv.getContext("2d"), W = cv.width, H = cv.height, hue = (300 + VJS.hue * 360 + BURST.hue * 360) % 360;
@@ -4690,7 +4731,7 @@ try {
 } catch {}
 // THE VERSION of the world. PINKMANE's packets carry it: anyone whose page is older (a tab left open from before an
 // update) is told to refresh, so everybody sees the same stage.
-const PW_VER = 306;
+const PW_VER = 307;
 let verWarned = false;
 function verCheck(d) {
   if (verWarned || !d || typeof d.ver !== "number" || d.ver <= PW_VER) return;
