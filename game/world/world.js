@@ -120,6 +120,9 @@ export function startWorld(root, opts = {}) {
   #screen.dock.mini { width: 4px !important; opacity: 0.01 !important; pointer-events: none !important; }
   #dockBar { position: absolute; right: 12px; top: calc(37vh - 38px); width: min(36vw, 400px, 60vh); display: flex; gap: 6px; align-items: center; z-index: 34; font-family: var(--pw-font, monospace); }
   #dockBar.hidden { display: none; } #dockBar.mini { width: auto; } #dockBar.mini #dockMsg, #dockBar.mini #dockFull { display: none; }
+  #tapSound { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); z-index: 46; font-family: var(--pw-font, monospace); font-size: 16px; font-weight: bold; padding: 16px 26px; color: #12041c; background: #ffd84a; border: 3px solid #fff; border-radius: 999px; box-shadow: 0 0 30px #ffd84a; cursor: pointer; animation: tapPulse 1s ease-in-out infinite; }
+  #tapSound.hidden { display: none; }
+  @keyframes tapPulse { 50% { transform: translateX(-50%) scale(1.07); } }
   #dockMsg { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; color: #fff; padding: 6px 10px; background: rgba(14, 4, 26, 0.85); border: 2px solid #3ce8f0; border-radius: 999px; }
   #dockMsg.go { background: #ff46c8; border-color: #fff; color: #12041c; font-weight: bold; }
   #dockBar button { font-family: inherit; font-size: 12px; padding: 6px 11px; color: #fff; background: rgba(14, 4, 26, 0.85); border: 2px solid #3ce8f0; border-radius: 999px; }
@@ -442,6 +445,7 @@ export function startWorld(root, opts = {}) {
 <div id="toast"></div>
 <div id="deckVj" class="hidden"><b>🎛 DJ DESK · EVERYONE SEES IT</b><label>TRIP<input type="range" id="dkTrip" min="0" max="1" step="0.01" value="0"></label><label>COLOUR<input type="range" id="dkHue" min="0" max="1" step="0.01" value="0"></label><label>MELT<input type="range" id="dkWarp" min="0" max="1" step="0.01" value="0"></label><label>LIGHTS<input type="range" id="dkLights" min="0" max="1" step="0.01" value="0.5"></label><button id="dkFlash">⚡ FLASH</button></div>
 <button id="fsBtn" class="hidden">⛶ FULL SCREEN</button>
+<button id="tapSound" class="hidden">🔊 TAP HERE FOR THE SOUND</button>
 <div id="dockBar" class="hidden"><span id="dockMsg">📺 NOW PLAYING</span><button id="dockMin">–</button></div>
 <div id="quake"></div>
 <div id="reqList" class="hidden"></div>
@@ -4136,9 +4140,9 @@ function startMedia(song, offsetSec) {
   if (!k) { box.innerHTML = `<div class="scrmsg">CAN'T PLAY THIS LINK<br>${song.link.replace(/</g, "")}</div>`; media = { kind: "none", stop() {} }; if (amHost) setTimeout(end, 8000); return; }
   const off = Math.max(0, offsetSec);
   if (k.kind === "mp3") {
-    const a = volMedia(new Audio(song.link), 1); a.currentTime = off; a.play().catch(() => {}); a.onended = end;
+    const a = volMedia(new Audio(song.link), 1); a.currentTime = off; a.play().catch(() => {}); a.onended = end; a.onplaying = () => { if (media) media.started = true; };
     box.innerHTML = `<div class="scrmsg">♪ ${song.title || "PINKMANE"}<br><span>PINKMANE</span></div>`;
-    media = { kind: "mp3", stop() { a.pause(); } };
+    media = { kind: "mp3", t0: performance.now(), kick() { a.play().catch(() => {}); }, stop() { a.pause(); } };
     return;
   }
   if (k.kind === "mp4") {
@@ -4148,7 +4152,8 @@ function startMedia(song, offsetSec) {
     v.onended = end; v.onerror = () => { box.innerHTML = `<div class="scrmsg">CAN'T PLAY THIS VIDEO</div>`; if (amHost) setTimeout(end, 4000); };
     box.appendChild(v);
     v.play().catch(() => { v.muted = true; v.play().catch(() => {}); toast("🔇 CLICK ANYWHERE FOR THE VIDEO'S SOUND"); const un = () => { v.muted = false; root.removeEventListener("pointerdown", un); }; root.addEventListener("pointerdown", un); });
-    media = { kind: "mp4", stop() { v.pause(); v.removeAttribute("src"); v.load(); } };
+    v.addEventListener("playing", () => { if (media && !v.muted) media.started = true; });
+    media = { kind: "mp4", t0: performance.now(), kick() { v.muted = false; v.play().catch(() => {}); media.started = true; }, stop() { v.pause(); v.removeAttribute("src"); v.load(); } };
     return;
   }
   const holder = document.createElement("div"); holder.className = "scrin"; box.appendChild(holder);
@@ -4159,9 +4164,9 @@ function startMedia(song, offsetSec) {
     loadScript("https://www.youtube.com/iframe_api").then(() => new Promise((ok) => { const w = () => (window.YT && window.YT.Player ? ok() : setTimeout(w, 100)); w(); })).then(() => {
       if (dead) return;
       player = new window.YT.Player(el, { videoId: k.id, width: "100%", height: "100%", playerVars: { autoplay: 1, start: Math.floor(off), playsinline: 1, rel: 0, modestbranding: 1, controls: isBoss() ? 1 : 0, disablekb: isBoss() ? 0 : 1 },
-        events: { onReady: (e) => { VOL.yt = e.target; try { e.target.setVolume(VOL.v * 100); } catch {} e.target.seekTo(off, true); e.target.playVideo(); }, onStateChange: (e) => { if (e.data === 1 && !dead && media && media.kind === "yt") media.started = true; if (e.data === 0) end(); else if (e.data === 2 && !isBoss() && !dead && SHOW.ph === "song" && media && media.started) { try { e.target.seekTo(Math.max(0, (showNow() - SHOW.t0) / 1000), true); e.target.playVideo(); } catch {} } } } });
+        events: { onReady: (e) => { VOL.yt = e.target; try { e.target.setVolume(VOL.v * 100); } catch {} e.target.seekTo(off, true); e.target.playVideo(); }, onStateChange: (e) => { if (e.data === 1 && !dead && media && media.kind === "yt") { let mu = false; try { mu = e.target.isMuted(); } catch {} media.started = !mu; } if (e.data === 0) end(); else if (e.data === 2 && !isBoss() && !dead && SHOW.ph === "song" && media && media.started) { try { e.target.seekTo(Math.max(0, (showNow() - SHOW.t0) / 1000), true); e.target.playVideo(); } catch {} } } } });
     }).catch(() => {});
-    media = { kind: "yt", stop() { dead = true; try { player && player.destroy(); } catch {} } };
+    media = { kind: "yt", t0: performance.now(), kick() { try { player.unMute(); player.setVolume(VOL.v * 100); player.playVideo(); } catch {} }, stop() { dead = true; try { player && player.destroy(); } catch {} } };
   } else if (k.kind === "sc") {
     const f = document.createElement("iframe");
     if (onPhone()) f.setAttribute("sandbox", "allow-scripts allow-same-origin allow-presentation");   // (phones: the player can play, but it can never open SoundCloud or take the page away)
@@ -4173,19 +4178,22 @@ function startMedia(song, offsetSec) {
       const w = window.SC.Widget(f);
       w.bind(window.SC.Widget.Events.READY, () => { VOL.sc = w; w.setVolume(VOL.v * 100); w.seekTo(off * 1000); w.play(); });
       w.bind(window.SC.Widget.Events.FINISH, end);
+      w.bind(window.SC.Widget.Events.PLAY, () => { if (!dead && media && media.kind === "sc") media.started = true; });
+      scW = w;
     }).catch(() => {});
-    media = { kind: "sc", stop() { dead = true; f.src = "about:blank"; } };
+    let scW = null;
+    media = { kind: "sc", t0: performance.now(), kick() { try { scW && (scW.setVolume(VOL.v * 100), scW.play()); } catch {} }, stop() { dead = true; f.src = "about:blank"; } };
   } else if (k.kind === "sp") {
     const el = document.createElement("div"); holder.appendChild(el);
     let ctrl = null;
     const make = (api) => api.createController(el, { uri: `spotify:${k.type}:${k.id}`, width: "100%", height: "100%" }, (c) => {
       ctrl = c; if (dead) { c.destroy(); return; }
       c.addListener("ready", () => { c.seek(off); c.play(); });
-      c.addListener("playback_update", (e) => { const d = e.data || {}; if (d.duration > 0 && d.position >= d.duration - 800 && !d.isPaused) end(); });
+      c.addListener("playback_update", (e) => { const d = e.data || {}; if (!d.isPaused && media && media.kind === "sp") media.started = true; if (d.duration > 0 && d.position >= d.duration - 800 && !d.isPaused) end(); });
     });
     if (window.__spApi) make(window.__spApi);
     else { window.onSpotifyIframeApiReady = (api) => { window.__spApi = api; if (!dead) make(api); }; loadScript("https://open.spotify.com/embed/iframe-api/v1").catch(() => {}); }
-    media = { kind: "sp", stop() { dead = true; try { ctrl && ctrl.destroy(); } catch {} } };
+    media = { kind: "sp", t0: performance.now(), kick() { try { ctrl && ctrl.play(); } catch {} }, stop() { dead = true; try { ctrl && ctrl.destroy(); } catch {} } };
   }
 }
 // keep the screen glued over the stage's big screen (it's a real player window on top of the picture)
@@ -4203,6 +4211,7 @@ let DOCK_MINI = false, dockTxt = "";
 let NET_GONE = false;
 function netPanel(on) { NET_GONE = on === undefined ? !NET_GONE : !on; $("net").classList.toggle("gone", NET_GONE); if (!NET_GONE && document.pointerLockElement) document.exitPointerLock(); }
 function placeScreen() {
+  { const need = !!(media && media.kick && !media.started && performance.now() - (media.t0 || 0) > 2000 && VOL.v > 0.01); $("tapSound").classList.toggle("hidden", !need); }
   $("netPill").classList.toggle("hidden", !NET_GONE || $("net").classList.contains("hidden"));
   reqTable();
   const scOn = !!media && !$("screen").classList.contains("hidden"), dock = scOn && onPhone() && !FULLV;
@@ -4210,8 +4219,8 @@ function placeScreen() {
   $("screen").classList.toggle("dock", dock); $("screen").classList.toggle("mini", dock && DOCK_MINI);
   $("dockBar").classList.toggle("hidden", !dock); $("dockBar").classList.toggle("mini", DOCK_MINI);
   if (dock) {
-    const tapMe = media.kind === "yt" && !media.started;
-    const txt = tapMe ? "▶ TAP THE VIDEO TO START IT" : "📺 " + (SHOW.song && SHOW.song.name ? SHOW.song.name.toUpperCase() + (SHOW.song.title ? " · " + SHOW.song.title : "") : GTV.title ? GTV.title.toUpperCase() : "NOW PLAYING");
+    const tapMe = !media.started;
+    const txt = tapMe ? "🔊 TAP HERE (OR THE VIDEO) FOR SOUND" : "📺 " + (SHOW.song && SHOW.song.name ? SHOW.song.name.toUpperCase() + (SHOW.song.title ? " · " + SHOW.song.title : "") : GTV.title ? GTV.title.toUpperCase() : "NOW PLAYING");
     if (txt !== dockTxt) { dockTxt = txt; $("dockMsg").textContent = txt; $("dockMsg").classList.toggle("go", tapMe); }
     $("dockMin").textContent = DOCK_MINI ? "📺 SHOW THE VIDEO" : "–";
     const sc = $("screen"); sc.dataset.on = ""; sc.style.pointerEvents = media.kind === "yt" ? "auto" : "none";
@@ -4681,7 +4690,7 @@ try {
 } catch {}
 // THE VERSION of the world. PINKMANE's packets carry it: anyone whose page is older (a tab left open from before an
 // update) is told to refresh, so everybody sees the same stage.
-const PW_VER = 305;
+const PW_VER = 306;
 let verWarned = false;
 function verCheck(d) {
   if (verWarned || !d || typeof d.ver !== "number" || d.ver <= PW_VER) return;
@@ -4942,6 +4951,9 @@ on(document, "fullscreenchange", fsLook); on(document, "webkitfullscreenchange",
 $("netHide").onclick = () => netPanel(false); $("netPill").onclick = () => netPanel(true);
 for (const id of ["netHide", "netPill"]) $(id).addEventListener("pointerdown", (e) => e.stopPropagation());
 $("fsBtn").onclick = toggleFs; $("pFull").onclick = toggleFs;
+$("tapSound").onclick = (e) => { e.stopPropagation(); if (actx) actx.resume(); if (media && media.kick) media.kick(); if (media) media.t0 = performance.now(); };   // (the tap itself is what lets a phone play sound)
+$("tapSound").addEventListener("pointerdown", (e) => e.stopPropagation());
+$("dockMsg").onclick = () => $("tapSound").click();
 $("dockMin").onclick = () => { DOCK_MINI = !DOCK_MINI; };
 for (const id of ["dockMin", "dockBar", "pFull"]) $(id).addEventListener("pointerdown", (e) => e.stopPropagation());
 // REQUESTS (PINKMANE's panel): open / close them (no games needed: a chill mode), skip to the next one, clear the line
