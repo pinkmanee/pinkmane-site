@@ -3013,7 +3013,7 @@ function bgStep() {   // quiet while the stage plays a song, while PINKMANE play
   if (BG.dead) return;
   const follow = radioLive();
   if (follow && RADIO.on && BG.on) radioFollow();
-  const want = BG.on && (!follow || RADIO.on) && !document.hidden && !(media && media.kind !== "none") && !(audioEl && !audioEl.paused);   // (also quiet while the tab is in the background)
+  const want = BG.on && (!follow || RADIO.on) && !document.hidden && !(media && media.kind !== "none") && !(audioEl && !audioEl.paused) && SHOW.ph !== "song" && !(SHOW.ph === "req" && SHOW.mix);   // (also quiet while the tab is in the background)
   if (want && BG.el && BG.el.paused && BG.el.src) { if (actx) actx.resume(); BG.el.play().catch(() => {}); }
   if (!want && BG.el && !BG.el.paused) BG.el.pause();
 }
@@ -4551,16 +4551,18 @@ function hostStep() {
   let moved = false;
   const go = (ph) => { SHOW.ph = ph; SHOW.t0 = now; moved = true; };
   const nextReq = () => { const r = REQ.shift(); SHOW.song = { id: "req:" + r.id, name: r.name, link: r.link, title: "REQUEST", v: HOST_V }; go("song"); };
+  const nextMix = () => { const id = MIX.ids[MIX.i++ % MIX.ids.length]; mixLook(); SHOW.song = { id: "mix:" + id + ":" + MIX.i, name: "PINKMANE", link: "https://www.youtube.com/watch?v=" + id, title: "MIX", v: HOST_V }; go("song"); };
   if (SHOW.ph === "song") {
     if (songEnded || (SHOW.cap && el > 90) || el > 480) {
       songEnded = false;
       SHOW.song = null;
       if (SHOW.q.length) go("ok");
       else if (SHOW.req && REQ.length) nextReq();   // REQUESTS: the next one in line plays by itself
+      else if (SHOW.req && MIX.ids.length) nextMix();   // nobody in line: straight on to the next video of the mix (no gap, no stage music in between)
       else go(SHOW.req ? "req" : "kart");
     }
   }
-  else if (SHOW.ph === "req") { if (REQ.length) nextReq(); else if (MIX.ids.length && el > 2) { const id = MIX.ids[MIX.i++ % MIX.ids.length]; mixLook(); SHOW.song = { id: "mix:" + id, name: "PINKMANE", link: "https://www.youtube.com/watch?v=" + id, title: "MIX", v: HOST_V }; go("song"); } } else if (SHOW.ph === "res") {
+  else if (SHOW.ph === "req") { if (REQ.length) nextReq(); else if (MIX.ids.length) nextMix(); } else if (SHOW.ph === "res") {
     if (el > 7) {
       if (SHOW.q.length) go("ok");
       else if (SONGS.length) { const s = stageSong(); SHOW.song = { id: myId(), name: "PINKMANE", link: s.file, title: s.title }; go("song"); }
@@ -4679,7 +4681,7 @@ try {
 } catch {}
 // THE VERSION of the world. PINKMANE's packets carry it: anyone whose page is older (a tab left open from before an
 // update) is told to refresh, so everybody sees the same stage.
-const PW_VER = 304;
+const PW_VER = 305;
 let verWarned = false;
 function verCheck(d) {
   if (verWarned || !d || typeof d.ver !== "number" || d.ver <= PW_VER) return;
@@ -4693,7 +4695,8 @@ function sendShow() {
   showSentT = showNow();
   if (SHOW.kart) try { localStorage.setItem("pw-show-kart", JSON.stringify({ code: SHOW.kart, at: Date.now() })); } catch {}   // (the host too: his Pink Kart tab knows it's the world's race)
   SHOW.rq = REQ.map((r) => ({ name: r.name }));
-  online.wire.send("show", { ver: PW_VER, req: SHOW.req, rq: SHOW.rq, ph: SHOW.ph, t0: SHOW.t0, now: showNow(), song: SHOW.song, q: SHOW.q, res: SHOW.res, cap: SHOW.cap, kart: SHOW.kart, ludo: SHOW.ludo, race: SHOW.race, vid: SHOW.vid, atk: SHOW.atk, pull: SHOW.ph === "kart" ? SHOW.pull : "" }, { latest: true });
+  SHOW.mix = MIX.ids.length > 0;
+  online.wire.send("show", { ver: PW_VER, mix: SHOW.mix, req: SHOW.req, rq: SHOW.rq, ph: SHOW.ph, t0: SHOW.t0, now: showNow(), song: SHOW.song, q: SHOW.q, res: SHOW.res, cap: SHOW.cap, kart: SHOW.kart, ludo: SHOW.ludo, race: SHOW.race, vid: SHOW.vid, atk: SHOW.atk, pull: SHOW.ph === "kart" ? SHOW.pull : "" }, { latest: true });
   enterPhase();
 }
 function onShowPacket(p) {
@@ -4705,7 +4708,7 @@ function onShowPacket(p) {
   const txt = (v, n) => String(v ?? "").replace(/[^A-Za-z0-9 _.\-()/&',!]/g, "").slice(0, n);   // (plain text only, whatever arrives)
   const clean = (s) => s && typeof s.link === "string" && typeof s.name === "string" ? { id: String(s.id || "").slice(0, 60), name: txt(s.name, 12), link: s.link.replace(/["'<>\s]/g, "").slice(0, 300), title: txt(s.title, 60), v: s.v === "chill" ? "chill" : "" } : null;
   SHOW.ph = ["off", "kart", "res", "ok", "song", "atk", "req"].includes(d.ph) ? d.ph : "off";
-  SHOW.req = !!d.req; SHOW.rq = Array.isArray(d.rq) ? d.rq.slice(0, 30).map((r) => ({ name: txt(r && r.name, 12) })).filter((r) => r.name) : [];
+  SHOW.req = !!d.req; SHOW.mix = !!d.mix; SHOW.rq = Array.isArray(d.rq) ? d.rq.slice(0, 30).map((r) => ({ name: txt(r && r.name, 12) })).filter((r) => r.name) : [];
   const a = d.atk;
   SHOW.atk = a && typeof a.id === "string" && /^[a-z0-9]{4,24}$/.test(a.id) && atkGame(a.game) && typeof a.t0 === "number" && typeof a.end === "number"
     ? { id: a.id, game: a.game, t0: a.t0, end: a.end, top: Array.isArray(a.top) ? a.top.slice(0, 3).map((t) => ({ name: txt(t && t.name, 12), score: t && typeof t.score === "number" ? t.score : 0 })) : [], playing: Number(a.playing) || 0, fin: Number(a.fin) || 0 } : null;
