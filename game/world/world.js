@@ -4625,6 +4625,7 @@ function placeGrid() {    // a spot on the start line, facing the first ring
 
 // ---- what happens when the show moves on (on every screen, the host's too)
 function enterPhase() {
+  if (RC) return;   // (the iPad remote only shows the panel: it never plays the songs or videos itself)
   const ph = SHOW.ph, songKey = SHOW.song ? SHOW.song.id + SHOW.song.link + SHOW.t0 : "";
   const changed = ph !== lastPh || (ph === "song" && songKey !== lastSongKey);
   if (!changed) return;
@@ -4840,7 +4841,7 @@ try {
 } catch {}
 // THE VERSION of the world. PINKMANE's packets carry it: anyone whose page is older (a tab left open from before an
 // update) is told to refresh, so everybody sees the same stage.
-const PW_VER = 314;
+const PW_VER = 315;
 let verWarned = false;
 function verCheck(d) {
   if (verWarned || !d || typeof d.ver !== "number" || d.ver <= PW_VER) return;
