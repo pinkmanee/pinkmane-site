@@ -341,15 +341,6 @@ const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; 
     link: "/games/pink-world",
   },
   {
-    name: "Pink Ludo",
-    id: "ludo",
-    preview: "/previews/pinkludo.webp",
-    blurb: "NEW · ONLINE. The classic board game, PINKMANE style. Roll, race your weed leaves home and knock everyone else back to base. Play the computer, friends on one screen, or make a lobby code and play online with up to 4.",
-    how: "space or tap the dice = roll · tap a glowing leaf = move it · 1 2 3 4 = move that leaf",
-    psp: true,
-    link: "/games/pink-ludo",
-  },
-  {
     name: "Pinkmane Void",
     id: "super",
     preview: "/previews/void-zones.webp", // a trip through every zone + your best plays
@@ -430,6 +421,15 @@ const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; 
     blurb: "The walls close in. Spin around the middle and slip through the gaps as long as you can.",
     how: "left/right = spin",
     psp: false,
+  },
+  {
+    name: "Pink Ludo",
+    id: "ludo",
+    preview: "/previews/pinkludo.webp",
+    blurb: "NEW · ONLINE. The classic board game, PINKMANE style. Roll, race your weed leaves home and knock everyone else back to base. Play the computer, friends on one screen, or make a lobby code and play online with up to 4.",
+    how: "space or tap the dice = roll · tap a glowing leaf = move it · 1 2 3 4 = move that leaf",
+    psp: true,
+    link: "/games/pink-ludo",
   },
   // ---------- MINI GAMES ----------
   {
