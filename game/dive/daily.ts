@@ -1,7 +1,7 @@
 // PINK DIVE: which prompts today, and whether an answer counts. Used by the game page AND the server (app/api/dive),
 // so both always agree.
 
-import { FIRST_SET, PROMPTS, SECOND_SET, TIERS, type Prompt } from "./prompts";
+import { FIRST_SET, PROMPTS, RETIRED, SECOND_SET, TIERS, type Prompt } from "./prompts";
 import { MORE } from "./more";
 import { MORE2 } from "./more2";
 import { MORE3 } from "./more3";
@@ -90,13 +90,13 @@ const midDive = (dive: number) => {
   const at = ((n - 1) % allSet.perRound) * PER_DAY;
   return allSet.get(round).slice(at, at + PER_DAY);
 };
-const newSet = makeRounds(PROMPTS, Array.from({ length: 6 }, (_, i) => NEW_FROM - 6 + i).filter((d) => d > OLD_DIVES).flatMap((d) => midDive(d).map((p) => p.id)));
+const newSet = makeRounds(PROMPTS.filter((p) => !RETIRED.has(p.id)), Array.from({ length: 6 }, (_, i) => NEW_FROM - 6 + i).filter((d) => d > OLD_DIVES).flatMap((d) => midDive(d).map((p) => p.id)));
 
 // MUSIC FRIDAY: every Friday (from 4 Dec 2026, DIVE #9) the 7 prompts are all MUSIC ones, and the dive pays double
 // weed leaves (PinkDive.tsx). The music prompts take turns in their own shuffled order, skipping any from the days around it.
 const FIRST_MUSIC_FRIDAY = 9;
 export const isMusicFriday = (dive: number) => dive >= FIRST_MUSIC_FRIDAY && (dive - FIRST_MUSIC_FRIDAY) % 7 === 0;
-const musicSet = makeRounds(PROMPTS.filter((p) => p.cat === "MUSIC"));
+const musicSet = makeRounds(PROMPTS.filter((p) => p.cat === "MUSIC" && !RETIRED.has(p.id)));
 
 function normalDive(dive: number): Prompt[] {
   if (dive <= OLD_DIVES) return oldDive(dive);
@@ -140,7 +140,7 @@ export function promptsForDive(dive: number): Prompt[] {
  */
 export function practicePrompts(notThese: Prompt[], seen: string[] = [], seed = Date.now()): Prompt[] {
   const skip = new Set(notThese.map((p) => p.id));
-  const pool = shuffled(PROMPTS.filter((p) => !skip.has(p.id)), seed);
+  const pool = shuffled(PROMPTS.filter((p) => !skip.has(p.id) && !RETIRED.has(p.id)), seed);
   const when = new Map(seen.map((id, i) => [id, i])); // (later = seen more recently)
   pool.sort((a, b) => (when.get(a.id) ?? -1) - (when.get(b.id) ?? -1)); // never seen first, then the longest ago
   const out: Prompt[] = [];

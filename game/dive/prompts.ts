@@ -682,6 +682,11 @@ export const PROMPTS: Prompt[] = [
   ...NEW,
 ];
 
+// RETIRED PROMPTS: taken out of the game. They stay in the list above (so the dives already played keep their
+// prompts), but from DIVE #16 on they never come up again, not in the daily dive, MUSIC FRIDAY or PRACTICE.
+// To retire another one: add its id here.
+export const RETIRED = new Set<string>(["travis"]);
+
 // how many prompts there were before prompts-extra.ts (DIVE #1 was made from these, see daily.ts)
 export const FIRST_SET = PROMPTS.length - EXTRA.length - NEW.length;
 // how many prompts there were before prompts-new.ts (the dives up to NEW_FROM - 1 were made from these, see daily.ts)
