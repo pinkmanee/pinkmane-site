@@ -153,6 +153,20 @@ export function practicePrompts(notThese: Prompt[], seen: string[] = [], seed = 
   return out;
 }
 
+// ------------------------------------------------------------------ HEAD TO HEAD
+/** HEAD TO HEAD: 5 prompts, 20 seconds each, 5 seconds to look at both answers in between, a 5 second countdown first */
+export const DUEL = { rounds: 5, seconds: 20, gap: 5, countdown: 5 } as const;
+/** the 5 prompts of a head to head round (5 different categories; never today's daily ones, so nothing is spoiled) */
+export function duelPrompts(seed: number, notThese: string[] = []): Prompt[] {
+  const skip = new Set(notThese);
+  const out: Prompt[] = [];
+  for (const p of shuffled(PROMPTS.filter((q) => !RETIRED.has(q.id) && !skip.has(q.id)), seed)) {
+    if (out.length >= DUEL.rounds) break;
+    if (!out.some((o) => o.cat === p.cat)) out.push(p);
+  }
+  return out;
+}
+
 // ------------------------------------------------------------------ checking an answer
 /** lower case, no accents, no punctuation, no "the" in front: "The Beatles!" = "beatles" */
 export function norm(s: string): string {

@@ -12,8 +12,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { TIERS, type Prompt } from "../../../game/dive/prompts";
-import { BANDS, PER_DAY, SECONDS, bandOf, check, diveNumber, isMusicFriday, norm, practicePrompts, promptsForDive, suggest, type Hit } from "../../../game/dive/daily";
+import { PROMPTS, TIERS, type Prompt } from "../../../game/dive/prompts";
+import { BANDS, DUEL, PER_DAY, SECONDS, bandOf, check, diveNumber, isMusicFriday, norm, practicePrompts, promptsForDive, suggest, type Hit } from "../../../game/dive/daily";
 import BackToWorld from "../../components/BackToWorld";
 import { buzz } from "../../../game/buzz"; // the phone buzz on a hit (game/buzz.ts)
 
@@ -230,7 +230,29 @@ const DEVICE_KEY = "pinkrun-device"; // the same "you" as the scoreboards
 
 type Slot = { answer: string | null; tier: number; depth: number }; // tier -1 = no answer
 type Result = { dive: number; slots: Slot[]; total: number; players: number; hist: Record<string, number>; better: number | null; live: boolean; off?: boolean };
-type Screen = "intro" | "play" | "results";
+type Screen = "intro" | "play" | "results" | "duel";
+// HEAD TO HEAD: the room as the server tells it (app/api/dive, act "duel")
+type DuelRound = { done: boolean; d: number; a: string | null; t: number };
+type DuelRoom = {
+  code: string;
+  round: number;
+  seat: number;
+  now: number;
+  phase: "wait" | "count" | "play" | "done";
+  start: number;
+  idx: number;
+  starts: number[];
+  ends: number[];
+  prompts: { id: string; q: string; cat: string }[];
+  players: ({ name: string; total: number; rounds: DuelRound[] } | null)[];
+};
+const DUEL_WHY: Record<string, string> = {
+  "no such room": "NO ROOM WITH THAT CODE",
+  "room is full": "THAT ROOM ALREADY HAS TWO DIVERS",
+  "pick another name": "PICK ANOTHER NAME",
+  "slow down": "ONE MOMENT...",
+  offline: "HEAD TO HEAD IS OFFLINE RIGHT NOW",
+};
 
 function deviceId() {
   try {
@@ -1171,6 +1193,17 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
   const [painting, setPainting] = useState(false); // the painter is showing (in the SUB SHOP)
   const [paintPart, setPaintPart] = useState<"hull" | "prop">("hull");
   const mySkin = skinId === "custom" ? customSkin(custom) : skinOf(skinId);
+  // HEAD TO HEAD: the room you're in, the code you're typing, your answer, and the clock (the server's, so both divers
+  // see the same seconds: skew = how far this device's clock is off from it)
+  const [duel, setDuel] = useState<DuelRoom | null>(null);
+  const [duelCode, setDuelCode] = useState("");
+  const [duelMsg, setDuelMsg] = useState("");
+  const [duelTyped, setDuelTyped] = useState("");
+  const [duelNote, setDuelNote] = useState("");
+  const [duelBusy, setDuelBusy] = useState(false);
+  const [, setDuelTick] = useState(0);
+  const duelSkew = useRef(0);
+  const duelInput = useRef<HTMLInputElement>(null);
   const [gear, setGear] = useState<GearOn>(GEAR_START);
   const [streak, setStreak] = useState(0);
   const [badges, setBadges] = useState<string[]>([]);
@@ -1231,6 +1264,118 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
       return n;
     });
   };
+
+  // ---------------- HEAD TO HEAD
+  const duelCall = async (op: string, more: Record<string, unknown> = {}): Promise<DuelRoom | { miss: true } | null> => {
+    let owner = "";
+    try {
+      owner = localStorage.getItem("pinkrun-owner") || "";
+    } catch {}
+    try {
+      const r = await fetch("/api/dive", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ act: "duel", op, dive: diveNumber(), device: deviceId(), name: myName, owner, ...more }),
+      });
+      const j = await r.json().catch(() => null);
+      if (!r.ok || !j) {
+        if (op !== "poll") setDuelMsg(DUEL_WHY[j?.error] ?? "COULDN'T REACH THE ROOM, TRY AGAIN");
+        // (the room is gone: back to the start of HEAD TO HEAD)
+        if (op === "poll" && r.status === 404) {
+          setDuel(null);
+          setDuelMsg("THAT ROOM HAS CLOSED");
+        }
+        return null;
+      }
+      if (j.miss) return { miss: true };
+      if (typeof j.code !== "string" || !Array.isArray(j.players)) return null;
+      duelSkew.current = Number(j.now) - Date.now();
+      setDuel(j as DuelRoom);
+      return j as DuelRoom;
+    } catch {
+      if (op !== "poll") setDuelMsg("HEAD TO HEAD IS OFFLINE RIGHT NOW");
+      return null;
+    }
+  };
+  const openDuel = (code = "") => {
+    setDuel(null);
+    setDuelCode(code);
+    setDuelMsg("");
+    setDuelTyped("");
+    setDuelNote("");
+    setShop(false);
+    setScreen("duel");
+  };
+  const duelStart = async (op: "make" | "join") => {
+    if (duelBusy) return;
+    if (op === "join" && duelCode.length !== 4) {
+      setDuelMsg("THE CODE HAS 4 LETTERS");
+      return;
+    }
+    setDuelBusy(true);
+    setDuelMsg("");
+    try {
+      if (myName.trim().length >= 2) localStorage.setItem(NAME_KEY, myName.trim());
+    } catch {}
+    await duelCall(op, op === "join" ? { code: duelCode } : {});
+    setDuelBusy(false);
+  };
+  const duelAnswer = async () => {
+    if (!duel || duelBusy) return;
+    const i = duel.idx;
+    const full = PROMPTS.find((x) => x.id === duel.prompts[i]?.id);
+    const text = duelTyped.trim();
+    if (!full || !text) return;
+    const hit = check(full, text);
+    setDuelBusy(true);
+    const res = await duelCall("answer", { code: duel.code, i, answer: hit ? hit.answer : text });
+    setDuelBusy(false);
+    if (res && "miss" in res) {
+      setDuelNote("NOT ON THE LIST · TRY ANOTHER ONE");
+      beep(160, 110, 0.15, "square", 0.06);
+      return;
+    }
+    setDuelTyped("");
+    setDuelNote("");
+    if (res) [523, 784].forEach((f, k) => beep(f, f, 0.1, "square", 0.08, k * 0.08));
+  };
+  const duelLink = () => {
+    if (!duel) return;
+    const url = `${window.location.origin}/games/pink-dive?duel=${duel.code}`;
+    void navigator.clipboard
+      ?.writeText(url)
+      .then(() => setDuelMsg("LINK COPIED · SEND IT TO YOUR FRIEND"))
+      .catch(() => setDuelMsg(url));
+  };
+  // while you're in a room: ask how it stands once a second, and tick the clock 5 times a second
+  const duelCodeNow = screen === "duel" ? (duel?.code ?? "") : "";
+  useEffect(() => {
+    if (!duelCodeNow) return;
+    const poll = window.setInterval(() => void duelCall("poll", { code: duelCodeNow }), 1000);
+    const tick = window.setInterval(() => setDuelTick((n) => n + 1), 200);
+    return () => {
+      window.clearInterval(poll);
+      window.clearInterval(tick);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [duelCodeNow]);
+  // where the duel stands right now, by the server's clock (worked out again on every tick, between two polls)
+  const duelView = (() => {
+    if (!duel) return null;
+    const now = Date.now() + duelSkew.current;
+    const last = duel.ends.length - 1;
+    const phase = duel.phase === "wait" ? "wait" : now < duel.start ? "count" : now >= duel.ends[last] ? "done" : "play";
+    let idx = 0;
+    for (let i = 0; i < duel.starts.length; i++) if (now >= duel.starts[i]) idx = i;
+    idx = Math.min(idx, Math.max(0, duel.prompts.length - 1)); // (never ahead of the prompts the server has shown)
+    const me = duel.players[duel.seat], rival = duel.players[duel.seat === 0 ? 1 : 0];
+    const left = Math.max(0, (duel.ends[idx] - now) / 1000);
+    return { now, phase, idx, me, rival, left, open: phase === "play" && now < duel.ends[idx] && !me?.rounds[idx]?.done, countdown: Math.max(0, Math.ceil((duel.start - now) / 1000)) };
+  })();
+  const duelOpen = !!duelView?.open;
+  useEffect(() => {
+    if (duelOpen) window.setTimeout(() => duelInput.current?.focus(), 30);
+  }, [duelOpen, duelView?.idx]);
 
   const loadWeek = () => {
     let owner = "";
@@ -1311,6 +1456,12 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
       if (Array.isArray(bd)) setBadges(bd.filter((x: unknown) => typeof x === "string"));
     } catch {}
     try {
+      // a HEAD TO HEAD link from a friend (?duel=ABCD): straight to the room, the code filled in
+      const dl = (new URLSearchParams(window.location.search).get("duel") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+      if (dl.length === 4) {
+        setDuelCode(dl);
+        setScreen("duel");
+      }
       const vs = new URLSearchParams(window.location.search).get("vs");
       if (vs) {
         const j = JSON.parse(decodeURIComponent(escape(atob(vs.replace(/-/g, "+").replace(/_/g, "/")))));
@@ -1731,7 +1882,7 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
     setSaving(false);
   };
 
-  const musicDepth = screen === "intro" ? 0 : screen === "play" ? slots.reduce((a, x) => a + x.depth, 0) : (result?.total ?? 0);
+  const musicDepth = screen === "duel" ? (duelView?.me?.total ?? 0) : screen === "intro" ? 0 : screen === "play" ? slots.reduce((a, x) => a + x.depth, 0) : (result?.total ?? 0);
   const musicZone = ZONES.filter((z) => musicDepth >= z[0]).length; // 0 = the surface, then one per zone
   const musicOn = opts.music && soundOn && screen !== "intro";
   useEffect(() => {
@@ -2172,9 +2323,9 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
   const p = prompts[at];
   const band = result ? bandOf(result.total) : 0;
   // where the camera is: the depth so far while playing, your total on the results, the surface on the first screen
-  const camDepth = screen === "intro" ? 0 : screen === "play" ? total : (result?.total ?? 0);
+  const camDepth = screen === "duel" ? (duelView?.me?.total ?? 0) : screen === "intro" ? 0 : screen === "play" ? total : (result?.total ?? 0);
   // the souls: each other diver's ghost floats where their dive ended
-  const ghostSubs: GhostSub[] = [
+  const ghostSubs: GhostSub[] = screen === "duel" ? (duelView?.rival ? [{ name: `VS ${duelView.rival.name}`, depth: duelView.rival.total }] : []) : [
     ...(ghostsOn && board && screen !== "intro" ? board.ghosts.map((g) => ({ name: g.name, depth: g.depths.slice(0, PER_DAY).reduce((a, b) => a + b, 0) })) : []),
     // (the friend who challenged you, on today's dive: their soul waits where they ended)
     ...(challenge && ghostsOn && screen !== "intro" && challenge.dive === dive ? [{ name: `VS ${challenge.name}`, depth: challenge.depths.reduce((a, b) => a + b, 0) }] : []),
@@ -2381,6 +2532,11 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
           <button className="pd-btn pd-big" onClick={() => begin(false)}>
             DIVE
           </button>
+          <div>
+            <button className="pd-btn pd-duel-btn" onClick={() => openDuel()}>
+              ⚔ HEAD TO HEAD
+            </button>
+          </div>
           <div className="pd-shop-row">
             {streak > 0 && <span className="pd-streak">🔥 {streak} DAY{streak > 1 ? "S" : ""}</span>}
             <span className="pd-leaves">
@@ -2396,6 +2552,218 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
                 {t.name} {t.depth}
               </span>
             ))}
+          </div>
+        </div>
+      )}
+
+      {screen === "duel" && !menu && !duel && (
+        <div className="pd-panel pd-intro pd-duel">
+          <h2 className="pd-menu-title">⚔ HEAD TO HEAD</h2>
+          <p className="pd-how">
+            you against a friend · the same {DUEL.rounds} prompts · {DUEL.seconds} seconds each
+            <br />
+            you watch each other&apos;s sub sink · the deepest wins
+          </p>
+          <input
+            className="pd-input pd-duel-name"
+            value={myName}
+            onChange={(e) => {
+              setMyName(e.target.value.toUpperCase().slice(0, 12));
+              setDuelMsg("");
+            }}
+            placeholder="YOUR NAME"
+            maxLength={12}
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            aria-label="Your name"
+          />
+          <button className="pd-btn pd-big" onClick={() => void duelStart("make")} disabled={duelBusy}>
+            MAKE A ROOM
+          </button>
+          <div className="pd-duel-or">OR JOIN A FRIEND&apos;S ROOM</div>
+          <form
+            className="pd-form pd-duel-join"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void duelStart("join");
+            }}
+          >
+            <input
+              className="pd-input"
+              value={duelCode}
+              onChange={(e) => {
+                setDuelCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4));
+                setDuelMsg("");
+              }}
+              placeholder="CODE"
+              maxLength={4}
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              aria-label="Room code, 4 letters"
+            />
+            <button className="pd-btn" type="submit" disabled={duelBusy}>
+              JOIN
+            </button>
+          </form>
+          {duelMsg && <div className="pd-note pd-bad">{duelMsg}</div>}
+          <button className="pd-btn" style={{ marginTop: 14 }} onClick={() => setScreen("intro")}>
+            BACK
+          </button>
+        </div>
+      )}
+      {screen === "duel" && !menu && duel && duelView && (
+        <div className="pd-panel pd-play pd-duel">
+          {duelView.phase === "wait" && (
+            <>
+              <div className="pd-top">
+                <span>⚔ HEAD TO HEAD</span>
+                <span>WAITING FOR YOUR FRIEND</span>
+              </div>
+              <div className="pd-duel-codelabel">YOUR ROOM CODE</div>
+              <div className="pd-duel-code">{duel.code}</div>
+              <p className="pd-how">tell your friend the code, or send them the link · it starts the moment they join</p>
+              <button className="pd-btn" onClick={duelLink}>
+                COPY THE LINK
+              </button>
+              {duelMsg && <div className="pd-note">{duelMsg}</div>}
+            </>
+          )}
+          {duelView.phase === "count" && (
+            <>
+              <div className="pd-top">
+                <span>⚔ {duelView.me?.name}</span>
+                <span>VS {duelView.rival?.name}</span>
+              </div>
+              <div className="pd-duel-codelabel">{duel.round > 0 ? "REMATCH · " : ""}GET READY</div>
+              <div className="pd-duel-code">{duelView.countdown}</div>
+            </>
+          )}
+          {duelView.phase === "play" &&
+            (() => {
+              const i = duelView.idx, q = duel.prompts[i], mine = duelView.me?.rounds[i], theirs = duelView.rival?.rounds[i];
+              const over = duelView.now >= duel.ends[i];
+              return (
+                <>
+                  <div className="pd-top">
+                    <span>
+                      {i + 1}/{DUEL.rounds} · {q?.cat}
+                    </span>
+                    <span className="pd-depth">{metres(duelView.me?.total ?? 0)}</span>
+                  </div>
+                  <div className={`pd-clock ${!over && duelView.left <= 5 ? "pd-clock-low" : ""}`}>{over ? "NEXT UP..." : `0:${String(Math.ceil(duelView.left)).padStart(2, "0")}`}</div>
+                  <div className="pd-bar" aria-hidden="true">
+                    <div className={`pd-bar-in ${duelView.left <= 5 ? "pd-low" : ""}`} style={{ width: `${over ? 0 : (duelView.left / DUEL.seconds) * 100}%` }} />
+                  </div>
+                  <h2 className="pd-q">{q?.q}</h2>
+                  {duelView.open ? (
+                    <form
+                      className="pd-form"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void duelAnswer();
+                      }}
+                    >
+                      <input
+                        ref={duelInput}
+                        className="pd-input"
+                        value={duelTyped}
+                        onChange={(e) => {
+                          setDuelTyped(e.target.value);
+                          setDuelNote("");
+                        }}
+                        placeholder="TYPE YOUR ANSWER"
+                        autoComplete="off"
+                        autoCorrect="off"
+                        autoCapitalize="off"
+                        spellCheck={false}
+                        maxLength={40}
+                        enterKeyHint="go"
+                        aria-label={q?.q}
+                      />
+                      <button className="pd-btn" type="submit" disabled={duelBusy}>
+                        OK
+                      </button>
+                    </form>
+                  ) : mine?.done ? (
+                    <div className="pd-reveal" style={{ borderColor: TIERS[mine.t]?.color, color: TIERS[mine.t]?.color }}>
+                      <div className="pd-reveal-a">{mine.a}</div>
+                      <div>
+                        {TIERS[mine.t]?.name} · -{mine.d * 10} m
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="pd-reveal pd-miss">NO ANSWER · 0 m</div>
+                  )}
+                  <div className={`pd-note ${duelNote ? "pd-bad" : ""}`}>{duelNote || (duelView.open ? "ONE ANSWER COUNTS" : "")}</div>
+                  <div className="pd-duel-rival">
+                    <span>
+                      VS {duelView.rival?.name} · {metres(duelView.rival?.total ?? 0)}
+                    </span>
+                    <span>
+                      {theirs?.done ? (theirs.a ? `${theirs.a} · -${theirs.d * 10} m` : "HAS ANSWERED ✓") : over ? "NO ANSWER" : "STILL THINKING..."}
+                    </span>
+                  </div>
+                </>
+              );
+            })()}
+          {duelView.phase === "done" &&
+            (() => {
+              const a = duelView.me?.total ?? 0, b = duelView.rival?.total ?? 0;
+              return (
+                <>
+                  <div className="pd-top">
+                    <span>⚔ HEAD TO HEAD</span>
+                    <span>ROOM {duel.code}</span>
+                  </div>
+                  <div className="pd-duel-codelabel" style={{ color: a > b ? "#ffd84a" : a < b ? "#ff8ea0" : "#9fe8ff" }}>
+                    {a > b ? "♛ YOU WIN" : a < b ? `${duelView.rival?.name} WINS` : "A DRAW"}
+                  </div>
+                  <div className="pd-duel-score">
+                    <span>
+                      {duelView.me?.name}
+                      <b>{metres(a)}</b>
+                    </span>
+                    <span>
+                      {duelView.rival?.name}
+                      <b>{metres(b)}</b>
+                    </span>
+                  </div>
+                  <div className="pd-duel-table">
+                    {duel.prompts.map((q, i) => {
+                      const m = duelView.me?.rounds[i], r = duelView.rival?.rounds[i];
+                      return (
+                        <div key={q.id} className="pd-duel-row">
+                          <div className="pd-duel-q">{q.q}</div>
+                          <div className="pd-duel-as">
+                            <span style={{ color: m?.done ? TIERS[m.t]?.color : undefined }}>{m?.done ? `${m.a} · ${m.d}` : "-"}</span>
+                            <span style={{ color: r?.done ? TIERS[r.t]?.color : undefined }}>{r?.done ? `${r.a ?? "?"} · ${r.d}` : "-"}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <button className="pd-btn pd-big" onClick={() => void duelCall("again", { code: duel.code })}>
+                    REMATCH
+                  </button>
+                </>
+              );
+            })()}
+          <div>
+            <button
+              className="pd-btn"
+              style={{ marginTop: 14 }}
+              onClick={() => {
+                setDuel(null);
+                setDuelMsg("");
+                setScreen("intro");
+              }}
+            >
+              LEAVE
+            </button>
           </div>
         </div>
       )}
@@ -2851,6 +3219,22 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
         .pd-board-note { display: block; margin-top: 3px; font-size: 7px; color: #9fe8ff; text-transform: none; overflow-wrap: anywhere; }
         .pd-board-you { margin-top: 8px; font-size: 8px; color: #ffd84a; }
         .pd-week { border-color: rgba(255, 216, 74, 0.55); }
+        .pd-duel-btn { margin-top: 10px; border-color: #ffd84a; color: #ffd84a; }
+        .pd-duel { background: rgba(11, 6, 20, 0.78); border: 3px solid #ffd84a; box-shadow: 6px 6px 0 #000; }
+        .pd-duel-name { display: block; width: min(240px, 100%); margin: 0 auto 12px; text-align: center; }
+        .pd-duel-or { margin: 16px 0 8px; font-size: 8px; color: #9fe8ff; }
+        .pd-duel-join { justify-content: center; }
+        .pd-duel-join .pd-input { width: 110px; flex: none; text-align: center; letter-spacing: 4px; }
+        .pd-duel-codelabel { margin-top: 16px; font-size: 10px; color: #9fe8ff; }
+        .pd-duel-code { margin: 8px 0 4px; font-size: clamp(34px, 11vw, 56px); letter-spacing: 8px; color: #ffd84a; text-shadow: 3px 3px 0 #000; }
+        .pd-duel-rival { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 4px; padding-top: 10px; border-top: 2px dashed rgba(255, 255, 255, 0.25); font-size: 8px; color: #ffd84a; }
+        .pd-duel-score { display: flex; justify-content: space-around; gap: 12px; margin: 14px 0; font-size: 9px; }
+        .pd-duel-score span { display: flex; flex-direction: column; gap: 6px; }
+        .pd-duel-score b { font-size: 14px; color: #fff; font-weight: normal; }
+        .pd-duel-table { margin: 0 0 14px; text-align: left; font-size: 7px; }
+        .pd-duel-row { padding: 6px 0; border-top: 1px dashed rgba(255, 255, 255, 0.2); }
+        .pd-duel-q { color: rgba(255, 255, 255, 0.6); margin-bottom: 4px; }
+        .pd-duel-as { display: flex; justify-content: space-between; gap: 10px; }
         .pd-week-how { margin-top: 8px; font-size: 7px; line-height: 1.5; opacity: 0.7; text-transform: uppercase; }
         .pd-week-wins { margin-top: 6px; font-size: 8px; color: #9fe8ff; }
         .pd-shop-custom { border-color: #ffd84a; }

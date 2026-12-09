@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { BANNED_KEY, BLOCKED, OWNER_PREFIX, cleanName, getRedis, hash, isOwner, isReserved, lettersOnly } from "../scores/shared";
-import { PER_DAY, WINS_FOR_CUSTOM, byName, daysLeftInWeek, diveNumber, liveDepth, norm, promptsForDive, weekOf, type Hit } from "../../../game/dive/daily";
+import { DUEL, PER_DAY, WINS_FOR_CUSTOM, byName, daysLeftInWeek, diveNumber, duelPrompts, liveDepth, norm, promptsForDive, weekOf, type Hit } from "../../../game/dive/daily";
 import { PROMPTS, TIERS } from "../../../game/dive/prompts";
 import { RULES, wikidataLookup } from "../../../game/dive/lookup";
 
@@ -30,6 +30,15 @@ import { RULES, wikidataLookup } from "../../../game/dive/lookup";
 //        for the week (Monday to Sunday). top = the 10 deepest of this week, last = last week's winner, wins = how many
 //        weeks this device has won. need (3) wins unlock the CUSTOM SUB. A week's winner is crowned the first time
 //        anyone asks after the week is over.
+//   POST /api/dive  { act: "duel", op, dive, device, ... }   HEAD TO HEAD: two divers, a room code, the same 5 prompts
+//        op "make" { name }            -> a new room with a 4-letter code (you are diver 1)
+//        op "join" { code, name }      -> you are diver 2, the countdown starts
+//        op "poll" { code }            -> how the room stands right now (asked about once a second while you play)
+//        op "answer" { code, i, answer } -> your answer to prompt i (checked here, like the daily dive's)
+//        op "again" { code }           -> after the end: a rematch in the same room with 5 new prompts
+//        Every reply is the room as you may see it: both names and depths (so the other sub sinks live), the prompts
+//        so far, and the other diver's answer to a prompt only once you've answered it yourself or its time is up.
+//        A room is forgotten an hour after it was last used.
 // Everything about a dive is deleted after 4 days (the weekly boards are kept for 10 weeks, the wins for good).
 
 export const dynamic = "force-dynamic";
@@ -173,6 +182,7 @@ export async function POST(req: Request) {
   if (device.length < 8 || device.length > 100) return fail("bad request");
   if (body.act === "name") return putName(redis, dive, device, body.name, body.owner);
   if (body.act === "week") return weekBoard(redis, device, body.owner);
+  if (body.act === "duel") return duel(redis, device, body as Record<string, unknown>);
   if (body.act === "note") return putNote(redis, dive, device, body.text);
   if (!Array.isArray(body.answers) || body.answers.length !== PER_DAY) return fail("bad request");
 
@@ -333,6 +343,152 @@ async function weekBoard(redis: Redis, device: string, ownerCode: unknown) {
     // (PINKMANE's own device has the custom sub open, to show it off)
     const mine = isOwner(ownerCode) ? Math.max(WINS_FOR_CUSTOM, Number(wins) || 0) : Number(wins) || 0;
     return NextResponse.json({ week: wk, top, daysLeft: daysLeftInWeek(today), last, wins: mine, need: WINS_FOR_CUSTOM });
+  } catch {
+    return fail("offline", 503);
+  }
+}
+
+// ---- HEAD TO HEAD
+const DUEL_KEEP = 3600;
+const DUEL_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+type DuelWho = { k: string; name: string };
+type DuelMeta = { seed: number; host: DuelWho };
+type DuelAnswer = { a: string; d: number; t: number };
+const duelKey = (code: string) => `dive:duel:${code}`;
+function duelName(raw: unknown, ownerCode: unknown): string | null {
+  const clean = cleanName(typeof raw === "string" ? raw : "");
+  if (clean.length < 2) return "DIVER";
+  if (BLOCKED.some((w) => lettersOnly(clean).includes(w))) return null;
+  if (isReserved(clean) && !isOwner(ownerCode)) return null;
+  return clean;
+}
+// the room as this diver may see it
+async function duelState(redis: Redis, code: string, k: string) {
+  const base = duelKey(code);
+  const meta = await redis.get<DuelMeta>(base);
+  if (!meta || !meta.host) return null;
+  const p2 = await redis.get<DuelWho>(`${base}:p2`);
+  const round = Number(await redis.get<number>(`${base}:r`)) || 0;
+  const start = Number(await redis.get<number>(`${base}:s:${round}`)) || 0;
+  const seat = meta.host.k === k ? 0 : p2 && p2.k === k ? 1 : -1;
+  const prompts = duelPrompts(meta.seed + round * 7919, promptsForDive(diveNumber()).map((p) => p.id));
+  const a0 = (await redis.hgetall<Record<string, DuelAnswer>>(`${base}:a:${round}:0`)) ?? {};
+  const a1 = (await redis.hgetall<Record<string, DuelAnswer>>(`${base}:a:${round}:1`)) ?? {};
+  const skips = (await redis.hgetall<Record<string, number>>(`${base}:sk:${round}`)) ?? {};
+  const now = Date.now();
+  // when each prompt starts and ends: 20 seconds each, cut short the moment both divers have answered
+  const starts: number[] = [];
+  const ends: number[] = [];
+  let t = start;
+  for (let i = 0; i < DUEL.rounds; i++) {
+    starts.push(t);
+    const cut = Number(skips[String(i)]) || 0;
+    const end = cut ? Math.min(t + DUEL.seconds * 1000, cut) : t + DUEL.seconds * 1000;
+    ends.push(end);
+    t = end + DUEL.gap * 1000;
+  }
+  const phase = !p2 || !start ? "wait" : now < start ? "count" : now >= ends[DUEL.rounds - 1] ? "done" : "play";
+  let idx = 0;
+  for (let i = 0; i < DUEL.rounds; i++) if (now >= starts[i]) idx = i;
+  const shown = phase === "done" ? DUEL.rounds : phase === "play" ? idx + 1 : 0;
+  const answers = [a0, a1];
+  const players = [meta.host, p2].map((who, sIdx) => {
+    if (!who) return null;
+    const mine = answers[sIdx];
+    const rounds = Array.from({ length: DUEL.rounds }, (_, i) => {
+      const e = mine[String(i)];
+      if (!e || typeof e.a !== "string") return { done: false, d: 0, a: null as string | null, t: -1 };
+      // the other diver's answer stays hidden until you've answered that prompt yourself (or its time is up)
+      const open = sIdx === seat || !!answers[seat === 0 ? 0 : 1]?.[String(i)] || now >= ends[i];
+      return { done: true, d: Number(e.d) || 0, a: open ? e.a : null, t: Number(e.t) || 0 };
+    });
+    return { name: who.name, total: rounds.reduce((sum, r) => sum + r.d, 0), rounds };
+  });
+  return { code, round, seat, now, phase, start, idx, starts, ends, seconds: DUEL.seconds, gap: DUEL.gap, prompts: prompts.slice(0, shown).map((p) => ({ id: p.id, q: p.q, cat: p.cat })), players, all: prompts };
+}
+async function duel(redis: Redis, device: string, body: Record<string, unknown>) {
+  const k = short(device);
+  const op = body.op;
+  const send = async (code: string) => {
+    const st = await duelState(redis, code, k);
+    if (!st) return fail("no such room", 404);
+    if (st.seat < 0) return fail("room is full");
+    const pub: Record<string, unknown> = { ...st };
+    delete pub.all; // (the prompts still to come stay on the server)
+    return NextResponse.json(pub);
+  };
+  try {
+    if (op === "make") {
+      const name = duelName(body.name, body.owner);
+      if (!name) return fail("pick another name");
+      const allowed = await redis.set(`dive:duel:limit:${k}`, 1, { nx: true, ex: 3 });
+      if (!allowed) return fail("slow down", 429);
+      for (let tries = 0; tries < 6; tries++) {
+        let code = "";
+        for (let i = 0; i < 4; i++) code += DUEL_LETTERS[Math.floor(Math.random() * DUEL_LETTERS.length)];
+        const meta: DuelMeta = { seed: Math.floor(Math.random() * 1e9), host: { k, name } };
+        const made = await redis.set(duelKey(code), meta, { nx: true, ex: DUEL_KEEP });
+        if (made) return send(code);
+      }
+      return fail("offline", 503);
+    }
+    const code = typeof body.code === "string" ? body.code.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4) : "";
+    if (code.length !== 4) return fail("no such room", 404);
+    const base = duelKey(code);
+    if (op === "join") {
+      const meta = await redis.get<DuelMeta>(base);
+      if (!meta || !meta.host) return fail("no such room", 404);
+      if (meta.host.k !== k) {
+        const name = duelName(body.name, body.owner);
+        if (!name) return fail("pick another name");
+        const me: DuelWho = { k, name };
+        await redis.set(`${base}:p2`, me, { nx: true, ex: DUEL_KEEP });
+        const p2 = await redis.get<DuelWho>(`${base}:p2`);
+        if (!p2 || p2.k !== k) return fail("room is full");
+        await redis.set(`${base}:s:0`, Date.now() + DUEL.countdown * 1000, { nx: true, ex: DUEL_KEEP });
+        await redis.expire(base, DUEL_KEEP);
+      }
+      return send(code);
+    }
+    if (op === "poll") return send(code);
+    const st = await duelState(redis, code, k);
+    if (!st) return fail("no such room", 404);
+    if (st.seat < 0) return fail("room is full");
+    if (op === "answer") {
+      const i = Number(body.i);
+      const typed = typeof body.answer === "string" ? body.answer.slice(0, 60) : "";
+      // only the prompt that is on right now (with a second of grace for a slow connection)
+      if (st.phase !== "play" || i !== st.idx || st.now > st.ends[i] + 1200 || !typed) return send(code);
+      const p = st.all[i];
+      let hit = byName(p, typed);
+      if (!hit) {
+        const found = await lookUp(p.id, typed);
+        if (found) hit = deepHit(found);
+      }
+      if (!hit) return NextResponse.json({ miss: true });
+      const mineKey = `${base}:a:${st.round}:${st.seat}`;
+      const entry: DuelAnswer = { a: hit.answer, d: hit.depth, t: hit.tier };
+      await redis.hsetnx(mineKey, String(i), entry);
+      await redis.expire(mineKey, DUEL_KEEP);
+      // both have answered: no need to wait out the clock
+      if (st.players[st.seat === 0 ? 1 : 0]?.rounds[i].done) {
+        await redis.hsetnx(`${base}:sk:${st.round}`, String(i), Date.now());
+        await redis.expire(`${base}:sk:${st.round}`, DUEL_KEEP);
+      }
+      return send(code);
+    }
+    if (op === "again") {
+      if (st.phase === "done") {
+        const next = st.round + 1;
+        const first = await redis.set(`${base}:s:${next}`, Date.now() + DUEL.countdown * 1000, { nx: true, ex: DUEL_KEEP });
+        if (first) {
+          await redis.set(`${base}:r`, next, { ex: DUEL_KEEP });
+          await Promise.all([redis.expire(base, DUEL_KEEP), redis.expire(`${base}:p2`, DUEL_KEEP)]);
+        }
+      }
+      return send(code);
+    }
+    return fail("bad request");
   } catch {
     return fail("offline", 503);
   }
