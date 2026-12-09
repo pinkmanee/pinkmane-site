@@ -147,6 +147,45 @@ const BANK_KEY = "pinkmane-jungle-gems";
 const SHOP_KEY = "pinkmane-jungle-shop";
 const FX_KEY = "pinkmane-jungle-fx"; // "on" / "off": the game sounds
 const FX_VOL_KEY = "pinkmane-jungle-fx-volume"; // 0..1, set with the slider under the speaker icon
+// ---------- SOULS ----------
+// 1) SOULS ON THE PATH: every Top 10 player's soul stands on the path at their score. Beat the score = you run past it.
+// 2) RACE A SOUL: every run is recorded. A run that gets on the Top 10 is saved with its score; pick a name on the
+//    Top 10 and you run the same path with that run's ghost (no boss fights, no shop upgrades, like a GHOST RACE).
+const SOUL_STEP = 0.25; // seconds between two recorded points of a run
+const SOUL_MAX_POINTS = 45000; // the longest recording (about 3 hours)
+const SOUL_NEAR = 300; // "NAME'S SOUL IN 120" shows on top when a soul is this many points ahead
+// CHANGE THIS NUMBER whenever the way the path is built changes (new obstacle rules, other gaps):
+// older recordings then can't be raced any more (their ghost would run through rocks), newer ones can.
+const PATH_VERSION = 1;
+type SoulFile = { v: number; pv: number; seed: number; step: number; d: number; data: string };
+type SoulRun = { name: string; score: number; seed: number; step: number; d: number[]; x: number[]; y: number[] };
+// a recording as text: 4 letters per point (2 = how far since the last point, 1 = left / right, 1 = jump height)
+const B36 = "0123456789abcdefghijklmnopqrstuvwxyz";
+function packSoul(seed: number, d: number[], x: number[], y: number[]): SoulFile {
+  let data = "";
+  let last = 0;
+  for (let i = 0; i < d.length; i++) {
+    const now = Math.round(d[i] * 10);
+    const step = Math.max(0, Math.min(1295, now - last));
+    last += step;
+    data += B36[Math.floor(step / 36)] + B36[step % 36] + B36[Math.max(0, Math.min(20, Math.round((x[i] / LANE) * 10) + 10))] + B36[Math.max(0, Math.min(35, Math.round(y[i] * 25)))];
+  }
+  return { v: 1, pv: PATH_VERSION, seed, step: SOUL_STEP, d: d.length ? last / 10 : 0, data };
+}
+function unpackSoul(f: unknown, name: string, score: number): SoulRun | null {
+  const o = f as SoulFile | null;
+  if (!o || typeof o.data !== "string" || o.v !== 1 || o.pv !== PATH_VERSION || !(o.step > 0) || !Number.isFinite(o.seed)) return null;
+  const run: SoulRun = { name, score, seed: o.seed, step: o.step, d: [], x: [], y: [] };
+  let at = 0;
+  for (let i = 0; i + 3 < o.data.length; i += 4) {
+    const n = (k: number) => Math.max(0, B36.indexOf(o.data[i + k]));
+    at += n(0) * 36 + n(1);
+    run.d.push(at / 10);
+    run.x.push(((n(2) - 10) / 10) * LANE);
+    run.y.push(n(3) / 25);
+  }
+  return run.d.length > 4 ? run : null;
+}
 const REFUND_KEY = "pinkmane-jungle-refund-1"; // the one-time gift after BOOST and SHIELD were made weaker (given once per browser)
 const REFUND_SHARE = 0.5; // how much of the gems spent on BOOST and SHIELD comes back (0.5 = half). The levels stay.
 const OLD_SKIN_KEY = "pinkmane-jungle-skin"; // from the first version (GOLD MANE only), still read so nobody loses it
@@ -856,6 +895,8 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
   const fxDrag = useRef(-1); // -1 = not dragging the slider, -2 = dragging with the mouse, otherwise the finger's id
   const boardRef = useRef<ScoreApi | null>(null); // the online Top 10 box (Scoreboard.tsx), board id "jungle"
   // GHOST RACE (the page was opened with ?race=...): raceRef.current is null when there's no race on this page
+  const soulOut = useRef<SoulFile | null>(null); // SOULS: the recording of the run that just ended (goes to the Top 10 with its score)
+  const soulRace = useRef<((name: string, score: number, soul: unknown) => void) | null>(null); // the Top 10 calls this: race that soul
   const race = useGhostRace("jungle", GAME_TITLE, fontFamily);
   const raceRef = race.api;
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -1341,11 +1382,42 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
 
     // GHOST RACE, AFTER YOU'RE OUT: the camera follows the leader who's still running (same track, so you see what they see)
     const watch = { on: false, id: "", name: "", mine: 0 };
+    // ---------- SOULS ----------
+    let soulNext: SoulRun | null = null; // picked on the Top 10: the next run races this soul
+    let soulRun: SoulRun | null = null; // the soul this run is racing (null = a normal run)
+    let soulT = 0; // how long this soul race has been going (the ghost keeps running after you're caught)
+    let soulWon = false;
+    let runSeed = 1; // the number this run's path is built from (saved with the recording)
+    const rec = { acc: 0, d: [] as number[], x: [] as number[], y: [] as number[] }; // this run, as it's being recorded
+    const soulGap: Record<string, number> = {}; // SOULS ON THE PATH: how far ahead each one is drawn (it glides, never jumps)
+    const soulPassed = new Set<string>();
+    // where the soul you're racing is right now
+    const soulAt = (r: SoulRun, t: number) => {
+      const f = Math.max(0, t / r.step - 1); // (point 0 was recorded one step into the run)
+      const i = Math.min(r.d.length - 1, Math.floor(f));
+      const j = Math.min(r.d.length - 1, i + 1);
+      const k = f - i;
+      const alive = f < r.d.length - 1;
+      return { d: r.d[i] + (r.d[j] - r.d[i]) * k, x: r.x[i] + (r.x[j] - r.x[i]) * k, y: alive ? r.y[i] + (r.y[j] - r.y[i]) * k : 0, alive };
+    };
     const reset = () => {
       watch.on = false;
       watch.id = "";
-      rnd = raceRef.current ? seeded(raceRef.current.seed()) : Math.random;
-      fair = !!raceRef.current || !!attackOn("jungle");
+      soulRun = raceRef.current ? null : soulNext;
+      soulNext = null;
+      soulT = 0;
+      soulWon = false;
+      soulOut.current = null;
+      rec.acc = 0;
+      rec.d = [];
+      rec.x = [];
+      rec.y = [];
+      for (const k of Object.keys(soulGap)) delete soulGap[k];
+      soulPassed.clear();
+      // The path's dice: a GHOST RACE uses the lobby's number, a SOUL RACE the recorded run's, a normal run a new one.
+      runSeed = raceRef.current ? raceRef.current.seed() : soulRun ? soulRun.seed : 1 + Math.floor(Math.random() * 2147483000);
+      rnd = seeded(runSeed);
+      fair = !!raceRef.current || !!attackOn("jungle") || !!soulRun;
       boardRef.current?.hide();
       runId++;
       s.mode = "running";
@@ -1393,8 +1465,8 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
     // how fast the path itself runs at a distance (no stumble, no boost): the first ramp, then the slow late one
     const paceAt = (d: number) => START_SPEED + Math.min(MAX_EXTRA_SPEED, d / SPEED_RAMP) + Math.min(LATE_MAX_SPEED, Math.max(0, d - LATE_FROM) / LATE_RAMP);
     const speed = () => paceAt(s.dist) * s.speedMul * (s.boost > 0 ? BOOST_SPEED : 1);
-    // The path's dice. Normally just luck; in a GHOST RACE everybody's path is built from the same seed number,
-    // so everyone gets exactly the same rocks, roots, gems and spells.
+    // The path's dice. Every run's path is built from one number (runSeed): the same number = exactly the same rocks,
+    // roots, gems and spells. A GHOST RACE gives everybody the same number; a SOUL RACE uses the recorded run's.
     let rnd: () => number = Math.random;
     const rndLane = () => Math.floor(rnd() * 3) - 1;
 
@@ -1532,6 +1604,24 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
         watch.mine = s.dist;
         return;
       }
+      // SOUL RACE: who got farther? (These runs don't go on the Top 10: no boss fights, and the path was known.)
+      if (soulRun) {
+        const end = soulRun.d[soulRun.d.length - 1];
+        soulWon = s.dist > end;
+        const by = Math.abs(Math.floor(s.dist - end));
+        s.pops.push({
+          x: W / 2,
+          y: 58,
+          text: soulWon ? `YOU BEAT ${soulRun.name}'S SOUL BY ${by}M!` : `${soulRun.name}'S SOUL WINS BY ${by}M`,
+          life: 4,
+          color: soulWon ? "#ffd24a" : "#ff8fe0",
+        });
+        if (soulWon) sfx.zone();
+        return;
+      }
+      // SOULS: this run's recording, ready to be saved with the score if it makes the Top 10
+      // (not in a SCORE ATTACK round: those scores go to the round, not to the Top 10)
+      soulOut.current = attackOn("jungle") || rec.d.length < 8 ? null : packSoul(runSeed, [...rec.d, s.dist], [...rec.x, s.px], [...rec.y, 0]);
       // ONLINE TOP 10: after the GOT YOU moment, the name box (good score) or the Top 10 pops up
       const myRun = runId;
       const score = s.score;
@@ -1626,6 +1716,11 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
         }
         // DOWN = open the shop
         if (a === "slide" && !(s.mode === "caught" && s.t < 0.9)) openShop(false);
+        // RIGHT = the Top 10 (pick a name there to race its soul). Not in a ghost race or a SCORE ATTACK round.
+        if (a === "right" && !(s.mode === "caught" && s.t < 0.9) && !raceRef.current && !attackOn("jungle")) {
+          boardRef.current?.show();
+          sfx.lane();
+        }
         // LEFT = show the missions
         if (a === "left" && !(s.mode === "caught" && s.t < 0.9)) {
           missionsFrom = s.mode === "caught" ? "caught" : "ready";
@@ -1762,7 +1857,17 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
           s.chase = 0;
           b.stage = "off";
           b.lanes = [];
-          s.nextAt = Math.max(s.nextAt, s.dist + FAR);
+          // The path fills up again from the horizon. The part the fight skipped is still "built" (and thrown away), so
+          // the rest of the path is the same as without a fight: that's what lets a SOUL be raced later.
+          const clearTo = s.dist + FAR;
+          const from = s.nextAt;
+          const [no, ng, ns] = [s.obs.length, s.gemList.length, s.spells.length];
+          if (clearTo > from) {
+            generate(clearTo);
+            s.obs = s.obs.filter((o, i) => i < no || o.at >= clearTo);
+            s.gemList = s.gemList.filter((g, i) => i < ng || g.at >= clearTo);
+            s.spells = s.spells.filter((sp, i) => i < ns || sp.at >= clearTo);
+          }
           sfx.zone();
           s.pops.push({ x: W / 2, y: 58, text: `${b.hits ? "BEARMANPIG BEATEN!" : "PERFECT DODGE!"} +${reward} GEMS`, life: 2.2, color: "#ffd24a" });
           missionEvent("boss");
@@ -2465,8 +2570,10 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
       let i = 0;
       for (; i < items.length && items[i].z >= PZ; i++) items[i].draw();
       drawGhosts(t, true);
+      drawSouls(true);
       drawPlayer(t);
       drawGhosts(t, false);
+      drawSouls(false);
       for (; i < items.length; i++) items[i].draw();
     };
 
@@ -2573,6 +2680,101 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
       }
       void t;
     };
+    // SOULS: the ghost you're racing (pink) and the Top 10 souls standing on the path at their scores (pale).
+    const drawSouls = (front: boolean) => {
+      if (raceRef.current || (s.mode !== "running" && s.mode !== "caught")) return;
+      const list: { name: string; x: number; y: number; z: number; d: number; alive: boolean; mine: boolean; tag: string }[] = [];
+      if (soulRun) {
+        const g = soulAt(soulRun, soulT);
+        list.push({ name: soulRun.name, x: g.x, y: g.y, z: PZ + (g.d - s.dist), d: g.d, alive: g.alive, mine: true, tag: (g.alive ? "" : "x ") + soulRun.name.slice(0, 10) });
+      }
+      if (!attackOn("jungle")) {
+        for (const e of (boardRef.current?.list() ?? []).slice(0, 10)) {
+          if (soulRun && e.name === soulRun.name) continue;
+          const gap = soulGap[e.name];
+          if (gap === undefined) continue;
+          // (each one stands in "its" lane: always the same for the same name)
+          let h = 0;
+          for (let i = 0; i < e.name.length; i++) h = (h * 31 + e.name.charCodeAt(i)) >>> 0;
+          list.push({ name: e.name, x: ((h % 3) - 1) * LANE, y: 0, z: PZ + gap, d: 0, alive: false, mine: false, tag: `${e.name.slice(0, 10)} ${e.score}` });
+        }
+      }
+      // (a soul on the path is gone the moment you run through it; the one you race can also be behind you)
+      const shown = list.filter((o) => o.z > (o.mine ? 0.9 : PZ) && o.z < FAR && (front ? o.z >= PZ : o.z < PZ)).sort((a, b) => b.z - a.z);
+      for (const g of shown) {
+        const p = proj(g.x, g.z);
+        const k = p.s / (F / PZ);
+        const w = Math.max(3, Math.round(24 * k));
+        const h = Math.max(4, Math.round(36 * k));
+        // a soul on the path floats a little; the one you race runs and jumps like its player did
+        const lift = Math.round((g.mine ? g.y : 0.12 + Math.sin(clock * 2.4 + g.z) * 0.05) * p.s);
+        const fit = fitNow(0);
+        const img = !g.mine || !g.alive || g.y > 0.001 ? fit.stand : fit.run[Math.floor(g.d * 2.4) % 2];
+        ctx.save();
+        ctx.globalAlpha = (g.mine ? (g.alive ? 0.65 : 0.3) : 0.45 + Math.sin(clock * 3 + g.z) * 0.1) * (1 - fogAt(g.z) * 0.7) * (g.z < PZ + 1.2 ? 0.45 : 1);
+        ctx.drawImage(img, Math.round(p.x - w / 2), Math.round(p.y - h - lift), w, h);
+        ctx.restore();
+        if (k > 0.3) {
+          ctx.save();
+          ctx.globalAlpha = 0.9;
+          ctx.font = `5px ${fontFamily}`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "bottom";
+          ctx.fillStyle = "#000";
+          ctx.fillText(g.tag, Math.round(p.x) + 1, Math.round(p.y - h - lift) - 1);
+          ctx.fillStyle = g.mine ? "#ff8fe0" : "#e8ffe0";
+          ctx.fillText(g.tag, Math.round(p.x), Math.round(p.y - h - lift) - 2);
+          ctx.restore();
+        }
+      }
+    };
+    // SOULS, every frame of a run: where the Top 10 souls stand, the PASSED moment, the race clock
+    const updateSouls = (dt: number) => {
+      if (raceRef.current) return;
+      if (soulRun && (s.mode === "running" || s.mode === "caught")) soulT += dt;
+      if (s.mode !== "running" || attackOn("jungle")) return;
+      const score = Math.floor(s.dist) + s.gems * 5;
+      for (const e of (boardRef.current?.list() ?? []).slice(0, 10)) {
+        const gap = e.score - score;
+        // (a gem is worth 5 points, so the soul would hop 5 meters closer: it glides instead)
+        const was = soulGap[e.name];
+        soulGap[e.name] = was === undefined ? gap : was + (gap - was) * Math.min(1, dt * 6);
+        if (gap <= 0 && !soulPassed.has(e.name)) {
+          soulPassed.add(e.name);
+          // (souls you were past the moment the run began don't count: that's only a score of 0)
+          if (was !== undefined && was > 0 && !(soulRun && soulRun.name === e.name)) {
+            s.pops.push({ x: W / 2, y: 70, text: `YOU PASSED ${e.name}'S SOUL!`, life: 2, color: "#e8ffe0" });
+            sfx.zone();
+          }
+        }
+      }
+    };
+    // SOULS on the HUD: the soul race's gap, or the next soul that's close
+    const drawSoulHud = () => {
+      if (raceRef.current || s.mode !== "running") return;
+      if (s.boss.stage !== "off" && s.boss.stage !== "wait") return; // (the boss fight writes there)
+      if (soulRun) {
+        const g = soulAt(soulRun, soulT);
+        const by = Math.floor(s.dist - g.d);
+        text(g.alive ? `VS ${soulRun.name.slice(0, 10)} ${by >= 0 ? "+" : ""}${by}M` : `${soulRun.name.slice(0, 10)}'S SOUL IS OUT: ${Math.floor(g.d)}M`, W / 2, 14, by >= 0 ? "#ffd24a" : "#ff8fe0");
+        return;
+      }
+      if (attackOn("jungle")) return;
+      const score = Math.floor(s.dist) + s.gems * 5;
+      let next: { name: string; score: number } | null = null;
+      for (const e of (boardRef.current?.list() ?? []).slice(0, 10)) if (e.score > score && (!next || e.score < next.score)) next = e;
+      if (next && next.score - score <= SOUL_NEAR) text(`${next.name.slice(0, 10)}'S SOUL IN ${next.score - score}`, W / 2, 14, "#e8ffe0");
+    };
+    // the Top 10 picked a soul: the next run races it (it starts right away)
+    soulRace.current = (name, score, file) => {
+      const run = unpackSoul(file, name, score);
+      if (!run || raceRef.current) return;
+      soulNext = run;
+      pause.on = false;
+      if (s.mode === "shop" || s.mode === "missions") s.mode = "ready";
+      reset();
+      s.pops.push({ x: W / 2, y: 46, text: `RACE ${name}'S SOUL!`, life: 2.2, color: "#ff8fe0" });
+    };
     const raceStart = () => {
       pause.on = false;
       if (s.mode === "shop" || s.mode === "missions") s.mode = "ready";
@@ -2635,6 +2837,7 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
 
     // BOSS + MUSIC bits of the HUD
     const drawExtraHud = () => {
+      drawSoulHud();
       const b = s.boss;
       if (b.stage !== "off" && b.stage !== "wait")
         text(`BEARMANPIG ${Math.min(b.n + 1, BOSS_CHARGES)}/${BOSS_CHARGES}`, W / 2, 14, "#ff3b5c");
@@ -2765,6 +2968,7 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
       clock += dt;
       s.t += dt;
       if (s.mode === "running") s.runT += dt;
+      updateSouls(dt);
 
       // click wheel: every 35 degrees = one lane
       spinAcc += spinRef.current;
@@ -2809,6 +3013,16 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
         // (no new obstacles while BEARMANPIG is coming or fighting: the fight happens on a clear path)
         if (s.boss.stage === "off") generate(s.dist + FAR + 5);
         raceRef.current?.report(s.dist, s.px, s.jumpY, true);
+        // SOULS: this run is recorded, a point every quarter of a second
+        rec.acc += dt;
+        while (rec.acc >= SOUL_STEP) {
+          rec.acc -= SOUL_STEP;
+          if (rec.d.length < SOUL_MAX_POINTS) {
+            rec.d.push(s.dist);
+            rec.x.push(s.px);
+            rec.y.push(s.jumpY);
+          }
+        }
         boardRef.current?.live(Math.floor(s.dist) + s.gems * 5, s.runT); // (a SCORE ATTACK round counts your score even while you're still alive)
         // MUSIC: one move per beat counts, the meter slowly empties if you stop moving on the beat
         if (beatKick() < BEAT_WINDOW) s.beatUsed = false;
@@ -2888,7 +3102,7 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
           s.pops.push({ x: W / 2, y: 46, text: THEMES[ti].name, life: 2.2, color: THEMES[ti].title });
           sfx.zone();
           // BOSS: BEARMANPIG attacks right where the new world begins (once the obstacles already on the path are behind you)
-          if (s.boss.stage === "off" && !raceRef.current) {   // (no boss fights in a ghost race: they'd make everyone's path different)
+          if (s.boss.stage === "off" && !raceRef.current && !soulRun) {   // (no boss fights in a ghost race: they'd make everyone's path different)
             s.boss.stage = "wait";
             s.boss.at = s.dist + FAR + 7;
             s.boss.zone = zone;
@@ -3086,7 +3300,7 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
               ],
           start: touchRef.current ? "TAP TO RUN" : "SPACE = RUN",
           best: top ? `#1 ${top.name} ${top.score}` : best > 0 ? `BEST ${best}` : undefined,
-          hint: touchRef.current ? "TAP THE SPEAKER = SOUNDS" : "M = SOUNDS   - / + = FX VOLUME",
+          hint: touchRef.current ? "TAP THE SPEAKER = SOUNDS" : "M = SOUNDS   \u2192 = TOP 10 + SOULS",
           kick: Math.max(0, beatKick()),
           dim: 0.55,
         });
@@ -3121,7 +3335,11 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
           newBest: s.newBest,
           stats: `${Math.floor(raceRef.current ? watch.mine : s.dist)}M  ${s.gems}${s.bonus ? `+${s.bonus}` : ""} GEMS`,
           again: touchRef.current ? "TAP = AGAIN" : "SPACE = AGAIN",
-          saved: `+${s.gems + s.bonus} GEMS SAVED`,
+          saved: soulRun
+            ? soulWon
+              ? `YOU BEAT ${soulRun.name}'S SOUL!`
+              : `${soulRun.name}'S SOUL WINS (${Math.floor(soulRun.d[soulRun.d.length - 1])}M)`
+            : `+${s.gems + s.bonus} GEMS SAVED`,
         });
         if (s.t > 0.4) drawShop();
       }
@@ -3348,7 +3566,15 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
         cursor: "pointer",
       }}
     />
-    <ScorePanel game="jungle" title="PINK JUNGLE" apiRef={boardRef} fontFamily={fontFamily} accent="#3ee05a" />
+    <ScorePanel
+      game="jungle"
+      title="PINK JUNGLE"
+      apiRef={boardRef}
+      fontFamily={fontFamily}
+      accent="#3ee05a"
+      soul={() => soulOut.current}
+      onRace={(e, soul) => soulRace.current?.(e.name, e.score, soul)}
+    />
     {race.ui}
     </>
   );

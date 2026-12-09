@@ -18,6 +18,27 @@ import {
 // Always run fresh (never cache the scoreboard)
 export const dynamic = "force-dynamic";
 
+// SOULS (Pink Jungle): the recording of a Top 10 run, saved next to its score, so others can race it.
+// One per name, only for names in the Top 10. Kept in a hash: <the game's scores key>:souls
+const SOUL_MAX = 200000; // the longest recording the server takes (letters). A 2 hour run is about 115,000.
+type Soul = { v: number; pv: number; seed: number; step: number; d: number; data: string };
+function readSoul(x: unknown): Soul | null {
+  if (!x || typeof x !== "object") return null;
+  const o = x as Record<string, unknown>;
+  const ok = (n: unknown) => typeof n === "number" && Number.isFinite(n);
+  if (!ok(o.v) || !ok(o.pv) || !ok(o.seed) || !ok(o.step) || !ok(o.d)) return null;
+  if (typeof o.data !== "string" || o.data.length < 8 || o.data.length > SOUL_MAX || !/^[0-9a-z]+$/.test(o.data)) return null;
+  return { v: Number(o.v), pv: Number(o.pv), seed: Number(o.seed), step: Number(o.step), d: Number(o.d), data: o.data };
+}
+const soulsKey = (key: string) => `${key}:souls`;
+async function soulNames(redis: NonNullable<ReturnType<typeof getRedis>>, key: string): Promise<string[]> {
+  try {
+    return ((await redis.hkeys(soulsKey(key))) as string[]) || [];
+  } catch {
+    return [];
+  }
+}
+
 function fail(error: string, status = 400) {
   return NextResponse.json({ error }, { status });
 }
@@ -26,10 +47,14 @@ function fail(error: string, status = 400) {
 export async function GET(req: Request) {
   const redis = getRedis();
   if (!redis) return fail("offline", 503);
-  const game = gameConfig(new URL(req.url).searchParams.get("game"));
+  const q = new URL(req.url).searchParams;
+  const game = gameConfig(q.get("game"));
   if (!game) return fail("unknown game");
   try {
-    return NextResponse.json({ scores: await topTen(redis, game.key) });
+    // one soul:  /api/scores?game=jungle&soul=NAME
+    const who = q.get("soul");
+    if (who) return NextResponse.json({ soul: (await redis.hget(soulsKey(game.key), cleanName(who))) ?? null });
+    return NextResponse.json({ scores: await topTen(redis, game.key), souls: await soulNames(redis, game.key) });
   } catch {
     return fail("offline", 503);
   }
@@ -46,6 +71,7 @@ export async function POST(req: Request) {
     device?: unknown;
     ownerCode?: unknown;
     game?: unknown;
+    soul?: unknown;
   };
   try {
     body = await req.json();
@@ -110,14 +136,32 @@ export async function POST(req: Request) {
 
     // Each name keeps only its best score
     const current = await redis.zscore(game.key, clean);
-    if (current === null || s > Number(current)) {
+    const better = current === null || s > Number(current);
+    if (better) {
       await redis.zadd(game.key, { score: s, member: clean });
     }
 
     // Keep only the top 100 in the database
     await redis.zremrangebyrank(game.key, 0, -(MAX_ENTRIES + 1));
 
-    return NextResponse.json({ scores: await topTen(redis, game.key), name: clean });
+    const scores = await topTen(redis, game.key);
+    // SOULS: a new best score brings its own recording (the old one belongs to the old score, so it goes either way).
+    // Only the Top 10 keep a soul. A problem here never stops the score from being saved.
+    let souls: string[] = [];
+    try {
+      const hk = soulsKey(game.key);
+      if (better) {
+        const soul = readSoul(body.soul);
+        if (soul && scores.some((e) => e.name === clean)) await redis.hset(hk, { [clean]: JSON.stringify(soul) });
+        else await redis.hdel(hk, clean);
+      }
+      souls = await soulNames(redis, game.key);
+      const gone = souls.filter((n) => !scores.some((e) => e.name === n));
+      if (gone.length) await redis.hdel(hk, ...gone);
+      souls = souls.filter((n) => !gone.includes(n));
+    } catch {}
+
+    return NextResponse.json({ scores, name: clean, souls });
   } catch {
     return fail("could not save", 500);
   }

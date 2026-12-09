@@ -46,6 +46,7 @@ export type ScoreApi = {
   busy: () => boolean;
   top: () => ScoreEntry | null;
   show: () => void;
+  list: () => ScoreEntry[]; // the Top 10 as it was last loaded (Pink Jungle puts their souls on the path)
 };
 type Phase = "hidden" | "loading" | "entry" | "board" | "offline";
 
@@ -86,6 +87,9 @@ const readLocal = (key: string) => {
 const cleanName = (n: string) => n.toUpperCase().replace(/[^A-Z0-9 _.\-]/g, "").slice(0, 12);
 const pad5 = (n: number) => String(Math.floor(n)).padStart(5, "0");
 
+// SOULS: the names on a board whose run was recorded (the server sends them along with the Top 10)
+const SOULS: Record<string, string[]> = {};
+
 async function fetchBoard(game: string): Promise<ScoreEntry[] | null> {
   try {
     const ctl = new AbortController();
@@ -94,6 +98,7 @@ async function fetchBoard(game: string): Promise<ScoreEntry[] | null> {
     clearTimeout(timer);
     if (!res.ok) return null;
     const data = await res.json();
+    SOULS[game] = Array.isArray(data.souls) ? data.souls.map(String) : [];
     return Array.isArray(data.scores) ? data.scores : [];
   } catch {
     return null;
@@ -110,6 +115,8 @@ export function ScorePanel({
   format = pad5,
   minScore = 10,
   screen = SCREEN,
+  soul,
+  onRace,
 }: {
   game: string;
   title: string;
@@ -121,6 +128,10 @@ export function ScorePanel({
   format?: (score: number) => string; // how a score is written (Pink Hexagon: a time)
   minScore?: number; // the lowest score that can get on the board
   screen?: string; // the background colour (PINK HUNT matches the iPod screen of the picked MODE); games keep VOID's green
+  // SOULS (Pink Jungle): soul() = the recording of the run that just ended (saved with a new Top 10 score);
+  // onRace = the player picked a name on the board: race that run's ghost. Games without souls leave both out.
+  soul?: () => unknown;
+  onRace?: (entry: ScoreEntry, soul: unknown) => void;
 }) {
   const [phase, setPhase] = useState<Phase>("hidden");
   const [name, setName] = useState("");
@@ -135,6 +146,36 @@ export function ScorePanel({
   const attackErr = useRef("");
   const phaseRef = useRef<Phase>("hidden");
   const closedAt = useRef(0);
+  const pick = useRef(-1); // SOULS: the row the cursor is on (-1 = none)
+  const fetching = useRef(false);
+  const big = height >= 160;
+  const ROW_Y = big ? 22 : 19; // the first row
+  const ROW_DY = big ? 11 : 10; // how far apart the rows are
+  const hasSoul = (i: number) => !!onRace && !attack.current && !!scores.current[i] && (SOULS[game] || []).includes(scores.current[i].name);
+  const movePick = (dir: number) => {
+    const n = Math.min(10, scores.current.length);
+    for (let k = 1; k <= n; k++) {
+      const i = (((pick.current < 0 ? (dir > 0 ? -1 : 0) : pick.current) + dir * k) % n + n) % n;
+      if (hasSoul(i)) return void (pick.current = i);
+    }
+  };
+  const raceRow = async (i: number) => {
+    if (!hasSoul(i) || fetching.current || !onRace) return;
+    const entry = scores.current[i];
+    fetching.current = true;
+    try {
+      const res = await fetch(`/api/scores?game=${game}&soul=${encodeURIComponent(entry.name)}`, { cache: "no-store" });
+      const data = await res.json().catch(() => ({}));
+      const got = typeof data.soul === "string" ? JSON.parse(data.soul) : data.soul;
+      if (res.ok && got && phaseRef.current === "board") {
+        close();
+        onRace(entry, got);
+      }
+    } catch {
+    } finally {
+      fetching.current = false;
+    }
+  };
   const inputRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const go = (p: Phase) => {
@@ -213,12 +254,23 @@ export function ScorePanel({
     // the box is open (or just closed this instant, so the same key press doesn't also restart the game)
     busy: () => phaseRef.current !== "hidden" || performance.now() - closedAt.current < 350,
     top: () => topRef.current,
+    list: () => scores.current,
   };
 
   // OK / ENTER / SPACE / ESC closes the Top 10 (the name box handles its own keys)
   useEffect(() => {
     if (phase !== "board" && phase !== "offline") return;
+    pick.current = -1;
     const onKey = (e: KeyboardEvent) => {
+      // SOULS: UP / DOWN pick a name that left a soul, R (or ENTER on a picked row) races it
+      if (phase === "board" && onRace && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+        e.preventDefault();
+        return movePick(e.key === "ArrowUp" ? -1 : 1);
+      }
+      if (phase === "board" && pick.current >= 0 && (e.key === "r" || e.key === "R" || e.key === "Enter")) {
+        e.preventDefault();
+        return void raceRow(pick.current);
+      }
       if (e.key === "Enter" || e.key === " " || e.key === "Escape") {
         e.preventDefault();
         close();
@@ -241,9 +293,6 @@ export function ScorePanel({
     if (!canvas || !ctx) return;
     const W = width;
     const H = height;
-    const big = H >= 160;
-    const ROW_Y = big ? 22 : 19; // the first row
-    const ROW_DY = big ? 11 : 10; // how far apart the rows are
     const start = performance.now();
     const textBox = (text: string, y: number) => {
       const w = ctx.measureText(text).width + 8;
@@ -252,6 +301,10 @@ export function ScorePanel({
       ctx.fillStyle = INK;
       ctx.fillText(text, W / 2, y);
     };
+    let coarse = false;
+    try {
+      coarse = window.matchMedia("(pointer: coarse)").matches;
+    } catch {}
     let raf = 0;
     const draw = () => {
       const t = (performance.now() - start) / 1000;
@@ -308,6 +361,25 @@ export function ScorePanel({
             ctx.fillRect(22, y - 3, 1, ROW_DY + 2);
             ctx.fillRect(W - 23, y - 3, 1, ROW_DY + 2);
           }
+          if (hasSoul(i)) {
+            // this run left a SOUL: a little ghost in front of the row (pink and bobbing when it's picked)
+            const on = pick.current === i;
+            const gx = on ? 12 + (Math.floor(t * 4) % 2) : 12;
+            ctx.fillStyle = on ? PINK : INK;
+            ctx.fillRect(gx + 1, y, 5, 1);
+            ctx.fillRect(gx, y + 1, 7, 5);
+            ctx.fillRect(gx, y + 6, 1, 1);
+            ctx.fillRect(gx + 3, y + 6, 1, 1);
+            ctx.fillRect(gx + 6, y + 6, 1, 1);
+            ctx.fillStyle = screen;
+            ctx.fillRect(gx + 2, y + 2, 1, 2);
+            ctx.fillRect(gx + 4, y + 2, 1, 2);
+            if (on) {
+              ctx.fillStyle = PINK;
+              ctx.fillRect(22, y - 3, W - 44, 1);
+              ctx.fillRect(22, y + ROW_DY - 2, W - 44, 1);
+            }
+          }
           ctx.fillStyle = INK;
           ctx.textAlign = "left";
           ctx.fillText(`${String(i + 1).padStart(2, " ")} ${e.name}`, 28, y);
@@ -317,7 +389,11 @@ export function ScorePanel({
         });
         ctx.textAlign = "center";
         if (!viewOnly.current) ctx.fillText(attack.current && attackErr.current ? attackErr.current.slice(0, 34) : `YOU ${format(run.current.score)}`, W / 2, H - 26);
-        if (blink) ctx.fillText("OK TO CONTINUE", W / 2, H - 12);
+        const anySoul = b.slice(0, 10).some((_, i) => hasSoul(i));
+        if (fetching.current) ctx.fillText("CALLING THE SOUL...", W / 2, H - 12);
+        else if (pick.current >= 0) ctx.fillText(`R = RACE ${b[pick.current]?.name ?? ""}'S SOUL`, W / 2, H - 12);
+        else if (anySoul && Math.floor(t / 1.6) % 2 === 1) ctx.fillText(coarse ? "TAP A GHOST NAME = RACE ITS SOUL" : "UP / DOWN = PICK A SOUL TO RACE", W / 2, H - 12);
+        else if (blink) ctx.fillText("OK TO CONTINUE", W / 2, H - 12);
       }
 
       // Old screen effect: scanlines, a slow rolling bright band, a little flicker, dark corners
@@ -356,6 +432,7 @@ export function ScorePanel({
           runTime: run.current.runTime,
           device: getDeviceId(),
           ownerCode: readLocal(OWNER_KEY),
+          soul: soul?.() ?? undefined,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -365,6 +442,7 @@ export function ScorePanel({
         return;
       }
       if (Array.isArray(data.scores)) keepScores(data.scores);
+      if (Array.isArray(data.souls)) SOULS[game] = data.souls.map(String);
       myName.current = data.name || clean;
       try {
         localStorage.setItem(NAME_KEY, clean);
@@ -401,7 +479,19 @@ export function ScorePanel({
         // (closes the moment it's touched: a "click" can get lost on phones when a game is catching the touches)
         onPointerDown={(e) => {
           e.preventDefault();
-          if (phase !== "entry") close();
+          if (phase === "entry") return;
+          // SOULS: a tap on a row with a ghost races that soul; a tap anywhere else closes the box
+          if (phase === "board" && onRace) {
+            const r = e.currentTarget.getBoundingClientRect();
+            const k = Math.min(r.width / width, r.height / height) || 1;
+            const y = (e.clientY - r.top - (r.height - height * k) / 2) / k;
+            const i = Math.floor((y - (ROW_Y - 2)) / ROW_DY);
+            if (i >= 0 && i < 10 && hasSoul(i)) {
+              pick.current = i;
+              return void raceRow(i);
+            }
+          }
+          close();
         }}
         style={{
           position: "absolute",
