@@ -147,6 +147,8 @@ const BANK_KEY = "pinkmane-jungle-gems";
 const SHOP_KEY = "pinkmane-jungle-shop";
 const FX_KEY = "pinkmane-jungle-fx"; // "on" / "off": the game sounds
 const FX_VOL_KEY = "pinkmane-jungle-fx-volume"; // 0..1, set with the slider under the speaker icon
+const REFUND_KEY = "pinkmane-jungle-refund-1"; // the one-time gift after BOOST and SHIELD were made weaker (given once per browser)
+const REFUND_SHARE = 0.5; // how much of the gems spent on BOOST and SHIELD comes back (0.5 = half). The levels stay.
 const OLD_SKIN_KEY = "pinkmane-jungle-skin"; // from the first version (GOLD MANE only), still read so nobody loses it
 
 // ---------- Screen + camera ----------
@@ -1109,6 +1111,22 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
         localStorage.setItem(SHOP_KEY, JSON.stringify({ lv, owned, on: SKINS[skinIdx].id }));
       } catch {}
     };
+    // ONE-TIME GIFT: BOOST and SHIELD got weaker, so everyone gets back half of the gems they spent on those two.
+    // (Once per browser. Upgrades bought after this update are not refunded: the shop already shows the new numbers.)
+    let refund = 0;
+    try {
+      if (!localStorage.getItem(REFUND_KEY)) {
+        for (const k of ["boost", "shield"] as SpellKind[]) for (let i = 0; i < lv[k]; i++) refund += SPELL_COSTS[i];
+        refund = Math.round(refund * REFUND_SHARE);
+        localStorage.setItem(REFUND_KEY, String(refund));
+        if (refund > 0) {
+          bank += refund;
+          saveShop();
+        }
+      }
+    } catch {
+      refund = 0;
+    }
     // how strong each spell is right now (with its upgrades)
     // GHOST RACE / SCORE ATTACK: no shop upgrades, the same chances for everyone (fair is set when a run starts)
     let fair = false;
@@ -3072,6 +3090,12 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
           kick: Math.max(0, beatKick()),
           dim: 0.55,
         });
+        if (refund > 0) {
+          // the one-time gift (shown on the start screen until you leave the game)
+          ctx.fillStyle = "rgba(0,0,0,0.7)";
+          ctx.fillRect(0, 1, W, 13);
+          text(`SPELLS CHANGED: +${refund} GEMS BACK`, W / 2, 4, GREEN, 8, "center");
+        }
         drawShop();
       }
 
