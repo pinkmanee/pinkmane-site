@@ -45,10 +45,100 @@ const SKINS: Skin[] = [
   { id: "gold", name: "GOLD RUSH", price: 160, hull: "#f0b828", light: "#ffe48a", dark: "#a8700c", prop: "#fff2c0" },
   { id: "bone", name: "BONE", price: 220, hull: "#ece4d4", light: "#ffffff", dark: "#a89c88", prop: "#ffffff" },
   { id: "lava", name: "LAVA", price: 280, hull: "#e8401c", light: "#ffa040", dark: "#8a1808", prop: "#ffd080" },
+  { id: "mint", name: "MINT CHIP", price: 100, hull: "#7ce8c0", light: "#d8fff0", dark: "#2c9a7c", prop: "#ffffff" },
+  { id: "sunset", name: "SUNSET", price: 140, hull: "#ff8a3c", light: "#ffd27a", dark: "#b03a5c", prop: "#ffe6c0" },
+  { id: "kush", name: "KUSH", price: 180, hull: "#2c7a34", light: "#7adc6a", dark: "#124018", prop: "#c8ffb0" },
+  { id: "blood", name: "BLOOD MOON", price: 200, hull: "#8a0c1c", light: "#e03a4a", dark: "#3c0410", prop: "#ffb0b8" },
+  { id: "blackout", name: "BLACKOUT", price: 240, hull: "#171026", light: "#fff0a8", dark: "#05020a", prop: "#fff0a8" },
+  { id: "neon", name: "NEON", price: 320, hull: "#18f0ff", light: "#c0fbff", dark: "#0a7c9c", prop: "#ff46c8" },
+  { id: "chrome", name: "CHROME", price: 350, hull: "#c4ccd8", light: "#ffffff", dark: "#68727f", prop: "#f0f6ff" },
   { id: "rainbow", name: "RAINBOW", price: 420, hull: "#ff46c8", light: "#ffffff", dark: "#6a2c8c", prop: "#ffffff", rainbow: true },
   { id: "ghost", name: "GHOST SHIP", price: 650, hull: "#d6ccf0", light: "#ffffff", dark: "#8a7cb0", prop: "#ffffff", ghost: true },
 ];
 const skinOf = (id: string) => SKINS.find((k) => k.id === id) ?? SKINS[0];
+// THE CUSTOM SUB: yours to paint (the hull and the propeller, any colour) once you've WON THE WEEK 3 times.
+// The light top edge and the dark bottom edge are worked out from the hull colour.
+const CUSTOM_KEY = "pinkdive-custom"; // your two colours
+const CUSTOM_OPEN_KEY = "pinkdive-custom-open"; // "1" once it's unlocked (it stays unlocked)
+type CustomPaint = { hull: string; prop: string };
+const CUSTOM_START: CustomPaint = { hull: "#ff46c8", prop: "#ffd6ef" };
+const isHex = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
+const mixHex = (hex: string, to: number, k: number) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - k) + to * k).toString(16).padStart(2, "0")).join("");
+const customSkin = (p: CustomPaint): Skin => ({ id: "custom", name: "CUSTOM SUB", price: 0, hull: p.hull, light: mixHex(p.hull, 255, 0.5), dark: mixHex(p.hull, 0, 0.5), prop: p.prop });
+// colours to tap in the painter (the wheel does every colour in between)
+const PAINT_SWATCHES = ["#ff46c8", "#ff5a5a", "#ff8a3c", "#ffd84a", "#5adc3c", "#18f0ff", "#56a0ff", "#b77cff", "#ffffff", "#c4ccd8", "#2a1c3c", "#0b0614"];
+const hsvHex = (h: number, sv: number, v: number) => {
+  const f = (n: number) => {
+    const k = (n + h / 60) % 6;
+    return Math.round((v - v * sv * Math.max(0, Math.min(k, 4 - k, 1))) * 255).toString(16).padStart(2, "0");
+  };
+  return `#${f(5)}${f(3)}${f(1)}`;
+};
+// THE COLOUR WHEEL: drag on it for the colour (round = which colour, out from the middle = how strong), the slider
+// under it for how bright.
+function ColorWheel({ value, onPick }: { value: string; onPick: (hex: string) => void }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [bright, setBright] = useState(100);
+  const spot = useRef<{ h: number; s: number }>({ h: 320, s: 0.7 });
+  const N = 132;
+  useEffect(() => {
+    const cv = ref.current;
+    const c = cv?.getContext("2d");
+    if (!cv || !c) return;
+    const img = c.createImageData(N, N), r = N / 2;
+    for (let y = 0; y < N; y++)
+      for (let x = 0; x < N; x++) {
+        const dx = x + 0.5 - r, dy = y + 0.5 - r, d = Math.hypot(dx, dy) / (r - 1), i = (y * N + x) * 4;
+        if (d > 1) continue;
+        const hex = hsvHex((Math.atan2(dy, dx) * 180) / Math.PI + 180, d, bright / 100);
+        img.data[i] = parseInt(hex.slice(1, 3), 16);
+        img.data[i + 1] = parseInt(hex.slice(3, 5), 16);
+        img.data[i + 2] = parseInt(hex.slice(5, 7), 16);
+        img.data[i + 3] = 255;
+      }
+    c.putImageData(img, 0, 0);
+  }, [bright]);
+  const pick = (e: { clientX: number; clientY: number }) => {
+    const cv = ref.current;
+    if (!cv) return;
+    const b = cv.getBoundingClientRect(), dx = (e.clientX - b.left) / b.width - 0.5, dy = (e.clientY - b.top) / b.height - 0.5;
+    spot.current = { h: (Math.atan2(dy, dx) * 180) / Math.PI + 180, s: Math.min(1, Math.hypot(dx, dy) * 2) };
+    onPick(hsvHex(spot.current.h, spot.current.s, bright / 100));
+  };
+  return (
+    <div className="pd-wheel">
+      <canvas
+        ref={ref}
+        width={N}
+        height={N}
+        className="pd-wheel-cv"
+        style={{ outlineColor: value }}
+        onPointerDown={(e) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          pick(e);
+        }}
+        onPointerMove={(e) => e.buttons > 0 && pick(e)}
+        aria-label="Colour wheel: drag to pick a colour"
+      />
+      <label className="pd-wheel-bright">
+        BRIGHT
+        <input
+          type="range"
+          min={15}
+          max={100}
+          step={1}
+          value={bright}
+          onChange={(e) => {
+            const v = Number(e.target.value);
+            setBright(v);
+            onPick(hsvHex(spot.current.h, spot.current.s, v / 100));
+          }}
+          aria-label="How bright the colour is"
+        />
+      </label>
+    </div>
+  );
+}
 
 // MORE SHOP THINGS: what streams out behind your sub (TRAILS), the colour of its headlight in the dark (LIGHTS),
 // and something on top of the dome (TOPPERS). The free ones (price 0) everyone has.
@@ -372,7 +462,7 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
     // THE DIVE FEEL: while the sub sinks to its new depth it rumbles (the picture shakes a little, bubbles stream up, the
     // phone buzzes), and when it gets there it lands with a bump: it dips and bounces back, a ring of bubbles bursts
     // out, the picture jolts and the phone gives a thud. The deeper the drop, the bigger the landing.
-    let sinking = false, diveFrom = 0, landT = -10, landPow = 0, lastNow = 0, shakeWas = "";
+    let sinking = false, diveFrom = 0, landT = -10, landPow = 0, lastNow = 0, shakeWas = "", rumble = 0;
     const bubbles: { x: number; y: number; vx: number; vy: number; life: number; r: number; k?: string }[] = [];
     const rect = (x: number, y: number, w: number, h: number, col: string) => {
       c.fillStyle = col;
@@ -401,13 +491,14 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
       // the shake: a clear rumble the whole way down, then a big jolt on landing that settles out.
       // It's measured against the screen size, so it feels the same on a phone and on a big monitor.
       const px = Math.max(1, Math.min(box.width, box.height) / 380);
-      let amp = sinking ? (1.6 + Math.min(2.4, fall / 18)) * px : 0;
-      if (t - landT < 0.55) {
-        const k = 1 - (t - landT) / 0.55;
-        amp += k * k * 9 * landPow * px;
-      }
-      const tilt = sinking ? Math.sin(t * 38) * 0.25 : 0;
-      const shake = amp > 0.3 ? `translate(${((Math.random() * 2 - 1) * amp).toFixed(1)}px, ${((Math.random() * 2 - 1) * amp).toFixed(1)}px) rotate(${tilt.toFixed(2)}deg) scale(1.03)` : "";
+      // SMOOTH: the rumble is a soft sway (slow waves, no random jumps) that swells while the sub sinks and fades out by
+      // itself; the landing is ONE soft bump down that settles, not a rattle.
+      rumble += ((sinking ? (0.7 + Math.min(1.1, fall / 26)) * px : 0) - rumble) * Math.min(1, dt * 5);
+      const sinceBump = t - landT;
+      const bump = sinceBump < 0.7 ? landPow * 4 * px * Math.exp(-sinceBump * 6) * Math.sin(sinceBump * 11) : 0;
+      const swayX = (Math.sin(t * 13) * 0.6 + Math.sin(t * 7.3 + 1) * 0.4) * rumble;
+      const swayY = (Math.sin(t * 11 + 2) * 0.6 + Math.cos(t * 6.1) * 0.4) * rumble + bump;
+      const shake = Math.abs(swayX) + Math.abs(swayY) > 0.12 ? `translate(${swayX.toFixed(2)}px, ${swayY.toFixed(2)}px)` : "";
       if (shake !== shakeWas) {
         cv.style.transform = shake;
         shakeWas = shake;
@@ -727,8 +818,8 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
       const bob = Math.round(Math.sin(t * 2) * 1.5);
       // (sinking: a little jitter; landing: it dips down and bounces back)
       const sinceLand = t - landT;
-      const dip = sinceLand < 0.9 ? landPow * 6 * Math.exp(-sinceLand * 5) * Math.sin(sinceLand * 16) : 0;
-      const jit = sinking ? Math.floor(t * 30) % 2 : 0;
+      const dip = sinceLand < 1 ? landPow * 5 * Math.exp(-sinceLand * 5.5) * Math.sin(sinceLand * 8) : 0; // one soft dip, then it settles
+      const jit = 0;
       const sx = Math.round(upright ? W / 2 - 21 : seenX + seenW * 0.08) + jit, sy2 = subY - 6 + bob + Math.round(dip);
       // the bubbles: a stream from the sub while it sinks, and the ring that bursts out when it lands
       if (sinking && Math.random() < 0.9)
@@ -1000,6 +1091,13 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
   const [skinId, setSkinId] = useState("pink");
   const [shop, setShop] = useState(false);
   const [shopTab, setShopTab] = useState<"subs" | "trail" | "light" | "top" | "badges">("subs");
+  // THE WEEKLY BOARD (this week's deepest names, last week's winner, your weekly wins) + THE CUSTOM SUB they unlock
+  const [week, setWeek] = useState<{ top: { name: string; score: number }[]; daysLeft: number; last: { name: string; score: number } | null; wins: number; need: number } | null>(null);
+  const [custom, setCustom] = useState<CustomPaint>(CUSTOM_START);
+  const [customOpen, setCustomOpen] = useState(false);
+  const [painting, setPainting] = useState(false); // the painter is showing (in the SUB SHOP)
+  const [paintPart, setPaintPart] = useState<"hull" | "prop">("hull");
+  const mySkin = skinId === "custom" ? customSkin(custom) : skinOf(skinId);
   const [gear, setGear] = useState<GearOn>(GEAR_START);
   const [streak, setStreak] = useState(0);
   const [badges, setBadges] = useState<string[]>([]);
@@ -1061,6 +1159,43 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
     });
   };
 
+  const loadWeek = () => {
+    let owner = "";
+    try {
+      owner = localStorage.getItem("pinkrun-owner") || "";
+    } catch {}
+    fetch("/api/dive", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ act: "week", dive: diveNumber(), device: deviceId(), owner }) })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((w) => {
+        if (!w || !Array.isArray(w.top)) return;
+        setWeek({ top: w.top, daysLeft: Number(w.daysLeft) || 0, last: w.last && typeof w.last.name === "string" ? w.last : null, wins: Number(w.wins) || 0, need: Number(w.need) || 3 });
+        if ((Number(w.wins) || 0) >= (Number(w.need) || 3)) {
+          setCustomOpen(true);
+          try {
+            localStorage.setItem(CUSTOM_OPEN_KEY, "1");
+          } catch {}
+        }
+      })
+      .catch(() => {});
+  };
+  const paintCustom = (part: "hull" | "prop", hex: string) => {
+    if (!isHex(hex)) return;
+    setCustom((c) => {
+      const n = { ...c, [part]: hex.toLowerCase() };
+      try {
+        localStorage.setItem(CUSTOM_KEY, JSON.stringify(n));
+      } catch {}
+      return n;
+    });
+  };
+  const wearCustom = () => {
+    setSkinId("custom");
+    try {
+      localStorage.setItem(SKIN_KEY, "custom");
+    } catch {}
+    setPainting(true);
+    beep(700, 900, 0.08, "square", 0.06);
+  };
   const loadBoard = (d: number) => {
     fetch(`/api/dive?dive=${d}&board=1&me=${encodeURIComponent(deviceId())}`)
       .then((r) => (r.ok ? r.json() : null))
@@ -1072,6 +1207,10 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
       })
       .catch(() => {});
   };
+  useEffect(() => {
+    loadWeek();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     try {
       setReplayUsed(Number(localStorage.getItem(REPLAY_KEY)) === diveNumber());
@@ -1086,7 +1225,11 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
       const o = JSON.parse(localStorage.getItem(OWNED_KEY) || "[]");
       if (Array.isArray(o)) setOwned(["pink", ...o.filter((x: unknown) => typeof x === "string" && x !== "pink")]);
       const k = localStorage.getItem(SKIN_KEY);
-      if (k) setSkinId(k);
+      const open = localStorage.getItem(CUSTOM_OPEN_KEY) === "1";
+      setCustomOpen(open);
+      if (k) setSkinId(k === "custom" && !open ? "pink" : k);
+      const cp = JSON.parse(localStorage.getItem(CUSTOM_KEY) || "null");
+      if (cp && isHex(cp.hull) && isHex(cp.prop)) setCustom({ hull: cp.hull, prop: cp.prop });
       const ge = JSON.parse(localStorage.getItem(GEAR_KEY) || "null");
       if (ge && typeof ge === "object") setGear((g) => ({ ...g, ...ge }));
       const st = JSON.parse(localStorage.getItem(STREAK_KEY) || "null") as { last: number; count: number } | null;
@@ -1474,6 +1617,7 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
         setNameMsg(NAME_WHY[j?.error] ?? "COULDN'T SAVE, TRY AGAIN");
       } else {
         setBoard((b) => ({ top: j.top, ghosts: b?.ghosts ?? [] }));
+        loadWeek(); // (your day just went onto the weekly board)
         setNamed({ name: j.name, rank: j.rank });
         setMyName(j.name);
         try {
@@ -1966,7 +2110,7 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
   return (
     <div className={`pd-root ${opts.bigText ? "pd-bigtext" : ""}`} style={{ fontFamily: pixelFont }}>
       <BackToWorld font={pixelFont} />
-      <Sea depth={camDepth} font={pixelFont} ghosts={ghostSubs} skin={skinOf(skinId)} vibe={opts.vibration} gear={gear} onSee={() => giveBadges(["leviathan"])} />
+      <Sea depth={camDepth} font={pixelFont} ghosts={ghostSubs} skin={mySkin} vibe={opts.vibration} gear={gear} onSee={() => giveBadges(["leviathan"])} />
       {musicOn && nowPlaying && (
         <a className="pd-np" href={SOUNDCLOUD} target="_blank" rel="noreferrer">
           ♪ {nowPlaying.toUpperCase()} · PINKMANE
@@ -2081,8 +2225,43 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
                 })}
               </div>
             )}
-            {shopTab === "subs" && (
+            {shopTab === "subs" && painting && customOpen && (
+              <div className="pd-paint">
+                <div className="pd-paint-top">
+                  <SubPic skin={customSkin(custom)} w={120} />
+                  <div className="pd-paint-parts">
+                    {(
+                      [
+                        ["hull", "HULL"],
+                        ["prop", "PROPELLER"],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button key={id} className={`pd-shop-tab ${paintPart === id ? "pd-shop-tab-on" : ""}`} onClick={() => setPaintPart(id)}>
+                        <span className="pd-paint-dot" style={{ background: custom[id] }} /> {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="pd-paint-pick">
+                  <ColorWheel value={custom[paintPart]} onPick={(hex) => paintCustom(paintPart, hex)} />
+                  <div className="pd-paint-swatches">
+                    {PAINT_SWATCHES.map((hex) => (
+                      <button key={hex} className={`pd-paint-swatch ${custom[paintPart] === hex ? "pd-paint-swatch-on" : ""}`} style={{ background: hex }} onClick={() => paintCustom(paintPart, hex)} aria-label={`Colour ${hex}`} />
+                    ))}
+                  </div>
+                </div>
+                <button className="pd-btn" onClick={() => setPainting(false)}>
+                  DONE PAINTING
+                </button>
+              </div>
+            )}
+            {shopTab === "subs" && !(painting && customOpen) && (
             <div className="pd-shop-grid">
+              <button className={`pd-shop-item pd-shop-custom ${skinId === "custom" ? "pd-shop-on" : ""}`} onClick={() => (customOpen ? wearCustom() : beep(160, 110, 0.15, "square", 0.06))}>
+                {customOpen ? <SubPic skin={customSkin(custom)} /> : <span className="pd-gear-icon">♛</span>}
+                <span className="pd-shop-name">CUSTOM SUB</span>
+                <span className="pd-shop-price">{customOpen ? (skinId === "custom" ? "ON · PAINT" : "USE · PAINT") : `WIN THE WEEK ${week ? Math.min(week.wins, week.need) : 0}/${week?.need ?? 3}`}</span>
+              </button>
               {SKINS.map((k) => {
                 const has = owned.includes(k.id), on = skinId === k.id, can = leaves >= k.price;
                 return (
@@ -2265,6 +2444,31 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
           {!practice && result.live && result.players <= 1 && <div className="pd-better">YOU&apos;RE THE FIRST DIVER TODAY</div>}
           {!practice && !result.live && <div className="pd-wait">{result.off ? "today's divers aren't reachable right now: these are your own depths" : "checking today's divers..."}</div>}
 
+          {!practice && result.live && week && (
+            <div className="pd-board pd-week">
+              <div className="pd-board-title">
+                THIS WEEK&apos;S DEEPEST · {week.daysLeft === 0 ? "LAST DAY" : `${week.daysLeft} ${week.daysLeft === 1 ? "DAY" : "DAYS"} LEFT`}
+              </div>
+              {week.top.length > 0 ? (
+                week.top.map((e, i) => (
+                  <div key={e.name} className={`pd-board-row ${named && e.name === named.name ? "pd-board-me" : ""}`}>
+                    <span className="pd-board-rank" style={{ color: i < 3 ? ["#ffd84a", "#d8dce8", "#e0a060"][i] : undefined }}>
+                      {i + 1}.
+                    </span>
+                    <span className="pd-board-name">{e.name}</span>
+                    <span>{metres(e.score)}</span>
+                  </div>
+                ))
+              ) : (
+                <div className="pd-board-empty">NOBODY YET THIS WEEK - PUT YOUR NAME ON TODAY&apos;S BOARD</div>
+              )}
+              <div className="pd-week-how">every day you put your name on today&apos;s board, that dive is added to your week (monday to sunday)</div>
+              {week.last && <div className="pd-board-you">♛ LAST WEEK&apos;S WINNER: {week.last.name} · {metres(week.last.score)}</div>}
+              <div className="pd-week-wins">
+                {customOpen ? "CUSTOM SUB UNLOCKED: PAINT IT IN THE SUB SHOP" : `YOUR WEEKLY WINS: ${Math.min(week.wins, week.need)}/${week.need} · ${week.need} WINS UNLOCK THE CUSTOM SUB`}
+              </div>
+            </div>
+          )}
           {!practice && result.live && (
             <div className="pd-board">
               <div className="pd-board-title">TODAY&apos;S DEEPEST DIVERS</div>
@@ -2573,6 +2777,22 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
         .pd-board-empty { font-size: 7px; color: rgba(255, 255, 255, 0.6); padding: 4px 0; }
         .pd-board-note { display: block; margin-top: 3px; font-size: 7px; color: #9fe8ff; text-transform: none; overflow-wrap: anywhere; }
         .pd-board-you { margin-top: 8px; font-size: 8px; color: #ffd84a; }
+        .pd-week { border-color: rgba(255, 216, 74, 0.55); }
+        .pd-week-how { margin-top: 8px; font-size: 7px; line-height: 1.5; opacity: 0.7; text-transform: uppercase; }
+        .pd-week-wins { margin-top: 6px; font-size: 8px; color: #9fe8ff; }
+        .pd-shop-custom { border-color: #ffd84a; }
+        .pd-paint { margin-top: 14px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
+        .pd-paint-top { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: center; }
+        .pd-paint-parts { display: flex; gap: 6px; }
+        .pd-paint-dot { display: inline-block; width: 9px; height: 9px; border: 1px solid #fff; vertical-align: middle; }
+        .pd-paint-pick { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: center; }
+        .pd-paint-swatches { display: grid; grid-template-columns: repeat(4, 30px); gap: 6px; }
+        .pd-paint-swatch { width: 30px; height: 30px; border: 3px solid rgba(18, 4, 28, 0.9); cursor: pointer; padding: 0; }
+        .pd-paint-swatch-on { border-color: #ffffff; }
+        .pd-wheel { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+        .pd-wheel-cv { width: 132px; height: 132px; border-radius: 50%; cursor: crosshair; touch-action: none; outline: 3px solid; outline-offset: 3px; }
+        .pd-wheel-bright { display: flex; gap: 8px; align-items: center; font-size: 8px; }
+        .pd-wheel-bright input { width: 96px; accent-color: ${PINK}; }
         .pd-board-form { margin-top: 10px; }
         .pd-board-form .pd-input { font-size: 13px; padding: 8px; }
         .pd-board-form .pd-btn { font-size: 8px; padding: 8px 10px; }

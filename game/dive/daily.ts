@@ -14,6 +14,13 @@ export const SECONDS = 25;
 /** today's dive number (the day changes at midnight UTC = 1 am in Slovakia in winter, 2 am in summer) */
 export const diveNumber = (now = Date.now()) => Math.max(1, Math.floor((now - LAUNCH) / 86400000) + 1);
 
+/** THE WEEK a dive belongs to (weeks run Monday to Sunday, UTC): the weekly board adds up the 7 dives of one week */
+export const weekOf = (dive: number) => Math.floor((LAUNCH / 86400000 + dive - 1 + 3) / 7);
+/** how many dives of this week are still to come after this one (0 on Sunday) */
+export const daysLeftInWeek = (dive: number) => 6 - ((((LAUNCH / 86400000 + dive - 1 + 3) % 7) + 7) % 7);
+/** three weekly wins unlock the CUSTOM SUB */
+export const WINS_FOR_CUSTOM = 3;
+
 // a small seeded random, so everyone gets the same shuffle
 function rng(seed: number) {
   let a = seed >>> 0;

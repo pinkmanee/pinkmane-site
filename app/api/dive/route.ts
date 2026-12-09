@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { BANNED_KEY, BLOCKED, OWNER_PREFIX, cleanName, getRedis, hash, isOwner, isReserved, lettersOnly } from "../scores/shared";
-import { PER_DAY, byName, diveNumber, liveDepth, norm, promptsForDive, type Hit } from "../../../game/dive/daily";
+import { PER_DAY, WINS_FOR_CUSTOM, byName, daysLeftInWeek, diveNumber, liveDepth, norm, promptsForDive, weekOf, type Hit } from "../../../game/dive/daily";
 import { PROMPTS, TIERS } from "../../../game/dive/prompts";
 import { RULES, wikidataLookup } from "../../../game/dive/lookup";
 
@@ -25,7 +25,12 @@ import { RULES, wikidataLookup } from "../../../game/dive/lookup";
 //   GET  /api/dive?dive=12&board=1&me=<device> -> { players, hist, top, ghosts }
 //        top = today's board (top 10 names), ghosts = up to 10 other divers' 7 depths (named ones show their name),
 //        drawn as GHOST SUBS sinking next to yours.
-// Everything about a dive is deleted after 4 days.
+//   POST /api/dive  { act: "week", dive, device, owner? } -> { week, top, daysLeft, last, wins, need }
+//        THE WEEKLY BOARD: every day you put your name on today's board, that day's depth is added to your name's total
+//        for the week (Monday to Sunday). top = the 10 deepest of this week, last = last week's winner, wins = how many
+//        weeks this device has won. need (3) wins unlock the CUSTOM SUB. A week's winner is crowned the first time
+//        anyone asks after the week is over.
+// Everything about a dive is deleted after 4 days (the weekly boards are kept for 10 weeks, the wins for good).
 
 export const dynamic = "force-dynamic";
 
@@ -167,6 +172,7 @@ export async function POST(req: Request) {
   if (!Number.isInteger(dive) || dive < today - 1 || dive > today) return fail("that dive is over");
   if (device.length < 8 || device.length > 100) return fail("bad request");
   if (body.act === "name") return putName(redis, dive, device, body.name, body.owner);
+  if (body.act === "week") return weekBoard(redis, device, body.owner);
   if (body.act === "note") return putNote(redis, dive, device, body.text);
   if (!Array.isArray(body.answers) || body.answers.length !== PER_DAY) return fail("bad request");
 
@@ -251,8 +257,82 @@ async function putName(redis: NonNullable<ReturnType<typeof getRedis>>, dive: nu
       redis.hset(`dive:${dive}:nm`, { [k]: clean }),
     ]);
     await Promise.all([redis.expire(`dive:${dive}:top`, KEEP), redis.expire(`dive:${dive}:nm`, KEEP)]);
+    await creditWeek(redis, dive, k, clean, mine.total);
     const deeper = await redis.zcount(`dive:${dive}:top`, `(${mine.total}`, "+inf"); // names deeper than you
     return NextResponse.json({ top: await board(redis, dive), rank: Number(deeper) + 1, name: clean });
+  } catch {
+    return fail("offline", 503);
+  }
+}
+
+// ---- THE WEEKLY BOARD
+const WEEK_KEEP = 70 * 86400;
+type Redis = NonNullable<ReturnType<typeof getRedis>>;
+// a day's depth goes onto the name's weekly total, once per device per dive (a rename moves it to the new name)
+async function creditWeek(redis: Redis, dive: number, k: string, name: string, total: number) {
+  const wk = weekOf(dive);
+  const field = `${k}:${dive}`;
+  const was = await redis.hget<string>(`dive:w:${wk}:cr`, field);
+  if (was === name) return;
+  if (was) {
+    const left = await redis.zincrby(`dive:w:${wk}:top`, -total, was);
+    if (Number(left) <= 0) await redis.zrem(`dive:w:${wk}:top`, was);
+  }
+  await Promise.all([
+    redis.zincrby(`dive:w:${wk}:top`, total, name),
+    redis.hset(`dive:w:${wk}:cr`, { [field]: name }),
+    redis.hset(`dive:w:${wk}:who`, { [name]: k }),
+  ]);
+  await Promise.all([redis.expire(`dive:w:${wk}:top`, WEEK_KEEP), redis.expire(`dive:w:${wk}:cr`, WEEK_KEEP), redis.expire(`dive:w:${wk}:who`, WEEK_KEEP)]);
+}
+async function weekTop(redis: Redis, wk: number, n: number) {
+  const raw = (await redis.zrange(`dive:w:${wk}:top`, 0, n - 1, { rev: true, withScores: true })) as (string | number)[];
+  const top: { name: string; score: number }[] = [];
+  for (let i = 0; i < raw.length; i += 2) top.push({ name: String(raw[i]), score: Number(raw[i + 1]) });
+  return top;
+}
+// a finished week's winner: crowned once (the first time anyone asks), the win goes to the device behind the name
+async function crown(redis: Redis, wk: number): Promise<{ name: string; score: number } | null> {
+  const saved = await redis.get<{ name: string; score: number } | "">(`dive:w:${wk}:winner`);
+  if (saved !== null && saved !== undefined) return saved || null;
+  const first = await redis.set(`dive:w:${wk}:won`, 1, { nx: true, ex: WEEK_KEEP });
+  if (!first) return null; // (someone else is crowning it right now)
+  const [best] = await weekTop(redis, wk, 1);
+  if (!best || best.score <= 0) {
+    await redis.set(`dive:w:${wk}:winner`, "", { ex: WEEK_KEEP });
+    return null;
+  }
+  const dev = await redis.hget<string>(`dive:w:${wk}:who`, best.name);
+  await Promise.all([
+    redis.set(`dive:w:${wk}:winner`, best, { ex: WEEK_KEEP }),
+    dev ? redis.hincrby("dive:wins", dev, 1) : Promise.resolve(0),
+  ]);
+  return best;
+}
+// The first time a week's board is asked for: the names already on this week's daily boards (from before the weekly
+// board existed, or from a day nobody opened it) are added up, so nobody's days go missing.
+async function catchUp(redis: Redis, wk: number, today: number) {
+  const first = await redis.set(`dive:w:${wk}:bf`, 1, { nx: true, ex: WEEK_KEEP });
+  if (!first) return;
+  for (let d = today; d >= Math.max(1, today - 6) && weekOf(d) === wk; d--) {
+    const names = await redis.hgetall<Record<string, string>>(`dive:${d}:nm`);
+    const raw = (await redis.zrange(`dive:${d}:top`, 0, -1, { withScores: true })) as (string | number)[];
+    const score = new Map<string, number>();
+    for (let i = 0; i < raw.length; i += 2) score.set(String(raw[i]), Number(raw[i + 1]));
+    for (const [k, name] of Object.entries(names ?? {})) if (score.has(String(name))) await creditWeek(redis, d, k, String(name), score.get(String(name))!);
+  }
+}
+async function weekBoard(redis: Redis, device: string, ownerCode: unknown) {
+  try {
+    const today = diveNumber();
+    const wk = weekOf(today);
+    await catchUp(redis, wk, today);
+    const top = await weekTop(redis, wk, 10);
+    const last = await crown(redis, wk - 1);
+    const wins = await redis.hget<number>("dive:wins", short(device));
+    // (PINKMANE's own device has the custom sub open, to show it off)
+    const mine = isOwner(ownerCode) ? Math.max(WINS_FOR_CUSTOM, Number(wins) || 0) : Number(wins) || 0;
+    return NextResponse.json({ week: wk, top, daysLeft: daysLeftInWeek(today), last, wins: mine, need: WINS_FOR_CUSTOM });
   } catch {
     return fail("offline", 503);
   }
