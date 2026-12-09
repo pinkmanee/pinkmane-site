@@ -36,7 +36,7 @@ import { buzz } from "../../game/buzz"; // the phone buzz on a hit (game/buzz.ts
 //   ↑ / W / SPACE / OK (or swipe up)     = jump
 //   ↓ / S (or swipe down)                = slide
 // Hit something once = you stumble and BEARMANPIG catches up. Stumble again while he's close = he gets you.
-// Every 1000 score the world changes: GREEN JUNGLE -> ORANGE JUNGLE -> BLUE GRASS (no trees, tall grass) -> RED VOLCANO -> BLACK CRYSTALS -> FROZEN LAND -> green again...
+// Every 1000 score the world changes: GREEN JUNGLE -> ORANGE JUNGLE -> BLUE GRASS (no trees, tall grass) -> RED VOLCANO -> BLACK CRYSTALS -> FROZEN LAND -> PINK BLOSSOM -> green again...
 // The game is drawn wide (like PINKMANE VOID), so it fills the PINKMANE handheld screen.
 // SPELLS lie on the path, run into one to pick it up:
 //   MAGNET  = pulls in the gems from all 3 lanes        SHIELD = saves you from one hit
@@ -397,6 +397,37 @@ const THEMES: Theme[] = [
     crystals: 0,
     snow: 1,
     moss: ["#ffffff", "#bfe0f2"],
+  },
+  // world 7: a forest in full pink bloom under a violet evening sky (after it, the worlds start again from green)
+  {
+    name: "PINK BLOSSOM",
+    title: "#ff8fe0",
+    fog: [70, 24, 66],
+    ground: [
+      [104, 36, 92],
+      [128, 46, 112],
+      [86, 28, 78],
+      [164, 66, 142],
+    ],
+    sky: [
+      [22, 8, 40],
+      [46, 16, 70],
+      [86, 30, 104],
+      [150, 60, 140],
+    ],
+    far: [96, 34, 100],
+    canopy: [34, 10, 44],
+    canopyAmt: 1,
+    leaves: ["#8a1f78", "#d63cc8", "#ff7ae0", "#ffd0f4"],
+    vine: "#b02c9c",
+    vineLight: "#ff8fe0",
+    firefly: "#fff0a8",
+    side: "trees",
+    stars: 0.5,
+    volcano: 0,
+    crystals: 0,
+    snow: 0,
+    moss: ["#ff8fe0", "#b02c9c"],
   },
 ];
 
