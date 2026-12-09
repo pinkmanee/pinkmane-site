@@ -2198,9 +2198,331 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
       }
     };
 
+    // ---------- EVERY WORLD'S OWN OBSTACLES ----------
+    // Only the looks change: the thing in a lane is dodged (or jumped) like a rock, the low thing across the path is
+    // jumped like the log, the high thing is slid under like the branch. Same sizes, same places.
+    // A little painter for one thing standing on the path: x from its middle, y up from the ground, in world units.
+    const painter = (cx: number, gy: number, u: number) => (x: number, y: number, w: number, h: number, c: string) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(Math.round(cx + x * u), Math.round(gy - (y + h) * u), Math.max(1, Math.round(w * u)), Math.max(1, Math.round(h * u)));
+    };
+    // a bar across the whole path in any colours (like the log). c = [outline, middle, top, bottom]
+    const beam = (z: number, y0: number, y1: number, c: [string, string, string, string]) => {
+      const a = proj(-PATHW - 0.1, z);
+      const b = proj(PATHW + 0.1, z);
+      const top = Math.round(a.y - y1 * a.s);
+      const h = Math.max(2, Math.round(a.y - y0 * a.s) - top);
+      const x0 = Math.round(a.x);
+      const w = Math.round(b.x - a.x);
+      ctx.fillStyle = c[0];
+      ctx.fillRect(x0 - 1, top - 1, w + 2, h + 2);
+      ctx.fillStyle = c[1];
+      ctx.fillRect(x0, top, w, h);
+      ctx.fillStyle = c[2];
+      ctx.fillRect(x0, top, w, Math.max(1, Math.round(h * 0.3)));
+      ctx.fillStyle = c[3];
+      ctx.fillRect(x0, top + Math.round(h * 0.7), w, Math.max(1, Math.round(h * 0.3)));
+      return { x0, w, top, h, u: a.s };
+    };
+    // ORANGE JUNGLE: a beehive on a tree stump, with two bees
+    const beehive = (cx: number, gy: number, u: number, seed: number) => {
+      const b = painter(cx, gy, u);
+      b(-0.24, 0, 0.48, 0.2, "#111");
+      b(-0.22, 0, 0.44, 0.18, "#5a3a1c");
+      b(-0.24, 0.16, 0.48, 0.05, "#9a6a36");
+      const rows: [number, string][] = [[0.42, "#d98a0c"], [0.5, "#ffc21a"], [0.5, "#d98a0c"], [0.42, "#ffc21a"], [0.28, "#d98a0c"]];
+      rows.forEach(([w, c], i) => b(-w / 2, 0.21 + i * 0.08, w, 0.08, c));
+      b(-0.06, 0.31, 0.12, 0.09, "#2a1505");
+      for (let i = 0; i < 2; i++) {
+        const a = clock * 5 + seed + i * 3.1;
+        ctx.fillStyle = "#111";
+        ctx.fillRect(Math.round(cx + Math.cos(a) * 0.42 * u), Math.round(gy - (0.42 + Math.sin(a * 1.7) * 0.16) * u), Math.max(1, Math.round(u * 0.05)), Math.max(1, Math.round(u * 0.05)));
+        ctx.fillStyle = "#ffe14a";
+        ctx.fillRect(Math.round(cx + Math.cos(a) * 0.42 * u) + 1, Math.round(gy - (0.42 + Math.sin(a * 1.7) * 0.16) * u), 1, 1);
+      }
+    };
+    // BLUE GRASS: a woolly blue ram, asleep on the path
+    const ram = (cx: number, gy: number, u: number, seed: number) => {
+      const b = painter(cx, gy, u);
+      const breathe = Math.sin(clock * 2 + seed) * 0.015;
+      b(-0.34, 0, 0.68, 0.4 + breathe, "#0a1a3a");
+      b(-0.3, 0.03, 0.6, 0.3 + breathe, "#a8cdf5");
+      b(-0.24, 0.3 + breathe, 0.48, 0.08, "#e4f2ff");
+      b(-0.3, 0.03, 0.6, 0.07, "#5a8ad0");
+      b(-0.14, 0.14, 0.1, 0.08, "#e4f2ff");
+      b(0.04, 0.2, 0.1, 0.08, "#e4f2ff");
+      b(0.16, 0.08, 0.22, 0.22, "#17408a");
+      b(0.2, 0.28, 0.16, 0.08, "#f0d890");
+      b(0.3, 0.22, 0.06, 0.08, "#f0d890");
+      b(0.24, 0.16, 0.08, 0.02, "#0a1a3a"); // closed eye
+    };
+    // BLACK CRYSTALS: a tall crystal spike (and a small one next to it)
+    const spike = (cx: number, gy: number, u: number, seed: number) => {
+      const one = (x: number, w: number, h: number) => {
+        const rows = Math.max(3, Math.round(h * u));
+        for (let i = 0; i < rows; i++) {
+          const v = i / rows; // 0 = tip
+          const ww = Math.max(1, Math.round(w * u * Math.min(1, v * 1.6 + 0.08)));
+          const xl = Math.round(cx + x * u - ww / 2);
+          const y = Math.round(gy) - rows + i;
+          ctx.fillStyle = "#12061f";
+          ctx.fillRect(xl - 1, y, ww + 2, 1);
+          ctx.fillStyle = "#d8a8ff";
+          ctx.fillRect(xl, y, Math.max(1, Math.round(ww * 0.35)), 1);
+          ctx.fillStyle = "#9a4cf0";
+          ctx.fillRect(xl + Math.round(ww * 0.35), y, Math.max(1, Math.round(ww * 0.3)), 1);
+          ctx.fillStyle = "#5a1fa0";
+          ctx.fillRect(xl + Math.round(ww * 0.65), y, Math.max(1, ww - Math.round(ww * 0.65)), 1);
+        }
+        if (Math.sin(clock * 5 + seed + x * 9) > 0.5) {
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(Math.round(cx + x * u), Math.round(gy) - rows, 1, Math.max(1, Math.round(rows * 0.2)));
+        }
+      };
+      one(0.2, 0.22, 0.34);
+      one(-0.06, 0.4, 0.62);
+    };
+    // FROZEN LAND: a snowman with a pink scarf
+    const snowman = (cx: number, gy: number, u: number) => {
+      const b = painter(cx, gy, u);
+      b(-0.28, 0, 0.56, 0.32, "#17304a");
+      b(-0.2, 0.28, 0.4, 0.2, "#17304a");
+      b(-0.15, 0.44, 0.3, 0.2, "#17304a");
+      b(-0.25, 0.02, 0.5, 0.28, "#ffffff");
+      b(-0.25, 0.02, 0.5, 0.07, "#bfe0f2");
+      b(-0.17, 0.28, 0.34, 0.18, "#ffffff");
+      b(-0.12, 0.45, 0.24, 0.17, "#ffffff");
+      b(-0.15, 0.42, 0.3, 0.05, "#ff5fd2");
+      b(0.08, 0.32, 0.06, 0.12, "#ff5fd2");
+      b(-0.07, 0.55, 0.04, 0.04, "#111");
+      b(0.03, 0.55, 0.04, 0.04, "#111");
+      b(-0.02, 0.5, 0.12, 0.04, "#ff7a1a");
+      b(-0.02, 0.33, 0.04, 0.04, "#111");
+      b(-0.02, 0.18, 0.04, 0.04, "#111");
+    };
+    // PINK BLOSSOM: a stone garden lantern with a warm light
+    const stoneLantern = (cx: number, gy: number, u: number, seed: number) => {
+      const b = painter(cx, gy, u);
+      b(-0.22, 0, 0.44, 0.08, "#4a4452");
+      b(-0.2, 0.02, 0.4, 0.06, "#8a8292");
+      b(-0.08, 0.08, 0.16, 0.2, "#6b6470");
+      b(-0.18, 0.28, 0.36, 0.2, "#4a4452");
+      b(-0.16, 0.3, 0.32, 0.16, "#8a8292");
+      b(-0.09, 0.31, 0.18, 0.13, Math.sin(clock * 9 + seed) > 0.2 ? "#ffd24a" : "#fff0a8");
+      b(-0.01, 0.31, 0.02, 0.13, "#4a4452");
+      b(-0.28, 0.48, 0.56, 0.07, "#4a4452");
+      b(-0.2, 0.55, 0.4, 0.04, "#6b6470");
+      b(-0.07, 0.59, 0.14, 0.05, "#4a4452");
+    };
+    // BLUE GRASS: a little stream running across the path (jump it like the log). The same shape as the lava pit.
+    const stream = (z: number) => {
+      const y0 = Math.round(HOR + F / (z + 0.38));
+      const y1 = Math.round(HOR + F / Math.max(1.2, z - 0.38));
+      for (let y = y0; y <= y1; y++) {
+        const zr = F / (y - HOR + 0.5);
+        const a = proj(-PATHW, zr);
+        const b = proj(PATHW, zr);
+        const xl = Math.round(a.x);
+        const w = Math.round(b.x - a.x);
+        if (y === y0 || y === y1) {
+          ctx.fillStyle = "#081a3a";
+          ctx.fillRect(xl - 1, y, w + 2, 1);
+          continue;
+        }
+        for (let x = 0; x < w; x += 2) {
+          const n = Math.sin(x * 0.3 + y * 0.8 - clock * 5) + Math.sin(x * 0.11 + clock * 2 + y);
+          ctx.fillStyle = n > 1.1 ? "#ffffff" : n > 0.2 ? "#6ab4ff" : "#1f5cc2";
+          ctx.fillRect(xl + x, y, 2, 1);
+        }
+      }
+    };
+    // ORANGE JUNGLE: mushrooms growing on the log
+    const mushrooms = (L: { x0: number; w: number; top: number }, u: number, seed: number) => {
+      const step = Math.max(6, Math.round(u * 0.55));
+      let n = 0;
+      for (let x = L.x0 + Math.round(step * 0.6); x < L.x0 + L.w - 3; x += step, n++) {
+        const k = 0.7 + hash(n, Math.round(seed)) * 0.6;
+        const cw = Math.max(3, Math.round(u * 0.2 * k));
+        const ch = Math.max(2, Math.round(u * 0.09 * k));
+        const sh = Math.max(1, Math.round(u * 0.07 * k));
+        ctx.fillStyle = "#f4e6c8";
+        ctx.fillRect(x - Math.max(1, Math.round(cw * 0.15)), L.top - sh, Math.max(1, Math.round(cw * 0.3)), sh);
+        ctx.fillStyle = "#111";
+        ctx.fillRect(x - Math.round(cw / 2) - 1, L.top - sh - ch - 1, cw + 2, ch + 1);
+        ctx.fillStyle = n % 2 ? "#e0301a" : "#ff7a1a";
+        ctx.fillRect(x - Math.round(cw / 2), L.top - sh - ch, cw, ch);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(x - Math.round(cw * 0.25), L.top - sh - ch + Math.round(ch * 0.3), 1, 1);
+        if (cw > 5) ctx.fillRect(x + Math.round(cw * 0.2), L.top - sh - Math.max(1, Math.round(ch * 0.4)), 1, 1);
+      }
+    };
+    // ORANGE JUNGLE: a snake hanging from the branch, swaying
+    const snake = (L: { x0: number; w: number; top: number }, u: number, seed: number) => {
+      const bottom = L.top + Math.round(0.3 * u);
+      const len = Math.max(4, Math.round(0.42 * u));
+      const th = Math.max(1, Math.round(u * 0.07));
+      const x = L.x0 + Math.round(L.w * (0.3 + hash(3, Math.round(seed)) * 0.4));
+      let last = x;
+      for (let i = 0; i < len; i++) {
+        const sx = x + Math.round(Math.sin(i * 0.5 + clock * 3 + seed) * u * 0.07 * (i / len));
+        ctx.fillStyle = "#0b2a10";
+        ctx.fillRect(sx - 1, bottom + i, th + 2, 1);
+        ctx.fillStyle = Math.floor(i / Math.max(1, Math.round(u * 0.06))) % 2 ? "#3ee05a" : "#ffd24a";
+        ctx.fillRect(sx, bottom + i, th, 1);
+        last = sx;
+      }
+      // the head, and the tongue flicking
+      const hw = th + Math.max(2, Math.round(u * 0.05));
+      ctx.fillStyle = "#0b2a10";
+      ctx.fillRect(last - 2, bottom + len, hw + 2, Math.max(2, Math.round(u * 0.09)) + 1);
+      ctx.fillStyle = "#3ee05a";
+      ctx.fillRect(last - 1, bottom + len, hw, Math.max(2, Math.round(u * 0.09)));
+      ctx.fillStyle = "#111";
+      ctx.fillRect(last, bottom + len + 1, 1, 1);
+      if (Math.sin(clock * 9 + seed) > 0.3) {
+        ctx.fillStyle = "#ff3b5c";
+        ctx.fillRect(last + Math.round(hw / 2) - 1, bottom + len + Math.max(2, Math.round(u * 0.09)), 1, Math.max(1, Math.round(u * 0.06)));
+      }
+    };
+    // BLUE GRASS: a rope with glowing lanterns between the two posts
+    const lanterns = (z: number, seed: number) => {
+      const a = proj(-PATHW - 0.1, z);
+      const b = proj(PATHW + 0.1, z);
+      const u = a.s;
+      const x0 = Math.round(a.x);
+      const w = Math.round(b.x - a.x);
+      const n = 5;
+      for (let x = 0; x < w; x++) {
+        const sag = Math.sin((x / w) * Math.PI) * 0.1 * u;
+        ctx.fillStyle = "#0a1a3a";
+        ctx.fillRect(x0 + x, Math.round(a.y - 1.0 * u + sag), 1, Math.max(1, Math.round(u * 0.03)));
+      }
+      for (let i = 0; i < n; i++) {
+        const fx = (i + 0.5) / n;
+        const sway = Math.sin(clock * 2.2 + i * 1.3 + seed) * 0.04 * u;
+        const cx = Math.round(x0 + w * fx + sway);
+        const ropeY = Math.round(a.y - 1.0 * u + Math.sin(fx * Math.PI) * 0.1 * u);
+        const lw = Math.max(3, Math.round(u * 0.2));
+        const lh = Math.max(3, Math.round(u * 0.24));
+        const top = Math.round(a.y - 0.62 * u) - lh;
+        ctx.fillStyle = "#0a1a3a";
+        ctx.fillRect(cx, ropeY, 1, Math.max(1, top - ropeY));
+        ctx.fillRect(cx - Math.round(lw / 2) - 1, top - 1, lw + 2, lh + 2);
+        const lit = Math.sin(clock * 4 + i * 2.1 + seed) > -0.4;
+        ctx.fillStyle = i % 2 ? (lit ? "#a8d8ff" : "#6ab4ff") : lit ? "#fff0a8" : "#ffd24a";
+        ctx.fillRect(cx - Math.round(lw / 2), top, lw, lh);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(cx - Math.round(lw / 2) + 1, top + 1, Math.max(1, Math.round(lw * 0.3)), Math.max(1, Math.round(lh * 0.4)));
+        ctx.fillStyle = "#17408a";
+        ctx.fillRect(cx - Math.round(lw / 2), top, lw, 1);
+        ctx.fillRect(cx - Math.round(lw / 2), top + lh - 1, lw, 1);
+      }
+    };
+    // BLACK CRYSTALS: sharp shards growing out of the path, all the way across
+    const shards = (z: number, seed: number) => {
+      const a = proj(-PATHW, z);
+      const b = proj(PATHW, z);
+      const u = a.s;
+      const step = Math.max(3, Math.round(u * 0.2));
+      let n = 0;
+      for (let x = Math.round(a.x); x < b.x; x += step, n++) {
+        const hgt = Math.max(2, Math.round(u * (0.12 + hash(n, Math.round(seed)) * 0.2)));
+        for (let i = 0; i < hgt; i++) {
+          const ww = Math.max(1, Math.round(step * ((i + 1) / hgt)));
+          const xl = x + Math.round((step - ww) / 2);
+          const y = Math.round(a.y) - hgt + i;
+          ctx.fillStyle = "#12061f";
+          ctx.fillRect(xl - 1, y, ww + 2, 1);
+          ctx.fillStyle = n % 3 === 0 ? "#d8a8ff" : n % 3 === 1 ? "#9a4cf0" : "#5a1fa0";
+          ctx.fillRect(xl, y, ww, 1);
+        }
+        if (Math.sin(clock * 6 + n * 1.9 + seed) > 0.8) {
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(x + Math.round(step / 2), Math.round(a.y) - hgt, 1, 1);
+        }
+      }
+    };
+    // BLACK CRYSTALS: a laser beam between two crystals on the posts
+    const laser = (z: number, seed: number) => {
+      const a = proj(-PATHW - 0.1, z);
+      const b = proj(PATHW + 0.1, z);
+      const u = a.s;
+      const x0 = Math.round(a.x);
+      const w = Math.round(b.x - a.x);
+      const mid = Math.round(a.y - 0.77 * u);
+      const th = Math.max(2, Math.round(u * (0.16 + Math.sin(clock * 22 + seed) * 0.03)));
+      ctx.save();
+      ctx.globalAlpha *= 0.35;
+      ctx.fillStyle = "#ff5fd2";
+      ctx.fillRect(x0, mid - th, w, th * 2);
+      ctx.restore();
+      ctx.fillStyle = "#ff5fd2";
+      ctx.fillRect(x0, mid - Math.round(th / 2), w, th);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x0, mid - Math.max(1, Math.round(th / 5)), w, Math.max(1, Math.round(th / 2.5)));
+      // the two crystals it comes out of
+      const cs = Math.max(3, Math.round(u * 0.22));
+      for (const x of [x0 - Math.round(cs / 2), x0 + w - Math.round(cs / 2)]) {
+        ctx.fillStyle = "#12061f";
+        ctx.fillRect(x - 1, mid - cs - 1, cs + 2, cs * 2 + 2);
+        ctx.fillStyle = "#9a4cf0";
+        ctx.fillRect(x, mid - cs, cs, cs * 2);
+        ctx.fillStyle = "#d8a8ff";
+        ctx.fillRect(x, mid - cs, Math.max(1, Math.round(cs * 0.4)), cs * 2);
+      }
+    };
+    // FROZEN LAND: icicles hanging from the ice beam
+    const icicles = (L: { x0: number; w: number; top: number; h: number }, u: number, seed: number) => {
+      const step = Math.max(3, Math.round(u * 0.16));
+      let n = 0;
+      for (let x = L.x0 + 1; x < L.x0 + L.w - 1; x += step, n++) {
+        const len = Math.max(2, Math.round(u * (0.08 + hash(n, Math.round(seed)) * 0.2)));
+        for (let i = 0; i < len; i++) {
+          const ww = Math.max(1, Math.round((step - 1) * (1 - i / len)));
+          ctx.fillStyle = i < len * 0.4 ? "#e8f6ff" : "#9cc4e0";
+          ctx.fillRect(x + Math.round((step - 1 - ww) / 2), L.top + L.h + i, ww, 1);
+        }
+      }
+    };
+    // PINK BLOSSOM: blossoms on the branch, and petals falling from it
+    const blossoms = (L: { x0: number; w: number; top: number }, u: number, seed: number) => {
+      const step = Math.max(5, Math.round(u * 0.3));
+      let n = 0;
+      for (let x = L.x0 + 2; x < L.x0 + L.w - 2; x += step, n++) {
+        const r = Math.max(2, Math.round(u * (0.1 + hash(n, Math.round(seed)) * 0.08)));
+        const y = L.top + Math.round(0.3 * u) - Math.round(r * 0.3) + (n % 2) * Math.round(r * 0.5);
+        ctx.fillStyle = "#8a1f78";
+        ctx.fillRect(x - 1, y - 1, r * 2 + 2, r + 2);
+        ctx.fillStyle = n % 2 ? "#ff7ae0" : "#ffd0f4";
+        ctx.fillRect(x, y, r * 2, r);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(x + Math.round(r * 0.5), y, Math.max(1, Math.round(r * 0.5)), 1);
+        // a petal drifting down
+        const ph = (clock * 0.5 + hash(n, 5) + seed * 0.1) % 1;
+        ctx.fillStyle = "#ffd0f4";
+        ctx.fillRect(x + r + Math.round(Math.sin(ph * 9 + n) * u * 0.08), y + r + Math.round(ph * u * 0.55), Math.max(1, Math.round(u * 0.04)), Math.max(1, Math.round(u * 0.03)));
+      }
+    };
+    // PINK BLOSSOM: a low red garden bridge across the path (jump it like the log)
+    const bridge = (z: number) => {
+      const L = beam(z, 0.13, 0.28, ["#111", "#c8322a", "#f06a54", "#7a1810"]);
+      const posts = 6;
+      const pw = Math.max(1, Math.round(L.u * 0.07));
+      for (let i = 0; i <= posts; i++) {
+        const x = L.x0 + Math.round(((L.w - pw) * i) / posts);
+        ctx.fillStyle = "#111";
+        ctx.fillRect(x - 1, L.top - Math.max(1, Math.round(L.u * 0.05)) - 1, pw + 2, Math.round(L.u * 0.33) + 2);
+        ctx.fillStyle = "#7a1810";
+        ctx.fillRect(x, L.top - Math.max(1, Math.round(L.u * 0.05)), pw, Math.round(L.u * 0.33));
+        ctx.fillStyle = "#ffd24a";
+        ctx.fillRect(x, L.top - Math.max(1, Math.round(L.u * 0.05)), pw, 1);
+      }
+    };
+
     const drawObstacle = (o: Obstacle, z: number) => {
       const p = proj(0, z);
       const [mossBright, moss] = mossAt(o.at);
+      const world = THEMES[themeIndexAt(o.at)].name;
       const bar = THEMES[themeIndexAt(o.at)].plants ? plant : log; // BLUE GRASS: long plants instead of fallen trees
       const lava = !!THEMES[themeIndexAt(o.at)].lava; // RED VOLCANO: lava pits + giant rocks instead of fallen trees
       if (o.kind === "rock") {
@@ -2208,10 +2530,24 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
         for (const l of o.lanes) {
           const q = proj(l * LANE, z);
           if (fire) flame(q.x, q.y + 1, 0.7 * q.s, 0.62 * q.s, o.at + l);
+          else if (world === "ORANGE JUNGLE") beehive(q.x, q.y + 1, q.s, o.at + l);
+          else if (world === "BLUE GRASS") ram(q.x, q.y + 1, q.s, o.at + l);
+          else if (world === "BLACK CRYSTALS") spike(q.x, q.y + 1, q.s, o.at + l);
+          else if (world === "FROZEN LAND") snowman(q.x, q.y + 1, q.s);
+          else if (world === "PINK BLOSSOM") stoneLantern(q.x, q.y + 1, q.s, o.at + l);
           else blob(q.x, q.y + 1, 0.7 * q.s, 0.52 * q.s, mossBright);
         }
       } else if (o.kind === "root") {
         if (lava) lavaPit(z);
+        else if (world === "ORANGE JUNGLE") mushrooms(log(z, 0, 0.28, moss), p.s, o.at);
+        else if (world === "BLUE GRASS") stream(z);
+        else if (world === "BLACK CRYSTALS") shards(z, o.at);
+        else if (world === "FROZEN LAND") {
+          // a block of ice, with a shine sliding over it
+          const L = beam(z, 0, 0.28, ["#17304a", "#9cc4e0", "#e8f6ff", "#6a9cc0"]);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(L.x0 + Math.round(((clock * 0.35 + o.at * 0.13) % 1) * (L.w - 3)), L.top, Math.max(2, Math.round(L.u * 0.08)), L.h);
+        } else if (world === "PINK BLOSSOM") bridge(z);
         else bar(z, 0, 0.28, moss);
       } else {
         // a fallen branch up high, held by two posts. Slide under it!
@@ -2229,6 +2565,11 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
           giantRock(z, o.at);
           return;
         }
+        if (world === "BLUE GRASS") return lanterns(z, o.at);
+        if (world === "BLACK CRYSTALS") return laser(z, o.at);
+        if (world === "FROZEN LAND") return icicles(beam(z, 0.62, 0.92, ["#17304a", "#9cc4e0", "#e8f6ff", "#6a9cc0"]), p.s, o.at);
+        if (world === "ORANGE JUNGLE") return snake(log(z, 0.62, 0.92, moss), p.s, o.at);
+        if (world === "PINK BLOSSOM") return blossoms(log(z, 0.62, 0.92, moss), p.s, o.at);
         const L = bar(z, 0.62, 0.92, moss);
         // vines hanging from it
         ctx.fillStyle = moss;
