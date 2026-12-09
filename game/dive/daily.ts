@@ -1,7 +1,7 @@
 // PINK DIVE: which prompts today, and whether an answer counts. Used by the game page AND the server (app/api/dive),
 // so both always agree.
 
-import { FIRST_SET, PROMPTS, TIERS, type Prompt } from "./prompts";
+import { FIRST_SET, PROMPTS, SECOND_SET, TIERS, type Prompt } from "./prompts";
 import { MORE } from "./more";
 import { MORE2 } from "./more2";
 import { MORE3 } from "./more3";
@@ -72,7 +72,18 @@ const oldDive = (dive: number) => {
   const at = ((dive - 1) % firstSet.perRound) * PER_DAY;
   return firstSet.get(round).slice(at, at + PER_DAY);
 };
-const allSet = makeRounds(PROMPTS, Array.from({ length: OLD_DIVES }, (_, i) => oldDive(i + 1).map((p) => p.id)).flat());
+const allSet = makeRounds(PROMPTS.slice(0, SECOND_SET), Array.from({ length: OLD_DIVES }, (_, i) => oldDive(i + 1).map((p) => p.id)).flat());
+// The dives up to #15 were played before prompts-new.ts (CITY LIFE, OBJECTS...), so they stay exactly as they were.
+// From DIVE #16 (11 Dec 2026) on, the new prompts take part too, in a fresh running order (and nothing from the
+// 6 days before comes back in its first days).
+export const NEW_FROM = 16;
+const midDive = (dive: number) => {
+  const n = dive - OLD_DIVES;
+  const round = Math.floor((n - 1) / allSet.perRound);
+  const at = ((n - 1) % allSet.perRound) * PER_DAY;
+  return allSet.get(round).slice(at, at + PER_DAY);
+};
+const newSet = makeRounds(PROMPTS, Array.from({ length: 6 }, (_, i) => NEW_FROM - 6 + i).filter((d) => d > OLD_DIVES).flatMap((d) => midDive(d).map((p) => p.id)));
 
 // MUSIC FRIDAY: every Friday (from 4 Dec 2026, DIVE #9) the 7 prompts are all MUSIC ones, and the dive pays double
 // weed leaves (PinkDive.tsx). The music prompts take turns in their own shuffled order, skipping any from the days around it.
@@ -82,10 +93,11 @@ const musicSet = makeRounds(PROMPTS.filter((p) => p.cat === "MUSIC"));
 
 function normalDive(dive: number): Prompt[] {
   if (dive <= OLD_DIVES) return oldDive(dive);
-  const n = dive - OLD_DIVES;
-  const round = Math.floor((n - 1) / allSet.perRound);
-  const at = ((n - 1) % allSet.perRound) * PER_DAY;
-  return allSet.get(round).slice(at, at + PER_DAY);
+  if (dive < NEW_FROM) return midDive(dive);
+  const n = dive - NEW_FROM + 1;
+  const round = Math.floor((n - 1) / newSet.perRound);
+  const at = ((n - 1) % newSet.perRound) * PER_DAY;
+  return newSet.get(round).slice(at, at + PER_DAY);
 }
 
 /** the 7 prompts of a dive (the same for everyone) */

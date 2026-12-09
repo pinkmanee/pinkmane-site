@@ -100,6 +100,7 @@ const ZONE_SONGS: { title: string; file: string }[] = [
   { title: "wet socks (w/ o1m4de)", file: "/music/06.mp3" },
   { title: "cat piss kenny", file: "/music/10.mp3" },
   { title: "hurricane of blades", file: "/music/07.mp3" },
+  { title: "hurricane of blades", file: "/music/07.mp3" }, // (THE BLACKOUT keeps the TWILIGHT ZONE's song going)
   { title: "gaf (ft. TOMBFELL)", file: "/music/05.mp3" },
   { title: "vomit trap", file: "/music/08.mp3" },
   { title: "gods psp (ft. TOMBFELL)", file: "/music/09.mp3" },
@@ -270,10 +271,13 @@ const DIVER_COL: Record<string, string> = {
   t: "#a8a8c0", T: "#6c6c86", f: "#3ad0e0", c: "#e2803a", C: "#9c4a1e", o: "#ffc77a", s: "#d4702e", S: "#8e3e18",
   G: "#3ab4cc", L: "#6ad8ee", D: "#3ab4cc",
 };
+// THE BLACKOUT: a stretch of the sea (from - to, in points) where it goes pitch black. All you see is your own sub and
+// the little lights of the anglerfish: small fish swim to the light... and get eaten.
+const BLACKOUT: [number, number] = [285, 320];
 // THE ZONES of the sea (in points: 1 point = 10 m), about 700 m apart. A dotted line with the name where each starts; in
 // between, a faint line every 100 m. Crossing into a new zone flashes its name.
 const ZONES: [number, string][] = [
-  [40, "SUNLIGHT ZONE"], [110, "WEED FOREST"], [180, "THE HAZE"], [250, "TWILIGHT ZONE"], [320, "SHIPWRECK ALLEY"],
+  [40, "SUNLIGHT ZONE"], [110, "WEED FOREST"], [180, "THE HAZE"], [250, "TWILIGHT ZONE"], [BLACKOUT[0], "THE BLACKOUT"], [BLACKOUT[1], "SHIPWRECK ALLEY"],
   [390, "KART GRAVEYARD"], [460, "MIDNIGHT ZONE"], [530, "THE ABYSS"], [600, "HADAL ZONE"], [680, "THE TRENCH"],
 ];
 
@@ -340,6 +344,15 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
     // (fo / fl / dir: a fish darting away when your sub crashes past it)
     const fish = Array.from({ length: 40 }, (_, i) => ({ y: 40 + rnd(i) * 2300, x: rnd(i + 50) * W, s: rnd(i + 99) < 0.5 ? -1 : 1, v: 4 + rnd(i + 7) * 10, kind: Math.floor(rnd(i + 3) * 3), fo: 0, fl: 0, dir: 1 }));
     let seenIt = false; // (the thing in the deep, once)
+    // THE BLACKOUT's anglerfish: each hangs around its own spot with its lure lit; its prey are the small fish that
+    // swim in to the light (ox / oy = how far from the lure, wait = seconds until the next one turns up after a meal)
+    const anglers = Array.from({ length: 5 }, (_, i) => ({
+      wy: BLACKOUT[0] * 3 - 30 + i * 52 + rnd(i + 1000) * 16,
+      fx: 0.18 + ((i * 0.37 + rnd(i + 1010) * 0.2) % 0.72),
+      ph: rnd(i + 1020) * 9,
+      snap: -10,
+      prey: Array.from({ length: 3 }, (_, k) => ({ ox: 0, oy: 0, wait: rnd(i * 7 + k + 1030) * 5, wig: rnd(i * 7 + k + 1040) * 6 })),
+    }));
     const specks = Array.from({ length: 60 }, (_, i) => ({ y: rnd(i + 200) * 2400, x: rnd(i + 300) * W, v: 0.5 + rnd(i + 400) }));
     const weeds = Array.from({ length: 16 }, (_, i) => ({ y: 330 + i * 40 + rnd(i + 500) * 20, left: i % 2 === 0, pic: 3 + (i % 3), off: rnd(i + 600), back: i % 4 === 3 }));
     const skels = Array.from({ length: 7 }, (_, i) => ({ y: 760 + i * 80 + rnd(i + 700) * 40, x: rnd(i + 710), v: 3 + rnd(i + 720) * 5, s: i % 2 ? 1 : -1 }));
@@ -562,6 +575,98 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
         }
       }
       weed(false);
+      // ---- THE BLACKOUT: the water goes black (it fades in and out at the edges of the zone); only the lights show
+      const smooth = (a: number, b: number, v: number) => Math.max(0, Math.min(1, (v - a) / (b - a)));
+      const dk = smooth(BLACKOUT[0] - 5, BLACKOUT[0] + 4, cam) * (1 - smooth(BLACKOUT[1] - 4, BLACKOUT[1] + 5, cam));
+      if (dk > 0.01) {
+        const disk = (cx: number, cy: number, r: number, col: string) => {
+          for (let yy = -r; yy <= r; yy++) {
+            const hw = Math.round(Math.sqrt(r * r - yy * yy));
+            rect(cx - hw, cy + yy, hw * 2, 1, col);
+          }
+        };
+        c.globalAlpha = dk * 0.94;
+        rect(0, 0, W, H, "#020106");
+        // the sub's own lamps: a faint pool of light around it
+        const lampX = (upright ? W / 2 - 21 : seenX + seenW * 0.08) + 20;
+        c.globalAlpha = dk * 0.05;
+        disk(lampX, subY + 6, 46, "#ffd0f2");
+        c.globalAlpha = dk * 0.06;
+        disk(lampX, subY + 6, 27, "#ffd0f2");
+        for (const a of anglers) {
+          const sway = t * 0.22 + a.ph;
+          const d = Math.cos(sway) >= 0 ? 1 : -1; // which way it faces (the way it's drifting)
+          const lunge = Math.max(0, 1 - (t - a.snap) / 0.28);
+          const ax = seenX + seenW * a.fx + Math.sin(sway) * 20 + d * lunge * 5;
+          const ay = at(a.wy) + Math.sin(t * 0.5 + a.ph) * 4;
+          if (ay < -40 || ay > H + 40) continue;
+          const lx = ax + d * 13, ly = ay - 8; // the lure
+          // ---- its prey: little fish that can't resist the light
+          let near = 999;
+          for (const f of a.prey) {
+            if (f.wait > 0) {
+              f.wait -= dt;
+              if (f.wait <= 0) {
+                const ang = Math.random() * Math.PI * 2, far = 55 + Math.random() * 40;
+                f.ox = Math.cos(ang) * far;
+                f.oy = Math.sin(ang) * far * 0.6;
+              }
+              continue;
+            }
+            const dist = Math.hypot(f.ox, f.oy);
+            near = Math.min(near, dist);
+            if (dist < 3.2) {
+              // SNAP: the jaws shut on it, a few bubbles, and it's gone
+              a.snap = t;
+              f.wait = 2.5 + Math.random() * 5;
+              for (let k = 0; k < 4; k++) bubbles.push({ x: lx + (Math.random() - 0.5) * 6, y: camY + ly - subY + 4, vx: (Math.random() - 0.5) * 10, vy: -(8 + Math.random() * 12), life: 0.7, r: 1 });
+              continue;
+            }
+            const sp = (7 + Math.min(10, 300 / (dist + 10))) * dt; // slowly at first, then it can't stop
+            const wig = Math.sin(t * 5 + f.wig) * 5 * dt;
+            f.ox += (-f.ox / dist) * sp + (-f.oy / dist) * wig;
+            f.oy += (-f.oy / dist) * sp + (f.ox / dist) * wig;
+            const fxp = lx + f.ox, fyp = ly + 3 + f.oy;
+            c.globalAlpha = dk * Math.max(0.14, Math.min(1, 1.15 - dist / 60)); // lit up by the lure as it gets close
+            const fd = f.ox > 0 ? -1 : 1; // swimming towards the light
+            rect(fxp - 1, fyp, 3, 1, "#bfe8ff");
+            rect(fxp - 1, fyp + 1, 2, 1, "#8cc4e8");
+            rect(fxp - fd * 2, fyp, 1, 2, "#8cc4e8"); // its tail
+            rect(fxp + fd, fyp, 1, 1, "#ffffff"); // its eye
+          }
+          // ---- the anglerfish (drawn facing right; mirrored when it faces left)
+          const px = (dx: number, dy: number, w: number, h: number, col: string) => rect(d > 0 ? ax + dx : ax - dx - w, ay + dy, w, h, col);
+          const open = lunge > 0 ? 0 : near < 16 ? 1 : 0.45 + Math.sin(t * 1.3 + a.ph) * 0.15; // wide open as a fish comes in
+          const gape = Math.round(open * 4);
+          c.globalAlpha = dk;
+          for (let yy = -6; yy <= 6; yy++) {
+            const hw = Math.round(Math.sqrt(Math.max(0, 1 - (yy / 6.5) ** 2)) * 9);
+            px(-hw, yy, hw * 2, 1, yy < -1 ? "#2a1640" : "#190c28");
+            if (yy < 0) px(-hw, yy, 1, 1, "#553074");
+          }
+          for (let i = 0; i < 6; i++) px(-10 - i, -1 - (i >> 1), 1, i + 3, "#1e1030"); // the tail
+          px(-4, -8, 5, 2, "#1e1030"); // the fin on its back
+          px(-2, 5, 4, 2, "#1e1030"); // and under its belly
+          px(1, 0, 8, gape + 2, "#05020a"); // the mouth
+          for (let i = 0; i < 4; i++) px(2 + i * 2, 0, 1, 2, "#efe9f6"); // upper teeth
+          if (gape >= 1) for (let i = 0; i < 3; i++) px(3 + i * 2, gape, 1, 2, "#efe9f6"); // lower teeth
+          px(1, gape + 2, 8, 1, "#33194a"); // the lower lip
+          px(3, -4, 2, 2, "#ffe27a"); // its eye
+          px(4, -4, 1, 1, "#ffffff");
+          for (let i = 0; i <= 12; i++) px(1 + i, -7 - Math.round(Math.sin((i / 12) * Math.PI) * 3.4), 1, 1, "#4a2a66"); // the stalk
+          // the lure: a little light bulb, pulsing
+          const pulse = 0.78 + Math.sin(t * 5 + a.ph) * 0.22;
+          c.globalAlpha = dk * 0.06 * pulse;
+          disk(lx, ly, 15, "#fff0a8");
+          c.globalAlpha = dk * 0.12 * pulse;
+          disk(lx, ly, 9, "#fff0a8");
+          c.globalAlpha = dk * 0.3 * pulse;
+          disk(lx, ly, 4, "#fff0a8");
+          c.globalAlpha = dk;
+          rect(lx - 1, ly - 1, 2, 2, "#fffbe0");
+        }
+        c.globalAlpha = 1;
+      }
       // ---- THE DEPTH LINES: a faint dotted line every 100 m (with its depth on the left), and a brighter one with the
       // name where each ZONE starts (on the right)
       c.textBaseline = "bottom";
@@ -1421,6 +1526,11 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
     if (!musicOn || m.zone === musicZone) return;
     // a new zone: its song fades in, the last one fades out
     const song = ZONE_SONGS[Math.min(ZONE_SONGS.length - 1, musicZone)];
+    // (the same song as the zone before: it just keeps playing)
+    if (m.cur && decodeURIComponent(m.cur.el.src).endsWith(song.file)) {
+      m.zone = musicZone;
+      return;
+    }
     try {
       const el = new Audio(song.file);
       el.loop = true;

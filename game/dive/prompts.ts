@@ -16,8 +16,9 @@
 // Every day 7 prompts are picked from this list (game/dive/daily.ts), the same for everyone.
 
 import { EXTRA } from "./prompts-extra"; // the second big set of prompts (more questions, fewer repeats)
+import { NEW } from "./prompts-new"; // the third set: CITY LIFE, more EARTH and ANIMALS, OBJECTS (from DIVE #16 on)
 
-export type Cat = "ANIMALS" | "FOOD" | "MUSIC" | "EARTH" | "FILM & CARTOONS" | "SPORTS & GAMES" | "STUFF";
+export type Cat = "ANIMALS" | "FOOD" | "MUSIC" | "EARTH" | "FILM & CARTOONS" | "SPORTS & GAMES" | "STUFF" | "CITY LIFE" | "OBJECTS";
 
 export type Prompt = { id: string; cat: Cat; q: string; t: [string, string, string, string, string] };
 
@@ -677,7 +678,11 @@ export const PROMPTS: Prompt[] = [
   },
   // + every prompt from prompts-extra.ts
   ...EXTRA,
+  // + every prompt from prompts-new.ts (keep these LAST: daily.ts counts on it)
+  ...NEW,
 ];
 
 // how many prompts there were before prompts-extra.ts (DIVE #1 was made from these, see daily.ts)
-export const FIRST_SET = PROMPTS.length - EXTRA.length;
+export const FIRST_SET = PROMPTS.length - EXTRA.length - NEW.length;
+// how many prompts there were before prompts-new.ts (the dives up to NEW_FROM - 1 were made from these, see daily.ts)
+export const SECOND_SET = PROMPTS.length - NEW.length;
