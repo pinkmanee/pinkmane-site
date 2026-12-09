@@ -79,6 +79,15 @@ const BEST_KEY = "pinkmane-jungle-best";
 const START_SPEED = 6.5; // how fast you run at the start (meters per second)
 const MAX_EXTRA_SPEED = 9.5; // how much faster it can get
 const SPEED_RAMP = 200; // meters it takes to get +1 speed (bigger = slower ramp = easier)
+// ---------- THE LONG RUN: past LATE_FROM meters (where the speed used to stop rising) it keeps getting harder, slowly ----------
+const LATE_FROM = 1900; // meters where the late game starts
+const LATE_RAMP = 1800; // meters it takes to get +1 speed in the late game (bigger = slower = easier)
+const LATE_MAX_SPEED = 6; // how much faster the late game can get on top of everything else
+const LATE_CHASE = 9000; // over this many late meters BEARMANPIG gets better at staying close after a stumble (never worse than LATE_CHASE_MIN)
+const LATE_CHASE_MIN = 0.45; // ...down to this much of his normal falling back
+const SPELL_THIN_FROM = 1000; // from here the spells get rarer...
+const SPELL_THIN_OVER = 2500; // ...one "SPELL_EVERY" further apart for every this many meters...
+const SPELL_THIN_MAX = 3; // ...up to this many times as far apart
 const SAFE_START = 45; // first meters with no obstacles at all
 const CHASE_DECAY = 0.065; // how fast BEARMANPIG falls back after a stumble (bigger = easier)
 const CHASE_DEADLY = 0.3; // stumble while he's closer than this = caught
@@ -94,8 +103,8 @@ const BOOST_SPEED = 1.8; // how much faster you run during the boost
 const SPELL_COSTS = [50, 120, 250, 400, 600, 900]; // gems for upgrade level 1 to 6 (the same for every spell). More numbers = more levels.
 const MAGNET_UP = 3; // seconds the magnet gains per level
 const DOUBLE_UP = 4; // seconds 2X gains per level
-const BOOST_UP = 1.5; // seconds the boost gains per level
-// (the shield blocks 1 hit, and 1 more per level)
+const BOOST_UP = 0.65; // seconds the boost gains per level (level 6 = about 8 seconds: it used to be 13, which made long runs unlosable)
+// (the shield blocks 1 hit, 2 from level 1, 3 from level 4: never more than 3)
 // ---------- BOSS: BEARMANPIG attacks at the start of every new world ----------
 const BOSS_CHARGES = 3; // how many times he charges
 const BOSS_WARN = 1.0; // seconds the lane blinks red before he comes (a little shorter in every later world, never under 0.6)
@@ -762,7 +771,7 @@ const SPELL_ROWS: { kind: SpellKind; name: string }[] = [
 // THE PINK SHOP (the same shop screen as every other game, see PinkShop.ts): spells to upgrade, then skins
 const SPELL_SHOP_INFO: Record<SpellKind, [string, string]> = {
   magnet: ["MAGNET: PULLS IN THE GEMS", "LASTS LONGER EVERY LEVEL"],
-  shield: ["SHIELD: BLOCKS A HIT", "ONE MORE HIT EVERY LEVEL"],
+  shield: ["SHIELD: BLOCKS A HIT", "2 HITS FROM LV 1, 3 FROM LV 4"],
   boost: ["BOOST: RUN SUPER FAST", "LASTS LONGER EVERY LEVEL"],
   double: ["2X GEM: EVERY GEM COUNTS TWICE", "LASTS LONGER EVERY LEVEL"],
 };
@@ -1076,7 +1085,7 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
     const magnetSecs = () => MAGNET_SECONDS + up("magnet") * MAGNET_UP;
     const doubleSecs = () => DOUBLE_SECONDS + up("double") * DOUBLE_UP;
     const boostSecs = () => BOOST_SECONDS + up("boost") * BOOST_UP;
-    const shieldHits = () => 1 + up("shield");
+    const shieldHits = () => 1 + Math.ceil(up("shield") / 3);
     // THE PINK SHOP: where it was opened from (the start / game over screen, or the pause menu), and its cursor
     const shop = { from: "ready" as "ready" | "caught" };
     const shopUi = newShopUi(JUNGLE_SHOP_ROWS);
@@ -1332,7 +1341,9 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
       sfx.start();
     };
 
-    const speed = () => (START_SPEED + Math.min(MAX_EXTRA_SPEED, s.dist / SPEED_RAMP)) * s.speedMul * (s.boost > 0 ? BOOST_SPEED : 1);
+    // how fast the path itself runs at a distance (no stumble, no boost): the first ramp, then the slow late one
+    const paceAt = (d: number) => START_SPEED + Math.min(MAX_EXTRA_SPEED, d / SPEED_RAMP) + Math.min(LATE_MAX_SPEED, Math.max(0, d - LATE_FROM) / LATE_RAMP);
+    const speed = () => paceAt(s.dist) * s.speedMul * (s.boost > 0 ? BOOST_SPEED : 1);
     // The path's dice. Normally just luck; in a GHOST RACE everybody's path is built from the same seed number,
     // so everyone gets exactly the same rocks, roots, gems and spells.
     let rnd: () => number = Math.random;
@@ -1342,18 +1353,23 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
     const generate = (limit: number) => {
       while (s.nextAt < limit) {
         const d = s.nextAt;
-        const tier = d < 250 ? 1 : d < 550 ? 2 : d < 900 ? 3 : 4;
-        const gap = Math.max(6.5, 15 - d / 110);
+        // (tiers 5 and 6 are the late game: more walls, more jumping and sliding, a rock thrown in between)
+        const tier = d < 250 ? 1 : d < 550 ? 2 : d < 900 ? 3 : d < 1500 ? 4 : d < 3000 ? 5 : 6;
+        // The obstacles get closer together until 6.5 m. In the late game you run faster, so the gap in meters grows
+        // with the speed, but a little less than the speed does: you get slightly less time for each one.
+        const gap = Math.max(6.5, 15 - d / 110) * Math.pow(paceAt(d) / paceAt(LATE_FROM), d > LATE_FROM ? 0.75 : 0);
         const r = rnd();
         let kind: Obstacle["kind"] = "rock";
         let lanes: number[] = [];
         if (tier === 1) kind = "rock";
         else if (tier === 2) kind = r < 0.65 ? "rock" : "root";
         else if (tier === 3) kind = r < 0.45 ? "rock" : r < 0.72 ? "root" : "branch";
-        else kind = r < 0.5 ? "rock" : r < 0.75 ? "root" : "branch";
+        else if (tier === 4) kind = r < 0.5 ? "rock" : r < 0.75 ? "root" : "branch";
+        else if (tier === 5) kind = r < 0.42 ? "rock" : r < 0.71 ? "root" : "branch";
+        else kind = r < 0.36 ? "rock" : r < 0.68 ? "root" : "branch";
         if (kind === "rock") {
           // from tier 3 on, sometimes two lanes are blocked
-          if (tier >= 3 && rnd() < (tier === 4 ? 0.55 : 0.3)) {
+          if (tier >= 3 && rnd() < (tier >= 6 ? 0.8 : tier === 5 ? 0.7 : tier === 4 ? 0.55 : 0.3)) {
             const free = rndLane();
             lanes = [-1, 0, 1].filter((l) => l !== free);
           } else lanes = [rndLane()];
@@ -1361,15 +1377,26 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
         s.obs.push({ at: d, kind, lanes, hit: false });
 
         // a spell every now and then, a few steps after the obstacle
+        let spellLane: number | null = null;
         if (d >= s.nextSpell) {
           const kinds: SpellKind[] = ["magnet", "shield", "boost", "double"];
-          s.spells.push({ at: d + 3.2, lane: rndLane(), kind: kinds[Math.floor(rnd() * kinds.length)], taken: false });
-          s.nextSpell = d + SPELL_EVERY * (0.8 + rnd() * 0.5);
+          spellLane = rndLane();
+          s.spells.push({ at: d + 3.2, lane: spellLane, kind: kinds[Math.floor(rnd() * kinds.length)], taken: false });
+          // (the farther you are, the rarer the spells)
+          s.nextSpell = d + SPELL_EVERY * (0.8 + rnd() * 0.5) * (1 + Math.min(SPELL_THIN_MAX - 1, Math.max(0, d - SPELL_THIN_FROM) / SPELL_THIN_OVER));
         }
 
+        // LATE GAME: now and then a single rock sits in the middle of the gap after a root or a branch, so you have to
+        // pick your lane while you jump or slide (never after a wall of rocks: that would leave no time to move)
+        let extraLane: number | null = null;
+        if (tier >= 5 && kind !== "rock" && rnd() < (tier >= 6 ? 0.3 : 0.18)) {
+          extraLane = rndLane();
+          if (extraLane === spellLane) extraLane = extraLane === 1 ? 0 : extraLane + 1; // (never on top of a spell)
+          s.obs.push({ at: d + gap * 0.5, kind: "rock", lanes: [extraLane], hit: false });
+        }
         // gems after the obstacle, in a lane that's free
         if (rnd() < 0.7) {
-          const free = [-1, 0, 1].filter((l) => !lanes.includes(l) || kind !== "rock");
+          const free = [-1, 0, 1].filter((l) => (!lanes.includes(l) || kind !== "rock") && l !== extraLane);
           const lane = free[Math.floor(rnd() * free.length)];
           const n = 4 + Math.floor(rnd() * 4);
           for (let i = 0; i < n; i++) {
@@ -2719,7 +2746,8 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
         }
         if (s.slide > 0) s.slide -= dt;
         if (s.invuln > 0) s.invuln -= dt;
-        s.chase = Math.max(0, s.chase - CHASE_DECAY * dt);
+        // (late game: BEARMANPIG falls back more slowly, so a second stumble soon after the first one costs you the run)
+        s.chase = Math.max(0, s.chase - CHASE_DECAY * Math.max(LATE_CHASE_MIN, 1 - Math.max(0, s.dist - LATE_FROM) / LATE_CHASE) * dt);
         // spell timers
         if (s.magnet > 0) s.magnet -= dt;
         if (s.double > 0) s.double -= dt;
