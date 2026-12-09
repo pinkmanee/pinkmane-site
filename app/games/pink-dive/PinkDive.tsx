@@ -190,7 +190,6 @@ const ZONE_SONGS: { title: string; file: string }[] = [
   { title: "wet socks (w/ o1m4de)", file: "/music/06.mp3" },
   { title: "cat piss kenny", file: "/music/10.mp3" },
   { title: "hurricane of blades", file: "/music/07.mp3" },
-  { title: "hurricane of blades", file: "/music/07.mp3" }, // (THE BLACKOUT keeps the TWILIGHT ZONE's song going)
   { title: "gaf (ft. TOMBFELL)", file: "/music/05.mp3" },
   { title: "vomit trap", file: "/music/08.mp3" },
   { title: "gods psp (ft. TOMBFELL)", file: "/music/09.mp3" },
@@ -363,11 +362,14 @@ const DIVER_COL: Record<string, string> = {
 };
 // THE BLACKOUT: a stretch of the sea (from - to, in points) where it goes pitch black. All you see is your own sub and
 // the little lights of the anglerfish: small fish swim to the light... and get eaten.
-const BLACKOUT: [number, number] = [285, 320];
-// THE ZONES of the sea (in points: 1 point = 10 m), about 700 m apart. A dotted line with the name where each starts; in
+const BLACKOUT: [number, number] = [170, 215];
+// THE ZONES of the sea (in points: 1 point = 10 m). The first ones are about 450 m apart, so the sea changes after
+// nearly every good answer: light rays, then JELLY FIELDS (glowing jellyfish), the WEED FOREST, THE BLACKOUT (pitch
+// black, anglerfish), THE HAZE (green smoke clouds), the TWILIGHT ZONE (a whale goes by, plankton sparkles), then the
+// ship's crew, the lost karts and the deep. Further down they are about 700 m apart. A dotted line with the name where each starts; in
 // between, a faint line every 100 m. Crossing into a new zone flashes its name.
 const ZONES: [number, string][] = [
-  [40, "SUNLIGHT ZONE"], [110, "WEED FOREST"], [180, "THE HAZE"], [250, "TWILIGHT ZONE"], [BLACKOUT[0], "THE BLACKOUT"], [BLACKOUT[1], "SHIPWRECK ALLEY"],
+  [40, "SUNLIGHT ZONE"], [80, "JELLY FIELDS"], [125, "WEED FOREST"], [BLACKOUT[0], "THE BLACKOUT"], [BLACKOUT[1], "THE HAZE"], [260, "TWILIGHT ZONE"], [320, "SHIPWRECK ALLEY"],
   [390, "KART GRAVEYARD"], [460, "MIDNIGHT ZONE"], [530, "THE ABYSS"], [600, "HADAL ZONE"], [680, "THE TRENCH"],
 ];
 
@@ -444,7 +446,13 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
       prey: Array.from({ length: 3 }, (_, k) => ({ ox: 0, oy: 0, wait: rnd(i * 7 + k + 1030) * 5, wig: rnd(i * 7 + k + 1040) * 6 })),
     }));
     const specks = Array.from({ length: 60 }, (_, i) => ({ y: rnd(i + 200) * 2400, x: rnd(i + 300) * W, v: 0.5 + rnd(i + 400) }));
-    const weeds = Array.from({ length: 16 }, (_, i) => ({ y: 330 + i * 40 + rnd(i + 500) * 20, left: i % 2 === 0, pic: 3 + (i % 3), off: rnd(i + 600), back: i % 4 === 3 }));
+    const weeds = Array.from({ length: 12 }, (_, i) => ({ y: 384 + i * 12 + rnd(i + 500) * 8, left: i % 2 === 0, pic: 3 + (i % 3), off: rnd(i + 600), back: i % 3 === 2 })); // (the WEED FOREST, 1,250 - 1,700 m)
+    // JELLY FIELDS (800 - 1,250 m): glowing jellyfish, pulsing as they drift
+    const jellies = Array.from({ length: 16 }, (_, i) => ({ y: 246 + rnd(i + 1100) * 124, x: rnd(i + 1110), v: 1.5 + rnd(i + 1120) * 3, s: i % 2 ? 1 : -1, ph: rnd(i + 1130) * 6, big: i % 4 === 0, col: i % 3 }));
+    // THE HAZE (2,150 - 2,600 m): slow clouds of green smoke
+    const puffs = Array.from({ length: 11 }, (_, i) => ({ y: 652 + rnd(i + 1200) * 120, x: rnd(i + 1210), v: 1 + rnd(i + 1220) * 2.5, r: 13 + Math.floor(rnd(i + 1230) * 10), ph: rnd(i + 1240) * 6 }));
+    // the TWILIGHT ZONE (2,600 - 3,200 m): plankton that sparkles (and a whale, drawn further down)
+    const plankton = Array.from({ length: 46 }, (_, i) => ({ y: 784 + rnd(i + 1300) * 172, x: rnd(i + 1310) * W, ph: rnd(i + 1320) * 6, v: 0.5 + rnd(i + 1330) }));
     const skels = Array.from({ length: 7 }, (_, i) => ({ y: 760 + i * 80 + rnd(i + 700) * 40, x: rnd(i + 710), v: 3 + rnd(i + 720) * 5, s: i % 2 ? 1 : -1 }));
     const junk = Array.from({ length: 6 }, (_, i) => ({ y: 1150 + i * 85, x: 0.15 + rnd(i + 800) * 0.7, pic: i % 4 }));
     const scubas = Array.from({ length: 6 }, (_, i) => ({ y: 650 + i * 130 + rnd(i + 900) * 50, x: rnd(i + 910), v: 2 + rnd(i + 920) * 3, s: i % 2 ? 1 : -1 }));
@@ -469,6 +477,13 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
       c.fillRect(Math.round(x), Math.round(y), w, h);
     };
     const lerp = (a: number[], b: number[], t: number) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",")})`;
+    // a filled circle (in big pixels)
+    const disk = (cx: number, cy: number, r: number, col: string) => {
+      for (let yy = -r; yy <= r; yy++) {
+        const hw = Math.round(Math.sqrt(r * r - yy * yy));
+        rect(cx - hw, cy + yy, hw * 2, 1, col);
+      }
+    };
     const draw = (now: number) => {
       const t = (now - start) / 1000;
       const dt = Math.min(0.05, lastNow ? (now - lastNow) / 1000 : 0.016);
@@ -563,6 +578,56 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
         }
       };
       weed(true);
+      // ---- the TWILIGHT ZONE: a whale glides by in the distance, plankton sparkles around you ----
+      {
+        const wy = at(872 + Math.sin(t * 0.2) * 10);
+        if (wet(wy - 22, 44)) {
+          const ph = (t % 46) / 46; // one pass every 46 seconds, left to right
+          const wx = seenX - 130 + ph * (seenW + 260);
+          c.globalAlpha = 0.6;
+          for (let yy = -13; yy <= 13; yy++) {
+            const hw = Math.round(Math.sqrt(Math.max(0, 1 - (yy / 13.5) ** 2)) * 58);
+            rect(wx - hw, wy + yy, hw * 2, 1, yy > 4 ? "#4a3470" : "#2c1a4c"); // (a paler belly)
+          }
+          const wag = Math.round(Math.sin(t * 1.4) * 3);
+          for (let i = 0; i < 26; i++) rect(wx - 58 - i, wy - 3 + Math.round((i / 26) * wag) + Math.round(i / 6), 1, Math.max(2, 9 - Math.round(i / 3.5)), "#2c1a4c"); // the tail stock
+          for (let i = 0; i < 9; i++) rect(wx - 84 - i, wy + wag - 6 - i, 2, 12 + i * 2 - 6, "#2c1a4c"); // the flukes
+          for (let i = 0; i < 12; i++) rect(wx + 4 - i, wy + 12 + i, 12 - i, 1, "#24143e"); // a flipper
+          for (let i = 0; i < 6; i++) rect(wx + 16 + i * 5, wy + 7 + (i % 2), 4, 1, "#5c4686"); // throat grooves
+          rect(wx + 40, wy - 3, 2, 2, "#e8e0f0"); // its eye
+          c.globalAlpha = 1;
+        }
+        for (const pk of plankton) {
+          const py = at(pk.y + Math.sin(t * 0.5 + pk.ph) * 3);
+          if (!wet(py, 1)) continue;
+          const tw = 0.5 + Math.sin(t * (1.5 + pk.v) + pk.ph) * 0.5;
+          if (tw < 0.25) continue;
+          c.globalAlpha = tw * 0.9;
+          rect((((pk.x + t * pk.v * 2) % W) + W) % W, py, 1, 1, "#9ff4ff");
+        }
+        c.globalAlpha = 1;
+      }
+      // ---- JELLY FIELDS: jellyfish, each with a soft glow, pulsing ----
+      for (const j of jellies) {
+        const jy = at(j.y) + Math.sin(t * 0.8 + j.ph) * 5;
+        if (!wet(jy - 8, 26)) continue;
+        const jx = seenX + ((((j.x * seenW + t * j.v * j.s) % (seenW + 30)) + seenW + 30) % (seenW + 30)) - 15;
+        const beat = Math.sin(t * 2.2 + j.ph); // squeezing in and out
+        const bw = (j.big ? 7 : 5) + Math.round(beat), bh = (j.big ? 6 : 4) - Math.round(beat * 0.6);
+        const col = ["#ff9be8", "#9fe8ff", "#d6b0ff"][j.col];
+        c.globalAlpha = 0.1;
+        disk(jx, jy, bw + 5, col);
+        c.globalAlpha = 0.8;
+        for (let yy = 0; yy < bh; yy++) {
+          const hw = Math.round(Math.sqrt(Math.max(0, 1 - ((bh - 1 - yy) / bh) ** 2)) * bw);
+          rect(jx - hw, jy + yy - bh, hw * 2, 1, col);
+        }
+        rect(jx - bw + 1, jy - 1, bw * 2 - 2, 1, "#ffffff"); // the rim of the bell
+        c.globalAlpha = 0.55;
+        for (let k = -1; k <= 1; k++)
+          for (let i = 0; i < (j.big ? 11 : 7); i++) rect(jx + k * Math.max(2, bw - 2) + Math.round(Math.sin(t * 3 + i * 0.7 + k + j.ph) * 1.2), jy + i, 1, 1, col); // tentacles
+        c.globalAlpha = 1;
+      }
       // ---- fish ----
       // ---- THE THING IN THE DEEP: from THE ABYSS down, now and then a giant anglerfish glides past far behind you,
       // its lure glowing pink (most divers never get deep enough to see it)
@@ -666,16 +731,24 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
         }
       }
       weed(false);
+      // ---- THE HAZE: clouds of green smoke hang in the water and drift ----
+      for (const pf of puffs) {
+        const hy = at(pf.y) + Math.sin(t * 0.3 + pf.ph) * 4;
+        if (!wet(hy - 30, 60)) continue;
+        const hx = seenX + ((((pf.x * seenW + t * pf.v) % (seenW + 120)) + seenW + 120) % (seenW + 120)) - 60;
+        const swell = Math.round(Math.sin(t * 0.6 + pf.ph) * 2);
+        c.globalAlpha = 0.15;
+        disk(hx, hy, pf.r + swell, "#5fe04a");
+        disk(hx + pf.r * 0.9, hy - 4, Math.round(pf.r * 0.75) + swell, "#9cf08a");
+        disk(hx - pf.r * 0.8, hy + 3, Math.round(pf.r * 0.8), "#5ab850");
+        c.globalAlpha = 0.07;
+        disk(hx + 4, hy - pf.r * 0.6, Math.round(pf.r * 0.6), "#d8ffc8");
+      }
+      c.globalAlpha = 1;
       // ---- THE BLACKOUT: the water goes black (it fades in and out at the edges of the zone); only the lights show
       const smooth = (a: number, b: number, v: number) => Math.max(0, Math.min(1, (v - a) / (b - a)));
       const dk = smooth(BLACKOUT[0] - 5, BLACKOUT[0] + 4, cam) * (1 - smooth(BLACKOUT[1] - 4, BLACKOUT[1] + 5, cam));
       if (dk > 0.01) {
-        const disk = (cx: number, cy: number, r: number, col: string) => {
-          for (let yy = -r; yy <= r; yy++) {
-            const hw = Math.round(Math.sqrt(r * r - yy * yy));
-            rect(cx - hw, cy + yy, hw * 2, 1, col);
-          }
-        };
         c.globalAlpha = dk * 0.94;
         rect(0, 0, W, H, "#020106");
         // the sub's own lamps: a faint pool of light around it
