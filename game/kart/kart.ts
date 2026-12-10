@@ -70,11 +70,12 @@ const ALL_TRACKS = [
   { id: "track5", name: "808 TEMPLE", hue: 0, road: "tiles", psy: "gold" },
   { id: "track6", name: "HOTBOX HIGHWAY", hue: 0, road: "cobble", psy: "smoke" },
   { id: "track7", name: "TATRA TRIP", hue: 0, road: "cobble", psy: "alpine" },
-  { id: "track8", name: "ACID CANYON", hue: 0, road: "cobble", psy: "acid", wip: true },
-  { id: "track9", name: "FROZEN FREQUENCY", hue: 0, road: "cobble", psy: "ice", wip: true },
+  { id: "track8", name: "ACID CANYON", hue: 0, road: "cobble", psy: "acid" },
+  { id: "track9", name: "FROZEN FREQUENCY", hue: 0, road: "cobble", psy: "ice" },
 ];
-// NOT READY YET: maps with wip: true only show when you run the site on your own computer (npm run dev).
-// On pinkmane.site they're hidden and not even loaded. To make one public, take its "wip: true" out.
+// NOT READY YET: a map with wip: true (add it after psy, like  psy: "acid", wip: true ) only shows when you run the
+// site on your own computer. On pinkmane.site it's hidden and not even loaded. To make it public, take "wip: true" out.
+// (ACID CANYON and FROZEN FREQUENCY were hidden like that until they were opened.)
 export const TRACKS = ALL_TRACKS.filter((t) => !(t as { wip?: boolean }).wip || process.env.NODE_ENV === "development");
 
 // SOLO DIFFICULTY: how the computer racers drive. speed = their top speed, chase = how much faster they get when

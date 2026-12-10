@@ -17,6 +17,12 @@ import { buzz } from "../buzz"; // the phone buzz on a hit (game/buzz.ts)
 type LookName = "ascii" | "paper";
 const LOOK_KEY = "pinkrush-look"; // the look you picked is remembered
 const BEST_KEY = "pinkrush-best"; // your best time on each level
+// YOUR GHOST: your best run on each level is recorded. Next time a see-through ghost runs that best run next to you,
+// and the timer shows how far ahead of it (green) or behind it (pink) you are.
+const GHOST_KEY = "pinkrush-ghosts"; // { "LEVEL NAME": [x, y, x, y, ...] } one point every GHOST_STEP seconds
+const GHOST_STEP = 0.05; // seconds between two recorded points
+const GHOST_MAX = 12000; // points at most (10 minutes): a longer run isn't recorded past that
+const GHOST_ON = true; // false = no ghosts at all
 
 // the colours of each look. In the ASCII look, brightness decides the character (dark = empty, bright = #)
 type Theme = {
@@ -226,6 +232,10 @@ export class Game {
   private viewBase: number = CAMERA.viewHeight; // how much world fits top to bottom (less on small screens, so Pinkmane isn't tiny)
   topOf: (level: number) => { name: string; time: number } | null = () => null; // the #1 on a level's board
   private best: Record<string, number> = {};
+  private ghosts: Record<string, number[]> = {}; // every level's recorded best run
+  private ghost: number[] | null = null; // the one running in this level
+  private rec: number[] = []; // this run, as it's being recorded
+  private recT = 0;
   private newBest = false;
   private checkpoint = -1; // the last flag you passed (-1 = none)
   private levelT = 0; // seconds since this level started (for the level name banner)
@@ -265,7 +275,10 @@ export class Game {
       if (saved === "paper" || saved === "ascii") this.lookName = saved;
       const b = JSON.parse(localStorage.getItem(BEST_KEY) || "{}");
       if (b && typeof b === "object") this.best = b;
+      const g = JSON.parse(localStorage.getItem(GHOST_KEY) || "{}");
+      if (g && typeof g === "object") this.ghosts = g;
     } catch {}
+    this.ghost = this.ghostFor();
   }
 
   // set up a level: its ground, springs, flags ... (and put Pinkmane at its start)
@@ -495,6 +508,70 @@ export class Game {
     this.ride = null;
     this.pops = [];
     this.hurtT = 0;
+    this.rec = [];
+    this.recT = 0;
+    this.ghost = this.ghostFor();
+  }
+
+  // YOUR GHOST for this level (null = no best run recorded yet)
+  private ghostFor(): number[] | null {
+    const g = GHOST_ON ? this.ghosts?.[this.level?.name] : null;
+    return Array.isArray(g) && g.length >= 8 ? g : null;
+  }
+  // where the ghost is at a time of the run (null = it has finished, or there is none)
+  private ghostAt(t: number): [number, number] | null {
+    const g = this.ghost;
+    if (!g) return null;
+    const f = t / GHOST_STEP;
+    const i = Math.floor(f);
+    if (i * 2 + 3 >= g.length) return null;
+    const k = f - i;
+    return [g[i * 2] + (g[i * 2 + 2] - g[i * 2]) * k, g[i * 2 + 1] + (g[i * 2 + 3] - g[i * 2 + 1]) * k];
+  }
+  // how many seconds you are ahead of your ghost (+) or behind it (-): the moment of its run when it was closest to
+  // where you are now, compared with your own time. null = can't tell (no ghost, or you're somewhere it never was)
+  private ghostGap(): number | null {
+    const g = this.ghost;
+    if (!g || !this.started) return null;
+    const p = this.player;
+    let bestI = -1;
+    let bestD = 220 * 220;
+    for (let i = 0; i * 2 + 1 < g.length; i++) {
+      const dx = g[i * 2] - p.x;
+      const dy = g[i * 2 + 1] - p.y;
+      const d = dx * dx + dy * dy;
+      if (d < bestD) {
+        bestD = d;
+        bestI = i;
+      }
+    }
+    return bestI < 0 ? null : bestI * GHOST_STEP - this.runTime;
+  }
+  private drawGhost() {
+    if (!this.started || this.finished) return;
+    const at = this.ghostAt(this.runTime);
+    if (!at) return;
+    const ctx = this.dctx;
+    const [x, y] = at;
+    const bob = Math.sin(this.clock * 6) * 2;
+    ctx.save();
+    ctx.globalAlpha = 0.45;
+    // a little ghost: round head, body, wavy hem
+    ctx.fillStyle = "#ff3bd0";
+    ctx.beginPath();
+    ctx.arc(x, y - 44 + bob, 15, Math.PI, 0);
+    ctx.lineTo(x + 15, y - 6 + bob);
+    for (let i = 0; i < 3; i++) {
+      ctx.lineTo(x + 15 - i * 10 - 5, y - 13 + bob);
+      ctx.lineTo(x + 15 - (i + 1) * 10, y - 6 + bob);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(x - 8, y - 48 + bob, 5, 7);
+    ctx.fillRect(x + 3, y - 48 + bob, 5, 7);
+    ctx.restore();
   }
 
   // touched something nasty: back to the last flag
@@ -659,6 +736,15 @@ export class Game {
       try {
         localStorage.setItem(BEST_KEY, JSON.stringify(this.best));
       } catch {}
+      // YOUR GHOST: this run is the new one to beat
+      if (GHOST_ON && this.rec.length >= 8) {
+        this.ghosts[name] = [...this.rec, Math.round(this.player.x), Math.round(this.player.y)];
+        try {
+          localStorage.setItem(GHOST_KEY, JSON.stringify(this.ghosts));
+        } catch {
+          // (the browser's storage is full: the ghost just isn't kept)
+        }
+      }
     }
   }
 
@@ -815,6 +901,14 @@ export class Game {
     // the timer starts when you move
     if (!this.started && (p.speed > 1 || !p.onGround)) this.started = true;
     if (this.started) this.runTime += dt;
+    // YOUR GHOST: this run is recorded, a point every GHOST_STEP seconds
+    if (this.started && GHOST_ON) {
+      this.recT += dt;
+      while (this.recT >= GHOST_STEP) {
+        this.recT -= GHOST_STEP;
+        if (this.rec.length < GHOST_MAX * 2) this.rec.push(Math.round(p.x), Math.round(p.y));
+      }
+    }
     // the finish door: the time stops and the vortex starts
     const f = this.level.finish;
     if (Math.abs(p.x - f[0]) < 40 && p.y > f[1] - 320 && p.y < f[1] + 40) {
@@ -1476,6 +1570,7 @@ export class Game {
     this.drawBoosters(th);
     this.drawSprings(th);
     this.drawThings(th);
+    this.drawGhost();
     if (this.warpT >= 0) this.drawVortex(th);
   }
 
@@ -1973,6 +2068,15 @@ export class Game {
     ctx.font = font(26);
     ctx.textAlign = "right";
     ctx.fillText(fmtTime(this.runTime), (pb.x - 10) / hs, 16);
+    // YOUR GHOST: how far ahead of your best run (green) or behind it (pink) you are right now
+    const gap = this.finished ? null : this.ghostGap();
+    if (gap !== null) {
+      ctx.font = font(16);
+      ctx.fillStyle = gap >= 0 ? "#3ee05a" : th.pink;
+      ctx.fillText(`GHOST ${gap >= 0 ? "-" : "+"}${Math.abs(gap).toFixed(2)}`, (pb.x - 10) / hs, 46);
+      ctx.fillStyle = th.hudText;
+      ctx.font = font(26);
+    }
     // the speed meter
     const sp = this.finished ? 0 : Math.min(1, p.speed / P.maxSpeed);
     const over = sp * P.maxSpeed > P.topRunSpeed;
