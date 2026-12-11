@@ -201,6 +201,7 @@ const ITEM_ICONS: Record<string, string> = {
   "Pink Bomber": "/icons/pinkbomber.webp",
   "Pink Hell": "/icons/pinkhell.webp",
   "Pink Rush": "/icons/pinkrush.webp",
+  "Pink High": "/icons/pinkhigh.webp",
   "Pink Kart": "/icons/pinkkart.webp",
   "Pink Radar": "/icons/pinkradar.webp", // PINK BARK, wagging
   "Pink Dive": "/icons/pinkdive.webp",
@@ -340,7 +341,7 @@ const GAME_DATA = {
 // (public/previews/<file>.gif, a few seconds recorded from the real game) with what it is and how to play.
 // The order here = the order on the PSP. Rename / reorder freely; "name" must match ITEM_ICONS for the icon.
 // link = the game has its own page: picking it opens that page (PINK KART: pinkmane.site/games/pink-kart)
-type GameId = "world" | "ludo" | "abyss" | "pinkrun" | "vortex" | "snake" | "bird" | "hex" | "maze" | "super" | "jungle" | "hell" | "jet" | "ninja" | "kong" | "bomber" | "rush" | "kart" | "radar" | "dive" | "treasure";
+type GameId = "high" | "world" | "ludo" | "abyss" | "pinkrun" | "vortex" | "snake" | "bird" | "hex" | "maze" | "super" | "jungle" | "hell" | "jet" | "ninja" | "kong" | "bomber" | "rush" | "kart" | "radar" | "dive" | "treasure";
 // mini: true = the game lives one step deeper, in MINI GAMES (the last row of the game list)
 const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; how: string; psp: boolean; link?: string; mini?: boolean }[] = [
   {
@@ -359,6 +360,15 @@ const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; 
     blurb: "The main game. Run, jump and shoot through the Void, beat the bosses, stack your gold.",
     how: "left/right = walk · up = jump · down = shoot",
     psp: true,
+  },
+  {
+    name: "Pink High",
+    id: "high",
+    preview: "/previews/pinkhigh.webp",
+    blurb: "NEW · HEAD TO HEAD. A ring of spikes spins around you and kills whatever it touches, so all you do is walk and dodge. Grab the buds the monsters drop to fill the joint: every full joint gets you HIGHER and gives you an upgrade (more spikes, faster spin, more range). Float up through 5 zones, from THE BLOCK to THE PINK VOID, with new monsters in each one, and the spikes turn into saw blades, fire balls, lightning and pink suns. How long can you survive? Race your friends in a room with a code: the last one alive wins.",
+    how: "WASD = walk · space = dodge hop · 1 2 3 = pick an upgrade · phone: drag to walk + the DASH button",
+    psp: true,
+    link: "/games/pink-high",
   },
   {
     name: "Pink Kart",

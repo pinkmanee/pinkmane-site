@@ -39,10 +39,10 @@ import { buzz } from "../../game/buzz"; // the phone buzz on a hit (game/buzz.ts
 //   W A S D / arrows   = move
 //   MOUSE              = aim (the red crosshair), Pinkmane always looks where you aim
 //   CLICK (hold)       = shoot
-//   1 / 2 / 3, Q, wheel = switch weapon (PISTOL never runs out, SHOTGUN needs shells, the SMG from the shop never runs out)
+//   1 / 2 / 3, Q, wheel = switch weapon (PISTOL never runs out, SHOTGUN needs shells, the SMG is a card you can get after a wave)
 //   ESC / P            = pause menu: RESUME / RESTART / SHOP / GAME MENU (it also pauses by itself if you switch to another tab or window)
 //   ← → on the start screen = pick the map: THE DUNGEON or THE LAVA PIT
-//   S / DOWN on the start + game over screen = PINK SHOP (skins, the SMG, upgrades). M = sounds, - / + = FX volume
+//   S / DOWN on the start + game over screen = PINK SHOP (only skins: the upgrades are the cards after every wave). M = sounds, - / + = FX volume
 // MONEY: SOULS. 1 for every demon you kill, 25 for BEARMANPIG.
 // On phones + tablets (see HellPad.tsx): pink joystick = walk (Pinkmane looks the way he walks),
 // FIRE button = shoot (hold it, it aims at the nearest demon by itself), GUN = switch weapon, PAUSE button at the top.
@@ -229,14 +229,6 @@ const HELL_SKINS = [
 const HELL_SHOP_ROWS: ShopRow[] = [
   { kind: "head", label: "SKINS" },
   ...HELL_SKINS.map((k): ShopRow => ({ kind: "item", id: `skin:${k.id}`, name: `${k.name} PINKMANE`, prices: [k.price], wear: true, info: [`${k.name} HAIR`, ""] })),
-  { kind: "head", label: "GUNS" },
-  { kind: "item", id: "gun:smg", name: "SMG", prices: [500], info: ["A MACHINE GUN: KEY 3 / Q / GUN", "SUPER FAST, NEVER RUNS OUT"] },
-  { kind: "head", label: "UPGRADES" },
-  { kind: "item", id: "up:hp", name: "MORE HEALTH", prices: [100, 250, 500], info: ["+25 HEALTH EVERY LEVEL", ""] },
-  { kind: "item", id: "up:shells", name: "MORE SHELLS", prices: [80, 200], info: ["START WITH MORE SHELLS", "AND SHELL BOXES GIVE MORE"] },
-  { kind: "item", id: "up:fast", name: "FAST PISTOL", prices: [120, 300], info: ["THE PISTOL SHOOTS FASTER", "A BIT MORE EVERY LEVEL"] },
-  { kind: "item", id: "up:med", name: "BIG MEDKITS", prices: [100, 250], info: ["MEDKITS HEAL MORE", "+10 HEALTH EVERY LEVEL"] },
-  { kind: "back" },
 ];
 // the money icon: a little white soul
 const soulIcon = (ctx: CanvasRenderingContext2D, x: number, y: number) => {
@@ -334,6 +326,32 @@ const DEMONS: Record<Kind, { hp: number; speed: number; r: number; score: number
   boss: { hp: 60, speed: 15, r: 14, score: 2000, bite: 25 },
 };
 
+// THE SHOP IS SKINS ONLY NOW (the cards after every wave are the upgrades). Whoever bought the SMG or an upgrade
+// before gets every soul they paid for them back, once.
+const HELL_REFUND_KEY = "pinkmane-hell-refund-1";
+const OLD_PRICES: Record<string, number[]> = { "gun:smg": [500], "up:hp": [100, 250, 500], "up:shells": [80, 200], "up:fast": [120, 300], "up:med": [100, 250] };
+function refundOldShop() {
+  try {
+    if (localStorage.getItem(HELL_REFUND_KEY)) return 0;
+    localStorage.setItem(HELL_REFUND_KEY, "1");
+    const d = JSON.parse(localStorage.getItem(SHOP_KEY) || "null");
+    if (!d || typeof d !== "object" || !d.lv || typeof d.lv !== "object") return 0;
+    let back = 0;
+    for (const id of Object.keys(OLD_PRICES)) {
+      const lvl = Math.min(OLD_PRICES[id].length, Math.max(0, Math.floor(Number(d.lv[id]) || 0)));
+      for (let i = 0; i < lvl; i++) back += OLD_PRICES[id][i];
+      delete d.lv[id];
+    }
+    if (back > 0) {
+      d.bank = Math.max(0, Math.floor(Number(d.bank) || 0)) + back;
+      localStorage.setItem(SHOP_KEY, JSON.stringify(d));
+    }
+    return back;
+  } catch {
+    return 0;
+  }
+}
+
 // ---------- POWER-UPS: they drop from dead demons and work for a few seconds ----------
 //   RAGE   = double damage, the screen goes red
 //   FREEZE = every demon (and every fireball) turns to ice and stands still
@@ -389,6 +407,8 @@ const CARDS: CardDef[] = [
     icon: [".........", ".XX.XX.XX", ".XX.XX.XX", ".XX.XX.XX", ".XX.XX.XX", ".XX.XX.XX", ".WW.WW.WW", ".WW.WW.WW", "........."] },
   { id: "long", name: ["LONG", "HIGH"], info: ["POWER-UPS LAST LONGER", "AND DROP MORE OFTEN"], curse: false, max: 2, color: "#d63cc8",
     icon: ["..XXXXX..", ".X.....X.", "X...W...X", "X...W...X", "X...WWW.X", "X.......X", "X.......X", ".X.....X.", "..XXXXX.."] },
+  { id: "smg", name: ["THE", "SMG"], info: ["A MACHINE GUN: KEY 3 / Q / THE GUN BUTTON", "SUPER FAST, NEVER RUNS OUT"], curse: false, max: 1, color: "#b0b6c8",
+    icon: [".........", ".........", "XXXXXXXW.", "XXXXXXX..", ".XX.X....", ".XX.X....", ".XX......", ".........", "........."] },
   { id: "pact", name: ["SOUL", "PACT"], info: ["DOUBLE SOULS FOR THE REST OF THE RUN", "BUT YOUR HEALTH IS CUT IN HALF"], curse: true, max: 1, color: "#9fe8ff",
     icon: ["..XXXXX..", ".XXXXXXX.", ".XWXXXWX.", ".XXXXXXX.", ".XXXXXXX.", ".XXXXXXX.", ".XXXXXXX.", ".X.XX.XX.", "........."] },
   { id: "glass", name: ["GLASS", "CANNON"], info: ["YOU HIT TWICE AS HARD", "BUT DEMONS HURT YOU TWICE AS MUCH"], curse: true, max: 1, color: "#ffffff",
@@ -584,11 +604,12 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
     const faceFor = (skin: string) => (faceBySkin[skin] ??= buildSprite(FACE_HALF, { ...FACE_COLORS, ...skinCols(skin) }, 99, 0));
 
     // ---------- saved money + the PINK SHOP + FX (the same as every game, see PinkShop.ts) ----------
+    const refund = refundOldShop(); // (once: the souls for the SMG / upgrades bought in the old shop)
     const shop = makeShop(SHOP_KEY, HELL_SHOP_ROWS);
     const fx = loadFx(FX_KEY);
     const shopUi = { open: false, fromPause: false, ui: newShopUi(HELL_SHOP_ROWS) };
     const skin = () => shop.wearingName("skin");
-    const hasSmg = () => shop.level("gun:smg") > 0;
+    const hasSmg = () => (s.cards.smg || 0) > 0; // (the SMG is a card now, not something you buy)
     let halfHp = false; // the SOUL PACT card: half health
     const maxHp = () => Math.round((PLAYER_HP + shop.lvl("hp") * 25) * (halfHp ? 0.5 : 1));
     const mk = (half: string[], colors: Record<string, string>, legs: number) => {
@@ -1354,6 +1375,7 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
         s.shells += 15;
       }
       if (card.id === "shells") s.shells += 24;
+      if (card.id === "smg") s.weapon = 2;
       if (card.id === "pact") {
         halfHp = true;
         s.hp = Math.min(s.hp, maxHp());
@@ -2328,7 +2350,9 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
     };
 
     let clockNow = 0;
+    let bootClock = -1;
     const render = (clock: number) => {
+      if (bootClock < 0) bootClock = clock;
       eyes.length = 0;
       ctx.save();
       ctx.beginPath();
@@ -2500,6 +2524,7 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
           dim: 0.62,
         });
         drawPanels();
+        if (refund > 0 && clock - bootClock < 12) text(`THE SHOP IS SKINS ONLY NOW: +${refund} SOULS BACK`, W / 2, 2, YELLOW);
       }
       if (s.mode === "dead") {
         // the game over screen every game shares

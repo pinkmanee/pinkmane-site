@@ -47,6 +47,8 @@ export const GAMES: Record<string, GameCfg> = {
   // PINK HUNT (the gun on the main page): 10 / 15 / 20 a flying PINKMANE (5 with the bomb), rounds of 60 seconds.
   // Even a 20-pointer every quarter second is 80 a second.
   gun: { key: "pinkgun:scores", rate: 80, base: 100, max: 20000 },
+  // PINK HIGH: the score is how long you survived, in tenths of a second (so it can only go up 10 a second).
+  high: { key: "pinkhigh:scores", rate: 10.5, base: 20, max: 72000 },
 };
 
 for (let n = 1; n <= LEVEL_COUNT; n++) {
