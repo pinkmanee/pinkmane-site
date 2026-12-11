@@ -334,6 +334,86 @@ const DEMONS: Record<Kind, { hp: number; speed: number; r: number; score: number
   boss: { hp: 60, speed: 15, r: 14, score: 2000, bite: 25 },
 };
 
+// ---------- POWER-UPS: they drop from dead demons and work for a few seconds ----------
+//   RAGE   = double damage, the screen goes red
+//   FREEZE = every demon (and every fireball) turns to ice and stands still
+//   MAGNET = everything on the floor flies to you, and every kill gives an extra soul that flies to you
+type Power = "rage" | "freeze" | "magnet";
+const POWER_CHANCE = 0.07; // chance a dead demon drops a power-up (the boss always drops one)
+const POWER_TIME: Record<Power, number> = { rage: 8, freeze: 5, magnet: 10 }; // seconds each one lasts
+const POWER_STAY = 12; // seconds a power-up waits on the floor before it's gone
+const POWERS: Record<Power, { name: string; color: string; map: string[]; colors: Record<string, string> }> = {
+  rage: {
+    name: "RAGE!",
+    color: "#ff2a2a",
+    map: ["...R...", "..RR...", "..RYR..", ".RRYRR.", ".RYYYR.", ".RYWYR.", "..RRR.."],
+    colors: { R: "#ff2a2a", Y: "#ffd400", W: "#ffffff" },
+  },
+  freeze: {
+    name: "FREEZE!",
+    color: "#9fe8ff",
+    map: ["B..B..B", ".B.B.B.", "..BWB..", "BBWWWBB", "..BWB..", ".B.B.B.", "B..B..B"],
+    colors: { B: "#5ce8ff", W: "#ffffff" },
+  },
+  magnet: {
+    name: "MAGNET!",
+    color: "#ff5fd2",
+    map: ["WW...WW", "RR...RR", "RR...RR", "RR...RR", "RRR.RRR", ".RRRRR.", "..RRR.."],
+    colors: { R: "#ff5fd2", W: "#ffffff" },
+  },
+};
+const POWER_LIST: Power[] = ["rage", "freeze", "magnet"];
+
+// ---------- CARDS: after every wave three cards pop up and you pick one. It stays for the whole run ----------
+// A BLESSING just helps. A CURSE gives you something good AND something bad.
+// max = how many times you can take the same card. To change what a card does, search for cardLvl("its id") below.
+type CardDef = { id: string; name: [string, string]; info: [string, string]; curse: boolean; max: number; color: string; icon: string[] };
+const CARDS: CardDef[] = [
+  { id: "bounce", name: ["BOUNCY", "BULLETS"], info: ["BULLETS BOUNCE OFF WALLS", "+1 BOUNCE EVERY TIME YOU TAKE IT"], curse: false, max: 3, color: "#7dff6a",
+    icon: ["X........", "X.....W..", "X....W...", "X...W....", "X..W.....", "X.W......", "XW.......", "X.W......", "X..W....."] },
+  { id: "boom", name: ["BOOM", "DEMONS"], info: ["DEMONS EXPLODE WHEN THEY DIE", "AND HURT THE DEMONS NEXT TO THEM"], curse: false, max: 3, color: "#ff9a1a",
+    icon: ["....X....", ".X..X..X.", "..X.W.X..", "...WWW...", "XXWWWWWXX", "...WWW...", "..X.W.X..", ".X..X..X.", "....X...."] },
+  { id: "vamp", name: ["BLOOD", "THIRST"], info: ["EVERY KILL HEALS YOU A LITTLE", "+1 HEALTH PER KILL"], curse: false, max: 3, color: "#ff4a6a",
+    icon: [".........", ".XX...XX.", "XXXX.XXXX", "XWXXXXXXX", "XXXXXXXXX", ".XXXXXXX.", "..XXXXX..", "...XXX...", "....X...."] },
+  { id: "pierce", name: ["DRILL", "SHOTS"], info: ["BULLETS GO THROUGH A DEMON", "AND HIT THE ONE BEHIND IT"], curse: false, max: 2, color: "#ffd400",
+    icon: [".........", ".........", ".....X...", "......X..", "WWWWWWWX.", "......X..", ".....X...", ".........", "........."] },
+  { id: "speed", name: ["QUICK", "FEET"], info: ["YOU RUN FASTER", "+15% SPEED"], curse: false, max: 2, color: "#5ce8ff",
+    icon: [".........", "X...X....", ".X...X...", "..X...X..", "...X...X.", "..X...X..", ".X...X...", "X...X....", "........."] },
+  { id: "dmg", name: ["HOT", "LEAD"], info: ["EVERY BULLET HITS HARDER", "+50% DAMAGE"], curse: false, max: 2, color: "#ffd400",
+    icon: [".........", "...XX....", "..XXXX...", "..XWXX...", "..XWXX...", "..XXXX...", "..WWWW...", "..XXXX...", "........."] },
+  { id: "boots", name: ["LAVA", "BOOTS"], info: ["LAVA CAN'T HURT YOU ANY MORE", "WALK RIGHT THROUGH IT"], curse: false, max: 1, color: "#ff7a1a",
+    icon: [".........", "..XXX....", "..XXX....", "..XXX....", "..XXX....", "..XXXXX..", "..XXXXXX.", "..WWWWWW.", "........."] },
+  { id: "heal", name: ["HELL", "FEAST"], info: ["BACK TO FULL HEALTH RIGHT NOW", "AND +15 SHELLS"], curse: false, max: 99, color: "#7dff6a",
+    icon: [".........", "...XXX...", "...XXX...", ".XXXXXXX.", ".XXXXXXX.", ".XXXXXXX.", "...XXX...", "...XXX...", "........."] },
+  { id: "shells", name: ["SHELL", "RAIN"], info: ["+24 SHELLS RIGHT NOW", "THE SHOTGUN SHOOTS 2 MORE PELLETS"], curse: false, max: 3, color: "#ffd400",
+    icon: [".........", ".XX.XX.XX", ".XX.XX.XX", ".XX.XX.XX", ".XX.XX.XX", ".XX.XX.XX", ".WW.WW.WW", ".WW.WW.WW", "........."] },
+  { id: "long", name: ["LONG", "HIGH"], info: ["POWER-UPS LAST LONGER", "AND DROP MORE OFTEN"], curse: false, max: 2, color: "#d63cc8",
+    icon: ["..XXXXX..", ".X.....X.", "X...W...X", "X...W...X", "X...WWW.X", "X.......X", "X.......X", ".X.....X.", "..XXXXX.."] },
+  { id: "pact", name: ["SOUL", "PACT"], info: ["DOUBLE SOULS FOR THE REST OF THE RUN", "BUT YOUR HEALTH IS CUT IN HALF"], curse: true, max: 1, color: "#9fe8ff",
+    icon: ["..XXXXX..", ".XXXXXXX.", ".XWXXXWX.", ".XXXXXXX.", ".XXXXXXX.", ".XXXXXXX.", ".XXXXXXX.", ".X.XX.XX.", "........."] },
+  { id: "glass", name: ["GLASS", "CANNON"], info: ["YOU HIT TWICE AS HARD", "BUT DEMONS HURT YOU TWICE AS MUCH"], curse: true, max: 1, color: "#ffffff",
+    icon: ["....X....", "...XWX...", "..XW.XX..", ".XW..X.X.", "X...X...X", ".X.X...X.", "..XX..X..", "...X.X...", "....X...."] },
+  { id: "horde", name: ["THE", "HORDE"], info: ["DEMONS DROP TWICE AS MUCH STUFF", "BUT WAY MORE OF THEM COME EVERY WAVE"], curse: true, max: 1, color: "#ff2a2a",
+    icon: [".........", ".X.X.....", ".XXX.X.X.", ".XWX.XXX.", ".XXX.XWX.", ".....XXX.", "..X.X....", "..XXX....", "..XWX...."] },
+  { id: "dark", name: ["LIGHTS", "OUT"], info: ["+2 SOULS FOR EVERY KILL", "BUT YOUR LIGHT GETS MUCH SMALLER"], curse: true, max: 1, color: "#b48cff",
+    icon: ["...XXX...", "..XX.....", ".XX......", ".XX......", ".XX......", ".XX......", ".XX....X.", "..XX..XX.", "...XXXX.."] },
+];
+// where the three cards sit on the screen
+const CARD_W = 92;
+const CARD_H = 72;
+const CARD_Y = 20;
+const cardX = (i: number) => 14 + i * 100;
+// a tiny picture from rows of letters (every letter = one colour, a dot = nothing)
+function drawPixelMap(c: CanvasRenderingContext2D, rows: string[], x: number, y: number, colors: Record<string, string>, scale = 1) {
+  for (let r = 0; r < rows.length; r++)
+    for (let i = 0; i < rows[r].length; i++) {
+      const col = colors[rows[r][i]];
+      if (!col) continue;
+      c.fillStyle = col;
+      c.fillRect(x + i * scale, y + r * scale, scale, scale);
+    }
+}
+
 // ---------- helpers ----------
 function buildMap(rows: string[], colors: Record<string, string>) {
   const cv = document.createElement("canvas");
@@ -386,6 +466,18 @@ function whiteCopy(src: HTMLCanvasElement) {
   g.drawImage(src, 0, 0);
   g.globalCompositeOperation = "source-in";
   g.fillStyle = "#ffffff";
+  g.fillRect(0, 0, cv.width, cv.height);
+  return cv;
+}
+// an icy copy of a sprite (FREEZE)
+function iceCopy(src: HTMLCanvasElement) {
+  const cv = document.createElement("canvas");
+  cv.width = src.width;
+  cv.height = src.height;
+  const g = cv.getContext("2d")!;
+  g.drawImage(src, 0, 0);
+  g.globalCompositeOperation = "source-atop";
+  g.fillStyle = "rgba(120,225,255,0.72)";
   g.fillRect(0, 0, cv.width, cv.height);
   return cv;
 }
@@ -453,10 +545,10 @@ type Enemy = {
   losT: number;
   spawnT: number; // fades in out of the portal
 };
-type Bullet = { x: number; y: number; vx: number; vy: number; life: number; dmg: number; push: number };
+type Bullet = { x: number; y: number; vx: number; vy: number; life: number; dmg: number; push: number; bounce: number; pierce: number; last: Enemy | null };
 type Fireball = { x: number; y: number; vx: number; vy: number; life: number; dmg: number; big: boolean };
 type Part = { x: number; y: number; vx: number; vy: number; life: number; color: string; size: number; stain: boolean };
-type Pickup = { x: number; y: number; kind: "shells" | "medkit"; t: number };
+type Pickup = { x: number; y: number; kind: "shells" | "medkit" | Power; t: number; life?: number }; // (life = a power-up: seconds before it's gone)
 type Pop = { x: number; y: number; text: string; color: string; life: number };
 
 export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: Props) {
@@ -497,12 +589,13 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
     const shopUi = { open: false, fromPause: false, ui: newShopUi(HELL_SHOP_ROWS) };
     const skin = () => shop.wearingName("skin");
     const hasSmg = () => shop.level("gun:smg") > 0;
-    const maxHp = () => PLAYER_HP + shop.lvl("hp") * 25;
+    let halfHp = false; // the SOUL PACT card: half health
+    const maxHp = () => Math.round((PLAYER_HP + shop.lvl("hp") * 25) * (halfHp ? 0.5 : 1));
     const mk = (half: string[], colors: Record<string, string>, legs: number) => {
       const frames = [buildSprite(half, colors, legs, 1), buildSprite(half, colors, legs, 2)];
-      return { frames, white: frames.map(whiteCopy) };
+      return { frames, white: frames.map(whiteCopy), ice: frames.map(iceCopy) };
     };
-    const sprites: Record<Kind, { frames: HTMLCanvasElement[]; white: HTMLCanvasElement[] }> = {
+    const sprites: Record<Kind, { frames: HTMLCanvasElement[]; white: HTMLCanvasElement[]; ice: HTMLCanvasElement[] }> = {
       imp: mk(IMP_HALF, IMP_COLORS, 11),
       pig: mk(PIG_HALF, PIG_COLORS, 11),
       skull: mk(SKULL_HALF, SKULL_COLORS, 99),
@@ -796,6 +889,12 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
       newBest: false,
       needRelease: false,
       paused: false,
+      cards: {} as Record<string, number>, // the cards you took this run: id -> how many times
+      taken: [] as number[], // (the same cards in the order you took them, for the little row of pictures)
+      // the three cards to pick from after a wave (null = not picking). row = the lit one, armed = the one a finger tapped once
+      pick: null as null | { opts: number[]; row: number; t: number; armed: number; held: boolean; mx: number; my: number },
+      power: { rage: 0, freeze: 0, magnet: 0 } as Record<Power, number>, // seconds left of every power-up
+      orbs: [] as { x: number; y: number; v: number }[], // souls flying to you (MAGNET)
     });
     let s = fresh();
 
@@ -905,10 +1004,16 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
     const go = () => {
       if (boardRef.current?.busy()) return; // the Top 10 / name box is still open
       if (shopUi.open || s.paused) return;
+      if (s.pick) {
+        // OK on the handheld = take the lit card
+        if (s.pick.t > 0.4) pickCard(s.pick.row);
+        return;
+      }
       if (s.mode === "ready" || (s.mode === "dead" && s.t > 1.3)) {
         boardRef.current?.hide();
         const wasDead = s.mode === "dead";
         shop.setFair(!!attackOn("hell")); // SCORE ATTACK: everyone starts with the same health, shells and gun
+        halfHp = false;
         s = fresh();
         if (wasDead) bakeMap(); // wash the blood away
         s.mode = "play";
@@ -947,6 +1052,19 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
         if (r >= 0) {
           pauseRow = r;
           pauseChoose();
+        }
+        return;
+      }
+      if (s.pick) {
+        // the cards: a click takes the card. A finger lights it up first (so you can read it), the second tap takes it
+        const i = cardAt(mouse.x, mouse.y);
+        if (i >= 0 && s.pick.t > 0.4) {
+          if (e.pointerType === "mouse" || s.pick.armed === i) pickCard(i);
+          else {
+            s.pick.row = i;
+            s.pick.armed = i;
+            sfx.switch();
+          }
         }
         return;
       }
@@ -991,6 +1109,16 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
         switchMap(k === "arrowleft" || k === "a" ? -1 : 1);
         return;
       }
+      if (s.pick) {
+        // the cards: LEFT / RIGHT = the other card, OK / SPACE = take it, 1 2 3 = take that card straight away
+        const pk = s.pick;
+        if (k === "arrowleft" || k === "a" || k === "arrowright" || k === "d") {
+          pk.row = (pk.row + (k === "arrowleft" || k === "a" ? 2 : 1)) % 3;
+          sfx.switch();
+        } else if (pk.t > 0.4 && (k === "enter" || k === " ")) pickCard(pk.row);
+        else if (pk.t > 0.4 && (k === "1" || k === "2" || k === "3")) pickCard(Number(k) - 1);
+        return;
+      }
       keys.add(k);
       if (k === "1") switchWeapon(0);
       if (k === "2") switchWeapon(1);
@@ -1021,7 +1149,9 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
       if (!d.on) s.needRelease = false;
       if (d.on && !wasOn) {
         if (s.paused) setPause(false);
-        else if (s.mode !== "play") {
+        else if (s.pick) {
+          if (s.pick.t > 0.4) pickCard(s.pick.row); // FIRE = take the lit card
+        } else if (s.mode !== "play") {
           go();
           s.needRelease = true; // the touch that starts the game doesn't shoot yet
         }
@@ -1162,7 +1292,7 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
       const n = s.wave;
       const list: Kind[] = [];
       const boss = n % BOSS_EVERY === 0;
-      const count = boss ? 2 + n : 3 + n * 2;
+      const count = Math.round((boss ? 2 + n : 3 + n * 2) * (cardLvl("horde") ? 1.4 : 1));
       for (let i = 0; i < count; i++) {
         const r = Math.random();
         if (n >= 2 && r < 0.25) list.push("skull");
@@ -1178,6 +1308,91 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
       // a few goodies on the floor every wave
       for (let i = 0; i < 2; i++) dropRandom(i === 0 ? "medkit" : "shells");
     };
+    // ---------- the cards ----------
+    const cardLvl = (id: string) => s.cards[id] || 0;
+    const cardAt = (x: number, y: number) => {
+      for (let i = 0; i < 3; i++) if (x >= cardX(i) && x < cardX(i) + CARD_W && y >= CARD_Y && y < CARD_Y + CARD_H) return i;
+      return -1;
+    };
+    // after a wave: two blessings + one curse to pick from (only cards you can still take)
+    const openCards = () => {
+      const free = CARDS.map((c, i) => i).filter((i) => cardLvl(CARDS[i].id) < CARDS[i].max && !(CARDS[i].id === "boots" && !lava.length));
+      const take = (curse: boolean) => {
+        const pool = free.filter((i) => CARDS[i].curse === curse && !opts.includes(i));
+        const all = pool.length ? pool : free.filter((i) => !opts.includes(i));
+        if (all.length) opts.push(all[(Math.random() * all.length) | 0]);
+      };
+      const opts: number[] = [];
+      take(false);
+      take(false);
+      take(true);
+      if (opts.length < 3) {
+        nextWave();
+        return;
+      }
+      // (the curse isn't always in the same place)
+      const at = (Math.random() * 3) | 0;
+      opts.splice(at, 0, opts.pop()!);
+      s.pick = { opts, row: 1, t: 0, armed: -1, held: false, mx: mouse.x, my: mouse.y };
+      keys.clear();
+      mouse.down = false;
+      stick.fire = false;
+      tone(392, 392, 0.08, "square", 0.04);
+      tone(523, 784, 0.18, "square", 0.04, 0.08);
+    };
+    const pickCard = (i: number) => {
+      if (!s.pick) return;
+      const idx = s.pick.opts[i];
+      const card = CARDS[idx];
+      if (!card) return;
+      s.pick = null;
+      s.cards[card.id] = cardLvl(card.id) + 1;
+      if (!s.taken.includes(idx)) s.taken.push(idx);
+      // the cards that do something right away
+      if (card.id === "heal") {
+        s.hp = maxHp();
+        s.shells += 15;
+      }
+      if (card.id === "shells") s.shells += 24;
+      if (card.id === "pact") {
+        halfHp = true;
+        s.hp = Math.min(s.hp, maxHp());
+      }
+      s.needRelease = true; // (the click that took the card doesn't shoot)
+      mouse.down = false;
+      pop(s.px, s.py - 14, `${card.name[0]} ${card.name[1]}`, card.color);
+      burst(s.px, s.py, 16, [card.color, "#ffffff"], 60);
+      sfx.pickup();
+      nextWave();
+    };
+    // how hard a bullet hits right now (HOT LEAD, GLASS CANNON, RAGE)
+    const dmgNow = () => (1 + cardLvl("dmg") * 0.5) * (cardLvl("glass") ? 2 : 1) * (s.power.rage > 0 ? 2 : 1);
+    const powerLong = () => 1 + cardLvl("long") * 0.5;
+    const dropPower = (x: number, y: number) => {
+      if (solid(x, y)) return;
+      s.pickups.push({ x, y, kind: POWER_LIST[(Math.random() * POWER_LIST.length) | 0], t: 0, life: POWER_STAY });
+    };
+    // BOOM DEMONS: a dead demon blows up and hurts the ones next to it (they can blow up too)
+    const explode = (e: Enemy) => {
+      const lvl = cardLvl("boom");
+      const R = 18 + lvl * 8;
+      burst(e.x, e.y, 22, ["#ff7a1a", YELLOW, "#ffffff"], 60 + lvl * 20, 0, 2);
+      sfx.boom();
+      s.shake = Math.max(s.shake, 0.12);
+      for (const o of s.enemies) {
+        if (o === e || o.hp <= 0 || o.spawnT > 0.25) continue;
+        const d = Math.hypot(o.x - e.x, o.y - e.y);
+        if (d > R + o.r) continue;
+        o.hp -= 2;
+        o.flash = 0.08;
+        if (o.kind !== "boss" && d > 0) {
+          o.kx += ((o.x - e.x) / d) * 60;
+          o.ky += ((o.y - e.y) / d) * 60;
+        }
+        if (o.hp <= 0) killEnemy(o);
+      }
+    };
+
     const dropRandom = (kind: Pickup["kind"]) => {
       for (let tries = 0; tries < 50; tries++) {
         const tx = 1 + Math.floor(Math.random() * (MW - 2));
@@ -1222,6 +1437,11 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
     };
 
     // ---------- shooting ----------
+    // one bullet (the cards decide how hard it hits, if it bounces and if it goes through demons)
+    const fire = (x: number, y: number, a: number, v: number, life: number, push: number) => {
+      const bounce = cardLvl("bounce");
+      s.bullets.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: life + (bounce ? 0.25 : 0), dmg: dmgNow(), push, bounce, pierce: cardLvl("pierce"), last: null });
+    };
     const shoot = () => {
       const tipX = s.px + Math.cos(s.angle) * 9;
       const tipY = s.py + Math.sin(s.angle) * 9;
@@ -1238,24 +1458,24 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
       if (s.weapon === 2) {
         // the SMG: fast and a bit wild
         const a = s.angle + (Math.random() - 0.5) * 0.18;
-        s.bullets.push({ x: ox, y: oy, vx: Math.cos(a) * BULLET_SPEED, vy: Math.sin(a) * BULLET_SPEED, life: 0.6, dmg: 1, push: 12 });
+        fire(ox, oy, a, BULLET_SPEED, 0.6, 12);
         s.cd = SMG_COOLDOWN;
         s.recoil = 0.04;
         s.muzzle = 0.04;
         sfx.pistol();
       } else if (s.weapon === 0) {
         const a = s.angle + (Math.random() - 0.5) * 0.06;
-        s.bullets.push({ x: ox, y: oy, vx: Math.cos(a) * BULLET_SPEED, vy: Math.sin(a) * BULLET_SPEED, life: 0.8, dmg: 1, push: 25 });
+        fire(ox, oy, a, BULLET_SPEED, 0.8, 25);
         s.cd = PISTOL_COOLDOWN * (1 - shop.lvl("fast") * 0.18);
         s.recoil = 0.06;
         s.muzzle = 0.05;
         sfx.pistol();
       } else {
         s.shells--;
-        for (let i = 0; i < SHOTGUN_PELLETS; i++) {
+        for (let i = 0; i < SHOTGUN_PELLETS + cardLvl("shells") * 2; i++) {
           const a = s.angle + (Math.random() - 0.5) * 0.42;
           const v = BULLET_SPEED * (0.85 + Math.random() * 0.3);
-          s.bullets.push({ x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.35, dmg: 1, push: 40 });
+          fire(ox, oy, a, v, 0.35, 40);
         }
         s.cd = SHOTGUN_COOLDOWN;
         s.recoil = 0.12;
@@ -1270,7 +1490,7 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
 
     const hurtPlayer = (dmg: number, fromX: number, fromY: number) => {
       if (s.mode !== "play") return;
-      s.hp -= dmg;
+      s.hp -= dmg * (cardLvl("glass") ? 2 : 1);
       buzz();
       s.hurt = 0.35;
       s.shake = Math.max(s.shake, 0.2);
@@ -1304,7 +1524,9 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
 
     const killEnemy = (e: Enemy) => {
       s.kills++;
-      s.souls += e.kind === "boss" ? 25 : 1;
+      s.souls += ((e.kind === "boss" ? 25 : 1) + cardLvl("dark") * 2) * (cardLvl("pact") ? 2 : 1);
+      if (s.power.magnet > 0) s.orbs.push({ x: e.x, y: e.y, v: 20 }); // MAGNET: an extra soul flies to you
+      if (cardLvl("vamp") && s.mode === "play") s.hp = Math.min(maxHp(), s.hp + cardLvl("vamp"));
       const def = DEMONS[e.kind];
       s.score += def.score;
       pop(e.x, e.y - e.r - 6, `+${def.score}`, YELLOW);
@@ -1315,15 +1537,41 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
         s.shake = 1;
         banner("BOSS DOWN!", YELLOW, 2.5);
         for (let i = 0; i < 4; i++) s.pickups.push({ x: e.x + (i - 1.5) * 8, y: e.y, kind: i % 2 ? "medkit" : "shells", t: i });
-      } else if (Math.random() < DROP_CHANCE) {
+      } else if (Math.random() < DROP_CHANCE * (cardLvl("horde") ? 2 : 1)) {
         const kind = s.hp < 50 && Math.random() < 0.6 ? "medkit" : Math.random() < 0.65 ? "shells" : "medkit";
         if (!solid(e.x, e.y)) s.pickups.push({ x: e.x, y: e.y, kind, t: 0 });
       }
+      // a power-up (the boss always leaves one)
+      if (e.kind === "boss") dropPower(e.x, e.y + 12);
+      else if (Math.random() < POWER_CHANCE * powerLong()) dropPower(e.x + 6, e.y);
+      if (cardLvl("boom")) explode(e);
     };
 
     // ---------- update ----------
     const step = (dt: number) => {
       if (s.paused) return; // everything stands still
+      if (s.pick) {
+        // picking a card: the game waits. The mouse lights the card it's on, the joystick / the wheel move left + right
+        const pk = s.pick;
+        pk.t += dt;
+        if (mouse.x !== pk.mx || mouse.y !== pk.my) {
+          pk.mx = mouse.x;
+          pk.my = mouse.y;
+          const i = cardAt(mouse.x, mouse.y);
+          if (i >= 0 && !touchy) pk.row = i;
+        }
+        if (Math.abs(stick.mx) > 0.6 && !pk.held) {
+          pk.held = true;
+          pk.row = (pk.row + (stick.mx < 0 ? 2 : 1)) % 3;
+          sfx.switch();
+        } else if (Math.abs(stick.mx) < 0.3) pk.held = false;
+        if (Math.abs(spinRef.current) > 40) {
+          pk.row = (pk.row + (spinRef.current < 0 ? 2 : 1)) % 3;
+          spinRef.current = 0;
+          sfx.switch();
+        }
+        return;
+      }
       s.t += dt;
       s.shake = Math.max(0, s.shake - dt);
       s.bannerT = Math.max(0, s.bannerT - dt);
@@ -1369,10 +1617,17 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
         iy = stick.my;
         power = Math.min(1, (sl - 0.15) / 0.6 + 0.35);
       }
-      const inLava = lavaAt(s.px, s.py);
+      // the power-ups run out
+      for (const k of POWER_LIST) {
+        const was = s.power[k];
+        s.power[k] = Math.max(0, was - dt);
+        if (was > 0 && s.power[k] === 0) tone(500, 200, 0.15, "square", 0.03);
+      }
+      const frozen = s.power.freeze > 0;
+      const inLava = lavaAt(s.px, s.py) && !cardLvl("boots"); // (LAVA BOOTS)
       if (ix || iy) {
         const l = Math.hypot(ix, iy);
-        const sp = PLAYER_SPEED * power * (inLava ? 0.6 : 1) * dt;
+        const sp = PLAYER_SPEED * (1 + cardLvl("speed") * 0.15) * power * (inLava ? 0.6 : 1) * dt;
         movePlayer((ix / l) * sp, (iy / l) * sp);
         s.walk += dt * 10;
       }
@@ -1431,14 +1686,32 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
           b.x += (b.vx * dt) / sub;
           b.y += (b.vy * dt) / sub;
           if (solid(b.x, b.y)) {
+            const bx = b.x - (b.vx * dt) / sub;
+            const by = b.y - (b.vy * dt) / sub;
+            burst(bx, by, 3, ["#ffd400", "#ffffff", "#8a7a70"], 40);
+            if (b.bounce > 0) {
+              // BOUNCY BULLETS: turn round on the wall it hit
+              b.bounce--;
+              const hx = solid(b.x, by);
+              const hy = solid(bx, b.y);
+              if (hx || !hy) b.vx = -b.vx;
+              if (hy || !hx) b.vy = -b.vy;
+              b.x = bx;
+              b.y = by;
+              b.last = null;
+              continue;
+            }
             b.life = 0;
-            burst(b.x - (b.vx * dt) / sub, b.y - (b.vy * dt) / sub, 3, ["#ffd400", "#ffffff", "#8a7a70"], 40);
             break;
           }
           for (const e of s.enemies) {
-            if (e.hp <= 0 || e.spawnT > 0.25) continue;
+            if (e.hp <= 0 || e.spawnT > 0.25 || e === b.last) continue;
             if (Math.hypot(e.x - b.x, e.y - (b.y + (e.kind === "boss" ? 0 : 3))) < e.r + 2) {
-              b.life = 0;
+              // DRILL SHOTS: the bullet goes on through this demon
+              if (b.pierce > 0) {
+                b.pierce--;
+                b.last = e;
+              } else b.life = 0;
               e.hp -= b.dmg;
               e.flash = 0.08;
               const l = Math.hypot(b.vx, b.vy);
@@ -1462,6 +1735,12 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
         if (e.hp <= 0) continue;
         if (e.spawnT > 0) {
           e.spawnT -= dt;
+          continue;
+        }
+        if (frozen) {
+          // FREEZE: a block of ice, it can't walk, bite or shoot
+          e.flash = Math.max(0, e.flash - dt);
+          e.kx = e.ky = 0;
           continue;
         }
         const def = DEMONS[e.kind];
@@ -1588,6 +1867,7 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
 
       // --- fireballs ---
       for (const f of s.fballs) {
+        if (frozen) continue; // (frozen in the air)
         f.x += f.vx * dt;
         f.y += f.vy * dt;
         f.life -= dt;
@@ -1607,8 +1887,31 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
       // --- pickups ---
       for (const p of s.pickups) {
         p.t += dt;
+        if (p.life !== undefined) {
+          // a power-up doesn't wait for ever
+          p.life -= dt;
+          if (p.life <= 0) {
+            p.t = -1;
+            continue;
+          }
+        }
+        // MAGNET: everything flies to you (a medkit only if you need it)
+        if (s.power.magnet > 0 && !(p.kind === "medkit" && s.hp >= maxHp())) {
+          const d = Math.hypot(s.px - p.x, s.py - p.y) || 1;
+          const v = Math.min(d, 170 * dt);
+          p.x += ((s.px - p.x) / d) * v;
+          p.y += ((s.py - p.y) / d) * v;
+        }
         if (Math.hypot(p.x - s.px, p.y - s.py) < 9) {
-          if (p.kind === "shells") {
+          if (p.kind === "rage" || p.kind === "freeze" || p.kind === "magnet") {
+            const def = POWERS[p.kind];
+            s.power[p.kind] = POWER_TIME[p.kind] * powerLong();
+            banner(def.name, def.color, 1.4);
+            burst(p.x, p.y, 20, [def.color, "#ffffff"], 80);
+            s.shake = Math.max(s.shake, 0.15);
+            tone(300, 900, 0.25, "sawtooth", 0.05);
+            tone(600, 1200, 0.2, "square", 0.04, 0.1);
+          } else if (p.kind === "shells") {
             const got = SHELLS_PICKUP + shop.lvl("shells") * 4;
             s.shells += got;
             pop(p.x, p.y - 8, `+${got} SHELLS`, YELLOW);
@@ -1624,9 +1927,24 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
       }
       s.pickups = s.pickups.filter((p) => p.t >= 0);
 
+      // --- souls flying to you (MAGNET) ---
+      for (const o of s.orbs) {
+        o.v += 500 * dt;
+        const d = Math.hypot(s.px - o.x, s.py - o.y) || 1;
+        const v = Math.min(d, o.v * dt);
+        o.x += ((s.px - o.x) / d) * v;
+        o.y += ((s.py - o.y) / d) * v;
+        if (d < 5) {
+          o.v = -1;
+          s.souls++;
+          tone(1200, 1600, 0.05, "square", 0.02);
+        }
+      }
+      s.orbs = s.orbs.filter((o) => o.v >= 0);
+
       // --- waves ---
       if (s.toSpawn.length) {
-        s.spawnT -= dt;
+        if (!frozen) s.spawnT -= dt; // (the portals freeze too)
         if (s.spawnT <= 0) {
           spawn(s.toSpawn.shift()!);
           s.spawnT = Math.max(0.35, 1.1 - s.wave * 0.06);
@@ -1645,7 +1963,7 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
           s.clearT -= dt;
           if (s.clearT <= 0) {
             s.clearT = 0;
-            nextWave();
+            openCards(); // pick a card, then the next wave comes
           }
         }
       }
@@ -1715,6 +2033,17 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
       const x = Math.round(p.x);
       const y = Math.round(p.y) + bob;
       shadow(p.x, p.y + 4, 6);
+      if (p.kind === "rage" || p.kind === "freeze" || p.kind === "magnet") {
+        // a power-up: a dark plate with its picture, it blinks when it's about to go
+        if ((p.life ?? 9) < 3 && Math.floor(p.t * 8) % 2) return;
+        ctx.fillStyle = "#111";
+        ctx.fillRect(x - 5, y - 6, 11, 11);
+        ctx.fillRect(x - 6, y - 5, 13, 9);
+        ctx.fillStyle = POWERS[p.kind].color;
+        ctx.fillRect(x - 5, y + 4, 11, 1);
+        drawPixelMap(ctx, POWERS[p.kind].map, x - 3, y - 4, POWERS[p.kind].colors);
+        return;
+      }
       ctx.fillStyle = "#111";
       if (p.kind === "shells") {
         ctx.fillRect(x - 4, y - 3, 8, 6);
@@ -1737,7 +2066,9 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
     const drawEnemy = (e: Enemy, clock: number) => {
       const spr = sprites[e.kind];
       const fi = Math.floor(e.walk) % 2;
-      const img = e.flash > 0 ? spr.white[fi] : spr.frames[fi];
+      // FREEZE: icy (it flickers back just before it thaws)
+      const icy = s.power.freeze > 0 && (s.power.freeze > 1 || Math.floor(clock * 10) % 2 === 0);
+      const img = e.flash > 0 ? spr.white[fi] : icy ? spr.ice[fi] : spr.frames[fi];
       if (e.spawnT > 0) ctx.globalAlpha = 1 - e.spawnT / 0.5;
       if (e.kind === "boss") {
         const bob = Math.sin(clock * 2) * 2;
@@ -1854,7 +2185,8 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
       dctx.fillRect(0, 0, VW, VH);
       dctx.globalCompositeOperation = "destination-out";
       const flick = 1 + Math.sin(clock * 13) * 0.02 + Math.sin(clock * 7.3) * 0.03;
-      light(s.px - cx, s.py - cy, LIGHT_RADIUS * flick);
+      light(s.px - cx, s.py - cy, LIGHT_RADIUS * (cardLvl("dark") ? 0.6 : 1) * flick);
+      for (const p of s.pickups) if (p.life !== undefined) light(p.x - cx, p.y - cy, 22, 0.9); // power-ups shine in the dark
       if (s.muzzle > 0) light(s.px - cx + Math.cos(s.angle) * 12, s.py - cy + Math.sin(s.angle) * 12, s.weapon === 1 ? 170 : 120);
       for (const f of s.fballs) light(f.x - cx, f.y - cy, f.big ? 34 : 26);
       for (const l of lava) light(l.tx * T + T / 2 - cx, l.ty * T + T / 2 - cy, 18, 0.7);
@@ -1864,6 +2196,11 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
       ctx.globalCompositeOperation = "lighter";
       for (const f of s.fballs) glow(f.x - cx, f.y - cy, f.big ? 16 : 12, "rgba(255,110,20,0.55)");
       for (const p of portals) glow(p.x - cx, p.y - cy, 16, "rgba(255,20,20,0.25)");
+      for (const p of s.pickups) {
+        if (p.kind === "rage") glow(p.x - cx, p.y - cy, 14, "rgba(255,40,40,0.5)");
+        else if (p.kind === "freeze") glow(p.x - cx, p.y - cy, 14, "rgba(90,220,255,0.5)");
+        else if (p.kind === "magnet") glow(p.x - cx, p.y - cy, 14, "rgba(255,95,210,0.5)");
+      }
       if (s.muzzle > 0) glow(s.px - cx + Math.cos(s.angle) * 12, s.py - cy + Math.sin(s.angle) * 12, 30, "rgba(255,210,80,0.45)");
       ctx.globalCompositeOperation = "source-over";
       for (const e of eyes) {
@@ -1951,6 +2288,45 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
       text(`${s.score}`, W - 4, y + 4, "#ffffff", 8, "right");
     };
 
+    // the three cards after a wave
+    const drawCards = (clock: number) => {
+      const pk = s.pick!;
+      ctx.fillStyle = "rgba(6,0,2,0.82)";
+      ctx.fillRect(0, 0, VW, VH);
+      text("PICK A CARD", W / 2, 6, Math.floor(clock * 3) % 2 ? "#ffffff" : PINK, 8);
+      for (let i = 0; i < 3; i++) {
+        const c = CARDS[pk.opts[i]];
+        const on = pk.row === i;
+        // (the cards slide up one after another)
+        const rise = Math.max(0, 1 - (pk.t - i * 0.08) / 0.25);
+        const x = cardX(i);
+        const y = CARD_Y + Math.round(rise * rise * 60) - (on ? 2 : 0);
+        const edge = c.curse ? RED : "#7dff6a";
+        ctx.fillStyle = "#000";
+        ctx.fillRect(x + 2, y + 2, CARD_W, CARD_H);
+        ctx.fillStyle = on ? (Math.floor(clock * 6) % 2 ? "#ffffff" : edge) : edge;
+        ctx.fillRect(x, y, CARD_W, CARD_H);
+        ctx.fillStyle = c.curse ? "#2a0a0c" : "#0c1f12";
+        ctx.fillRect(x + 1, y + 1, CARD_W - 2, CARD_H - 2);
+        if (on) {
+          ctx.fillStyle = c.curse ? "#4a1216" : "#16381f";
+          ctx.fillRect(x + 2, y + 2, CARD_W - 4, CARD_H - 4);
+        }
+        text(c.curse ? "CURSE" : "BLESSING", x + CARD_W / 2, y + 4, edge, 8);
+        drawPixelMap(ctx, c.icon, x + CARD_W / 2 - 9, y + 16, { X: c.color, W: "#ffffff" }, 2);
+        text(c.name[0], x + CARD_W / 2, y + 40, "#ffffff", 8);
+        text(c.name[1], x + CARD_W / 2, y + 50, "#ffffff", 8);
+        const lvl = cardLvl(c.id);
+        if (lvl > 0 && c.max < 99) text(`${lvl + 1} OF ${c.max}`, x + CARD_W / 2, y + 61, KIT.lilac, 8);
+        else if (!touchy) text(`${i + 1}`, x + CARD_W / 2, y + 61, "#6a5a6a", 8);
+      }
+      // what the lit card does
+      const c = CARDS[pk.opts[pk.row]];
+      text(c.info[0], W / 2, 98, c.curse ? "#7dff6a" : "#ffffff", 8);
+      text(c.info[1], W / 2, 108, c.curse ? "#ff8a8a" : KIT.lilac, 8);
+      if (pk.t > 0.4) text(touchy ? (pk.armed === pk.row ? "TAP IT AGAIN = TAKE IT" : "TAP A CARD") : "CLICK A CARD   OR  \u2190 \u2192 + OK", W / 2, 123, "#8a7a8a", 8);
+    };
+
     let clockNow = 0;
     const render = (clock: number) => {
       eyes.length = 0;
@@ -1978,9 +2354,10 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
       // bullets
       for (const b of s.bullets) {
         const l = Math.hypot(b.vx, b.vy);
-        ctx.fillStyle = "#fff6a0";
+        const hot = s.power.rage > 0; // RAGE: red bullets
+        ctx.fillStyle = hot ? "#ffffff" : "#fff6a0";
         ctx.fillRect(Math.round(b.x), Math.round(b.y), 1, 1);
-        ctx.fillStyle = YELLOW;
+        ctx.fillStyle = hot ? RED : YELLOW;
         ctx.fillRect(Math.round(b.x - (b.vx / l) * 2), Math.round(b.y - (b.vy / l) * 2), 1, 1);
       }
       for (const f of s.fballs) {
@@ -2004,6 +2381,37 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
       ctx.rect(0, 0, VW, VH);
       ctx.clip();
       drawDarkness(clock);
+      // souls flying to you
+      for (const o of s.orbs) {
+        const ox = Math.round(o.x - s.camX);
+        const oy = Math.round(o.y - s.camY);
+        ctx.fillStyle = "#9fe8ff";
+        ctx.fillRect(ox - 1, oy - 1, 3, 3);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(ox, oy, 1, 1);
+      }
+      // RAGE: the screen goes red. FREEZE: a cold blue. MAGNET: pink sparks circle Pinkmane
+      if (s.power.rage > 0) {
+        const a = Math.min(1, s.power.rage) * (0.16 + Math.sin(clock * 9) * 0.05);
+        ctx.fillStyle = `rgba(255,0,30,${a})`;
+        ctx.fillRect(0, 0, VW, VH);
+        ctx.fillStyle = `rgba(255,0,30,${a * 1.6})`;
+        ctx.fillRect(0, 0, VW, 3);
+        ctx.fillRect(0, VH - 3, VW, 3);
+        ctx.fillRect(0, 0, 3, VH);
+        ctx.fillRect(VW - 3, 0, 3, VH);
+      }
+      if (s.power.freeze > 0) {
+        ctx.fillStyle = `rgba(90,210,255,${Math.min(1, s.power.freeze) * 0.12})`;
+        ctx.fillRect(0, 0, VW, VH);
+      }
+      if (s.power.magnet > 0 && s.mode === "play") {
+        for (let i = 0; i < 4; i++) {
+          const a = clock * 5 + (i * Math.PI) / 2;
+          ctx.fillStyle = i % 2 ? "#ffffff" : PINK;
+          ctx.fillRect(Math.round(s.px - s.camX + Math.cos(a) * 11), Math.round(s.py - s.camY + Math.sin(a) * 11), 1, 1);
+        }
+      }
       for (const p of s.pops) text(p.text, p.x - s.camX, p.y - s.camY, p.color);
       // red flash when you get hurt
       if (s.hurt > 0) {
@@ -2017,6 +2425,36 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
       ctx.restore();
 
       if (s.mode !== "ready") drawHud(); // (the start screen has its own text down there)
+      if (s.mode === "play") {
+        // the power-ups that are on: a picture + a bar that runs out (bottom left)
+        let row = 0;
+        for (const k of POWER_LIST) {
+          if (s.power[k] <= 0) continue;
+          const y = VH - 11 - row * 10;
+          ctx.fillStyle = "rgba(0,0,0,0.6)";
+          ctx.fillRect(3, y - 1, 40, 9);
+          drawPixelMap(ctx, POWERS[k].map, 4, y, POWERS[k].colors);
+          ctx.fillStyle = "#111";
+          ctx.fillRect(14, y + 2, 27, 3);
+          ctx.fillStyle = POWERS[k].color;
+          ctx.fillRect(14, y + 2, Math.ceil(27 * Math.min(1, s.power[k] / (POWER_TIME[k] * powerLong()))), 3);
+          row++;
+        }
+        // the cards you took (bottom right)
+        s.taken.forEach((idx, i) => {
+          const c = CARDS[idx];
+          const x = W - 13 - i * 12;
+          ctx.fillStyle = "rgba(0,0,0,0.6)";
+          ctx.fillRect(x - 1, VH - 12, 11, 11);
+          drawPixelMap(ctx, c.icon, x, VH - 11, { X: c.color, W: "#ffffff" });
+          if (cardLvl(c.id) > 1) {
+            // (a dot for every extra time you took it)
+            ctx.fillStyle = "#ffffff";
+            for (let n = 1; n < Math.min(4, cardLvl(c.id)); n++) ctx.fillRect(x + (n - 1) * 2, VH - 13, 1, 1);
+          }
+        });
+      }
+      if (s.pick) drawCards(clock);
 
       if (s.bannerT > 0 && s.mode === "play") {
         const a = Math.min(1, s.bannerT * 2);
