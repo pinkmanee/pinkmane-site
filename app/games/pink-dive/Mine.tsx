@@ -2,7 +2,7 @@
 
 // PINK MINE: the other look of the daily dive. Same game (answer the prompt, the rarer the answer the deeper you go),
 // but instead of a sub sinking into the sea, a little miner digs a shaft into the earth: a PICKAXE at first, a DRILL
-// once you're deep enough, through layers like in a block game (soil, clay, stone, coal, iron, crystals, fossils, gold,
+// in his hands once he's deep enough, the big DRILL RIG he sits in for the last two layers, through layers like in a block game (soil, clay, stone, coal, iron, crystals, fossils, gold,
 // deepslate, obsidian, magma) all the way down to the LAVA at the core.
 //
 // It is drawn the same way as the sea (PinkDive.tsx, "Sea"): 480 x 270 big pixels, 1 point of depth = 3 pixels = 10 m,
@@ -28,7 +28,8 @@ export const MINE_LAYERS: Layer[] = [
   { from: 600, name: "OBSIDIAN", base: "#1a1226", dark: "#0e0816", light: "#34224e", bits: "glass" },
   { from: 660, name: "MAGMA CAVES", base: "#3a1410", dark: "#220a08", light: "#6a2014", bits: "magma" },
 ];
-const DRILL_FROM = 150; // from this depth on (in points) the pickaxe is swapped for the DRILL
+const DRILL_FROM = 150; // from this depth on (in points) the pickaxe is swapped for a DRILL you hold in your hands
+const RIG_FROM = 600; // the last two layers (OBSIDIAN, MAGMA CAVES): you sit IN the big drill rig
 const CORE_AT = 720; // the LAVA starts here: nobody digs through that
 
 type GhostMiner = { name: string | null; depth: number };
@@ -88,6 +89,7 @@ export default function Mine({
     let digging = false, digFrom = 0, landT = -10, landPow = 0, rumble = 0, shakeWas = "";
     let lastLayer = -2, flashName = "", flashSub = "", flashAt = -10;
     let hadDrill = cam >= DRILL_FROM;
+    let hadRig = cam >= RIG_FROM;
     // bits of rock flying up from where you dig
     const chips: { x: number; y: number; vx: number; vy: number; life: number; col: string }[] = [];
 
@@ -114,15 +116,24 @@ export default function Mine({
         rect(x + 3, y + 1, 2, 2, "#c8824c");
         rect(x + 1, y + 3, 2, 2, "#f0c0a0");
       } else if (kind === "crystal") {
-        const col = ["#ff5fd2", "#56f0ff", "#b77cff", "#8cff9a"][Math.floor(r * 4) % 4];
-        const glow = 0.25 + (Math.sin(t * 2 + x * 0.3 + y * 0.2) + 1) * 0.12;
-        c.globalAlpha = glow;
-        rect(x - 3, y - 3, 9, 11, col);
+        // a pointed gem (bright edge on the left, dark on the right) with a soft round glow, no box around it
+        const n = Math.floor(r * 4) % 4;
+        const col = ["#ff5fd2", "#56f0ff", "#b77cff", "#8cff9a"][n];
+        const deep = ["#a02a88", "#1c8aa8", "#6a3cb0", "#3a9a52"][n];
+        const pulse = (Math.sin(t * 2 + x * 0.3 + y * 0.2) + 1) / 2;
+        c.globalAlpha = 0.07 + pulse * 0.06;
+        rect(x - 1, y - 4, 5, 13, col);
+        rect(x - 3, y - 2, 9, 9, col);
+        rect(x - 2, y - 3, 7, 11, col);
         c.globalAlpha = 1;
-        rect(x + 1, y - 2, 1, 1, "#ffffff");
-        rect(x, y - 1, 3, 5, col);
-        rect(x + 1, y + 4, 1, 1, col);
+        rect(x + 1, y - 2, 1, 1, col); // the tip
+        rect(x, y - 1, 3, 1, col);
+        rect(x, y, 3, 4, col);
+        rect(x + 2, y, 1, 4, deep);
         rect(x, y - 1, 1, 4, "#ffffff");
+        rect(x, y + 4, 3, 1, deep);
+        rect(x + 1, y + 5, 1, 1, deep);
+        if (pulse > 0.93) rect(x - 1, y - 2, 1, 1, "#ffffff"); // a twinkle
       } else if (kind === "bones") {
         if (r > 0.5) {
           // a skull
@@ -149,8 +160,11 @@ export default function Mine({
         if (Math.sin(t * 3 + x) > 0.8) rect(x, y, 1, 1, "#ffffff");
       } else if (kind === "magma") {
         const hot = (Math.sin(t * 2.5 + x * 0.4 + y * 0.3) + 1) / 2;
-        c.globalAlpha = 0.3 + hot * 0.2;
-        rect(x - 2, y - 2, 11, 8, "#ff5a1c");
+        // (a soft round glow, no box)
+        c.globalAlpha = 0.1 + hot * 0.1;
+        rect(x - 1, y - 2, 9, 8, "#ff5a1c");
+        rect(x - 3, y, 13, 4, "#ff5a1c");
+        rect(x - 2, y - 1, 11, 6, "#ff5a1c");
         c.globalAlpha = 1;
         rect(x, y, 7, 4, "#ff8a1c");
         rect(x + 1, y + 1, 4, 2, hot > 0.5 ? "#ffe04a" : "#ffb02c");
@@ -158,8 +172,12 @@ export default function Mine({
     };
 
     // ---------- the miner (pickaxe) ----------
-    const drawMiner = (x: number, y: number, t: number, busy: boolean, alpha = 1) => {
+    const drawMiner = (x0: number, y0: number, t: number, busy: boolean, alpha = 1, tool: "pick" | "drill" = "pick") => {
       const k = skinRef.current;
+      // (holding the drill he shakes with it, and stands a little to the left so the bit is in the middle of the shaft)
+      const shakes = tool === "drill" && busy;
+      const x = x0 - (tool === "drill" ? 3 : 0) + (shakes ? Math.round(Math.sin(t * 46)) : 0);
+      const y = y0 - (shakes && Math.sin(t * 38) > 0 ? 1 : 0);
       c.globalAlpha = alpha;
       // helmet (your skin's colour) with a lamp
       rect(x - 4, y - 15, 8, 3, k.hull);
@@ -175,6 +193,31 @@ export default function Mine({
       rect(x - 3, y - 8, 6, 1, "#4a6cc0");
       rect(x - 3, y - 3, 2, 3, "#1c2c50");
       rect(x + 1, y - 3, 2, 3, "#1c2c50");
+      if (tool === "drill") {
+        // THE HAND DRILL: held with both hands in front of him, pointing straight down. Body in your skin's colours,
+        // two handles, and a bit that spins (its stripes run down) and throws sparks while he digs.
+        const dx = x + 4;
+        rect(x + 1, y - 7, 4, 1, "#f0c09a"); // the arms reaching for it
+        rect(dx - 3, y - 9, 8, 1, "#0b0614"); // the handle bar
+        rect(dx - 3, y - 10, 1, 2, "#3a3a46");
+        rect(dx + 4, y - 10, 1, 2, "#3a3a46");
+        rect(dx - 2, y - 8, 6, 6, "#0b0614");
+        rect(dx - 1, y - 8, 4, 5, k.hull);
+        rect(dx - 1, y - 8, 4, 1, k.light);
+        rect(dx - 1, y - 4, 4, 1, k.dark);
+        const spin = busy ? t * 30 : 0;
+        for (let i = 0; i < 6; i++) {
+          const w = i < 2 ? 3 : i < 4 ? 2 : 1;
+          rect(dx + 1 - w / 2, y - 2 + i, w, 1, Math.floor(i + spin) % 2 ? "#f4f6fa" : "#8a90a0");
+        }
+        if (busy)
+          for (let i = 0; i < 3; i++) {
+            const a2 = rnd(Math.floor(t * 30), i) * Math.PI;
+            rect(dx + 1 + Math.cos(a2) * 5, y + 2 - Math.sin(a2) * 4, 1, 1, i % 2 ? "#ffe04a" : "#ffffff");
+          }
+        c.globalAlpha = 1;
+        return;
+      }
       // the pickaxe: swings while digging, rests on the shoulder otherwise
       const a = busy ? Math.sin(t * 16) * 0.9 - 0.2 : -0.9;
       c.save();
@@ -189,7 +232,7 @@ export default function Mine({
       c.restore();
       c.globalAlpha = 1;
     };
-    // ---------- the drill ----------
+    // ---------- the drill rig (the last two layers) ----------
     const drawDrill = (x: number, y: number, t: number, busy: boolean) => {
       const k = skinRef.current;
       const jit = busy ? Math.round(Math.sin(t * 40)) : 0;
@@ -271,7 +314,8 @@ export default function Mine({
       const ground = at(0); // where the grass is on screen
       cv.dataset.subx = String(meX * 2);
       cv.dataset.suby = String((meY - 8) * 2);
-      const drill = cam >= DRILL_FROM;
+      const drill = cam >= DRILL_FROM; // the drill in his hands
+      const rig = cam >= RIG_FROM; // sitting in the big one
 
       c.clearRect(0, 0, W, H);
       // ---------- the sky, the sun, the hills ----------
@@ -375,12 +419,12 @@ export default function Mine({
       }
 
       // ---------- the shaft you dug: dark, with beams, a ladder and lanterns ----------
-      const SW = drill ? 28 : 20;
+      const SW = rig ? 28 : 20;
       const shaftTop = Math.max(-2, ground);
       const shaftBot = meY;
       if (shaftBot > shaftTop) {
-        // (the top part, dug with the pickaxe, is narrower than the part the drill made)
-        const drillY = at(DRILL_FROM * 3);
+        // (the part dug by hand is narrower than the part the drill rig made)
+        const drillY = at(RIG_FROM * 3);
         const split = Math.max(shaftTop, Math.min(shaftBot, drillY));
         rect(meX - 10, shaftTop, 20, split - shaftTop, "#150c14");
         if (shaftBot > split) rect(meX - 14, split, 28, shaftBot - split, "#150c14");
@@ -397,7 +441,7 @@ export default function Mine({
         for (let wy = w0 * 6; wy < camY; wy += 6) {
           const y = at(wy);
           if (y < shaftTop + 2 || y > shaftBot - 4) continue;
-          const half = wy >= DRILL_FROM * 3 ? 14 : 10;
+          const half = wy >= RIG_FROM * 3 ? 14 : 10;
           rect(meX - half + 2, y, 5, 1, "#6a4a2a"); // a rung
           if (wy % 48 === 0) {
             rect(meX - half, y, half * 2, 2, "#5a3a1c");
@@ -422,14 +466,14 @@ export default function Mine({
         const y = at(Math.min(g.depth, CORE_AT - 5) * 3);
         if (y < Math.max(ground + 8, 6) || y > H - 4) return;
         const side = i % 2 ? 1 : -1;
-        const half = g.depth >= DRILL_FROM ? 14 : 10;
+        const half = g.depth >= RIG_FROM ? 14 : 10;
         const len = 16 + (i % 3) * 7;
         const x0 = side > 0 ? meX + half : meX - half - len;
         // (only in the part you can see, and not off the edge)
         if (x0 < seenX || x0 + len > seenX + seenW) return;
         rect(x0, y - 15, len, 16, "#150c14");
         const gxm = side > 0 ? x0 + len - 6 : x0 + 6;
-        drawMiner(gxm, y, t + i, false, 0.75);
+        drawMiner(gxm, y, t + i, false, 0.75, g.depth >= DRILL_FROM ? "drill" : "pick");
         c.textAlign = side > 0 ? "left" : "right";
         c.fillStyle = "rgba(255,255,255,0.8)";
         c.fillText((g.name || "MINER").slice(0, 12), side > 0 ? x0 + len + 3 : x0 - 3, y - 10);
@@ -455,8 +499,8 @@ export default function Mine({
       }
 
       // ---------- you ----------
-      if (drill) drawDrill(meX, meY, t, digging);
-      else drawMiner(meX, meY, t, digging);
+      if (rig) drawDrill(meX, meY, t, digging);
+      else drawMiner(meX, meY, t, digging, 1, drill ? "drill" : "pick");
 
       // ---------- the dark: the deeper, the darker, with your lamp cutting a circle out of it ----------
       const dark = Math.min(0.78, Math.max(0, (cam - 20) / 420));
@@ -510,9 +554,16 @@ export default function Mine({
       if (drill && !hadDrill && t > 1) {
         flashName = "DRILL UNLOCKED";
         flashSub = "THE PICKAXE HAS DONE ITS JOB";
+        if (rig) flashAt = -10; // (jumped straight past it into the rig: that one flashes instead)
         flashAt = t;
       }
       hadDrill = drill;
+      if (rig && !hadRig && t > 1) {
+        flashName = "DRILL RIG UNLOCKED";
+        flashSub = "HOP IN: IT GETS HOT DOWN HERE";
+        flashAt = t;
+      }
+      hadRig = rig;
       const ft = t - flashAt;
       if (ft < 2.6) {
         c.globalAlpha = ft < 0.3 ? ft / 0.3 : ft > 2 ? (2.6 - ft) / 0.6 : 1;
