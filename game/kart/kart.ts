@@ -16,6 +16,8 @@ const MUSIC: Record<string, string> = {
   track4: "/music/06.mp3", // SMOKE OCEAN
   track6: "/music/09.mp3", // HOTBOX HIGHWAY
   track7: "/music/10.mp3", // TATRA TRIP
+  track8: "/music/beat-12.mp3", // ACID CANYON
+  track9: "/music/beat-7.mp3", // FROZEN FREQUENCY
   track5: "/music/05.mp3", // 808 TEMPLE (its speakers bounce on this song's beat: "beat" in track5.json)
 };
 

@@ -224,44 +224,53 @@ const EDGE_BAND_PX = 57;
 // How far the border shakes on an 808 at level 10 (in screen pixels)
 const EDGE_MAX_SHAKE_PX = 24;
 
-// Your songs. Files go in public/music/ named 01.mp3, 02.mp3 ...
+// ---------- THE MUSIC ----------
+// YOUR SONGS. Files are in public/music/.
 // link: the SoundCloud page of that song. Clicking the "NOW PLAYING" text on the iPod opens it.
-//   Paste each song's link between the quotes, e.g. link: "https://soundcloud.com/pinkmanee/wet-socks"
 //   If a link is left empty (""), clicking searches SoundCloud for that song instead.
-const TRACKS: { title: string; file: string; bpm?: number; offset?: number; link?: string }[] = [
-  // NEW RELEASE: plays first when someone opens the website
-  // (its NOW PLAYING link goes to SoundCloud: the music video next to the iPod already has the YouTube link)
+type Track = { title: string; file: string; bpm?: number; offset?: number; link?: string };
+const SONGS: Track[] = [
   { title: "ender pearls", file: "/music/ender-pearls.mp3", bpm: 142, offset: 0, link: "https://soundcloud.com/pinkmanee" },
-  { title: "pinkmane's random ass beat", file: "/sounds/song.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
   { title: "wet socks (w/ o1m4de)", file: "/music/06.mp3", bpm: 82, offset: 0, link: "https://soundcloud.com/pinkmanee/wet-socks" },
   { title: "hurricane of blades", file: "/music/07.mp3", bpm: 77, offset: 0, link: "https://soundcloud.com/pinkmanee/hurricane-of-blades" },
   { title: "cat piss kenny", file: "/music/10.mp3", bpm: 142, offset: 0, link: "https://soundcloud.com/pinkmanee/cat-piss-kenny" },
   { title: "gaf (ft. TOMBFELL)", file: "/music/05.mp3", bpm: 138, offset: 0, link: "https://soundcloud.com/pinkmanee/gaf" },
-  // (taken out until its file is in public/music: put 03.mp3 there and remove the // in front of the next line)
-  // { title: "snehulienka", file: "/music/03.mp3", bpm: 140, offset: 0, link: "" },
-  { title: "small pretty titties", file: "/music/01.mp3", bpm: 140, offset: 0, link: "" },
-  { title: "vomit trap", file: "/music/08.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee/vomit-trap" },
   { title: "gods psp (ft. TOMBFELL)", file: "/music/09.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee/gods-psp" },
 ];
 
-// PINKMANE VOID beats. These 5 join your songs in the music player while you're playing ANY game;
-// they leave the player again when you go back to the menu. Put the mp3 files in public/music/ with exactly these names
-// (until a file is there, that beat is simply skipped). Rename them, set the real bpm, add a SoundCloud link whenever you like.
-const VOID_BEATS: typeof TRACKS = [
+// YOUR BEATS. They only show as "pinkmane's random ass beat" + a number (the files are public/music/beat-2.mp3 ... beat-15.mp3;
+// beat 1 is public/sounds/song.mp3). The FIRST one in this list is the first thing the website plays.
+// ADD A BEAT: put beat-16.mp3 in public/music and add a line. bpm = how fast the backgrounds bounce (these are measured guesses).
+const VOID_BEATS: Track[] = [
+  { title: "pinkmane's random ass beat 6", file: "/music/beat-6.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane's random ass beat 1", file: "/sounds/song.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
   { title: "pinkmane's random ass beat 2", file: "/music/beat-2.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
   { title: "pinkmane's random ass beat 3", file: "/music/beat-3.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
   { title: "pinkmane's random ass beat 4", file: "/music/beat-4.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
   { title: "pinkmane's random ass beat 5", file: "/music/beat-5.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
-  // (taken out until its file is in public/music: put beat-6.mp3 there and remove the // in front of the next line)
-  // { title: "pinkmane's random ass beat 6", file: "/music/beat-6.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane's random ass beat 7", file: "/music/beat-7.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane's random ass beat 8", file: "/music/beat-8.mp3", bpm: 158, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane's random ass beat 9", file: "/music/beat-9.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane's random ass beat 10", file: "/music/beat-10.mp3", bpm: 123, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane's random ass beat 11", file: "/music/beat-11.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane's random ass beat 12", file: "/music/beat-12.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane's random ass beat 13", file: "/music/beat-13.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane's random ass beat 14", file: "/music/beat-14.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane's random ass beat 15", file: "/music/beat-15.mp3", bpm: 178, offset: 0, link: "https://soundcloud.com/pinkmanee" },
 ];
 
-// MUSIC WHILE A GAME IS OPEN: the first GAME_KEEP entries of TRACKS (ender pearls + pinkmane's random ass beat), then the beats.
-// To keep more or fewer of your own songs in the games, change GAME_KEEP (they are taken from the top of TRACKS).
-// !! If another chat gives you a new page.tsx and the songs are back in the games, this block and the two places
+// THE iPOD ON THE MAIN PAGE: a beat, a song, a beat, a song ... and when the songs run out, the rest of the beats.
+const TRACKS: Track[] = [];
+for (let i = 0; i < Math.max(SONGS.length, VOID_BEATS.length); i++) {
+  if (VOID_BEATS[i]) TRACKS.push(VOID_BEATS[i]);
+  if (SONGS[i]) TRACKS.push(SONGS[i]);
+}
+
+// MUSIC WHILE A GAME IS OPEN: ONLY THE BEATS, in every game on the iPod and the PSP. (PINK KART has its own list: game/kart/kart.ts)
+// !! If another chat gives you a new page.tsx and the songs are back in the games, this block and the places
 // !! that use GAME_TRACKS / GAME_KEEP further down are what went missing.
-const GAME_KEEP = 2;
-const GAME_TRACKS: typeof TRACKS = [...TRACKS.slice(0, GAME_KEEP), ...VOID_BEATS];
+const GAME_KEEP = 1; // the first one of both lists is the same beat, so it just keeps playing when a game opens
+const GAME_TRACKS: Track[] = [...VOID_BEATS];
 
 // RELEASES (iPod: Socials > Releases). Newest first. The highlighted one shows its cover on the iPod screen,
 // and clicking the cover (or pressing OK / Enter) opens its link.
@@ -1185,7 +1194,8 @@ export default function Home() {
     unlockedSnippets().then(setUnlockedSnips);
   }, []);
   const snipTracks = useMemo(() => SNIPPETS.filter((t) => unlockedSnips.includes(t.file)), [unlockedSnips]);
-  const menuTracks = useMemo(() => [...TRACKS, ...VOID_BEATS.filter((b) => unlockedBeats.includes(b.file)), ...snipTracks], [unlockedBeats, snipTracks]);
+  // (every beat is on the iPod from the start now, so the daily rewards have no beats left to unlock)
+  const menuTracks = useMemo(() => [...TRACKS, ...snipTracks], [snipTracks]);
   const gameTracks = useMemo(() => [...GAME_TRACKS, ...snipTracks], [snipTracks]);
   const tracks = inVoid ? gameTracks : menuTracks;
   // DROP ALERTS: the NOTIFY ME card is open (iPod: Socials > Drop Alerts)
@@ -1500,7 +1510,7 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unlockedSnips]);
 
-  // Opening or leaving a game swaps the song list (menus: all your songs, games: ENDER PEARLS + the beats).
+  // Opening or leaving a game swaps the song list (menus: your songs and beats taking turns, games: only the beats).
   // The first GAME_KEEP songs are in both lists, so they just keep playing. Anything else that's on isn't in the new list:
   // go to the first song of the new list (and keep it paused if the music was paused).
   useEffect(() => {
@@ -4308,7 +4318,7 @@ activeGame === "rush" ? (
       <DailyReward
         show={entered && !playing && !handheld}
         font={pixelFont.style.fontFamily}
-        beats={VOID_BEATS}
+        beats={[]}
         onBeat={(file) => {
           pendingBeatRef.current = file;
           setUnlockedBeats((b) => (b.includes(file) ? b : [...b, file]));

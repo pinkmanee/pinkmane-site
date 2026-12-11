@@ -15,10 +15,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { PROMPTS, TIERS, type Prompt } from "../../../game/dive/prompts";
 import { BANDS, DUEL, PER_DAY, SECONDS, bandOf, check, diveNumber, isMusicFriday, norm, practicePrompts, promptsForDive, suggest, type Hit } from "../../../game/dive/daily";
 import BackToWorld from "../../components/BackToWorld";
+import Mine from "./Mine"; // PINK MINE: the other look of the dive (digging into the earth instead of sinking into the sea)
 import { buzz } from "../../../game/buzz"; // the phone buzz on a hit (game/buzz.ts)
 
 const PINK = "#ff5fd2";
 const INK = "#0b0614";
+// PINK MINE (the demo): the same daily game with the other look. For now it only shows when the address ends in ?mine
+//   pinkmane.site/games/pink-dive?mine
+// MINE_DAILY = true makes the two take turns for everybody: sea on odd dive numbers, mine on even ones
+// (?mine and ?sea in the address still force one of them).
+const MINE_DAILY = false;
 const SAVE_KEY = "pinkdive-save";
 const SEEN_KEY = "pinkdive-seen"; // the prompts you've had lately (practice picks ones you haven't)
 const SOUND_KEY = "pinkmane-dive-sound";
@@ -37,19 +43,20 @@ const leavesFor = (total: number) => 5 + Math.round(total / 10); // 5 for diving
 // THE SUB SKINS: hull colour, the light top edge, the dark bottom edge, the propeller. rainbow = the colours run along the
 // hull, ghost = see-through. To add one: copy a line, give it a new id, name, price and colours.
 type Skin = { id: string; name: string; price: number; hull: string; light: string; dark: string; prop: string; rainbow?: boolean; ghost?: boolean };
+// (kept in price order, cheapest first: the SUB SHOP shows them in this order)
 const SKINS: Skin[] = [
   { id: "pink", name: "PINK SUB", price: 0, hull: "#ff46c8", light: "#ff9be8", dark: "#b0208c", prop: "#ffd6ef" },
   { id: "toxic", name: "TOXIC", price: 60, hull: "#5adc3c", light: "#b4ff8c", dark: "#2a8a1c", prop: "#e6ffd0" },
   { id: "ice", name: "ICE", price: 90, hull: "#7ad8ff", light: "#d8f6ff", dark: "#3a8cc0", prop: "#ffffff" },
-  { id: "void", name: "VOID", price: 120, hull: "#2a1c3c", light: "#6a4c8c", dark: "#0c0614", prop: "#b48cff" },
-  { id: "gold", name: "GOLD RUSH", price: 160, hull: "#f0b828", light: "#ffe48a", dark: "#a8700c", prop: "#fff2c0" },
-  { id: "bone", name: "BONE", price: 220, hull: "#ece4d4", light: "#ffffff", dark: "#a89c88", prop: "#ffffff" },
-  { id: "lava", name: "LAVA", price: 280, hull: "#e8401c", light: "#ffa040", dark: "#8a1808", prop: "#ffd080" },
   { id: "mint", name: "MINT CHIP", price: 100, hull: "#7ce8c0", light: "#d8fff0", dark: "#2c9a7c", prop: "#ffffff" },
+  { id: "void", name: "VOID", price: 120, hull: "#2a1c3c", light: "#6a4c8c", dark: "#0c0614", prop: "#b48cff" },
   { id: "sunset", name: "SUNSET", price: 140, hull: "#ff8a3c", light: "#ffd27a", dark: "#b03a5c", prop: "#ffe6c0" },
+  { id: "gold", name: "GOLD RUSH", price: 160, hull: "#f0b828", light: "#ffe48a", dark: "#a8700c", prop: "#fff2c0" },
   { id: "kush", name: "KUSH", price: 180, hull: "#2c7a34", light: "#7adc6a", dark: "#124018", prop: "#c8ffb0" },
   { id: "blood", name: "BLOOD MOON", price: 200, hull: "#8a0c1c", light: "#e03a4a", dark: "#3c0410", prop: "#ffb0b8" },
+  { id: "bone", name: "BONE", price: 220, hull: "#ece4d4", light: "#ffffff", dark: "#a89c88", prop: "#ffffff" },
   { id: "blackout", name: "BLACKOUT", price: 240, hull: "#171026", light: "#fff0a8", dark: "#05020a", prop: "#fff0a8" },
+  { id: "lava", name: "LAVA", price: 280, hull: "#e8401c", light: "#ffa040", dark: "#8a1808", prop: "#ffd080" },
   { id: "neon", name: "NEON", price: 320, hull: "#18f0ff", light: "#c0fbff", dark: "#0a7c9c", prop: "#ff46c8" },
   { id: "chrome", name: "CHROME", price: 350, hull: "#c4ccd8", light: "#ffffff", dark: "#68727f", prop: "#f0f6ff" },
   { id: "rainbow", name: "RAINBOW", price: 420, hull: "#ff46c8", light: "#ffffff", dark: "#6a2c8c", prop: "#ffffff", rainbow: true },
@@ -186,17 +193,21 @@ const BADGES: { id: string; name: string; how: string; icon: string }[] = [
 // MUSIC: every depth zone plays a different PINKMANE track (from the site's own music), muffled more and more the
 // deeper you are, with sonar pings from the MIDNIGHT ZONE down. index 0 = at the surface, then one per zone (ZONES).
 const ZONE_SONGS: { title: string; file: string }[] = [
-  { title: "ender pearls", file: "/music/ender-pearls.mp3" },
-  { title: "wet socks (w/ o1m4de)", file: "/music/06.mp3" },
-  { title: "cat piss kenny", file: "/music/10.mp3" },
-  { title: "hurricane of blades", file: "/music/07.mp3" },
-  { title: "gaf (ft. TOMBFELL)", file: "/music/05.mp3" },
-  { title: "vomit trap", file: "/music/08.mp3" },
-  { title: "gods psp (ft. TOMBFELL)", file: "/music/09.mp3" },
+  { title: "pinkmane's random ass beat 6", file: "/music/beat-6.mp3" },
+  { title: "pinkmane's random ass beat 1", file: "/sounds/song.mp3" },
   { title: "pinkmane's random ass beat 2", file: "/music/beat-2.mp3" },
   { title: "pinkmane's random ass beat 3", file: "/music/beat-3.mp3" },
   { title: "pinkmane's random ass beat 4", file: "/music/beat-4.mp3" },
   { title: "pinkmane's random ass beat 5", file: "/music/beat-5.mp3" },
+  { title: "pinkmane's random ass beat 7", file: "/music/beat-7.mp3" },
+  { title: "pinkmane's random ass beat 8", file: "/music/beat-8.mp3" },
+  { title: "pinkmane's random ass beat 9", file: "/music/beat-9.mp3" },
+  { title: "pinkmane's random ass beat 10", file: "/music/beat-10.mp3" },
+  { title: "pinkmane's random ass beat 11", file: "/music/beat-11.mp3" },
+  { title: "pinkmane's random ass beat 12", file: "/music/beat-12.mp3" },
+  { title: "pinkmane's random ass beat 13", file: "/music/beat-13.mp3" },
+  { title: "pinkmane's random ass beat 14", file: "/music/beat-14.mp3" },
+  { title: "pinkmane's random ass beat 15", file: "/music/beat-15.mp3" },
 ];
 const SOUNDCLOUD = "https://soundcloud.com/pinkmanee";
 
@@ -1224,6 +1235,13 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
   const [myNote, setMyNote] = useState(""); // a few words next to your name on the board
   const [noteMsg, setNoteMsg] = useState("");
   const [dive, setDive] = useState(1);
+  // which look today has: the sea or the mine (see MINE_DAILY at the top)
+  const [forced, setForced] = useState<"" | "mine" | "sea">("");
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    setForced(q.has("mine") ? "mine" : q.has("sea") ? "sea" : "");
+  }, []);
+  const mine = forced ? forced === "mine" : MINE_DAILY && dive % 2 === 0;
   const [practice, setPractice] = useState(false);
   const [prompts, setPrompts] = useState<Prompt[]>([]);
   const [at, setAt] = useState(0);
@@ -2334,7 +2352,11 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
   return (
     <div className={`pd-root ${opts.bigText ? "pd-bigtext" : ""}`} style={{ fontFamily: pixelFont }}>
       <BackToWorld font={pixelFont} />
-      <Sea depth={camDepth} font={pixelFont} ghosts={ghostSubs} skin={mySkin} vibe={opts.vibration} gear={gear} onSee={() => giveBadges(["leviathan"])} />
+      {mine ? (
+        <Mine depth={camDepth} font={pixelFont} ghosts={ghostSubs} skin={mySkin} vibe={opts.vibration} />
+      ) : (
+        <Sea depth={camDepth} font={pixelFont} ghosts={ghostSubs} skin={mySkin} vibe={opts.vibration} gear={gear} onSee={() => giveBadges(["leviathan"])} />
+      )}
       {musicOn && nowPlaying && (
         <a className="pd-np" href={SOUNDCLOUD} target="_blank" rel="noreferrer">
           ♪ {nowPlaying.toUpperCase()} · PINKMANE
@@ -2367,9 +2389,14 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
                   key={r.label}
                   className={`pd-menu-row ${i === row ? "pd-menu-on" : ""} ${r.label.startsWith("SURE") ? "pd-menu-warn" : ""}`}
                   onMouseEnter={() => setRow(i)}
-                  onClick={() => {
+                  onClick={(e) => {
                     setRow(i);
-                    r.act();
+                    // a click on the ◀ value ▶ part: its left half turns it down, its right half up (like the arrow keys).
+                    // A click anywhere else on the row presses it, as before.
+                    const val = r.side ? e.currentTarget.querySelector(".pd-menu-val") : null;
+                    const box = val?.getBoundingClientRect();
+                    if (r.side && box && e.clientX >= box.left - 6) r.side(e.clientX < box.left + box.width / 2 ? -1 : 1);
+                    else r.act();
                   }}
                 >
                   <span>{i === row ? "▶ " : ""}{r.label}</span>
@@ -2513,8 +2540,8 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
 
       {screen === "intro" && (
         <div className="pd-panel pd-intro">
-          <h1 className="pd-title">PINK DIVE</h1>
-          <div className="pd-sub">THE DAILY DIVE · #{dive}</div>
+          <h1 className="pd-title">{mine ? "PINK MINE" : "PINK DIVE"}</h1>
+          <div className="pd-sub">{mine ? "THE DAILY DIG" : "THE DAILY DIVE"} · #{dive}</div>
           {testDive > 0 && <div className="pd-sub" style={{ color: "#ffd84a" }}>TEST MODE · DIVE #{testDive} · NOTHING IS SAVED</div>}
           <p className="pd-how">
             7 prompts · {SECONDS} seconds each

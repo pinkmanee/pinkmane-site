@@ -2615,6 +2615,10 @@ export default function SuperGame({ actionSignal, spinRef, fontFamily, muted, to
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const boardRef = useRef<Entry[]>([]);
+  // SOULS (PINK RUN INFINITE): every Top 10 player's soul stands in the world at their score. Beat the score = you run
+  // past the soul. gap = how many grams ahead each soul is drawn (it glides: a bonus would make it hop), passed = the
+  // ones you already ran past this run, last = your score a frame ago (a drop = a new run started), t = the clock then.
+  const soulsRef = useRef({ gap: {} as Record<string, number>, passed: new Set<string>(), last: 0, t: 0 });
   const boardStatusRef = useRef<BoardStatus>("loading");
   const myNameRef = useRef("");
   const nameRef = useRef("");
@@ -12267,6 +12271,61 @@ export default function SuperGame({ actionSignal, spinRef, fontFamily, muted, to
             ctx.fillStyle = `rgba(8, 4, 24, ${a.toFixed(3)})`;
             ctx.fillRect(cx, cy, CELL, CELL);
           }
+        }
+      }
+    }
+    // SOULS: the Top 10 players' souls, standing at their scores (PINK RUN INFINITE only; not in a bonus room or a boss fight)
+    {
+      const so = soulsRef.current;
+      const dtS = Math.min(0.1, Math.max(0, s.t - so.t));
+      so.t = s.t;
+      if (s.score < so.last - 50 || s.score === 0) {
+        so.gap = {};
+        so.passed.clear();
+      }
+      so.last = s.score;
+      const playing = s.mode === "running" || s.mode === "pipe" || s.mode === "hurt";
+      if (playing && !s.levelMode && !s.inBonus && s.bossState !== "fight" && boardStatusRef.current === "ok") {
+        const sprite = spritesRef.current[s.outfit];
+        ctx.font = `8px ${fontFamily}`;
+        ctx.textBaseline = "top";
+        ctx.textAlign = "center";
+        // (a level's board holds times, huge numbers: those are never souls)
+        for (const e of boardRef.current.slice(0, 10)) {
+          if (!(e.score > 0) || e.score > LEVEL_TIME_BASE - 3600000) continue;
+          const gap = e.score - s.score;
+          const was = so.gap[e.name];
+          const g = was === undefined ? gap : was + (gap - was) * Math.min(1, dtS * 6);
+          so.gap[e.name] = g;
+          if (gap <= 0 && !so.passed.has(e.name)) {
+            so.passed.add(e.name);
+            if (was !== undefined && was > 0) {
+              popup(s.x + SPRITE_W / 2, s.y - 12, `PASSED ${e.name}'S SOUL!`);
+              playPowerUp();
+            }
+          }
+          if (g <= -1) continue; // behind you: gone
+          const wx = s.farthest + g * T;
+          const sx = Math.round(wx - cam);
+          if (sx < -SPRITE_W || sx > W + SPRITE_W) continue;
+          const gy = groundYAt(Math.floor((wx + SPRITE_W / 2) / T));
+          const sy = Math.round((gy < 0 ? 6 * T : gy) - SPRITE_H - 3 + Math.sin(s.t * 3 + e.score) * 2 - s.camY);
+          ctx.save();
+          ctx.globalAlpha = 0.4 + Math.sin(s.t * 4 + e.score) * 0.08;
+          if (sprite && sprite.complete && sprite.naturalWidth > 0) ctx.drawImage(sprite, 0, 0, SPRITE_W, SPRITE_H, sx, sy, SPRITE_W, SPRITE_H);
+          else {
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(sx + HB_X, sy + HB_Y, HB_W, HB_H);
+          }
+          ctx.globalAlpha = 0.9;
+          const tag = `${e.name.slice(0, 10)} ${e.score}`;
+          // (a dark tag, so the name reads on every zone's background)
+          const tw = Math.ceil(ctx.measureText(tag).width) + 6;
+          ctx.fillStyle = INK;
+          ctx.fillRect(Math.round(sx + SPRITE_W / 2 - tw / 2), sy - 13, tw, 11);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillText(tag, sx + SPRITE_W / 2, sy - 11);
+          ctx.restore();
         }
       }
     }
