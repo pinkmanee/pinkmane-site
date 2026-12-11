@@ -3129,9 +3129,17 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
         }
         .pd-sea { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; object-fit: cover; }
         .pd-back, .pd-sound {
-          position: fixed; top: max(10px, env(safe-area-inset-top)); z-index: 5; font-family: inherit; font-size: 9px; color: #fff;
+          position: fixed; top: calc(env(safe-area-inset-top, 0px) + 12px); z-index: 5; font-family: inherit; font-size: 9px; color: #fff;
           padding: 7px 10px; background: rgba(11, 6, 20, 0.6); border: 2px solid rgba(255, 255, 255, 0.7); text-decoration: none;
           text-shadow: 1px 1px 0 #000; cursor: pointer;
+        }
+        /* ON A PHONE the two top buttons sit clearly BELOW the clock / the notch (they couldn't be tapped up there), and are
+           bigger to hit. Opened from the home screen like an app, the phone may not say how tall its top bar is: 54px then. */
+        @media (pointer: coarse) {
+          .pd-back, .pd-sound { top: calc(env(safe-area-inset-top, 0px) + 14px); padding: 10px 12px; }
+        }
+        @media (pointer: coarse) and (display-mode: standalone) {
+          .pd-back, .pd-sound { top: max(54px, calc(env(safe-area-inset-top, 0px) + 14px)); }
         }
         .pd-back { left: max(12px, env(safe-area-inset-left)); }
         .pd-sound { right: max(12px, env(safe-area-inset-right)); font-size: 7px; }

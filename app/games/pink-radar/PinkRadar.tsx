@@ -1467,8 +1467,18 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
         @keyframes pr-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,216,74,0); border-color: #ffd84a; } 50% { box-shadow: 0 0 18px 4px rgba(255,216,74,0.85); border-color: #ffffff; } }
         @keyframes pr-shine { 0% { left: -60%; } 60%, 100% { left: 130%; } }
         @media (prefers-reduced-motion: reduce) { .pr-callhead, .pr-callout, .pr-callout .pr-go::after { animation: none; } .pr-callout { box-shadow: 0 0 12px 2px rgba(255,216,74,0.6); } }
-        .pr-back { position: fixed; left: 10px; top: 10px; z-index: 5; color: #fff; text-decoration: none; font-size: 9px; background: #2a1640; border: 2px solid #6a4c8c; padding: 7px 9px; }
+        .pr-back { position: fixed; left: max(10px, env(safe-area-inset-left)); top: calc(env(safe-area-inset-top, 0px) + 10px); z-index: 5; color: #fff; text-decoration: none; font-size: 9px; background: #2a1640; border: 2px solid #6a4c8c; padding: 7px 9px; }
         .pr-back:hover, .pr-back:focus-visible { border-color: #fff; outline: none; }
+        /* ON A PHONE the back button sits clearly BELOW the clock / the notch (it couldn't be tapped up there) and is bigger
+           to hit; the page starts lower to make room. Opened from the home screen like an app: at least 54px down. */
+        @media (pointer: coarse) {
+          .pr-back { top: calc(env(safe-area-inset-top, 0px) + 14px); padding: 10px 12px; }
+          .pr-root { padding-top: calc(env(safe-area-inset-top, 0px) + 60px); }
+        }
+        @media (pointer: coarse) and (display-mode: standalone) {
+          .pr-back { top: max(54px, calc(env(safe-area-inset-top, 0px) + 14px)); }
+          .pr-root { padding-top: max(100px, calc(env(safe-area-inset-top, 0px) + 60px)); }
+        }
         .pr-wrap { width: 100%; max-width: 900px; display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; align-items: start; }
         .pr-side { display: grid; gap: 16px; }
         /* on a phone: the radar and the dog on top (small), then the game, then the boards */
