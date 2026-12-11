@@ -370,6 +370,14 @@ const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; 
     link: "/games/pink-kart",
   },
   {
+    name: "Pink Hell",
+    id: "hell",
+    preview: "/previews/hell-maps.webp",
+    blurb: "Demons pour out of the portals in waves. Grab the shotgun and blast them all, BEARMANPIG waits every 5th wave!",
+    how: "WASD = move · mouse = aim · click = shoot · phone: joystick + FIRE",
+    psp: true,
+  },
+  {
     name: "Pink Radar",
     id: "radar",
     preview: "/previews/pinkradar.webp",
@@ -401,14 +409,6 @@ const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; 
     preview: "/previews/jungle-worlds.webp",
     blurb: "Run down the old jungle path. Dodge rocks, roots and branches, BEARMANPIG is right behind you!",
     how: "left/right = lane · up = jump · down = duck",
-    psp: true,
-  },
-  {
-    name: "Pink Hell",
-    id: "hell",
-    preview: "/previews/hell-maps.webp",
-    blurb: "Demons pour out of the portals in waves. Grab the shotgun and blast them all, BEARMANPIG waits every 5th wave!",
-    how: "WASD = move · mouse = aim · click = shoot · phone: joystick + FIRE",
     psp: true,
   },
   {
