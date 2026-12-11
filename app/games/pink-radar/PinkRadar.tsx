@@ -178,6 +178,113 @@ function Liquid({ onReady }: { onReady: () => void }) {
   return <canvas ref={ref} className="pr-liquid" aria-hidden="true" />;
 }
 
+// ---------------------------------------------------------------- liquid dripping off the panels
+// Light blue goo, in chunky pixels, like the drips on the WET SOCKS cover: a wavy fringe hangs off the bottom edge of a
+// panel and drips grow out of it, let go of a drop and grow back; a thinner fringe hangs just inside the top edge, and
+// now and then a drop runs down the inside of the two side edges. The pink frame itself stays pink.
+// Put <Drips /> inside any box that has position: relative. Colours and sizes:
+const GOO = "#5ce8ff", GOO_LIGHT = "#e2fcff", GOO_DARK = "#1a9ac8";
+const DRIP_PX = 2; // how big one goo pixel is on screen
+const DRIP_ROOM = 44; // how far below the panel a drop can fall before it's gone (screen pixels)
+function Drips() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = ref.current;
+    const box = cv?.parentElement;
+    const c = cv?.getContext("2d");
+    if (!cv || !box || !c) return;
+    let still = false;
+    try {
+      still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    } catch {}
+    let W = 0, H = 0; // the panel, in goo pixels
+    const size = () => {
+      W = Math.ceil(box.clientWidth / DRIP_PX) + 2;
+      H = Math.ceil(box.clientHeight / DRIP_PX) + 2;
+      cv.width = W;
+      cv.height = H + Math.ceil(DRIP_ROOM / DRIP_PX);
+      if (still) draw(3);
+    };
+    const R = (x: number, y: number, w: number, h: number, col: string) => {
+      c.fillStyle = col;
+      c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    };
+    const ease = (v: number) => v * v * (3 - 2 * v);
+    // one drip hanging from y0 at column x: a stem with a fat tip, a highlight down its left side
+    const stem = (x: number, y0: number, len: number, w: number) => {
+      if (len < 1) return;
+      R(x, y0, w, len, GOO);
+      R(x - 1, y0 + Math.max(0, len - 3), w + 2, Math.min(len, 2), GOO);
+      R(x, y0 + len, w, 1, GOO);
+      R(x, y0, 1, Math.max(1, len - 1), GOO_LIGHT);
+      R(x + w - 1, y0 + Math.max(0, len - 2), 1, 2, GOO_DARK);
+    };
+    const drop = (x: number, y: number, w: number, a: number) => {
+      c.globalAlpha = a;
+      R(x, y, w, 1, GOO);
+      R(x - 1, y + 1, w + 2, 2, GOO);
+      R(x, y + 3, w, 1, GOO);
+      R(x, y + 1, 1, 1, GOO_LIGHT);
+      c.globalAlpha = 1;
+    };
+    const draw = (t: number) => {
+      c.clearRect(0, 0, cv.width, cv.height);
+      const seed = W * 0.37;
+      // ---- the bottom edge: a wavy fringe hanging off the frame ----
+      for (let x = 1; x < W - 1; x++) {
+        const th = Math.max(1, Math.min(4, Math.round(2 + Math.sin(x * 0.35 + seed) * 1.3 + Math.sin(x * 0.13 + t * 0.9) * 0.9)));
+        R(x, H, 1, th, GOO);
+        R(x, H + th, 1, 1, GOO_DARK);
+        if (hash2(x, 3) > 0.8) R(x, H, 1, 1, GOO_LIGHT);
+      }
+      // ---- drips growing out of it, letting go of a drop, growing back ----
+      const n = Math.max(2, Math.floor(W / 15));
+      for (let i = 0; i < n; i++) {
+        const x = Math.round(((i + 0.3 + hash2(i, 1) * 0.5) * W) / n);
+        const w = hash2(i, 2) > 0.6 ? 3 : 2;
+        const L = 4 + hash2(i, 4) * 10;
+        const u = (t / (3.2 + hash2(i, 5) * 4) + hash2(i, 6)) % 1;
+        if (u < 0.55) stem(x, H, L * (0.4 + 0.6 * ease(u / 0.55)), w);
+        else if (u < 0.82) {
+          const f = (u - 0.55) / 0.27;
+          stem(x, H, L * (1 - 0.6 * ease(Math.min(1, f * 2))), w);
+          drop(x, H + L + f * f * (DRIP_ROOM / DRIP_PX - L - 5), w, 1 - f * f);
+        } else stem(x, H, L * 0.4, w);
+      }
+      // ---- just inside the top edge: a thinner fringe, with short drips that swell and shrink ----
+      for (let x = 2; x < W - 2; x++) {
+        const th = Math.max(1, Math.min(3, Math.round(1.4 + Math.sin(x * 0.4 + seed * 2) + Math.sin(x * 0.17 - t * 0.7) * 0.6)));
+        R(x, 1, 1, th, GOO);
+        if (hash2(x, 8) > 0.85) R(x, 1, 1, 1, GOO_LIGHT);
+      }
+      const m = Math.max(2, Math.floor(W / 26));
+      for (let i = 0; i < m; i++) {
+        const x = Math.round(((i + 0.2 + hash2(i, 11) * 0.6) * W) / m);
+        stem(x, 1, 2 + (hash2(i, 12) * 4 + 1) * (0.5 + 0.5 * Math.sin(t * (0.5 + hash2(i, 13)) + i * 2)), 2);
+      }
+      // ---- a drop running down the inside of each side edge, now and then ----
+      for (let side = 0; side < 2; side++) {
+        const u = (t / (7 + side * 2.3) + side * 0.4 + hash2(W, side)) % 1;
+        if (u < 0.6) drop(side ? W - 5 : 2, 3 + (u / 0.6) * (H - 8), 2, 1);
+      }
+    };
+    size();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(size) : null;
+    ro?.observe(box);
+    let raf = 0;
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      if (!document.hidden) draw(now / 1000);
+    };
+    if (!still) raf = requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro?.disconnect();
+    };
+  }, []);
+  return <canvas ref={ref} className="pr-drips" aria-hidden="true" />;
+}
+
 // ---------------------------------------------------------------- drawing the dog
 // mood: 0 asleep, 1 sits up, 2 stands and wags, 3 hops, 4 jumps and barks, 5 you found it (a party, then a joint)
 function drawDog(d: CanvasRenderingContext2D, t: number, mood: number, chill: boolean, kind: number, coat: Coat) {
@@ -967,6 +1074,7 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
       </a>
       <div className="pr-wrap">
         <main className="pr-panel pr-main">
+          <Drips />
           <h1 className="pr-title">PINK RADAR</h1>
           <div className="pr-sub">{versus ? `HEAD TO HEAD · ROOM ${duel!.code} · ROUND ${duel!.round} · ${duel!.players.length} PLAYERS` : practice ? "PRACTICE · DOESN'T COUNT" : `THE DAILY SECRET WORD · #${day}`}</div>
           {rival && !practice && (
@@ -1170,6 +1278,7 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
 
         <aside className="pr-side">
           <div className="pr-panel pr-center">
+            <Drips />
             <canvas ref={radarRef} width={126} height={126} className="pr-radar" aria-hidden="true" />
             <canvas ref={dogRef} width={84} height={48} className="pr-dog" aria-hidden="true" />
             <div className="pr-dogsay">{dogSay}</div>
@@ -1190,6 +1299,7 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
           </div>
 
           <div className="pr-panel pr-bd">
+            <Drips />
             <h3>TODAY · #{day}</h3>
             <div className="pr-cap">{boards ? `${boards.players} ${boards.players === 1 ? "PLAYER" : "PLAYERS"} TODAY` : "LOADING..."}</div>
             {boards && boards.top.length === 0 && <div className="pr-cap">NOBODY YET. BE THE FIRST.</div>}
@@ -1205,6 +1315,7 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
             ))}
           </div>
           <div className="pr-panel pr-bd">
+            <Drips />
             <h3>THIS WEEK</h3>
             <div className="pr-cap">{boards ? (boards.daysLeft === 0 ? "LAST DAY OF THE WEEK" : `${boards.daysLeft} ${boards.daysLeft === 1 ? "DAY" : "DAYS"} LEFT · EVERY DAY'S POINTS ADD UP`) : ""}</div>
             {boards && boards.week.length === 0 && <div className="pr-cap">NOBODY YET.</div>}
@@ -1372,7 +1483,9 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
           .pr-center .pr-dog { max-width: 190px; }
           .pr-center .pr-legend, .pr-center .pr-how { display: none; }
         }
-        .pr-panel { background: #1c1030; border: 2px solid ${PINK}; padding: 14px; min-width: 0; }
+        .pr-panel { background: #1c1030; border: 2px solid ${PINK}; padding: 14px; min-width: 0; position: relative; }
+        /* the dripping goo: over the panel's edges, never in the way of a click (it hangs ${DRIP_ROOM}px below the panel) */
+        .pr-drips { position: absolute; left: -2px; top: -2px; width: calc(100% + 4px); height: calc(100% + 4px + ${DRIP_ROOM}px); image-rendering: pixelated; pointer-events: none; z-index: 3; }
         .pr-center { text-align: center; }
         .pr-title { margin: 0; color: ${PINK}; font-size: 24px; letter-spacing: 1px; text-shadow: 3px 3px 0 #4a1a5c; line-height: 1.2; }
         .pr-sub { color: #b9a6d6; font-size: 8px; margin: 8px 0 14px; }
