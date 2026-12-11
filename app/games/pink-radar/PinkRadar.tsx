@@ -56,7 +56,7 @@ type Boards = { top: { name: string; points: number; guesses: number }[]; week: 
 
 // HEAD TO HEAD: the room as the server tells it (app/api/radar, act "duel")
 type DuelRoom = { code: string; round: number; word: number; start: number; now: number; win: number; seat: number; players: { name: string; n: number; best: number; done: boolean; won: boolean }[] };
-const DUEL_WHY: Record<string, string> = { "no such room": "NO ROOM WITH THAT CODE", "room is full": "THAT ROOM ALREADY HAS TWO PLAYERS", "pick another name": "PICK ANOTHER NAME", "try again": "TRY AGAIN" };
+const DUEL_WHY: Record<string, string> = { "no such room": "NO ROOM WITH THAT CODE", "room is full": "THAT ROOM IS FULL (8 PLAYERS)", "pick another name": "PICK ANOTHER NAME", "try again": "TRY AGAIN" };
 
 const read = (k: string) => {
   try {
@@ -391,8 +391,9 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
   const [tick, setTick] = useState(0);
   const duelRound = useRef(0);
   const clockOff = useRef(0); // the server's clock minus this device's
-  const versus = !!duel && duel.players.length === 2;
-  const foe = versus ? duel!.players[1 - duel!.seat] : null;
+  const versus = !!duel && duel.start > 0; // a round has been started in your room (2 to 8 players)
+  const foes = versus ? duel!.players.filter((_, i) => i !== duel!.seat) : [];
+  const foe = versus && duel!.win >= 0 && duel!.win !== duel!.seat ? duel!.players[duel!.win] : null; // the one who found it first
   const waitLeft = versus ? Math.max(0, Math.ceil((duel!.start - clockOff.current - Date.now()) / 1000)) : 0;
   void tick;
 
@@ -504,7 +505,7 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
   }, [duelCodeNow, duelCall]);
   // a new round in the room (the first one, or a rematch): the same new word for both
   useEffect(() => {
-    if (!duel || duel.players.length < 2 || duelRound.current === duel.round) return;
+    if (!duel || duel.start === 0 || duelRound.current === duel.round) return;
     duelRound.current = duel.round;
     setPractice(true);
     setPuzzle(PRACTICE[duel.word % PRACTICE.length]);
@@ -514,7 +515,7 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
     setWon(false);
     setSel(0);
     setDuelOpen(false);
-    setMsg(`HEAD TO HEAD vs ${duel.players[1 - duel.seat].name}: the first to find the word wins.`);
+    setMsg(`HEAD TO HEAD, ${duel.players.length} players: the first to find the word wins.`);
   }, [duel]);
   const sendDuel = (list: Guess[], done: boolean, didWin: boolean) => {
     if (!duel) return;
@@ -967,7 +968,7 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
       <div className="pr-wrap">
         <main className="pr-panel pr-main">
           <h1 className="pr-title">PINK RADAR</h1>
-          <div className="pr-sub">{versus ? `HEAD TO HEAD · ROOM ${duel!.code} · ROUND ${duel!.round}` : practice ? "PRACTICE · DOESN'T COUNT" : `THE DAILY SECRET WORD · #${day}`}</div>
+          <div className="pr-sub">{versus ? `HEAD TO HEAD · ROOM ${duel!.code} · ROUND ${duel!.round} · ${duel!.players.length} PLAYERS` : practice ? "PRACTICE · DOESN'T COUNT" : `THE DAILY SECRET WORD · #${day}`}</div>
           {rival && !practice && (
             <div className="pr-vs">
               <b>{rival.name}</b> FOUND TODAY&apos;S WORD IN <b>{rival.g}</b> {rival.g === 1 ? "GUESS" : "GUESSES"}. {over ? (won ? (mineCount < rival.g ? `YOU WIN: ${mineCount} vs ${rival.g}!` : mineCount === rival.g ? "A DRAW!" : `${rival.name} WINS: ${rival.g} vs ${mineCount}.`) : `${rival.name} WINS.`) : "BEAT THAT."}
@@ -980,11 +981,12 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
                   GET READY... <b>{waitLeft}</b>
                 </>
               ) : (
-                <>
-                  VS <b>{foe!.name}</b> · {foe!.n} {foe!.n === 1 ? "GUESS" : "GUESSES"} · CLOSEST{" "}
-                  <b style={{ color: foe!.best ? GROUPS[groupOf(foe!.best)].dot : "#fff" }}>{foe!.best || "-"}</b>
-                  {foe!.done && !foe!.won ? " · GAVE UP" : ""}
-                </>
+                foes.map((f, i) => (
+                  <div key={i}>
+                    VS <b>{f.name}</b> · {f.n} {f.n === 1 ? "GUESS" : "GUESSES"} · CLOSEST <b style={{ color: f.best ? GROUPS[groupOf(f.best)].dot : "#fff" }}>{f.best || "-"}</b>
+                    {f.won ? " · FOUND IT" : f.done ? " · GAVE UP" : ""}
+                  </div>
+                ))
               )}
             </div>
           )}
@@ -1024,7 +1026,7 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
           {over && (
             <div className="pr-dash">
               <h2>
-                {versus ? (won ? "YOU WON" : foeWon ? `${foe!.name} WON` : "NOBODY WON") : won ? "FOUND IT" : "GAVE UP"}: {words[0].toUpperCase()}
+                {versus ? (won ? "YOU WON" : foeWon ? `${foe?.name ?? "THEY"} WON` : duel!.players.every((x) => x.done) ? "NOBODY WON" : "YOU GAVE UP") : won ? "FOUND IT" : "GAVE UP"}: {words[0].toUpperCase()}
               </h2>
               <div className="pr-big">
                 {won ? "in" : "after"} {mineCount} {mineCount === 1 ? "guess" : "guesses"}
@@ -1086,7 +1088,7 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
                   </button>
                 )}
               </div>
-              {versus && over && <div className="pr-cap">REMATCH STARTS A NEW WORD FOR BOTH OF YOU (ONCE THE ROUND IS OVER FOR BOTH).</div>}
+              {versus && over && <div className="pr-cap">REMATCH STARTS A NEW WORD FOR EVERYONE IN THE ROOM (ONCE SOMEBODY FOUND IT, OR EVERYBODY GAVE UP).</div>}
               {!practice && (
                 <div className="pr-next">
                   NEXT WORD IN <b>{left}</b>
@@ -1226,7 +1228,7 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
             </h2>
             {!duel ? (
               <>
-                <div className="pr-cap">TWO PLAYERS, ONE SECRET WORD. THE FIRST TO FIND IT WINS. IT DOESN&apos;T TOUCH YOUR DAILY WORD.</div>
+                <div className="pr-cap">2 TO 8 PLAYERS, ONE SECRET WORD. THE FIRST TO FIND IT WINS. IT DOESN&apos;T TOUCH YOUR DAILY WORD.</div>
                 <div className="pr-form" style={{ marginTop: 10 }}>
                   <input value={name} onChange={(e) => setName(e.target.value.toUpperCase().slice(0, 12))} maxLength={12} placeholder="your name" aria-label="Your name" autoComplete="off" />
                 </div>
@@ -1249,16 +1251,32 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
               <>
                 <div className="pr-cap">YOUR ROOM CODE</div>
                 <div className="pr-code">{duel.code}</div>
-                <div className="pr-cap">TELL YOUR FRIEND THE CODE, OR SEND THEM THE LINK. THE ROUND STARTS WHEN THEY&apos;RE IN.</div>
+                <div className="pr-cap">TELL YOUR FRIENDS THE CODE, OR SEND THEM THE LINK (UP TO 8 PLAYERS).</div>
+                <div className="pr-cap" style={{ marginTop: 10 }}>
+                  IN THE ROOM ({duel.players.length}):
+                </div>
+                {duel.players.map((pl, i) => (
+                  <div key={i} className={`pr-line ${i === duel.seat ? "pr-me" : ""}`}>
+                    <span>
+                      {i + 1}. {pl.name}
+                    </span>
+                    <span>{i === 0 ? "HOST" : ""}</span>
+                  </div>
+                ))}
                 <div className="pr-tools">
-                  <button type="button" className="pr-go" onClick={() => void share(roomLink(), `Play me at PINK RADAR. Room code ${duel.code}:`)}>
+                  {duel.seat === 0 && (
+                    <button type="button" className="pr-go" disabled={duel.players.length < 2} onClick={() => void duelCall("start", { code: duel.code })}>
+                      START
+                    </button>
+                  )}
+                  <button type="button" onClick={() => void share(roomLink(), `Play me at PINK RADAR. Room code ${duel.code}:`)}>
                     SEND THE LINK
                   </button>
                   <button type="button" onClick={backToDaily}>
-                    CANCEL
+                    LEAVE
                   </button>
                 </div>
-                <div className="pr-msg pr-wait">WAITING FOR YOUR FRIEND...</div>
+                <div className="pr-msg pr-wait">{duel.seat === 0 ? (duel.players.length < 2 ? "WAITING FOR SOMEONE TO JOIN..." : "PRESS START WHEN EVERYONE IS IN") : `WAITING FOR ${duel.players[0].name} TO START...`}</div>
               </>
             )}
             {duelMsg && <div className="pr-msg">{duelMsg}</div>}

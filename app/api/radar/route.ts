@@ -13,14 +13,15 @@ import { PRACTICE, radarDay, radarDaysLeft, radarPoints, radarWeek } from "../..
 //        after the first and 8 per hint, never under 10. Giving up = 0 points (you're counted, but not put on the boards).
 //        The same name rules as the scoreboards: no slurs, PINKMANE is the owner's only, and a name on today's board
 //        belongs to the device that took it first.
-//   POST /api/radar { act: "duel", op, device, ... }   HEAD TO HEAD: two players, a room code, the same secret word.
-//        op "make"  { name }                 -> a new room with a 4-letter code (you are player 1)
-//        op "join"  { code, name }           -> you are player 2, the countdown starts
+//   POST /api/radar { act: "duel", op, device, ... }   HEAD TO HEAD: 2 to 8 players, a room code, the same secret word.
+//        op "make"  { name }                 -> a new room with a 4-letter code (you are the host)
+//        op "join"  { code, name }           -> you're in the room (up to 8 players; joining a round that's on is fine)
+//        op "start" { code }                 -> the host starts the first round (needs 2 players): a 5 second countdown
 //        op "poll"  { code }                 -> how the room stands right now (asked every second or two while you play)
 //        op "state" { code, n, best, done, won } -> how you're doing: guesses so far, your closest number, finished?
 //        op "again" { code }                 -> after the end: a rematch in the same room with a new word
 //        The word is one of the PRACTICE words (game/radar/words.ts), never a daily word. The FIRST to find it wins.
-//        If both give up, nobody wins. A room is forgotten an hour after it was last used.
+//        If everybody gives up, nobody wins. A room is forgotten an hour after it was last used.
 // A day's records are deleted after 4 days, a week's board after 10 weeks.
 
 export const dynamic = "force-dynamic";
@@ -58,7 +59,8 @@ async function boards(redis: Redis, day: number, device: string | null) {
 type DuelPlayer = { d: string; name: string; n: number; best: number; done: boolean; won: boolean };
 type DuelRoom = { code: string; round: number; word: number; start: number; win: number; p: DuelPlayer[] };
 const ROOM_KEEP = 3600;
-const COUNTDOWN = 5000; // ms between "both are here" and "go"
+const COUNTDOWN = 5000; // ms between "start" and "go"
+const ROOM_MAX = 8; // players in one room
 const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ"; // (no I and O: they look like 1 and 0)
 const roomKey = (code: string) => `radar:duel:${code}`;
 const freshPlayer = (d: string, name: string): DuelPlayer => ({ d, name, n: 0, best: 0, done: false, won: false });
@@ -110,22 +112,31 @@ async function duel(redis: Redis, body: Record<string, unknown>) {
   const save = () => redis.set(roomKey(code), room, { ex: ROOM_KEEP });
   if (op === "join") {
     if (seat < 0) {
-      if (room.p.length >= 2) return fail("room is full");
+      if (room.p.length >= ROOM_MAX) return fail("room is full");
       const name = await nameOf();
       if (!name) return fail("pick another name");
-      room.p.push(freshPlayer(me, name === room.p[0].name ? `${name.slice(0, 10)} 2` : name));
-      room.start = Date.now() + COUNTDOWN;
-      seat = 1;
+      // (two players with the same name: the later one gets a number)
+      const taken = room.p.some((x) => x.name === name);
+      room.p.push(freshPlayer(me, taken ? `${name.slice(0, 10)} ${room.p.length + 1}` : name));
+      seat = room.p.length - 1;
       await save();
     }
     return NextResponse.json(roomView(room, me));
   }
   if (seat < 0) return fail("no such room");
+  if (op === "start") {
+    // the host starts the first round, once at least two are in
+    if (seat === 0 && room.start === 0 && room.p.length >= 2) {
+      room.start = Date.now() + COUNTDOWN;
+      await save();
+    }
+    return NextResponse.json(roomView(room, me));
+  }
   if (op === "state") {
     const P = room.p[seat];
     const n = Number(body.n), best = Number(body.best);
     // (only while a round is on, and it can't go backwards)
-    if (room.p.length === 2 && room.start > 0 && Date.now() >= room.start && room.win < 0 && !P.done) {
+    if (room.start > 0 && Date.now() >= room.start && room.win < 0 && !P.done) {
       if (Number.isInteger(n) && n >= P.n && n <= 999) P.n = n;
       if (Number.isInteger(best) && best >= 1 && (P.best === 0 || best < P.best)) P.best = best;
       if (body.done === true) {
@@ -138,7 +149,7 @@ async function duel(redis: Redis, body: Record<string, unknown>) {
     return NextResponse.json(roomView(room, me));
   }
   if (op === "again") {
-    const finished = room.win >= 0 || (room.p.length === 2 && room.p.every((x) => x.done));
+    const finished = room.start > 0 && (room.win >= 0 || room.p.every((x) => x.done));
     if (finished) {
       room.round += 1;
       room.word = otherWord(room.word);
