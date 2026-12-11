@@ -93,7 +93,6 @@ export const PRACTICE: Puzzle[] = [
   { secret: "piano", home: ["music", "sound", "furniture", "art", "school"], close: "keyboard keys grand pianist organ chord melody notes classical concert play pedal tune mozart beethoven jazz harpsichord synthesizer ivory" },
   { secret: "soap", home: ["home", "health", "body", "water", "shop"], close: "wash shampoo bubbles foam lather clean bath shower hands detergent gel bar sink towel rinse scrub hygiene perfume laundry" },
   { secret: "candle", home: ["light", "home", "party", "religion"], close: "wax wick flame burn lantern birthday light match holder scent glow melt romantic lamp church cake dark torch" },
-  { secret: "monkey", home: ["animal", "nature", "plant", "toy", "film"], close: "ape chimpanzee gorilla baboon orangutan banana jungle tree swing tail primate zoo lemur climb cheeky mischief gibbon" },
   { secret: "umbrella", home: ["weather", "clothes", "tool", "travel"], close: "rain parasol raincoat wet shade sun storm cover handle shelter drizzle fold open beach cocktail wind" },
   { secret: "hammer", home: ["tool", "craft", "job", "weapon"], close: "nail mallet tool hit pound screwdriver wrench saw carpenter build anvil sledgehammer thor chisel bang handle forge" },
   { secret: "circus", home: ["party", "art", "animal", "travel", "people"], close: "clown acrobat tent juggler trapeze ringmaster elephant lion tamer show tightrope magician performance carnival fair big top" },
@@ -165,6 +164,15 @@ export const DAILY: Puzzle[] = [
   { secret: "vampire", home: ["myth", "film", "body", "health"], close: "dracula blood bat fangs bite undead coffin garlic stake immortal night twilight werewolf zombie monster transylvania pale cape" },
   { secret: "cake", home: ["food", "party", "kitchen", "love", "shop"], close: "birthday bake baking dessert frosting icing cupcake candle slice sweet sugar pie pastry cream chocolate sponge wedding muffin cookie" },
   { secret: "shark", home: ["sea", "animal", "film"], close: "fish jaws fin teeth predator ocean great white whale dolphin bite attack hammerhead tiger reef swim sea marine fin" },
+  { secret: "monkey", home: ["animal", "nature", "plant", "toy", "film"], close: "ape chimpanzee gorilla baboon orangutan banana jungle tree swing tail primate zoo lemur climb cheeky mischief gibbon" },
+  { secret: "mermaid", home: ["sea", "myth", "water", "animal", "film", "love"], close: "siren sea ocean tail fish fins scales ariel princess underwater swim lagoon shell pearl trident sailor song neptune legend coral wave nymph merman fairy" },
+  { secret: "honey", home: ["food", "animal", "plant", "drink", "farm", "love"], close: "bee bees hive sweet syrup nectar honeycomb jar sugar beekeeper wax pollen golden sticky tea bear pooh jam maple spoon darling toast" },
+  { secret: "void", home: ["space", "mind", "sky", "light", "science", "myth"], close: "empty emptiness nothing nothingness abyss darkness black hole vacuum space blank hollow null gap chasm infinite silence dark oblivion vacant zero endless pit" },
+  { secret: "maze", home: ["games", "place", "myth", "mind", "plant"], close: "labyrinth puzzle path lost exit entrance wall walls hedge minotaur corridor turn dead end riddle way route confusing tangle corn mouse trap" },
+  { secret: "tattoo", home: ["art", "body", "craft", "shop"], close: "ink needle skin tattooist parlor sleeve piercing design artist permanent arm sailor tribal henna scar mark drawing stencil pain colour" },
+  { secret: "crystal", home: ["material", "science", "light", "myth", "shop"], close: "gem quartz diamond glass clear sparkle stone mineral jewel prism amethyst ice salt shine ball chandelier facet rock transparent healing" },
+  { secret: "math", home: ["number", "school", "science", "mind"], close: "mathematics maths algebra geometry calculus arithmetic number numbers equation formula sum add subtract multiply divide fraction calculator teacher problem statistics count angle graph" },
+  { secret: "piss", home: ["body", "health", "water", "home"], close: "pee urine urinate toilet wee bladder bathroom restroom leak yellow potty diaper loo stream drunk annoyed puddle kidney" },
 ];
 
 // ---------- the days ----------
@@ -189,8 +197,15 @@ function shuffled(n: number) {
   }
   return order;
 }
-const FIRST_ROUND = 58; // how many daily words there were at launch (their order never changes)
-const ORDER = [...shuffled(FIRST_ROUND), ...Array.from({ length: Math.max(0, DAILY.length - FIRST_ROUND) }, (_, i) => FIRST_ROUND + i)];
+const FIRST_ROUND = 58; // how many daily words there were at launch (their shuffle never changes)
+// PINKMANE'S PICKS: these words come right after day 1, in this order (days 2, 3, 4 ...). Then the rest, shuffled.
+const PICKS = ["mermaid", "monkey", "honey", "mountain", "void", "rocket", "maze", "mirror", "tattoo", "fire", "crystal", "math", "piss"];
+const ORDER = (() => {
+  const mixed = shuffled(FIRST_ROUND);
+  const picks = PICKS.map((w) => DAILY.findIndex((p) => p.secret === w)).filter((i) => i >= 0 && i !== mixed[0]);
+  const later = Array.from({ length: Math.max(0, DAILY.length - FIRST_ROUND) }, (_, i) => FIRST_ROUND + i);
+  return [mixed[0], ...picks, ...[...mixed.slice(1), ...later].filter((i) => !picks.includes(i))];
+})();
 export const dailyPuzzle = (day: number): Puzzle => DAILY[ORDER[(day - 1) % ORDER.length]];
 
 // ---------- ranking ----------
