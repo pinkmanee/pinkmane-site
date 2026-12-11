@@ -339,7 +339,7 @@ const GAME_DATA = {
 // (public/previews/<file>.gif, a few seconds recorded from the real game) with what it is and how to play.
 // The order here = the order on the PSP. Rename / reorder freely; "name" must match ITEM_ICONS for the icon.
 // link = the game has its own page: picking it opens that page (PINK KART: pinkmane.site/games/pink-kart)
-type GameId = "world" | "ludo" | "abyss" | "pinkrun" | "vortex" | "snake" | "bird" | "hex" | "maze" | "super" | "jungle" | "hell" | "jet" | "ninja" | "kong" | "bomber" | "rush" | "kart" | "dive" | "treasure";
+type GameId = "world" | "ludo" | "abyss" | "pinkrun" | "vortex" | "snake" | "bird" | "hex" | "maze" | "super" | "jungle" | "hell" | "jet" | "ninja" | "kong" | "bomber" | "rush" | "kart" | "radar" | "dive" | "treasure";
 // mini: true = the game lives one step deeper, in MINI GAMES (the last row of the game list)
 const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; how: string; psp: boolean; link?: string; mini?: boolean }[] = [
   {
@@ -367,6 +367,15 @@ const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; 
     how: "arrows = drive · space = use your item · hold gas when 2 shows = rocket start · on a phone: the GAS and BRAKE pedals, tap the ITEM box",
     psp: true,
     link: "/games/pink-kart",
+  },
+  {
+    name: "Pink Radar",
+    id: "radar",
+    preview: "/previews/pinkradar.webp",
+    blurb: "NEW · DAILY. One secret word a day, the same for everyone. Ping any word and the radar tells you how close it is in meaning: 1 is the secret word. PINK BARK the radar dog sleeps when you're ice cold and goes wild when you're close. Fewer guesses = more points for today's board and the weekly board, and leaves for the dog shop.",
+    how: "type a word · enter = ping · lower number = closer",
+    psp: true,
+    link: "/games/pink-radar",
   },
   {
     name: "Pink Dive",
