@@ -75,7 +75,8 @@ export const TOPICS: Record<string, Topic> = {
 // A SECRET WORD: home = its nearest topics (nearest first), close = its nearest words (nearest first).
 export type Puzzle = { secret: string; home: string[]; close: string };
 
-// PRACTICE words: never used as a daily word, so practising can't spoil a day.
+// PRACTICE words: never used as a daily word, so practising can't spoil a day. HEAD TO HEAD rooms use these too
+// (the server picks one by its place in this list, so ADD NEW ONES AT THE END).
 export const PRACTICE: Puzzle[] = [
   { secret: "guitar", home: ["music", "sound", "art", "party", "film", "craft", "material", "tech"], close: "string strings chord chords fret strum pick bass amp amplifier acoustic electric riff solo instrument band rock ukulele banjo violin cello mandolin harp piano drum drums guitarist musician tune melody song music play neck pedal distortion fender gibson tuner capo plectrum fingers blues metal punk country folk jazz concert stage singer keyboard rhythm note notes wood sound loud" },
   { secret: "ocean", home: ["sea", "water", "nature", "travel", "animal", "weather", "vehicle", "sky"], close: "sea seas water wave waves deep pacific atlantic marine tide beach coast shore salt blue whale shark fish dolphin coral reef ship boat sail island current depth abyss seabed sailor swim dive diver surf storm horizon bay gulf lake river vast wet submarine octopus jellyfish seaweed shell sand pirate harbour" },
@@ -85,6 +86,22 @@ export const PRACTICE: Puzzle[] = [
   { secret: "robot", home: ["tech", "science", "space", "film", "games", "job", "toy"], close: "android machine cyborg droid ai artificial intelligence automatic mechanical metal steel circuit wire battery program code computer sensor arm drone gear engine future science fiction laser beep human assistant factory invention terminator transformer chatbot engineer" },
   { secret: "castle", home: ["myth", "war", "home", "city", "country", "people", "weapon"], close: "fortress palace tower king queen knight prince princess medieval moat drawbridge dungeon throne wall stone gate kingdom royal crown fort keep siege sword armour dragon lord village ancient ruin flag guard banner hall" },
   { secret: "winter", home: ["weather", "time", "sport", "clothes", "party", "nature", "sky"], close: "snow cold ice frost freezing december january february season snowman snowflake christmas ski sledge sleigh scarf gloves coat hat blizzard chilly fireplace hot chocolate autumn spring summer hibernate icicle skating snowball white dark" },
+  { secret: "bridge", home: ["city", "travel", "vehicle", "water", "craft", "material", "place"], close: "river cross crossing span arch suspension golden gate tower london brooklyn tunnel road rail overpass viaduct pier cable steel toll ferry water connect" },
+  { secret: "pencil", home: ["school", "art", "tool", "craft", "material", "shop"], close: "pen eraser rubber sharpener lead graphite draw write sketch crayon paper ruler marker notebook wood point colour case chalk ink" },
+  { secret: "tiger", home: ["animal", "nature", "myth", "sport", "country"], close: "lion leopard cheetah jaguar panther cat stripes bengal siberian cub roar jungle predator claws prey india zoo wild fierce orange" },
+  { secret: "lemon", home: ["food", "drink", "plant", "kitchen", "colour"], close: "lime citrus sour juice lemonade yellow orange grapefruit zest peel squeeze slice fruit tree tart vitamin tea bitter acid" },
+  { secret: "piano", home: ["music", "sound", "furniture", "art", "school"], close: "keyboard keys grand pianist organ chord melody notes classical concert play pedal tune mozart beethoven jazz harpsichord synthesizer ivory" },
+  { secret: "soap", home: ["home", "health", "body", "water", "shop"], close: "wash shampoo bubbles foam lather clean bath shower hands detergent gel bar sink towel rinse scrub hygiene perfume laundry" },
+  { secret: "candle", home: ["light", "home", "party", "religion"], close: "wax wick flame burn lantern birthday light match holder scent glow melt romantic lamp church cake dark torch" },
+  { secret: "monkey", home: ["animal", "nature", "plant", "toy", "film"], close: "ape chimpanzee gorilla baboon orangutan banana jungle tree swing tail primate zoo lemur climb cheeky mischief gibbon" },
+  { secret: "umbrella", home: ["weather", "clothes", "tool", "travel"], close: "rain parasol raincoat wet shade sun storm cover handle shelter drizzle fold open beach cocktail wind" },
+  { secret: "hammer", home: ["tool", "craft", "job", "weapon"], close: "nail mallet tool hit pound screwdriver wrench saw carpenter build anvil sledgehammer thor chisel bang handle forge" },
+  { secret: "circus", home: ["party", "art", "animal", "travel", "people"], close: "clown acrobat tent juggler trapeze ringmaster elephant lion tamer show tightrope magician performance carnival fair big top" },
+  { secret: "tooth", home: ["body", "health", "food"], close: "teeth dentist brush toothbrush toothpaste cavity molar fang bite gum enamel braces fairy smile floss wisdom ache jaw" },
+  { secret: "banana", home: ["food", "plant", "animal", "colour"], close: "fruit yellow peel monkey bunch split bread smoothie tropical plantain ripe potassium apple mango slip" },
+  { secret: "police", home: ["crime", "law", "job", "city", "vehicle"], close: "cop officer sheriff detective badge arrest station patrol siren handcuffs law crime uniform force constable fbi guard" },
+  { secret: "volcano", home: ["nature", "science", "weather", "place"], close: "lava eruption erupt magma crater ash mountain fire smoke vesuvius etna hawaii hot molten earthquake island dormant" },
+  { secret: "butterfly", home: ["animal", "plant", "nature", "art"], close: "moth caterpillar cocoon wings insect flutter flower monarch chrysalis larva colourful garden bee dragonfly net" },
 ];
 
 // THE DAILY WORDS: one a day, the same for everyone, in a mixed-up order (see dailyPuzzle below). When the list has

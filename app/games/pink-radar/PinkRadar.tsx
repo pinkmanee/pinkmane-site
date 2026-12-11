@@ -54,6 +54,10 @@ type Guess = { w: string; r: number; hint: boolean; a: number };
 type Save = { day: number; guesses: { w: string; hint: boolean }[]; over: boolean; won: boolean; paid: boolean };
 type Boards = { top: { name: string; points: number; guesses: number }[]; week: { name: string; points: number }[]; players: number; daysLeft: number; mine: { name: string; guesses: number; hints: number; points: number } | null };
 
+// HEAD TO HEAD: the room as the server tells it (app/api/radar, act "duel")
+type DuelRoom = { code: string; round: number; word: number; start: number; now: number; win: number; seat: number; players: { name: string; n: number; best: number; done: boolean; won: boolean }[] };
+const DUEL_WHY: Record<string, string> = { "no such room": "NO ROOM WITH THAT CODE", "room is full": "THAT ROOM ALREADY HAS TWO PLAYERS", "pick another name": "PICK ANOTHER NAME", "try again": "TRY AGAIN" };
+
 const read = (k: string) => {
   try {
     return localStorage.getItem(k);
@@ -88,6 +92,90 @@ function LeafIcon({ size = 12 }: { size?: number }) {
       {LEAF.map((row, y) => row.split("").map((ch, x) => (ch === "#" ? <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill="#3ee05a" /> : null)))}
     </svg>
   );
+}
+
+// ---------------------------------------------------------------- the liquid background
+// The background picture (public/radar/bg.jpg) wiggles like liquid: every row slides left and right on a slow wave
+// (the same effect as on earfzilla's page). The whole picture fits the height of the screen and repeats side by side.
+// If the browser can't do it (or "reduce motion" is on), the still picture from the styles below shows instead.
+const BG_SRC = "/radar/bg.jpg";
+const WIGGLE_PX = 4; // how far it moves (0 = still)
+function Liquid({ onReady }: { onReady: () => void }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = ref.current;
+    if (!cv) return;
+    try {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    } catch {}
+    const gl = cv.getContext("webgl", { antialias: false });
+    if (!gl) return;
+    const sh = (type: number, src: string) => {
+      const x = gl.createShader(type)!;
+      gl.shaderSource(x, src);
+      gl.compileShader(x);
+      return x;
+    };
+    const pr = gl.createProgram()!;
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, "attribute vec2 pos;varying vec2 uv;void main(){uv=pos*0.5+0.5;uv.y=1.0-uv.y;gl_Position=vec4(pos,0.0,1.0);}"));
+    gl.attachShader(
+      pr,
+      sh(
+        gl.FRAGMENT_SHADER,
+        "precision mediump float;varying vec2 uv;uniform sampler2D img;uniform vec2 res;uniform vec2 isz;uniform float t;uniform float wig;" +
+          "void main(){float y=uv.y*res.y;float dx=(sin(t*0.8+y*0.016)*wig+sin(t*0.45+y*0.007)*wig*0.6)/res.x;" +
+          "float dy=(sin(t*0.6+uv.x*res.x*0.012)*wig*0.5)/res.y;" +
+          "float tiles=(res.x/res.y)/(isz.x/isz.y);vec2 tc=vec2((uv.x+dx-0.5)*tiles+0.5,clamp(uv.y+dy,0.002,0.998));tc.x=fract(tc.x);" +
+          "gl_FragColor=vec4(texture2D(img,tc).rgb,1.0);}",
+      ),
+    );
+    gl.linkProgram(pr);
+    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return;
+    gl.useProgram(pr);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(pr, "pos");
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const U = (n: string) => gl.getUniformLocation(pr, n);
+    let ok = false, raf = 0, size = [1, 1], gone = false;
+    const im = new Image();
+    im.onload = () => {
+      if (gone) return;
+      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      size = [im.naturalWidth, im.naturalHeight];
+      ok = true;
+      onReady();
+    };
+    im.src = BG_SRC;
+    const frame = (now: number) => {
+      raf = requestAnimationFrame(frame);
+      if (!ok || document.hidden) return;
+      const w = Math.round(cv.clientWidth), h = Math.round(cv.clientHeight);
+      if (cv.width !== w || cv.height !== h) {
+        cv.width = w;
+        cv.height = h;
+        gl.viewport(0, 0, w, h);
+      }
+      gl.uniform2f(U("res"), w, h);
+      gl.uniform2f(U("isz"), size[0], size[1]);
+      gl.uniform1f(U("t"), now / 1000);
+      gl.uniform1f(U("wig"), WIGGLE_PX);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => {
+      gone = true;
+      cancelAnimationFrame(raf);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return <canvas ref={ref} className="pr-liquid" aria-hidden="true" />;
 }
 
 // ---------------------------------------------------------------- drawing the dog
@@ -289,8 +377,24 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
   const [saving, setSaving] = useState(false);
   const [left, setLeft] = useState("");
   const [copied, setCopied] = useState(false);
+  const [liq, setLiq] = useState(false); // the liquid background is running (so the still one can go)
   const inputRef = useRef<HTMLInputElement>(null);
   const overAt = useRef(0);
+  // INVITE A FRIEND: someone opened your link (?vs=NAME&g=12&d=day): their result for today, to beat
+  const [rival, setRival] = useState<{ name: string; g: number } | null>(null);
+  const [shared, setShared] = useState("");
+  // HEAD TO HEAD
+  const [duel, setDuel] = useState<DuelRoom | null>(null);
+  const [duelOpen, setDuelOpen] = useState(false);
+  const [duelCode, setDuelCode] = useState("");
+  const [duelMsg, setDuelMsg] = useState("");
+  const [tick, setTick] = useState(0);
+  const duelRound = useRef(0);
+  const clockOff = useRef(0); // the server's clock minus this device's
+  const versus = !!duel && duel.players.length === 2;
+  const foe = versus ? duel!.players[1 - duel!.seat] : null;
+  const waitLeft = versus ? Math.max(0, Math.ceil((duel!.start - clockOff.current - Date.now()) / 1000)) : 0;
+  void tick;
 
   const words = useMemo(() => rankList(puzzle), [puzzle]);
   const ranks = useMemo(() => new Map(words.map((w, i) => [w, i + 1])), [words]);
@@ -337,6 +441,17 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
     setMsg("Ping any word to start.");
     setReady(true);
     loadBoards(d);
+    // links: ?vs=NAME&g=12&d=3 (a friend's result to beat today) and ?room=ABCD (a head to head room)
+    try {
+      const q = new URLSearchParams(window.location.search);
+      const g = Number(q.get("g"));
+      if (q.get("vs") && Number(q.get("d")) === d && Number.isInteger(g) && g >= 1 && g <= 999) setRival({ name: (q.get("vs") || "").toUpperCase().replace(/[^A-Z0-9 _.\-]/g, "").slice(0, 12) || "A FRIEND", g });
+      const room = (q.get("room") || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4);
+      if (room.length === 4) {
+        setDuelCode(room);
+        setDuelOpen(true);
+      }
+    } catch {}
   }, [loadBoards]);
 
   // save today's round after every change (practice rounds aren't saved)
@@ -358,11 +473,61 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
     return () => window.clearInterval(id);
   }, [day]);
 
+  // ---------------------------------------------------------------- HEAD TO HEAD
+  const duelCall = useCallback(async (op: string, more: Record<string, unknown> = {}) => {
+    try {
+      const res = await fetch("/api/radar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ act: "duel", op, device: deviceId(), owner: read(OWNER_KEY) || undefined, ...more }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setDuelMsg(DUEL_WHY[String(data.error)] || "HEAD TO HEAD IS OFFLINE RIGHT NOW");
+        return null;
+      }
+      clockOff.current = Number(data.now) - Date.now();
+      setDuel(data as DuelRoom);
+      setDuelMsg("");
+      return data as DuelRoom;
+    } catch {
+      setDuelMsg("HEAD TO HEAD IS OFFLINE RIGHT NOW");
+      return null;
+    }
+  }, []);
+  const duelCodeNow = duel?.code;
+  // while you're in a room: ask how it stands every second and a half (and tick the countdown)
+  useEffect(() => {
+    if (!duelCodeNow) return;
+    const a = window.setInterval(() => void duelCall("poll", { code: duelCodeNow }), 1500);
+    const b = window.setInterval(() => setTick((n) => n + 1), 250);
+    return () => {
+      window.clearInterval(a);
+      window.clearInterval(b);
+    };
+  }, [duelCodeNow, duelCall]);
+  // a new round in the room (the first one, or a rematch): the same new word for both
+  useEffect(() => {
+    if (!duel || duel.players.length < 2 || duelRound.current === duel.round) return;
+    duelRound.current = duel.round;
+    setPractice(true);
+    setPuzzle(PRACTICE[duel.word % PRACTICE.length]);
+    setGuesses([]);
+    setLast(null);
+    setOver(false);
+    setWon(false);
+    setSel(0);
+    setDuelOpen(false);
+    setMsg(`HEAD TO HEAD vs ${duel.players[1 - duel.seat].name}: the first to find the word wins.`);
+  }, [duel]);
+  const sendDuel = (list: Guess[], done: boolean, didWin: boolean) => {
+    if (!duel) return;
+    const mine = list.filter((g) => !g.hint);
+    void duelCall("state", { code: duel.code, n: mine.length, best: list.reduce((m, g) => Math.min(m, g.r), 99999), done, won: didWin });
+  };
+
   // ---- a round ends: the leaves are paid out once (daily rounds only)
   const finish = (didWin: boolean, list: Guess[]) => {
     setOver(true);
     setWon(didWin);
     overAt.current = performance.now();
+    sendDuel(list, true, didWin);
     if (!practice && !paid) {
       const pts = radarPoints(didWin, list.filter((g) => !g.hint).length, list.filter((g) => g.hint).length);
       const pay = Math.round(pts / 2);
@@ -376,7 +541,7 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
     }
   };
   const guess = (raw: string, hint = false) => {
-    if (over) return;
+    if (over || waitLeft > 0) return;
     const w = knownWord(raw, ranks);
     if (!w) {
       setMsg(`"${raw.trim().toUpperCase().slice(0, 20)}" isn't on the radar (it knows ${words.length.toLocaleString("en-US")} words). Try another.`);
@@ -396,13 +561,56 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
     if (g.r === 1) {
       finish(true, list);
       setMsg(`FOUND IT: ${w.toUpperCase()}!`);
-    } else
+    } else {
+      sendDuel(list, false, false);
       setMsg(
         g.r <= 20 ? `SO close. ${dog.name} is losing it.` : g.r <= 100 ? "Very close." : g.r <= 500 ? `Getting there. ${dog.name} is up.` : g.r <= 1500 ? `Far away. ${dog.name} opened an eye.` : `Ice cold. ${dog.name} sleeps.`,
       );
+    }
   };
+  const foeWon = versus && duel!.win >= 0 && duel!.win !== duel!.seat && duelRound.current === duel!.round;
+  useEffect(() => {
+    if (!foeWon || over) return;
+    const g: Guess = { w: words[0], r: 1, hint: true, a: 0 };
+    setGuesses((l) => [...l, g]);
+    setLast(g);
+    setOver(true);
+    setWon(false);
+    overAt.current = performance.now();
+    setMsg(`${foe?.name ?? "THEY"} found it first: ${words[0].toUpperCase()}.`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [foeWon, over]);
+  const makeRoom = () => name.trim() ? void duelCall("make", { name: name.trim() }) : setDuelMsg("TYPE YOUR NAME FIRST");
+  const joinRoom = () => (name.trim() ? (duelCode.length === 4 ? void duelCall("join", { code: duelCode, name: name.trim() }) : setDuelMsg("THE CODE HAS 4 LETTERS")) : setDuelMsg("TYPE YOUR NAME FIRST"));
+  const roomLink = () => `${window.location.origin}/games/pink-radar?room=${duel?.code ?? ""}`;
+  // INVITE A FRIEND: a link to the game. After you found today's word it carries your result, for them to beat.
+  const share = async (url: string, textLine: string) => {
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "PINK RADAR", text: textLine, url });
+        return;
+      }
+    } catch {
+      return; // (they closed the share sheet)
+    }
+    try {
+      await navigator.clipboard.writeText(`${textLine} ${url}`);
+      setShared("LINK COPIED: PASTE IT TO YOUR FRIEND");
+    } catch {
+      setShared(url);
+    }
+    window.setTimeout(() => setShared(""), 4000);
+  };
+  const invite = () => {
+    const base = `${window.location.origin}/games/pink-radar`;
+    if (!practice && over && won) {
+      const who = (boards?.mine?.name || name.trim() || "A FRIEND").slice(0, 12);
+      void share(`${base}?vs=${encodeURIComponent(who)}&g=${mineCount}&d=${day}`, `I found today's PINK RADAR word in ${mineCount} ${mineCount === 1 ? "guess" : "guesses"}. Beat that:`);
+    } else void share(base, "Play PINK RADAR with me: one secret word a day.");
+  };
+
   const giveHint = () => {
-    if (over) return;
+    if (over || waitLeft > 0) return;
     const best = guesses.reduce((m, g) => Math.min(m, g.r), words.length);
     let r = Math.max(2, Math.floor(best / 2));
     while (r > 1 && guesses.some((g) => g.r === r)) r--;
@@ -410,7 +618,7 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
     guess(words[r - 1], true);
   };
   const giveUp = () => {
-    if (over) return;
+    if (over || waitLeft > 0) return;
     const g: Guess = { w: words[0], r: 1, hint: true, a: 0 };
     const list = [...guesses, g];
     setGuesses(list);
@@ -743,7 +951,8 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
   const myCoat = coatOf(coat);
 
   return (
-    <div className="pr-root" style={{ fontFamily: pixelFont }}>
+    <div className={`pr-root ${liq ? "pr-liq" : ""}`} style={{ fontFamily: pixelFont }}>
+      <Liquid onReady={() => setLiq(true)} />
       <a
         className="pr-back"
         href="/"
@@ -758,7 +967,27 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
       <div className="pr-wrap">
         <main className="pr-panel pr-main">
           <h1 className="pr-title">PINK RADAR</h1>
-          <div className="pr-sub">{practice ? "PRACTICE · DOESN'T COUNT" : `THE DAILY SECRET WORD · #${day}`}</div>
+          <div className="pr-sub">{versus ? `HEAD TO HEAD · ROOM ${duel!.code} · ROUND ${duel!.round}` : practice ? "PRACTICE · DOESN'T COUNT" : `THE DAILY SECRET WORD · #${day}`}</div>
+          {rival && !practice && (
+            <div className="pr-vs">
+              <b>{rival.name}</b> FOUND TODAY&apos;S WORD IN <b>{rival.g}</b> {rival.g === 1 ? "GUESS" : "GUESSES"}. {over ? (won ? (mineCount < rival.g ? `YOU WIN: ${mineCount} vs ${rival.g}!` : mineCount === rival.g ? "A DRAW!" : `${rival.name} WINS: ${rival.g} vs ${mineCount}.`) : `${rival.name} WINS.`) : "BEAT THAT."}
+            </div>
+          )}
+          {versus && (
+            <div className="pr-vs">
+              {waitLeft > 0 ? (
+                <>
+                  GET READY... <b>{waitLeft}</b>
+                </>
+              ) : (
+                <>
+                  VS <b>{foe!.name}</b> · {foe!.n} {foe!.n === 1 ? "GUESS" : "GUESSES"} · CLOSEST{" "}
+                  <b style={{ color: foe!.best ? GROUPS[groupOf(foe!.best)].dot : "#fff" }}>{foe!.best || "-"}</b>
+                  {foe!.done && !foe!.won ? " · GAVE UP" : ""}
+                </>
+              )}
+            </div>
+          )}
 
           <form
             className="pr-form"
@@ -769,8 +998,8 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
               inputRef.current?.focus();
             }}
           >
-            <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} disabled={over} autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={24} placeholder={over ? "done for today" : "type any word"} aria-label="Your guess" />
-            <button className="pr-go" disabled={over}>
+            <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} disabled={over || waitLeft > 0} autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={24} placeholder={waitLeft > 0 ? "get ready..." : over ? (practice ? "round over" : "done for today") : "type any word"} aria-label="Your guess" />
+            <button className="pr-go" disabled={over || waitLeft > 0}>
               PING
             </button>
           </form>
@@ -795,7 +1024,7 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
           {over && (
             <div className="pr-dash">
               <h2>
-                {won ? "FOUND IT" : "GAVE UP"}: {words[0].toUpperCase()}
+                {versus ? (won ? "YOU WON" : foeWon ? `${foe!.name} WON` : "NOBODY WON") : won ? "FOUND IT" : "GAVE UP"}: {words[0].toUpperCase()}
               </h2>
               <div className="pr-big">
                 {won ? "in" : "after"} {mineCount} {mineCount === 1 ? "guess" : "guesses"}
@@ -833,7 +1062,16 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
                 <button type="button" onClick={copyResult}>
                   {copied ? "COPIED" : "COPY RESULT"}
                 </button>
-                {practice ? (
+                {versus ? (
+                  <>
+                    <button type="button" className="pr-go" onClick={() => void duelCall("again", { code: duel!.code })}>
+                      REMATCH
+                    </button>
+                    <button type="button" onClick={backToDaily}>
+                      LEAVE THE ROOM
+                    </button>
+                  </>
+                ) : practice ? (
                   <>
                     <button type="button" onClick={startPractice}>
                       ANOTHER WORD
@@ -848,6 +1086,7 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
                   </button>
                 )}
               </div>
+              {versus && over && <div className="pr-cap">REMATCH STARTS A NEW WORD FOR BOTH OF YOU (ONCE THE ROUND IS OVER FOR BOTH).</div>}
               {!practice && (
                 <div className="pr-next">
                   NEXT WORD IN <b>{left}</b>
@@ -900,7 +1139,7 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
                 </button>
               </>
             )}
-            {practice && !over && (
+            {practice && !versus && !over && (
               <button type="button" onClick={backToDaily}>
                 BACK TO TODAY
               </button>
@@ -908,7 +1147,23 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
             <button type="button" onClick={() => setShop(true)}>
               DOG SHOP
             </button>
+            {!versus && (
+              <>
+                <button type="button" onClick={invite}>
+                  INVITE A FRIEND
+                </button>
+                <button type="button" onClick={() => setDuelOpen(true)}>
+                  HEAD TO HEAD
+                </button>
+              </>
+            )}
+            {versus && !over && (
+              <button type="button" onClick={backToDaily}>
+                LEAVE THE ROOM
+              </button>
+            )}
           </div>
+          {shared && <div className="pr-msg">{shared}</div>}
         </main>
 
         <aside className="pr-side">
@@ -963,6 +1218,62 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
         </aside>
       </div>
 
+      {duelOpen && (
+        <div className="pr-shopwrap" onClick={(e) => e.target === e.currentTarget && !duel && setDuelOpen(false)}>
+          <div className="pr-panel pr-shop" role="dialog" aria-label="Head to head">
+            <h2 className="pr-title" style={{ fontSize: 18 }}>
+              HEAD TO HEAD
+            </h2>
+            {!duel ? (
+              <>
+                <div className="pr-cap">TWO PLAYERS, ONE SECRET WORD. THE FIRST TO FIND IT WINS. IT DOESN&apos;T TOUCH YOUR DAILY WORD.</div>
+                <div className="pr-form" style={{ marginTop: 10 }}>
+                  <input value={name} onChange={(e) => setName(e.target.value.toUpperCase().slice(0, 12))} maxLength={12} placeholder="your name" aria-label="Your name" autoComplete="off" />
+                </div>
+                <div className="pr-tools">
+                  <button type="button" className="pr-go" onClick={makeRoom}>
+                    MAKE A ROOM
+                  </button>
+                </div>
+                <div className="pr-cap" style={{ marginTop: 14 }}>
+                  OR JOIN A FRIEND&apos;S ROOM WITH THEIR CODE
+                </div>
+                <div className="pr-form">
+                  <input value={duelCode} onChange={(e) => setDuelCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 4))} maxLength={4} placeholder="code" aria-label="Room code" autoComplete="off" />
+                  <button type="button" className="pr-go" onClick={joinRoom}>
+                    JOIN
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="pr-cap">YOUR ROOM CODE</div>
+                <div className="pr-code">{duel.code}</div>
+                <div className="pr-cap">TELL YOUR FRIEND THE CODE, OR SEND THEM THE LINK. THE ROUND STARTS WHEN THEY&apos;RE IN.</div>
+                <div className="pr-tools">
+                  <button type="button" className="pr-go" onClick={() => void share(roomLink(), `Play me at PINK RADAR. Room code ${duel.code}:`)}>
+                    SEND THE LINK
+                  </button>
+                  <button type="button" onClick={backToDaily}>
+                    CANCEL
+                  </button>
+                </div>
+                <div className="pr-msg pr-wait">WAITING FOR YOUR FRIEND...</div>
+              </>
+            )}
+            {duelMsg && <div className="pr-msg">{duelMsg}</div>}
+            {shared && <div className="pr-msg">{shared}</div>}
+            {!duel && (
+              <div className="pr-tools">
+                <button type="button" onClick={() => setDuelOpen(false)}>
+                  CLOSE
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {shop && (
         <div className="pr-shopwrap" onClick={(e) => e.target === e.currentTarget && setShop(false)}>
           <div className="pr-panel pr-shop" role="dialog" aria-label="Dog shop">
@@ -1007,8 +1318,16 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
         .pr-root * { box-sizing: border-box; }
         /* THE BACKGROUND PICTURE (public/radar/bg.jpg): behind everything, faded and a little soft so it doesn't pull focus.
            More of it: raise opacity (0.2 = faint, 0.5 = strong). Another picture: replace the file. */
-        .pr-root::before { content: ""; position: fixed; inset: 0; background: url(/radar/bg.jpg) center / cover no-repeat; opacity: 0.2; filter: blur(1.5px); pointer-events: none; z-index: 0; }
+        .pr-root::before { content: ""; position: fixed; inset: 0; background: url(/radar/bg.jpg) center top / auto 100vh repeat-x; opacity: 0.2; filter: blur(1px); pointer-events: none; z-index: 0; }
+        /* (zoomed out: the WHOLE picture fits the height of the screen, and it repeats side by side on a wide screen) */
+        .pr-vs { border: 2px solid #ffd84a; background: #120a20; padding: 8px; font-size: 8px; color: #d8cbee; margin: 0 0 10px; line-height: 1.8; overflow-wrap: anywhere; }
+        .pr-vs b { color: #fff; }
+        .pr-code { font-size: 34px; letter-spacing: 6px; color: #ffd84a; text-align: center; margin: 8px 0; }
+        .pr-wait { animation: pr-blink 0.9s steps(2, jump-none) infinite; }
         .pr-wrap { position: relative; z-index: 1; }
+        .pr-liquid { position: fixed; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; pointer-events: none; z-index: 0; }
+        .pr-liq .pr-liquid { opacity: 0.2; }
+        .pr-liq::before { display: none; }
         /* POST SCORE: the name box blinks and shines until you've posted, so nobody misses it */
         .pr-callhead { font-size: 8px; color: #ffd84a; text-align: center; margin: 4px 0 8px; animation: pr-blink 0.9s steps(2, jump-none) infinite; }
         .pr-callout { padding: 6px; border: 2px solid #ffd84a; background: #2a1640; animation: pr-glow 1.1s ease-in-out infinite; }
