@@ -181,7 +181,7 @@ function Liquid({ onReady }: { onReady: () => void }) {
 // ---------------------------------------------------------------- liquid dripping off the panels
 // Light blue goo, in chunky pixels, like the drips on the WET SOCKS cover: a wavy fringe hangs off the bottom edge of a
 // panel and drips grow out of it, let go of a drop and grow back; a thinner fringe hangs just inside the top edge, and
-// now and then a drop runs down the inside of the two side edges. The pink frame itself stays pink.
+// goo runs down the inside of the two side edges with fat drops sliding through it. The pink frame itself stays pink.
 // Put <Drips /> inside any box that has position: relative. Colours and sizes:
 const GOO = "#5ce8ff", GOO_LIGHT = "#e2fcff", GOO_DARK = "#1a9ac8";
 const DRIP_PX = 2; // how big one goo pixel is on screen
@@ -198,6 +198,21 @@ function Drips() {
       still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     } catch {}
     let W = 0, H = 0; // the panel, in goo pixels
+    // WHAT'S UNDERNEATH: if another panel sits right below this one (within reach of a drop), the goo CONNECTS to it:
+    // drops land on its top edge with a little splash, and some drips stretch into a strand that reaches it, holds,
+    // then snaps. land = how far down that panel's top edge is (in goo pixels below this panel), 0 = nothing there.
+    let land = 0, looked = -10;
+    const lookBelow = () => {
+      const me = box.getBoundingClientRect();
+      let best = 0;
+      document.querySelectorAll(".pr-panel").forEach((el) => {
+        if (el === box) return;
+        const r = el.getBoundingClientRect();
+        const gap = r.top - me.bottom;
+        if (gap >= 4 && gap <= DRIP_ROOM - 6 && r.left < me.right - 20 && r.right > me.left + 20 && (!best || gap < best)) best = gap;
+      });
+      land = best ? Math.round(best / DRIP_PX) : 0;
+    };
     const size = () => {
       W = Math.ceil(box.clientWidth / DRIP_PX) + 2;
       H = Math.ceil(box.clientHeight / DRIP_PX) + 2;
@@ -228,6 +243,10 @@ function Drips() {
       c.globalAlpha = 1;
     };
     const draw = (t: number) => {
+      if (t - looked > 0.5) {
+        looked = t;
+        lookBelow();
+      }
       c.clearRect(0, 0, cv.width, cv.height);
       const seed = W * 0.37;
       // ---- the bottom edge: a wavy fringe hanging off the frame ----
@@ -244,11 +263,48 @@ function Drips() {
         const w = hash2(i, 2) > 0.6 ? 3 : 2;
         const L = 4 + hash2(i, 4) * 10;
         const u = (t / (3.2 + hash2(i, 5) * 4) + hash2(i, 6)) % 1;
-        if (u < 0.55) stem(x, H, L * (0.4 + 0.6 * ease(u / 0.55)), w);
+        if (land && hash2(i, 7) > 0.45) {
+          // A STRAND that reaches the panel below: it stretches down, sticks (a little puddle where it lands, thin in the
+          // middle), holds, then snaps in the middle: the top half pulls back up, the bottom half sinks into the puddle
+          const full = land - 1;
+          if (u < 0.3) stem(x, H, 2 + (full - 2) * ease(u / 0.3), w);
+          else if (u < 0.72) {
+            const wob = Math.round(Math.sin(t * 3 + i) * 0.6);
+            R(x, H, w, Math.ceil(full * 0.35), GOO);
+            R(x + (w > 2 ? 1 : 0) + wob, H + Math.floor(full * 0.3), 1, Math.ceil(full * 0.45), GOO);
+            R(x, H + Math.floor(full * 0.7), w, Math.ceil(full * 0.3), GOO);
+            R(x, H, 1, Math.ceil(full * 0.35), GOO_LIGHT);
+            R(x - 2, H + full - 1, w + 4, 2, GOO); // the puddle it made on the panel below
+            R(x - 1, H + full - 1, 1, 1, GOO_LIGHT);
+          } else if (u < 0.86) {
+            const f = (u - 0.72) / 0.14;
+            stem(x, H, Math.max(2, full * 0.4 * (1 - ease(f)) + 2), w);
+            const low = Math.round(full * 0.35 * (1 - f));
+            R(x, H + full - low, w, low, GOO);
+            R(x - 2, H + full - 1, w + 4, 2, GOO);
+          } else {
+            stem(x, H, 2, w);
+            c.globalAlpha = 1 - (u - 0.86) / 0.14; // (the puddle soaks away)
+            R(x - 2, H + full - 1, w + 4, 2, GOO);
+            c.globalAlpha = 1;
+          }
+        } else if (u < 0.55) stem(x, H, L * (0.4 + 0.6 * ease(u / 0.55)), w);
         else if (u < 0.82) {
           const f = (u - 0.55) / 0.27;
           stem(x, H, L * (1 - 0.6 * ease(Math.min(1, f * 2))), w);
-          drop(x, H + L + f * f * (DRIP_ROOM / DRIP_PX - L - 5), w, 1 - f * f);
+          if (land) {
+            // the drop falls onto the panel below and splashes there
+            const from = Math.min(L, land - 4), fall = land - 4 - from, g = Math.min(1, f * 1.5);
+            if (g < 1) drop(x, H + from + g * g * fall, w, 1);
+            else {
+              const k = (f * 1.5 - 1) / 0.5; // 0 to 1 after it lands
+              c.globalAlpha = 1 - k;
+              R(x - 1 - Math.round(k * 3), H + land - 2, w + 2 + Math.round(k * 6), 2, GOO);
+              R(x - 2 - Math.round(k * 5), H + land - 3 - Math.round(k * 2), 1, 1, GOO_LIGHT);
+              R(x + w + 1 + Math.round(k * 5), H + land - 3 - Math.round(k * 2), 1, 1, GOO_LIGHT);
+              c.globalAlpha = 1;
+            }
+          } else drop(x, H + L + f * f * (DRIP_ROOM / DRIP_PX - L - 5), w, 1 - f * f);
         } else stem(x, H, L * 0.4, w);
       }
       // ---- just inside the top edge: a thinner fringe, with short drips that swell and shrink ----
@@ -262,11 +318,23 @@ function Drips() {
         const x = Math.round(((i + 0.2 + hash2(i, 11) * 0.6) * W) / m);
         stem(x, 1, 2 + (hash2(i, 12) * 4 + 1) * (0.5 + 0.5 * Math.sin(t * (0.5 + hash2(i, 13)) + i * 2)), 2);
       }
-      // ---- a drop running down the inside of each side edge, now and then ----
-      for (let side = 0; side < 2; side++) {
-        const u = (t / (7 + side * 2.3) + side * 0.4 + hash2(W, side)) % 1;
-        if (u < 0.6) drop(side ? W - 5 : 2, 3 + (u / 0.6) * (H - 8), 2, 1);
+      // ---- the two side edges: goo runs down the inside of the frame (its waves travel downward), with fat drops
+      //      sliding down through it ----
+      for (let y = 2; y < H - 1; y++) {
+        for (let side = 0; side < 2; side++) {
+          const th = Math.max(1, Math.min(3, Math.round(1.6 + Math.sin(y * 0.3 + seed + side * 2 - t * 1.6) * 1.1 + Math.sin(y * 0.11 + side - t * 0.6) * 0.8)));
+          const x = side ? W - 1 - th : 1;
+          R(x, y, th, 1, GOO);
+          R(side ? x - 1 : x + th, y, 1, 1, GOO_DARK);
+          if (hash2(y, 20 + side) > 0.82) R(side ? W - 2 : 1, y, 1, 1, GOO_LIGHT);
+        }
       }
+      for (let side = 0; side < 2; side++)
+        for (let i = 0; i < 3; i++) {
+          const u = (t / (5 + i * 1.7 + side * 0.9) + hash2(i, 30 + side) + hash2(W, side)) % 1;
+          // (it speeds up as it goes, like a real drop, and is gone at the bottom)
+          drop(side ? W - 5 : 2, 3 + u * u * (H - 9), 2, u > 0.9 ? (1 - u) * 10 : 1);
+        }
     };
     size();
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(size) : null;

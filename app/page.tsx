@@ -202,6 +202,7 @@ const ITEM_ICONS: Record<string, string> = {
   "Pink Hell": "/icons/pinkhell.webp",
   "Pink Rush": "/icons/pinkrush.webp",
   "Pink Kart": "/icons/pinkkart.webp",
+  "Pink Radar": "/icons/pinkradar.webp", // PINK BARK, wagging
   "Pink Dive": "/icons/pinkdive.webp",
   "Pink Treasure": "/icons/pinktreasure.webp",
   Back: "/icons/arrow.webp",
