@@ -196,7 +196,7 @@ const ZONE_SONGS: { title: string; file: string }[] = [
   { title: "pinkmane random beat [cartman playing cart off a cart]", file: "/music/beat-6.mp3" },
   { title: "pinkmane random beat [jellycrystal]", file: "/music/beat-16.mp3" },
   { title: "pinkmane random beat [nightshade]", file: "/music/beat-12.mp3" },
-  { title: "pinkmane random beat [dumb dutch blonde]", file: "/music/beat-9.mp3" },
+  { title: "pinkmane random beat [skeleton trip]", file: "/music/beat-9.mp3" },
   { title: "pinkmane random beat [wicked kid]", file: "/music/beat-13.mp3" },
   { title: "pinkmane random beat [oggy spacesip]", file: "/music/beat-17.mp3" },
   { title: "pinkmane random beat [gotta dip]", file: "/music/beat-10.mp3" },

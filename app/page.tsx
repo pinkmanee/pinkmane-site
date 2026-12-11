@@ -249,7 +249,7 @@ const VOID_BEATS: Track[] = [
   { title: "pinkmane random beat [cartman playing cart off a cart]", file: "/music/beat-6.mp3", bpm: 126, offset: 0, link: "https://soundcloud.com/pinkmanee" },
   { title: "pinkmane random beat [jellycrystal]", file: "/music/beat-16.mp3", bpm: 118, offset: 0, link: "https://soundcloud.com/pinkmanee" },
   { title: "pinkmane random beat [nightshade]", file: "/music/beat-12.mp3", bpm: 116, offset: 0, link: "https://soundcloud.com/pinkmanee" },
-  { title: "pinkmane random beat [dumb dutch blonde]", file: "/music/beat-9.mp3", bpm: 132, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane random beat [skeleton trip]", file: "/music/beat-9.mp3", bpm: 132, offset: 0, link: "https://soundcloud.com/pinkmanee" },
   { title: "pinkmane random beat [wicked kid]", file: "/music/beat-13.mp3", bpm: 125, offset: 0, link: "https://soundcloud.com/pinkmanee" },
   { title: "pinkmane random beat [oggy spacesip]", file: "/music/beat-17.mp3", bpm: 132, offset: 0, link: "https://soundcloud.com/pinkmanee" },
   { title: "pinkmane random beat [gotta dip]", file: "/music/beat-10.mp3", bpm: 136, offset: 0, link: "https://soundcloud.com/pinkmanee" },
@@ -5428,9 +5428,9 @@ activeGame === "rush" ? (
           flex-wrap: nowrap;
           align-items: flex-end;
           justify-content: flex-end;
-          gap: 7px;
+          gap: 5px;
           max-width: none;
-          transform: scale(0.8);
+          transform: none;
           transform-origin: right bottom;
           pointer-events: none;
         }
@@ -6195,21 +6195,29 @@ activeGame === "rush" ? (
           align-items: center;
           gap: 4px;
         }
+        /* SUBTLE: small and see-through, so they're there when you look for them but don't shout */
+        .hh-keys {
+          opacity: 0.55;
+          gap: 5px 12px;
+        }
         .hh-key {
-          min-width: 22px;
-          padding: 5px 7px;
-          border: 2px solid #fff;
-          border-radius: 4px;
-          box-shadow: 0 3px 0 #fff;
+          min-width: 13px;
+          padding: 3px 4px;
+          border: 1px solid #fff;
+          border-radius: 3px;
+          box-shadow: 0 1px 0 #fff;
           color: #fff;
-          font-size: 9px;
+          font-size: 6px;
           text-align: center;
           background: rgba(0, 0, 0, 0.35);
         }
+        .hh-keygroup {
+          gap: 3px;
+        }
         .hh-keylabel {
           color: #fff;
-          font-size: 8px;
-          margin-left: 4px;
+          font-size: 6px;
+          margin-left: 3px;
           text-shadow: 1px 1px 0 #000;
         }
         .hh-hint {

@@ -16,7 +16,7 @@ import { useHasMouse } from "./useHasMouse";
 //   - PINK HUNT: shoot the flying PINKMANEs in the background: far away (small) = 20, middle = 15, close (big) = 10.
 //     The ROCKET gets everything near where it blows up, but only 5 points each.
 //     The first kill starts a 60 second round; when it ends you can save your score (online Top 10, board "gun").
-//     Score + time + the TOP 3 are in the top right corner.
+//     Score + time + the TOP 3 are in the top right corner (an easter egg: the box only shows up after your first kill).
 //   - FX VOLUME: small - and + buttons in the bottom left corner, next to BASS QUAKE (like the PSP's). SHOOT them to turn
 //     the gun sounds down / up.
 //   - sliders (BASS QUAKE, VOL) and the handheld's D-pad still react instantly
@@ -379,6 +379,8 @@ export default function GunCursor({ active, muted, font }: Props) {
     // lock = the round just ended: no new round until its Top 10 box has been closed
     // streak = kills in a row without a miss, bestStreak = the longest one this round, trip = TRIP MODE seconds left
     const hunt = { score: 0, kills: 0, timeLeft: 0, on: false, best: 0, lock: 0, streak: 0, bestStreak: 0, trip: 0 };
+    // AN EASTER EGG: the PINK HUNT box (top right) stays hidden until you shoot your first flying ratchet
+    let huntSeen = false;
     let hypeWait = 0; // seconds until shooting the hype man gives points again
     let tripShown = false;
     const tripSay = (on: boolean) => window.dispatchEvent(new CustomEvent("pinkmane-trip", { detail: { on } }));
@@ -523,6 +525,7 @@ export default function GunCursor({ active, muted, font }: Props) {
       el.style.animationFillMode = "backwards";
       // points
       if (hunt.lock > 0) return;
+      huntSeen = true;
       if (!hunt.on) {
         hunt.on = true;
         hunt.timeLeft = HUNT_TIME;
@@ -1279,7 +1282,7 @@ export default function GunCursor({ active, muted, font }: Props) {
       ctx.globalAlpha = 1;
       for (let i = pops.length - 1; i >= 0; i--) if (pops[i].life <= 0) pops.splice(i, 1);
       if (!isBusy) {
-        drawHunt();
+        if (huntSeen) drawHunt();
         if (shown) {
           drawGun();
           drawBar();
