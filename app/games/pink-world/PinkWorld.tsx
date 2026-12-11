@@ -12,21 +12,22 @@ import { worldNet } from "../../../game/world/online";
 // To add one: put the mp3 in public/music/ and add a line here.
 // sc: the song's SoundCloud page (players logged in with SoundCloud get a ♥ LIKE button while it plays).
 const SONGS = [
-  { title: "pinkmane's random ass beat 1", file: "/music/beat-6.mp3", beat: true },
-  { title: "pinkmane's random ass beat 2", file: "/music/beat-7.mp3", beat: true },
-  { title: "pinkmane's random ass beat 3", file: "/music/beat-8.mp3", beat: true },
-  { title: "pinkmane's random ass beat 4", file: "/music/beat-9.mp3", beat: true },
-  { title: "pinkmane's random ass beat 5", file: "/music/beat-10.mp3", beat: true },
-  { title: "pinkmane's random ass beat 6", file: "/music/beat-11.mp3", beat: true },
-  { title: "pinkmane's random ass beat 7", file: "/music/beat-12.mp3", beat: true },
-  { title: "pinkmane's random ass beat 8", file: "/music/beat-13.mp3", beat: true },
-  { title: "pinkmane's random ass beat 9", file: "/music/beat-14.mp3", beat: true },
-  { title: "pinkmane's random ass beat 10", file: "/music/beat-15.mp3", beat: true },
-  { title: "pinkmane's random ass beat 11", file: "/sounds/song.mp3", beat: true },
-  { title: "pinkmane's random ass beat 12", file: "/music/beat-2.mp3", beat: true },
-  { title: "pinkmane's random ass beat 13", file: "/music/beat-3.mp3", beat: true },
-  { title: "pinkmane's random ass beat 14", file: "/music/beat-4.mp3", beat: true },
-  { title: "pinkmane's random ass beat 15", file: "/music/beat-5.mp3", beat: true },
+  { title: "pinkmane random beat [cartman playing cart off a cart]", file: "/music/beat-6.mp3", beat: true },
+  { title: "pinkmane random beat [jellycrystal]", file: "/music/beat-16.mp3", beat: true },
+  { title: "pinkmane random beat [nightshade]", file: "/music/beat-12.mp3", beat: true },
+  { title: "pinkmane random beat [dumb dutch blonde]", file: "/music/beat-9.mp3", beat: true },
+  { title: "pinkmane random beat [wicked kid]", file: "/music/beat-13.mp3", beat: true },
+  { title: "pinkmane random beat [oggy spacesip]", file: "/music/beat-17.mp3", beat: true },
+  { title: "pinkmane random beat [gotta dip]", file: "/music/beat-10.mp3", beat: true },
+  { title: "pinkmane random beat [bumbu]", file: "/music/beat-11.mp3", beat: true },
+  { title: "pinkmane random beat [bee attack]", file: "/music/beat-14.mp3", beat: true },
+  { title: "pinkmane random beat [lost keys]", file: "/music/beat-7.mp3", beat: true },
+  { title: "pinkmane random beat [skate n create]", file: "/music/beat-15.mp3", beat: true },
+  { title: "pinkmane random beat 12", file: "/sounds/song.mp3", beat: true },
+  { title: "pinkmane random beat 13", file: "/music/beat-2.mp3", beat: true },
+  { title: "pinkmane random beat 14", file: "/music/beat-3.mp3", beat: true },
+  { title: "pinkmane random beat 15", file: "/music/beat-4.mp3", beat: true },
+  { title: "pinkmane random beat 16", file: "/music/beat-5.mp3", beat: true },
 ];
 
 // YOUR VIDEOS AND VISUALS: no list to edit. Drop mp4s into public/videos (big screen, with sound) and public/visuals
