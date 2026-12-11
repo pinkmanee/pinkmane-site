@@ -2963,8 +2963,9 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
                   const rank = i >= 0 ? i + 1 : board && board.top.length >= 10 ? null : named.rank;
                   return <div className="pd-board-you">{rank ? `YOU'RE #${rank} ON TODAY'S BOARD` : "YOU'RE ON TODAY'S BOARD (OUTSIDE THE TOP 10)"}</div>;
                 })()}
+              {!named && <div className="pd-callhead">▼ PUT YOUR NAME ON THE BOARD ▼</div>}
               <form
-                className="pd-form pd-board-form"
+                className={`pd-form pd-board-form ${named ? "" : "pd-callout"}`}
                 onSubmit={(e) => {
                   e.preventDefault();
                   void saveName();
@@ -2986,7 +2987,7 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
                   aria-label="Your name for today's board"
                 />
                 <button className="pd-btn" type="submit" disabled={saving}>
-                  {saving ? "..." : named ? "RENAME" : "ADD MY SCORE"}
+                  {saving ? "..." : named ? "RENAME" : "POST SCORE"}
                 </button>
               </form>
               {nameMsg && <div className="pd-note pd-bad">{nameMsg}</div>}
@@ -3278,6 +3279,16 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
         .pd-wheel-bright { display: flex; gap: 8px; align-items: center; font-size: 8px; }
         .pd-wheel-bright input { width: 96px; accent-color: ${PINK}; }
         .pd-board-form { margin-top: 10px; }
+        /* POST SCORE: the name box blinks and shines until you've posted, so nobody misses it */
+        .pd-callhead { font-size: 8px; color: #ffd84a; text-align: center; margin: 10px 0 0; animation: pd-callblink 0.9s steps(2, jump-none) infinite; }
+        .pd-callout { padding: 6px; border: 2px solid #ffd84a; background: #2a1640; animation: pd-callglow 1.1s ease-in-out infinite; }
+        .pd-callout .pd-input { border-color: #ffd84a; }
+        .pd-callout .pd-btn { position: relative; overflow: hidden; background: #ffd84a; color: #0b0614; border-color: #fff; }
+        .pd-callout .pd-btn::after { content: ""; position: absolute; top: -20%; bottom: -20%; width: 40%; left: -60%; background: linear-gradient(100deg, transparent, rgba(255,255,255,0.95), transparent); transform: skewX(-20deg); animation: pd-callshine 1.6s ease-in-out infinite; }
+        @keyframes pd-callblink { 0% { opacity: 1; } 100% { opacity: 0.25; } }
+        @keyframes pd-callglow { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,216,74,0); border-color: #ffd84a; } 50% { box-shadow: 0 0 18px 4px rgba(255,216,74,0.85); border-color: #ffffff; } }
+        @keyframes pd-callshine { 0% { left: -60%; } 60%, 100% { left: 130%; } }
+        @media (prefers-reduced-motion: reduce) { .pd-callhead, .pd-callout, .pd-callout .pd-btn::after { animation: none; } .pd-callout { box-shadow: 0 0 12px 2px rgba(255,216,74,0.6); } }
         .pd-board-form .pd-input { font-size: 13px; padding: 8px; }
         .pd-board-form .pd-btn { font-size: 8px; padding: 8px 10px; }
         .pd-board-ghosts { margin-top: 8px; font-size: 6px; color: rgba(255, 255, 255, 0.5); }

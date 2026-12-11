@@ -864,8 +864,10 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
                   YOU&apos;RE ON THE BOARD AS <b style={{ color: "#fff" }}>{boards.mine.name}</b> · {boards.mine.points} POINTS
                 </div>
               ) : won ? (
+                <>
+                <div className="pr-callhead">▼ PUT YOUR NAME ON THE BOARD ▼</div>
                 <form
-                  className="pr-form"
+                  className="pr-form pr-callout"
                   onSubmit={(e) => {
                     e.preventDefault();
                     saveName();
@@ -876,6 +878,7 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
                     {saving ? "..." : "POST SCORE"}
                   </button>
                 </form>
+                </>
               ) : (
                 <div className="pr-cap">GIVING UP IS 0 POINTS: NO BOARD TODAY. COME BACK TOMORROW.</div>
               )}
@@ -1002,6 +1005,20 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
       <style>{`
         .pr-root { min-height: 100vh; background: #0b0614; color: #fff; font-size: 10px; line-height: 1.5; padding: 44px 12px 40px; display: flex; justify-content: center; }
         .pr-root * { box-sizing: border-box; }
+        /* THE BACKGROUND PICTURE (public/radar/bg.jpg): behind everything, faded and a little soft so it doesn't pull focus.
+           More of it: raise opacity (0.2 = faint, 0.5 = strong). Another picture: replace the file. */
+        .pr-root::before { content: ""; position: fixed; inset: 0; background: url(/radar/bg.jpg) center / cover no-repeat; opacity: 0.2; filter: blur(1.5px); pointer-events: none; z-index: 0; }
+        .pr-wrap { position: relative; z-index: 1; }
+        /* POST SCORE: the name box blinks and shines until you've posted, so nobody misses it */
+        .pr-callhead { font-size: 8px; color: #ffd84a; text-align: center; margin: 4px 0 8px; animation: pr-blink 0.9s steps(2, jump-none) infinite; }
+        .pr-callout { padding: 6px; border: 2px solid #ffd84a; background: #2a1640; animation: pr-glow 1.1s ease-in-out infinite; }
+        .pr-callout input { border-color: #ffd84a; }
+        .pr-callout .pr-go { position: relative; overflow: hidden; background: #ffd84a; }
+        .pr-callout .pr-go::after { content: ""; position: absolute; top: -20%; bottom: -20%; width: 40%; left: -60%; background: linear-gradient(100deg, transparent, rgba(255,255,255,0.95), transparent); transform: skewX(-20deg); animation: pr-shine 1.6s ease-in-out infinite; }
+        @keyframes pr-blink { 0% { opacity: 1; } 100% { opacity: 0.25; } }
+        @keyframes pr-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,216,74,0); border-color: #ffd84a; } 50% { box-shadow: 0 0 18px 4px rgba(255,216,74,0.85); border-color: #ffffff; } }
+        @keyframes pr-shine { 0% { left: -60%; } 60%, 100% { left: 130%; } }
+        @media (prefers-reduced-motion: reduce) { .pr-callhead, .pr-callout, .pr-callout .pr-go::after { animation: none; } .pr-callout { box-shadow: 0 0 12px 2px rgba(255,216,74,0.6); } }
         .pr-back { position: fixed; left: 10px; top: 10px; z-index: 5; color: #fff; text-decoration: none; font-size: 9px; background: #2a1640; border: 2px solid #6a4c8c; padding: 7px 9px; }
         .pr-back:hover, .pr-back:focus-visible { border-color: #fff; outline: none; }
         .pr-wrap { width: 100%; max-width: 900px; display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; align-items: start; }
