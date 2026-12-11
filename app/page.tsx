@@ -238,25 +238,27 @@ const SONGS: Track[] = [
   { title: "gods psp (ft. TOMBFELL)", file: "/music/09.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee/gods-psp" },
 ];
 
-// YOUR BEATS. They only show as "pinkmane's random ass beat" + a number (the files are public/music/beat-2.mp3 ... beat-15.mp3;
-// beat 1 is public/sounds/song.mp3). The FIRST one in this list is the first thing the website plays.
+// YOUR BEATS. They only show as "pinkmane's random ass beat" + a number: the number is just the place in this list.
+// The ten NEW ones (December 2026) come first, the five older ones last. (The file names kept their old numbers:
+// beat-6.mp3 is shown as beat 1, and so on; the oldest one is public/sounds/song.mp3.)
+// The FIRST one in this list is the first thing the website plays.
 // ADD A BEAT: put beat-16.mp3 in public/music and add a line. bpm = how fast the backgrounds bounce (these are measured guesses).
 const VOID_BEATS: Track[] = [
-  { title: "pinkmane's random ass beat 6", file: "/music/beat-6.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
-  { title: "pinkmane's random ass beat 1", file: "/sounds/song.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
-  { title: "pinkmane's random ass beat 2", file: "/music/beat-2.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
-  { title: "pinkmane's random ass beat 3", file: "/music/beat-3.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
-  { title: "pinkmane's random ass beat 4", file: "/music/beat-4.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
-  { title: "pinkmane's random ass beat 5", file: "/music/beat-5.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
-  { title: "pinkmane's random ass beat 7", file: "/music/beat-7.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
-  { title: "pinkmane's random ass beat 8", file: "/music/beat-8.mp3", bpm: 158, offset: 0, link: "https://soundcloud.com/pinkmanee" },
-  { title: "pinkmane's random ass beat 9", file: "/music/beat-9.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
-  { title: "pinkmane's random ass beat 10", file: "/music/beat-10.mp3", bpm: 123, offset: 0, link: "https://soundcloud.com/pinkmanee" },
-  { title: "pinkmane's random ass beat 11", file: "/music/beat-11.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
-  { title: "pinkmane's random ass beat 12", file: "/music/beat-12.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
-  { title: "pinkmane's random ass beat 13", file: "/music/beat-13.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
-  { title: "pinkmane's random ass beat 14", file: "/music/beat-14.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
-  { title: "pinkmane's random ass beat 15", file: "/music/beat-15.mp3", bpm: 178, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane's random ass beat 1", file: "/music/beat-6.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane's random ass beat 2", file: "/music/beat-7.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane's random ass beat 3", file: "/music/beat-8.mp3", bpm: 158, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane's random ass beat 4", file: "/music/beat-9.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane's random ass beat 5", file: "/music/beat-10.mp3", bpm: 123, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane's random ass beat 6", file: "/music/beat-11.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane's random ass beat 7", file: "/music/beat-12.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane's random ass beat 8", file: "/music/beat-13.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane's random ass beat 9", file: "/music/beat-14.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane's random ass beat 10", file: "/music/beat-15.mp3", bpm: 178, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane's random ass beat 11", file: "/sounds/song.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane's random ass beat 12", file: "/music/beat-2.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane's random ass beat 13", file: "/music/beat-3.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane's random ass beat 14", file: "/music/beat-4.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane's random ass beat 15", file: "/music/beat-5.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
 ];
 
 // THE iPOD ON THE MAIN PAGE: a beat, a song, a beat, a song ... and when the songs run out, the rest of the beats.

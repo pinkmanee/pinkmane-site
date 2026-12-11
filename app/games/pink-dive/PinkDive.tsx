@@ -193,21 +193,21 @@ const BADGES: { id: string; name: string; how: string; icon: string }[] = [
 // MUSIC: every depth zone plays a different PINKMANE track (from the site's own music), muffled more and more the
 // deeper you are, with sonar pings from the MIDNIGHT ZONE down. index 0 = at the surface, then one per zone (ZONES).
 const ZONE_SONGS: { title: string; file: string }[] = [
-  { title: "pinkmane's random ass beat 6", file: "/music/beat-6.mp3" },
-  { title: "pinkmane's random ass beat 1", file: "/sounds/song.mp3" },
-  { title: "pinkmane's random ass beat 2", file: "/music/beat-2.mp3" },
-  { title: "pinkmane's random ass beat 3", file: "/music/beat-3.mp3" },
-  { title: "pinkmane's random ass beat 4", file: "/music/beat-4.mp3" },
-  { title: "pinkmane's random ass beat 5", file: "/music/beat-5.mp3" },
-  { title: "pinkmane's random ass beat 7", file: "/music/beat-7.mp3" },
-  { title: "pinkmane's random ass beat 8", file: "/music/beat-8.mp3" },
-  { title: "pinkmane's random ass beat 9", file: "/music/beat-9.mp3" },
-  { title: "pinkmane's random ass beat 10", file: "/music/beat-10.mp3" },
-  { title: "pinkmane's random ass beat 11", file: "/music/beat-11.mp3" },
-  { title: "pinkmane's random ass beat 12", file: "/music/beat-12.mp3" },
-  { title: "pinkmane's random ass beat 13", file: "/music/beat-13.mp3" },
-  { title: "pinkmane's random ass beat 14", file: "/music/beat-14.mp3" },
-  { title: "pinkmane's random ass beat 15", file: "/music/beat-15.mp3" },
+  { title: "pinkmane's random ass beat 1", file: "/music/beat-6.mp3" },
+  { title: "pinkmane's random ass beat 2", file: "/music/beat-7.mp3" },
+  { title: "pinkmane's random ass beat 3", file: "/music/beat-8.mp3" },
+  { title: "pinkmane's random ass beat 4", file: "/music/beat-9.mp3" },
+  { title: "pinkmane's random ass beat 5", file: "/music/beat-10.mp3" },
+  { title: "pinkmane's random ass beat 6", file: "/music/beat-11.mp3" },
+  { title: "pinkmane's random ass beat 7", file: "/music/beat-12.mp3" },
+  { title: "pinkmane's random ass beat 8", file: "/music/beat-13.mp3" },
+  { title: "pinkmane's random ass beat 9", file: "/music/beat-14.mp3" },
+  { title: "pinkmane's random ass beat 10", file: "/music/beat-15.mp3" },
+  { title: "pinkmane's random ass beat 11", file: "/sounds/song.mp3" },
+  { title: "pinkmane's random ass beat 12", file: "/music/beat-2.mp3" },
+  { title: "pinkmane's random ass beat 13", file: "/music/beat-3.mp3" },
+  { title: "pinkmane's random ass beat 14", file: "/music/beat-4.mp3" },
+  { title: "pinkmane's random ass beat 15", file: "/music/beat-5.mp3" },
 ];
 const SOUNDCLOUD = "https://soundcloud.com/pinkmanee";
 
