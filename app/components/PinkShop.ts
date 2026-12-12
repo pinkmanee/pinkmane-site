@@ -446,11 +446,18 @@ export function drawSidePanels(
 // RESUME = keep playing, RESTART = a new run, SHOP = the shop (and back to the paused game),
 // GAME MENU = back to the PSP game list (NOT the iPod menu). UP / DOWN pick, OK / SPACE / tap chooses, ESC = resume.
 // Games without a shop use PAUSE_ROWS_SIMPLE (no SHOP row).
-export const PAUSE_ROWS = ["RESUME", "RESTART", "SHOP", "GAME MENU"] as const;
-export const PAUSE_ROWS_SIMPLE = ["RESUME", "RESTART", "GAME MENU"] as const;
-export type PauseChoice = "RESUME" | "RESTART" | "SHOP" | "GAME MENU";
+// NEXT SONG = skips to your next beat (the game stays paused, so you can skip a few).
+export const PAUSE_ROWS = ["RESUME", "RESTART", "SHOP", "NEXT SONG", "GAME MENU"] as const;
+export const PAUSE_ROWS_SIMPLE = ["RESUME", "RESTART", "NEXT SONG", "GAME MENU"] as const;
+export type PauseChoice = "RESUME" | "RESTART" | "SHOP" | "NEXT SONG" | "GAME MENU";
+// NEXT SONG: the page that plays the music listens for this (page.tsx skips the iPod's song)
+export function askNextSong() {
+  try {
+    window.dispatchEvent(new Event("pinkmane-next-song"));
+  } catch {}
+}
 const PAUSE_Y0 = 42; // the first row (the same spot as in VOID)
-const PAUSE_DY = 14; // how far apart the rows are
+const PAUSE_DY = 13; // how far apart the rows are (13, was 14: there are five rows now)
 const SCREEN = "#d7efbc"; // VOID's pale green
 
 export function drawPauseMenu(
@@ -1034,6 +1041,10 @@ export function makeArcade(o: ArcadeOpts) {
   };
   const pauseChoose = () => {
     const pick = PAUSE_ROWS[pause.row];
+    if (pick === "NEXT SONG") {
+      askNextSong();
+      return;
+    }
     if (pick === "SHOP") {
       openShop("pause");
       return;

@@ -8,6 +8,7 @@ import { useGhostRace } from "./GhostRace"; // GHOST RACE: everybody on the same
 import {
   KIT,
   PAUSE_ROWS,
+  askNextSong,
   drawOverScreen,
   drawPauseMenu,
   drawPinkShop,
@@ -1673,6 +1674,10 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
         }
         if (a === "go") {
           const pick = PAUSE_ROWS[pause.row];
+          if (pick === "NEXT SONG") {
+            askNextSong();
+            return;
+          }
           if (pick === "SHOP") {
             openShop(true);
             return;

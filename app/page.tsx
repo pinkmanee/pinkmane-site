@@ -2515,21 +2515,18 @@ export default function Home() {
     } catch {}
   };
 
-  // THE PHONE MENU (the one small button, top right, in every game).
-  // Games that can pause are paused while it's open: opening it presses ESC for you (the game's own pause menu comes up
-  // underneath), RESUME presses ESC again. RESTART · SHOP just closes this menu, so you're looking at the game's pause menu.
-  const [phoneMenu, setPhoneMenu] = useState(false);
-  const phonePausable = !gamePicker && (activeGame === "super" || activeGame === "jungle" || activeGame === "hell" || activeGame === "jet" || activeGame === "ninja" || activeGame === "kong" || activeGame === "bomber" || activeGame === "rush");
-  const openPhoneMenu = (open: boolean) => {
-    if (phonePausable) tapKey("Escape");
-    setPhoneMenu(open);
-  };
+  // THE PAUSE BUTTON ON PHONES: these four games don't draw their own II button, so the page gives them one (it presses ESC).
+  const phoneNeedsPause = !gamePicker && (activeGame === "super" || activeGame === "jungle" || activeGame === "hell" || activeGame === "jet");
+  // NEXT SONG in a game's pause menu (PinkShop.ts askNextSong): skip to the next beat
+  const nextSongRef = useRef<() => void>(() => {});
   useEffect(() => {
-    if (!playing) setPhoneMenu(false);
-  }, [playing, activeGame]);
+    const on = () => nextSongRef.current();
+    window.addEventListener("pinkmane-next-song", on);
+    return () => window.removeEventListener("pinkmane-next-song", on);
+  }, []);
   // SIDEWAYS ONLY. Android phones can be told to stay sideways while a game is on (it needs full screen, which phones get
   // by themselves here). iPhones don't allow a website to do that: there the TURN YOUR PHONE card covers the game instead.
-  // Turning the phone upright in the middle of a game opens the menu, so the game is paused under the card.
+  // Turning the phone upright in the middle of a game pauses it under the card.
   useEffect(() => {
     if (!isTouch || !playing || gamePicker) return;
     const so = screen.orientation as (ScreenOrientation & { lock?: (o: string) => Promise<void>; unlock?: () => void }) | undefined;
@@ -2542,12 +2539,7 @@ export default function Home() {
     document.addEventListener("fullscreenchange", lock);
     const mq = window.matchMedia("(orientation: portrait)");
     const onTurn = () => {
-      if (mq.matches && phonePausable) {
-        setPhoneMenu((open) => {
-          if (!open) tapKey("Escape");
-          return true;
-        });
-      }
+      if (mq.matches) tapKey("Escape"); // (ESC = pause, in every game: its pause menu is waiting when you turn back)
     };
     mq.addEventListener?.("change", onTurn);
     return () => {
@@ -2884,6 +2876,7 @@ activeGame === "rush" ? (
     else prevTrack();
     showOsd({ kind: "text", value: 0, text: `♪ ${(list[dir > 0 ? idx : trackRef.current] ?? TRACKS[0]).title.toUpperCase()}` });
   };
+  nextSongRef.current = () => hhSong(1);
   const hhPlay = () => {
     const paused = gameSongRef.current ? gameSongRef.current.paused : isPaused;
     showOsd({ kind: "text", value: 0, text: paused ? "PLAY" : "PAUSE" });
@@ -3790,51 +3783,20 @@ activeGame === "rush" ? (
             <div className="crt-overlay" />
           </div>
 
-          {/* PHONES: ONE small button, top right. Everything is inside its menu: resume, the game's own pause menu
-              (restart, shop), next song, music on / off, full screen, and back to the games. Nothing else sits on the game. */}
+          {/* PHONES: ONE pause button (II), top right. It opens the game's own pause menu, the same one in every game:
+              RESUME / RESTART / SHOP / NEXT SONG / GAME MENU. Most games draw that button themselves; the four that don't
+              (Void, Jungle, Hell, Jetpack) get it from here. The game list has a small EXIT instead (back to the iPod). */}
           <div className="tp-corner tp-corner-r">
-            <button className="tp-small tp-menu-btn" onClick={() => openPhoneMenu(true)} aria-label="Menu">
-              <span className="tp-menu-ico" aria-hidden="true" />
-            </button>
+            {gamePicker ? (
+              <button className="tp-small" onClick={goBack} aria-label="Back to the iPod">
+                EXIT
+              </button>
+            ) : phoneNeedsPause ? (
+              <button className="tp-small tp-menu-btn" onClick={() => tapKey("Escape")} aria-label="Pause">
+                <span className="tp-pause-ico" aria-hidden="true" />
+              </button>
+            ) : null}
           </div>
-          {phoneMenu && (
-            <div className="tp-menu" role="dialog" aria-label="Menu" onPointerDown={(e) => e.target === e.currentTarget && openPhoneMenu(false)}>
-              <div className="tp-menu-box">
-                <div className="tp-menu-title">{gamePicker ? "MENU" : "PAUSED"}</div>
-                <button className="tp-menu-row tp-menu-main" onClick={() => openPhoneMenu(false)}>
-                  {gamePicker ? "BACK" : "RESUME"}
-                </button>
-                {phonePausable && (
-                  <button className="tp-menu-row" onClick={() => setPhoneMenu(false)}>
-                    RESTART · SHOP
-                  </button>
-                )}
-                <button className="tp-menu-row" onClick={() => hhSong(1)}>
-                  NEXT SONG
-                </button>
-                <button className="tp-menu-row" onClick={hhPlay}>
-                  {musicPaused ? "PLAY THE SONG" : "PAUSE THE SONG"}
-                </button>
-                <button className="tp-menu-row" onClick={hhMute}>
-                  {isMuted ? "MUSIC: OFF" : "MUSIC: ON"}
-                </button>
-                {fsc.show && (
-                  <button className="tp-menu-row" onClick={fsc.toggle}>
-                    {fsc.isFullscreen ? "LEAVE FULL SCREEN" : "FULL SCREEN"}
-                  </button>
-                )}
-                <button
-                  className="tp-menu-row tp-menu-exit"
-                  onClick={() => {
-                    setPhoneMenu(false);
-                    goBack();
-                  }}
-                >
-                  {gamePicker ? "EXIT TO THE IPOD" : "EXIT TO THE GAMES"}
-                </button>
-              </div>
-            </div>
-          )}
 
           {/* Left thumb. Pink Jungle: nothing (you swipe). Pinkmane Void: two squares, walk left and walk right (slide between them without lifting).
               Pink Maze needs all four directions, so it keeps the round pad. */}
@@ -4971,12 +4933,13 @@ activeGame === "rush" ? (
           background: rgba(17, 17, 17, 0.5);
           border: 1px solid rgba(255, 255, 255, 0.7);
         }
-        .tp-menu-ico {
+        .tp-pause-ico {
           display: block;
-          width: 14px;
-          height: 2px;
+          width: 4px;
+          height: 12px;
+          margin-left: -7px;
           background: #fff;
-          box-shadow: 0 -5px 0 #fff, 0 5px 0 #fff;
+          box-shadow: 7px 0 0 #fff;
         }
         /* the menu itself */
         .tp-menu {

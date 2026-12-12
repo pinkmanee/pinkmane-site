@@ -20,6 +20,7 @@ import {
   KIT,
   panelShopHit,
   PAUSE_ROWS,
+  askNextSong,
   drawPauseMenu,
   pauseTapRow,
 } from "./PinkShop";
@@ -827,6 +828,7 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
     };
     const pauseChoose = () => {
       const pick = PAUSE_ROWS[pause.row];
+      if (pick === "NEXT SONG") return askNextSong();
       if (pick === "RESUME") setPause(false);
       else if (pick === "RESTART") {
         pause.on = false;

@@ -164,7 +164,7 @@ const MAP_NODES: { x: number; y: number; icon: MapIcon; badge: string; path: [nu
 const MAP_WALK_SPEED = 95; // map units per second (like VOID)
 // the boxes / menus every game shares (PinkShop.ts): VOID's pale green, ink and pink
 const UI = { screen: "#d7efbc", ink: "#111111", pink: "#d63cc8" };
-const PAUSE_ROWS = ["RESUME", "RESTART", "LEVEL MAP", "GAME MENU"] as const;
+const PAUSE_ROWS = ["RESUME", "RESTART", "LEVEL MAP", "NEXT SONG", "GAME MENU"] as const;
 const OPEN_GAMES_KEY = "pinkmane-open-games"; // GAME MENU: the site opens its game list when you go back
 const hash = (k: number) => {
   const v = Math.sin(k * 127.1 + 311.7) * 43758.5453;
@@ -400,6 +400,13 @@ export class Game {
   // the pause menu (the same one as every game): RESUME / RESTART / LEVEL MAP / GAME MENU
   private pauseChoose() {
     const pick = PAUSE_ROWS[this.pauseRow];
+    if (pick === "NEXT SONG") {
+      // (the page that plays the music skips to the next beat; the game stays paused)
+      try {
+        window.dispatchEvent(new Event("pinkmane-next-song"));
+      } catch {}
+      return;
+    }
     this.paused = false;
     this.input.clearPresses();
     if (pick === "RESTART") this.restart();

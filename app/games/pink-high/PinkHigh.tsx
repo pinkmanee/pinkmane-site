@@ -665,6 +665,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
     // the pause menu's rows (the same four as in every PINKMANE game)
     const pauseChoose = () => {
       const pick = PAUSE_ROWS[pauseRow];
+      if (pick === "NEXT SONG") return nextSong(); // (this game plays its own beats)
       if (pick === "RESUME") return setPause(false);
       if (pick === "SHOP") return openShop(true);
       shop.add(s.got); // leaving this run: keep its buds

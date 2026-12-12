@@ -18,6 +18,7 @@ import {
   drawSidePanels,
   panelShopHit,
   PAUSE_ROWS,
+  askNextSong,
   drawPauseMenu,
   pauseTapRow,
   SILVER_STEPS,
@@ -627,6 +628,7 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
     };
     const pauseChoose = () => {
       const pick = PAUSE_ROWS[pause.row];
+      if (pick === "NEXT SONG") return askNextSong();
       if (pick === "RESUME") {
         pause.on = false;
         sfx.click();

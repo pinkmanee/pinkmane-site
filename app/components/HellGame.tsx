@@ -8,6 +8,7 @@ import { isPhoneOrTablet } from "./device";
 import {
   KIT,
   PAUSE_ROWS,
+  askNextSong,
   SKIN_COLORS,
   drawFxIcon,
   drawFxSlider,
@@ -1040,6 +1041,7 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
     const canShop = () => !boardRef.current?.busy() && (s.mode === "ready" || (s.mode === "dead" && s.t > 1.3));
     const pauseChoose = () => {
       const pick = PAUSE_ROWS[pauseRow];
+      if (pick === "NEXT SONG") return askNextSong();
       if (pick === "SHOP") {
         openShop(true);
         return;
