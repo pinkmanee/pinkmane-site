@@ -178,8 +178,9 @@ const PAUSE_BTN = [6, 22, 40, 24] as const;
 const RESET_BTN = [170, 104, 140, 30] as const;
 // PHONE: the right thumb's buttons. The ITEM box (it shows your item: tap it to use it), the GAS pedal and the BRAKE pedal.
 const ITEM_BTN = [480 - 66, 96, 60, 58] as const;
-const GAS_BTN = [480 - 66, 160, 60, 102] as const;
-const BRAKE_BTN = [480 - 134, 190, 62, 72] as const;
+// (the pedals are 10% smaller than they were; their bottom edge stayed where it was)
+const GAS_BTN = [480 - 60, 170, 54, 92] as const;
+const BRAKE_BTN = [480 - 122, 197, 56, 65] as const;
 const near = (p: { x: number; y: number }, b: readonly [number, number, number, number], pad = 6) => p.x >= b[0] - pad && p.x <= b[0] + b[2] + pad && p.y >= b[1] - pad && p.y <= b[1] + b[3] + pad;
 const inBox = (p: { x: number; y: number }, b: readonly [number, number, number, number]) => p.x >= b[0] && p.x <= b[0] + b[2] && p.y >= b[1] && p.y <= b[1] + b[3];
 const AIR_TIME = 0.9; // seconds in the air after a jump
@@ -778,6 +779,12 @@ export class KartGame {
       const p = pos(e);
       // PHONES: the PAUSE button (top left) and the BACK ON THE ROAD button (shows when you're lost) are checked first,
       // so the same tap doesn't also steer or fire an item
+      // (also on the results: it's the phone's way back to the menu now that the MENU button at the bottom is gone)
+      if (this.touch && !this.menuOpen && this.state === "done" && inBox(p, PAUSE_BTN)) {
+        this.openMenu();
+        this.pointers.delete(e.pointerId);
+        return;
+      }
       if (this.touch && !this.menuOpen && (this.state === "race" || this.state === "count")) {
         if (inBox(p, PAUSE_BTN)) {
           this.openMenu();
@@ -893,7 +900,7 @@ export class KartGame {
     let s = 0;
     let brake = false, gas = false;
     for (const p of this.pointers.values()) {
-      if (p.x < 200 && p.y > 90) s += p.x < 97 ? -1 : 1;
+      if (p.x < 200 && p.y > 90) s += p.x < 54 ? -1 : 1; // (the whole bottom left still steers: the drawn arrows are just smaller)
       if (near(p, GAS_BTN)) gas = true;
       else if (near(p, BRAKE_BTN)) brake = true;
     }
@@ -2133,7 +2140,7 @@ export class KartGame {
         ctx.fillRect(ox + (mx + (k.x / S) * 70 - r) * u, oy + (my + (k.y / S) * 70 - r) * u, r * 2 * u, r * 2 * u);
       }
       // phone: the PAUSE button, top left under LAP (pause = the menu with RESUME / RESTART / back to the games)
-      if (this.touch && this.state !== "done" && !this.menuOpen) {
+      if (this.touch && !this.menuOpen) {
         const [px, py, pw, ph] = PAUSE_BTN;
         ctx.fillStyle = "rgba(18,4,28,0.6)";
         ctx.fillRect(ox + px * u, oy + py * u, pw * u, ph * u);
@@ -2157,8 +2164,9 @@ export class KartGame {
           text(label, x + bw / 2, y + bh / 2 - 6, 12, on ? "#fff" : "rgba(255,255,255,0.5)", "center");
         };
         const t = this.touchSteer();
-        btn("<", 6, UH - 112, 88, 70, t.s < 0);
-        btn(">", 100, UH - 112, 88, 70, t.s > 0);
+        // (half the size they were)
+        btn("<", 8, UH - 58, 44, 35, t.s < 0);
+        btn(">", 56, UH - 58, 44, 35, t.s > 0);
         // THE PEDALS: GAS (tall, far right) and BRAKE, with grip ridges, pressed down a little while you hold them
         const pedal = (label: string, b: readonly [number, number, number, number], on: boolean, lit: string) => {
           const [x, y0, bw, bh] = b, y = y0 + (on ? 3 : 0), h = bh - (on ? 3 : 0);

@@ -1355,5 +1355,50 @@ const CSS = `
   .pl-btn.pl-small { padding: 7px 7px; font-size: 9px; }
   .pl-mode { width: 28px; height: 28px; }
 }
+/* A PHONE HELD SIDEWAYS (a wide, low screen): everything is smaller so the menu fits without scrolling, and in the game
+   the board sits in the middle as tall as the screen, with the players' plates, the dice and the emojis left and right of it. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .pl { padding: calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left)); }
+  .pl-top { margin-bottom: 4px; max-width: 860px; }
+  .pl-logo { font-size: 14px; letter-spacing: 1px; text-shadow: 2px 2px 0 var(--acc), 3px 3px 0 #000; }
+  .pl-btn { padding: 6px 9px; font-size: 9px; border-width: 2px; box-shadow: 3px 3px 0 #000; gap: 3px; }
+  .pl-btn small { font-size: 6px; }
+  .pl-btn.pl-big { font-size: 11px; padding: 7px; }
+  .pl-btn.pl-small { font-size: 8px; padding: 5px 7px; }
+  .pl-btn.pl-mode { width: 26px; height: 26px; padding: 0; font-size: 9px; }
+  .pl-panel { padding: 9px; border-width: 2px; box-shadow: 0 0 16px rgba(var(--acc-rgb), 0.45), 4px 4px 0 #000; }
+  .pl-menu { max-width: 520px; margin: 2px auto; gap: 6px; }
+  .pl-sub { font-size: 7px; line-height: 1.4; }
+  .pl-label { font-size: 7px; }
+  .pl-input { font-size: 11px; padding: 6px; border-width: 2px; }
+  .pl-link { font-size: 8px; }
+  .pl-code { width: 90px; }
+  .pl-rules { font-size: 7px; line-height: 1.5; }
+  .pl-room { gap: 6px; }
+  .pl-lobby { gap: 7px; max-width: 660px; }
+  .pl-codebox { flex-direction: row; justify-content: center; flex-wrap: wrap; gap: 4px 12px; }
+  .pl-bigcode { font-size: 26px; letter-spacing: 6px; text-shadow: 3px 3px 0 var(--acc); }
+  .pl-seats { gap: 6px; grid-template-columns: 1fr 1fr; }
+  .pl-seat { padding: 5px 8px; min-height: 34px; font-size: 9px; border-width: 2px; }
+  .pl-wait { padding: 4px; font-size: 9px; }
+  .pl-stage { width: 100%; max-width: 860px; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-rows: auto 1fr auto auto; gap: 6px 12px; align-items: center; }
+  .pl-rowp { display: contents; }
+  .pl-boardbox { grid-column: 2; grid-row: 1 / 5; width: min(calc(100vh - 58px), calc(100vw - 340px)); width: min(calc(100dvh - 58px), calc(100vw - 340px)); }
+  .pl-stage > .pl-rowp:first-child > :nth-child(1) { grid-column: 1; grid-row: 1; }
+  .pl-stage > .pl-rowp:first-child > :nth-child(2) { grid-column: 1; grid-row: 2 / 4; }
+  .pl-stage > .pl-rowp:first-child > :nth-child(3) { grid-column: 3; grid-row: 1; }
+  .pl-stage > .pl-boardbox + .pl-rowp > :nth-child(1) { grid-column: 1; grid-row: 4; }
+  .pl-stage > .pl-boardbox + .pl-rowp > :nth-child(2) { grid-column: 3; grid-row: 2; }
+  .pl-stage > .pl-boardbox + .pl-rowp > :nth-child(3) { grid-column: 3; grid-row: 4; }
+  .pl-emojis { grid-column: 3; grid-row: 3; gap: 4px; }
+  .pl-plate { max-width: 100%; padding: 4px 6px; gap: 6px; border-width: 2px; box-shadow: 3px 3px 0 #000; }
+  .pl-plate-off { width: auto; }
+  .pl-status, .pl-note { font-size: 8px; }
+  .pl-dice { width: 36px; height: 36px; border-width: 3px; padding: 4px; }
+  .pl-dice-big { width: 50px; height: 50px; padding: 6px; }
+  .pl-emoji { width: 30px; height: 30px; font-size: 15px; }
+  .pl-board { border-width: 2px; box-shadow: 0 0 0 2px var(--acc), 0 0 22px rgba(var(--acc-rgb), 0.75), 4px 4px 0 #000; animation: none; }
+  .pl-over { padding: 8px; gap: 5px; font-size: 9px; border-width: 2px; }
+}
 @media (prefers-reduced-motion: reduce) { .pl-logo, .pl-board, .pl-over-title { animation: none; } }
 `;

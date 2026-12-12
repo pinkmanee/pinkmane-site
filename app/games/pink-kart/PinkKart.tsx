@@ -114,6 +114,21 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
   const [stream, setStream] = useState(false);
   const [bots, setBots] = useState(true);
   const [track, setTrack] = useState(0); // which track: solo, and the lobby you host
+  // Until the game has loaded all its maps the canvas is black: a picture of the picked map is shown instead.
+  const [gameReady, setGameReady] = useState(false);
+  const trackNow = useRef(0);
+  trackNow.current = track;
+  useEffect(() => {
+    if (gameReady) return;
+    const id = window.setInterval(() => {
+      const g = gameRef.current;
+      if (g && g.isReady) {
+        g.setTrack(trackNow.current); // (a map picked while it was still loading)
+        setGameReady(true);
+      }
+    }, 150);
+    return () => window.clearInterval(id);
+  }, [gameReady]);
   const [needLink, setNeedLink] = useState(false); // the song box only shows after a stream lobby asked for it
 
   // ---- start the game, read ?join=CODE and ?local
@@ -655,7 +670,7 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
   const maps = (picked: number, onPick?: (i: number) => void, onGo?: (i: number) => void) => (
     <div style={{ marginBottom: 14 }}>
       <div style={{ fontSize: 9, textAlign: "center", marginBottom: 8, color: PALE }}>{onPick ? "CHOOSE THE MAP" : "THE MAP"}</div>
-      <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(3, TRACKS.length)}, 1fr)`, gap: 8 }}>
+      <div className="pk-maps" style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(3, TRACKS.length)}, 1fr)`, gap: 8 }}>
         {TRACKS.map((t, i) => (
           <button
             key={t.id}
@@ -1021,6 +1036,14 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
   return (
     <div style={{ position: "fixed", inset: 0, background: "#07060c", overflow: "hidden", touchAction: "none", userSelect: "none", fontFamily: font }} className="pk-root">
       <canvas ref={canvasRef} style={{ display: "block", width: "100%", height: "100%", imageRendering: "pixelated" }} aria-label="PINK KART" />
+      {!gameReady && (
+        <img
+          src={`/kart/preview-${TRACKS[track]?.id ?? "track1"}.webp`}
+          alt=""
+          draggable={false}
+          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", imageRendering: "pixelated", pointerEvents: "none" }}
+        />
+      )}
       <GamepadBridge mode={() => gameRef.current?.padMode() ?? "menu"} font={font} />
       <BackToWorld font={font} />
       {/* the highlight for keyboard play, and slightly fatter letters everywhere */}
@@ -1038,7 +1061,9 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
 @keyframes pk-ember { 0%, 100% { fill: #ff8a3c; } 50% { fill: #ffe23c; } }
 @media (max-width: 420px) { .pk-ico { display: none !important; } }
 .pk-thumbs { display: none; }
-@media (hover: none) and (pointer: coarse) { .pk-keys { display: none; } .pk-thumbs { display: block; } }
+@media (hover: none) and (pointer: coarse) { .pk-keys { display: none; } .pk-thumbs { display: block; }  .pk-menu-btn { display: none !important; } }
+/* a sideways phone: the maps in 5 columns, so NEXT is on the screen without scrolling */
+@media (orientation: landscape) and (max-height: 520px) { .pk-maps { grid-template-columns: repeat(5, 1fr) !important; gap: 5px !important; } }
 @media (prefers-reduced-motion: reduce) { .pk-smoke, .pk-ember { animation: none; } }`}</style>
       <div ref={navRef} className="pk-nav" style={{ touchAction: "auto", userSelect: "text" }}>{overlay}</div>
       {/* the lobby chat: in the lobby, on the results, and while you wait in line (not while you race) */}
@@ -1129,6 +1154,7 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
       )}
       {racing && (
         <button
+          className="pk-menu-btn" // (hidden on phones: they have the PAUSE button, top left)
           onClick={() => gameRef.current?.openMenu()}
           style={{
             position: "absolute",

@@ -3714,7 +3714,7 @@ activeGame === "rush" ? (
       {/* PHONES + TABLETS: the game fills the screen, with big see-through thumb buttons on top */}
       {handheld && isTouch && (
         <div
-          className={`tp-overlay ${pixelFont.className} tp-full ${gamePicker ? "tp-picking" : ""}`} /* ON A PHONE EVERY GAME FILLS THE WHOLE SCREEN, always (it used to need the FULL button first) */
+          className={`tp-overlay ${pixelFont.className} tp-full ${gamePicker ? "tp-picking" : activeGame === "kong" ? "tp-kongbar" : ""}`} /* ON A PHONE EVERY GAME FILLS THE WHOLE SCREEN, always (it used to need the FULL button first) */
           onContextMenu={(e) => e.preventDefault()}
         >
           {/* Background picture (still, to save battery) */}
@@ -4673,73 +4673,83 @@ activeGame === "rush" ? (
           .tp-picking .gp {
             grid-template-columns: 1fr;
             grid-template-rows: auto minmax(0, 1fr);
-            gap: 3vw;
-            padding: 3.5vw 3.5vw max(3.5vw, env(safe-area-inset-bottom));
+            gap: 2.4vw;
+            padding: 3vw 5vw max(3vw, env(safe-area-inset-bottom));
           }
           .tp-picking .gp-side {
             order: -1;
-            gap: 1.6vw;
+            gap: 1.2vw;
           }
           .tp-picking .gp-preview {
-            height: 44vw;
-            border-width: 0.7vw;
-            box-shadow: 0 0 0 0.5vw #d63cc8, 1vw 1vw 0 #000;
+            height: 36vw;
+            width: 76.8vw; /* (the same shape as the games) */
+            margin: 0 auto;
+            border-width: 0.5vw;
+            box-shadow: 0 0 0 0.4vw #d63cc8, 0.8vw 0.8vw 0 #000;
           }
           .tp-picking .gp-title {
-            font-size: 4.6vw;
-            text-shadow: 0.5vw 0.5vw 0 #d63cc8;
+            font-size: 3.6vw;
+            text-shadow: 0.4vw 0.4vw 0 #d63cc8;
             padding: 0;
-            gap: 2vw;
+            gap: 1.6vw;
           }
           .tp-picking .gp-tag {
-            font-size: 2.5vw;
-            padding: 0.6vw 1.2vw;
+            font-size: 2vw;
+            padding: 0.5vw 1vw;
           }
+          /* the words about a game always get the same room (3 lines + 2 lines), however long they are:
+             the list under them never jumps, and a long text is cut instead of pushing things around */
           .tp-picking .gp-blurb {
-            font-size: 2.9vw;
-            min-height: 12.6vw; /* room for 3 lines, so the list under it doesn't jump from game to game */
+            font-size: 2.3vw;
+            line-height: 1.5;
+            height: 10.4vw;
+            min-height: 0;
+            overflow: hidden;
           }
           .tp-picking .gp-how {
-            font-size: 2.7vw;
-            min-height: 7vw;
+            font-size: 2.1vw;
+            line-height: 1.5;
+            height: 6.3vw;
+            min-height: 0;
+            overflow: hidden;
           }
           .tp-picking .gp-play {
             display: none;
           }
           .tp-picking .gp-list {
-            gap: 1.8vw;
-            padding: 1vw 1.5vw 1vw 0.5vw;
+            gap: 1.4vw;
+            padding: 0.8vw 1.2vw 0.8vw 0.4vw;
             min-height: 0;
           }
           .tp-picking .gp-row {
-            height: 12.4vw;
-            gap: 3vw;
-            padding: 0 3vw;
-            border-width: 0.6vw;
-            font-size: 4.3vw;
-            box-shadow: 0.8vw 0.8vw 0 #000;
+            height: 9.6vw;
+            gap: 2.4vw;
+            padding: 0 2.4vw;
+            border-width: 0.5vw;
+            font-size: 3.1vw;
+            box-shadow: 0.6vw 0.6vw 0 #000;
           }
           .tp-picking .gp-row.gp-on {
-            text-shadow: 0.4vw 0.4vw 0 #4a1447;
-            transform: translateX(1.2vw);
+            text-shadow: 0.3vw 0.3vw 0 #4a1447;
+            transform: translateX(1vw);
           }
           .tp-picking .gp-row.gp-world {
-            background-size: 3vw 0.7vw, 3vw 0.7vw, 0.7vw 3vw, 0.7vw 3vw;
+            background-size: 2.4vw 0.5vw, 2.4vw 0.5vw, 0.5vw 2.4vw, 0.5vw 2.4vw;
           }
           .tp-picking .gp-icon {
-            height: 8.6vw;
-            width: 8.6vw;
+            height: 6.6vw;
+            width: 6.6vw;
           }
           .tp-picking .gp-badges {
-            gap: 1.2vw;
+            gap: 1vw;
           }
           .tp-picking .gp-badge {
-            font-size: 2.6vw;
-            padding: 1.1vw 1.3vw;
-            border-width: 0.5vw;
+            font-size: 1.9vw;
+            padding: 0.8vw 1vw;
+            border-width: 0.4vw;
           }
           .tp-picking .gp-back {
-            gap: 3vw;
+            gap: 2.4vw;
             height: auto;
           }
           .tp-picking .tp-rotate {
@@ -4779,22 +4789,83 @@ activeGame === "rush" ? (
           background: #242842;
           overflow: hidden;
         }
-        /* FULL SCREEN on a sideways phone (or when it's opened from the Home Screen): the game is as big as fits BETWEEN the
-           two columns of small buttons. Before, the game ran edge to edge and the small buttons sat on top of its corners:
-           they hid the score, the speaker, and PINK RUSH's TOP 10 / OVERALL buttons (which couldn't be tapped at all).
-           The thin strips at the sides are also where an iPhone's notch is, so the game isn't hidden behind it any more. */
+        /* FULL SCREEN on a sideways phone (or when it's opened from the Home Screen): the game fills the whole screen.
+           The small buttons (EXIT, PAUSE, music) are smaller and sit at the MIDDLE of the left and right edge, not in the
+           top corners: that's where every game keeps its score, speaker, shop and (PINK RUSH) the TOP 10 buttons. */
         @media (orientation: landscape) {
           .tp-full .tp-screen {
-            width: min(calc(100vw - 116px), calc(100vh * 64 / 30));
-            width: min(calc(100vw - 116px), calc(100dvh * 64 / 30));
-            height: min(100vh, calc((100vw - 116px) * 30 / 64));
-            height: min(100dvh, calc((100vw - 116px) * 30 / 64));
+            width: min(100vw, calc(100vh * 64 / 30));
+            width: min(100vw, calc(100dvh * 64 / 30));
+            height: min(100vh, calc(100vw * 30 / 64));
+            height: min(100dvh, calc(100vw * 30 / 64));
           }
-          .tp-full .tp-corner-l {
-            left: 6px;
+          .tp-full .tp-corner {
+            top: 40%;
+            transform: translateY(-50%);
+            gap: 4px;
           }
-          .tp-full .tp-corner-r {
-            right: 6px;
+          .tp-full .tp-small {
+            min-width: 34px;
+            height: 24px;
+            padding: 0 4px;
+            font-size: 6px;
+            background: rgba(17, 17, 17, 0.45);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+          }
+          .tp-full .tp-small svg {
+            transform: scale(0.75);
+          }
+          /* KONG BONG: its thumb buttons used to lie on top of the little dude at the start. The game now ends a bit
+             higher and the buttons live in their own bar underneath it. */
+          .tp-full.tp-kongbar .tp-screen {
+            top: 0;
+            transform: translateX(-50%);
+            height: calc(100vh - 58px);
+            height: calc(100dvh - 58px);
+            width: min(100vw, calc((100vh - 58px) * 64 / 30));
+            width: min(100vw, calc((100dvh - 58px) * 64 / 30));
+          }
+          .tp-kongbar .tp-walk {
+            bottom: max(5px, env(safe-area-inset-bottom));
+            gap: 8px;
+          }
+          .tp-kongbar .tp-sq-big {
+            aspect-ratio: auto;
+            width: 84px;
+            height: 48px;
+          }
+          .tp-kongbar .tp-sq-big .hh-arrow {
+            width: 26px;
+            height: 26px;
+          }
+          .tp-kongbar .tp-a,
+          .tp-kongbar .tp-up,
+          .tp-kongbar .tp-down {
+            aspect-ratio: auto;
+            height: 48px;
+            bottom: max(5px, env(safe-area-inset-bottom));
+            border-radius: 10px;
+          }
+          .tp-kongbar .tp-a {
+            width: 104px;
+            flex-direction: row;
+            gap: 8px;
+          }
+          .tp-kongbar .tp-down {
+            width: 58px;
+            right: calc(max(10px, env(safe-area-inset-right)) + 112px);
+          }
+          .tp-kongbar .tp-up {
+            width: 58px;
+            right: calc(max(10px, env(safe-area-inset-right)) + 178px);
+          }
+        }
+        /* a phone-shaped screen (about twice as wide as tall): stretch the last few pixels so there are no bars at all */
+        @media (orientation: landscape) and (min-aspect-ratio: 19/10) and (max-aspect-ratio: 23/10) {
+          .tp-full:not(.tp-kongbar) .tp-screen {
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
           }
         }
         .tp-corner {

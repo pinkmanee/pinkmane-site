@@ -47,7 +47,8 @@ const GREEN = "#7dff6a";
 const ICE = "#9fe8ff";
 const GREY = "#8a7a9a";
 const SHARP = 2; // the canvas has this many real pixels for every game pixel, so the corner texts can be drawn smaller than the game's pixels
-const W = 320; // the game is always 320 pixels wide. Its height follows the screen (180 on a computer, taller on a phone held upright)
+let W = 320; // (wider on a sideways phone, so the game fills the whole screen: see fit())
+// normally 320 pixels wide. // the game is always 320 pixels wide. Its height follows the screen (180 on a computer, taller on a phone held upright)
 
 const BEST_KEY = "pinkhigh-best";
 const SHOP_KEY = "pinkhigh-shop"; // your buds (the money for skins), the skins you own and the one you wear
@@ -331,7 +332,12 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
     const fit = () => {
       // 320 wide always; as tall as the screen's shape (a phone held upright gets a tall playfield)
       const r = box.getBoundingClientRect();
+      // A screen WIDER than the game's normal shape (a phone held sideways): the game gets wider instead of leaving
+      // empty strips left and right. You see a bit more of the world to the sides.
+      const shape = r.width / Math.max(1, r.height);
+      W = shape > 320 / 180 ? Math.min(480, Math.round((180 * shape) / 2) * 2) : 320;
       H = Math.max(180, Math.min(640, Math.round((W * r.height) / Math.max(1, r.width))));
+      if (cv.width !== W * SHARP) cv.width = W * SHARP;
       if (cv.height !== H * SHARP) cv.height = H * SHARP;
       c.imageSmoothingEnabled = false;
       // THE CORNERS (hearts, the joint, the clock, the map, kills, your tool): half size on a big screen so the game gets
@@ -1961,7 +1967,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         .ph-root { position: fixed; inset: 0; background: #0a0410; color: #fff; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none;
           padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); box-sizing: border-box; }
         /* opened from the home screen like an app: stay clear of the clock */
-        @media (pointer: coarse) and (display-mode: standalone) { .ph-root { padding-top: max(44px, env(safe-area-inset-top, 0px)); } }
+        @media (pointer: coarse) and (display-mode: standalone) and (orientation: portrait) { .ph-root { padding-top: max(44px, env(safe-area-inset-top, 0px)); } }
         .ph-box { position: relative; width: 100%; height: 100%; }
         .ph-canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; touch-action: none; cursor: crosshair; }
         .ph-bar { position: absolute; top: 8px; left: 8px; right: 8px; z-index: 6; display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; pointer-events: none; }
