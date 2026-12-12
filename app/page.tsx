@@ -2515,6 +2515,19 @@ export default function Home() {
     } catch {}
   };
 
+  // THE PHONE MENU (the one small button, top right, in every game).
+  // Games that can pause are paused while it's open: opening it presses ESC for you (the game's own pause menu comes up
+  // underneath), RESUME presses ESC again. RESTART · SHOP just closes this menu, so you're looking at the game's pause menu.
+  const [phoneMenu, setPhoneMenu] = useState(false);
+  const phonePausable = !gamePicker && (activeGame === "super" || activeGame === "jungle" || activeGame === "hell" || activeGame === "jet" || activeGame === "ninja" || activeGame === "kong" || activeGame === "bomber" || activeGame === "rush");
+  const openPhoneMenu = (open: boolean) => {
+    if (phonePausable) tapKey("Escape");
+    setPhoneMenu(open);
+  };
+  useEffect(() => {
+    if (!playing) setPhoneMenu(false);
+  }, [playing, activeGame]);
+
   // A PHONE HELD SIDEWAYS (also when the site is opened from the Home Screen, where it can't be locked upright):
   // the iPod is taller than the screen then and got cut in half. It's shrunk so the whole iPod always fits.
   useEffect(() => {
@@ -3746,35 +3759,51 @@ activeGame === "rush" ? (
             <div className="crt-overlay" />
           </div>
 
-          {/* Small buttons, top left: leave the game, pause */}
-          <div className="tp-corner tp-corner-l">
-            <button className="tp-small" onClick={goBack} aria-label="Leave the game">
-              EXIT
-            </button>
-            {!gamePicker && (activeGame === "super" || activeGame === "jungle" || activeGame === "hell" || activeGame === "jet" || activeGame === "ninja" || activeGame === "kong" || activeGame === "bomber" || activeGame === "rush") && (
-              <button className="tp-small" onClick={() => tapKey("Escape")} aria-label="Pause">
-                PAUSE
-              </button>
-            )}
-            {fsc.show && (
-              <button className="tp-small" onClick={fsc.toggle} aria-label={fsc.isFullscreen ? "Leave full screen" : "Full screen"}>
-                {fsc.isFullscreen ? "SMALL" : "FULL"}
-              </button>
-            )}
-          </div>
-
-          {/* Small buttons, top right: your music */}
+          {/* PHONES: ONE small button, top right. Everything is inside its menu: resume, the game's own pause menu
+              (restart, shop), next song, music on / off, full screen, and back to the games. Nothing else sits on the game. */}
           <div className="tp-corner tp-corner-r">
-            <button className="tp-small" onClick={hhPlay} aria-label="Play or pause music">
-              <PixelIcon name={musicPaused ? "play" : "pause"} />
-            </button>
-            <button className="tp-small" onClick={() => hhSong(1)} aria-label="Next song">
-              <PixelIcon name="next" />
-            </button>
-            <button className="tp-small" onClick={hhMute} aria-label={isMuted ? "Unmute music" : "Mute music"}>
-              <PixelIcon name={isMuted ? "muted" : "sound"} />
+            <button className="tp-small tp-menu-btn" onClick={() => openPhoneMenu(true)} aria-label="Menu">
+              <span className="tp-menu-ico" aria-hidden="true" />
             </button>
           </div>
+          {phoneMenu && (
+            <div className="tp-menu" role="dialog" aria-label="Menu" onPointerDown={(e) => e.target === e.currentTarget && openPhoneMenu(false)}>
+              <div className="tp-menu-box">
+                <div className="tp-menu-title">{gamePicker ? "MENU" : "PAUSED"}</div>
+                <button className="tp-menu-row tp-menu-main" onClick={() => openPhoneMenu(false)}>
+                  {gamePicker ? "BACK" : "RESUME"}
+                </button>
+                {phonePausable && (
+                  <button className="tp-menu-row" onClick={() => setPhoneMenu(false)}>
+                    RESTART · SHOP
+                  </button>
+                )}
+                <button className="tp-menu-row" onClick={() => hhSong(1)}>
+                  NEXT SONG
+                </button>
+                <button className="tp-menu-row" onClick={hhPlay}>
+                  {musicPaused ? "PLAY THE SONG" : "PAUSE THE SONG"}
+                </button>
+                <button className="tp-menu-row" onClick={hhMute}>
+                  {isMuted ? "MUSIC: OFF" : "MUSIC: ON"}
+                </button>
+                {fsc.show && (
+                  <button className="tp-menu-row" onClick={fsc.toggle}>
+                    {fsc.isFullscreen ? "LEAVE FULL SCREEN" : "FULL SCREEN"}
+                  </button>
+                )}
+                <button
+                  className="tp-menu-row tp-menu-exit"
+                  onClick={() => {
+                    setPhoneMenu(false);
+                    goBack();
+                  }}
+                >
+                  {gamePicker ? "EXIT TO THE IPOD" : "EXIT TO THE GAMES"}
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Left thumb. Pink Jungle: nothing (you swipe). Pinkmane Void: two squares, walk left and walk right (slide between them without lifting).
               Pink Maze needs all four directions, so it keeps the round pad. */}
@@ -4790,30 +4819,13 @@ activeGame === "rush" ? (
           overflow: hidden;
         }
         /* FULL SCREEN on a sideways phone (or when it's opened from the Home Screen): the game fills the whole screen.
-           The small buttons (EXIT, PAUSE, music) are smaller and sit at the MIDDLE of the left and right edge, not in the
-           top corners: that's where every game keeps its score, speaker, shop and (PINK RUSH) the TOP 10 buttons. */
+           Only ONE small button sits on it (top right): the menu with everything inside. */
         @media (orientation: landscape) {
           .tp-full .tp-screen {
             width: min(100vw, calc(100vh * 64 / 30));
             width: min(100vw, calc(100dvh * 64 / 30));
             height: min(100vh, calc(100vw * 30 / 64));
             height: min(100dvh, calc(100vw * 30 / 64));
-          }
-          .tp-full .tp-corner {
-            top: 40%;
-            transform: translateY(-50%);
-            gap: 4px;
-          }
-          .tp-full .tp-small {
-            min-width: 34px;
-            height: 24px;
-            padding: 0 4px;
-            font-size: 6px;
-            background: rgba(17, 17, 17, 0.45);
-            border: 1px solid rgba(255, 255, 255, 0.6);
-          }
-          .tp-full .tp-small svg {
-            transform: scale(0.75);
           }
           /* KONG BONG: its thumb buttons used to lie on top of the little dude at the start. The game now ends a bit
              higher and the buttons live in their own bar underneath it. */
@@ -4900,6 +4912,85 @@ activeGame === "rush" ? (
         }
         .tp-small:active {
           background: #d63cc8;
+        }
+        /* the one menu button (three little lines) */
+        .tp-menu-btn {
+          min-width: 34px;
+          width: 34px;
+          height: 26px;
+          padding: 0;
+          background: rgba(17, 17, 17, 0.5);
+          border: 1px solid rgba(255, 255, 255, 0.7);
+        }
+        .tp-menu-ico {
+          display: block;
+          width: 14px;
+          height: 2px;
+          background: #fff;
+          box-shadow: 0 -5px 0 #fff, 0 5px 0 #fff;
+        }
+        /* the menu itself */
+        .tp-menu {
+          position: absolute;
+          inset: 0;
+          z-index: 20;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          background: rgba(10, 4, 16, 0.95);
+          touch-action: manipulation;
+        }
+        .tp-menu-box {
+          display: grid;
+          grid-template-columns: 1fr;
+          gap: 6px;
+          width: min(86vw, 250px);
+          max-height: 96vh;
+          max-height: 96dvh;
+          overflow-y: auto;
+        }
+        .tp-menu-title {
+          text-align: center;
+          font-size: 12px;
+          color: #ff8ff0;
+          text-shadow: 2px 2px 0 #4a1447;
+          margin-bottom: 4px;
+        }
+        .tp-menu-row {
+          height: 34px;
+          padding: 0 8px;
+          font-family: inherit;
+          font-size: 8px;
+          color: #fff;
+          background: #1c1030;
+          border: 2px solid #6a4c8c;
+          border-radius: 0;
+          touch-action: manipulation;
+        }
+        .tp-menu-row:active {
+          background: #d63cc8;
+        }
+        .tp-menu-main {
+          background: #d63cc8;
+          border-color: #fff;
+        }
+        .tp-menu-exit {
+          border-color: #ff8a8a;
+          color: #ffb0b0;
+        }
+        /* sideways there is little height: the rows go in two columns */
+        @media (orientation: landscape) and (max-height: 520px) {
+          .tp-menu-box {
+            grid-template-columns: 1fr 1fr;
+            width: min(90vw, 420px);
+          }
+          .tp-menu-title,
+          .tp-menu-main {
+            grid-column: 1 / -1;
+          }
+          .tp-menu-row {
+            height: 32px;
+          }
         }
         /* The round pad, bottom left */
         .tp-dpad {
