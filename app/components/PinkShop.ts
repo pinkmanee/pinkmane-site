@@ -89,6 +89,10 @@ function columns(rows: ShopRow[]) {
   }
   return { cols, back };
 }
+// ONLY ONE COLUMN has things in it (a shop with only skins, or only upgrades): it sits in the MIDDLE of the screen,
+// instead of on its side with the other half empty. -1 = both columns are used.
+const onlyCol = (cols: [number[], number[]]): -1 | 0 | 1 => (cols[0].length === 0 ? 1 : cols[1].length === 0 ? 0 : -1);
+const colX = (W: number, c: number, only: number) => (only >= 0 ? Math.floor((W - (Math.floor(W / 2) - 6)) / 2) : c === 0 ? 4 : Math.floor(W / 2) + 2);
 const colOf = (rows: ShopRow[], i: number): 0 | 1 => (columns(rows).cols[1].includes(i) ? 1 : 0);
 
 export function newShopUi(rows: ShopRow[]): ShopUi {
@@ -189,7 +193,9 @@ export function shopTap(rows: ShopRow[], ui: ShopUi, hooks: ShopHooks, x: number
   const b = boxOf(W, H);
   if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) return shopAct(rows, ui, hooks);
   if (y >= TOP - 1 && y < TOP - 1 + VIS * RH) {
-    const c: 0 | 1 = x < W / 2 ? 0 : 1;
+    const only = onlyCol(cols);
+    const c: 0 | 1 = only >= 0 ? (only as 0 | 1) : x < W / 2 ? 0 : 1;
+    if (only >= 0 && (x < colX(W, c, only) || x > colX(W, c, only) + Math.floor(W / 2) - 6)) return null; // (beside the middle column)
     const list = cols[c];
     const i = list[firstOf(list, ui) + Math.floor((y - TOP + 1) / RH)];
     if (i === undefined || !selectable(rows[i])) return null;
@@ -244,8 +250,9 @@ export function drawPinkShop(
   // the two columns
   const { cols, back } = columns(rows);
   const colW = Math.floor(W / 2) - 6;
+  const only = onlyCol(cols);
   cols.forEach((list, c) => {
-    const x0 = c === 0 ? 4 : Math.floor(W / 2) + 2;
+    const x0 = colX(W, c, only);
     const first = firstOf(list, ui);
     for (let k = first; k < Math.min(list.length, first + VIS); k++) {
       const i = list[k];
@@ -308,9 +315,9 @@ export function drawPinkShop(
       ctx.fillRect(bx, TOP - 1 + Math.round((first / list.length) * VIS * RH), 2, Math.max(4, Math.round((VIS / list.length) * VIS * RH)));
     }
   });
-  // the line between the columns
+  // the line between the columns (not when there's only one, in the middle)
   ctx.fillStyle = "#4a2a66";
-  ctx.fillRect(Math.floor(W / 2) - 1, TOP - 1, 1, VIS * RH);
+  if (only < 0) ctx.fillRect(Math.floor(W / 2) - 1, TOP - 1, 1, VIS * RH);
 
   // BACK (in the middle under the columns)
   if (back >= 0) {
