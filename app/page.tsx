@@ -22,7 +22,7 @@ const HellGame = dynamic(() => import("./components/HellGame"), { ssr: false });
 const HellPad = dynamic(() => import("./components/HellPad"), { ssr: false });
 const BomberPad = dynamic(() => import("./components/HellPad").then((m) => m.BomberPad), { ssr: false });
 const PinkRushGame = dynamic(() => import("./components/PinkRushGame"), { ssr: false });
-import { useFullscreen, FullscreenCornerButton, InstallHelp } from "./components/Fullscreen";
+import { useFullscreen, FullscreenCornerButton, InstallHelp, FS_HINT_CSS, FS_HINT_SECONDS } from "./components/Fullscreen";
 import { trace, traceActive, writePageBeat, useTraceSetup, TraceOverlay } from "./components/Trace";
 import GunCursor from "./components/GunCursor";
 import AsciiIntro from "./components/AsciiIntro";
@@ -353,7 +353,7 @@ const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; 
     name: "Pinkmane World",
     id: "world",
     preview: "/previews/pinkworld.webp",
-    blurb: "NEW · ONLINE. PINKMANE's own 3D world. Make your character, walk or fly a carpet around the pink island, hang out and chat with whoever is there, and take the roads to the portals into every game.",
+    blurb: "NEW · ONLINE. PINKMANE's own 3D world. Make your character, walk or fly around the pink island, chat with whoever is there, and take the portals into every game.",
     how: "W A S D = move · mouse = look · enter = chat · on a phone: the stick and buttons",
     psp: true,
     link: "/games/pink-world",
@@ -370,7 +370,7 @@ const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; 
     name: "Pink High",
     id: "high",
     preview: "/previews/pinkhigh.webp",
-    blurb: "NEW · HEAD TO HEAD. A ring of spikes spins around you and kills whatever it touches, so all you do is walk and dodge. Grab the buds the monsters drop to fill the joint: every full joint gets you HIGHER and gives you an upgrade (more spikes, faster spin, more range). Float up through 5 zones, from THE BLOCK to THE PINK VOID, with new monsters in each one, and the spikes turn into saw blades, fire balls, lightning and pink suns. How long can you survive? Race your friends in a room with a code: the last one alive wins.",
+    blurb: "NEW · HEAD TO HEAD. Spikes spin around you and kill whatever they touch, so all you do is dodge. Smoke the joint to get higher. How long can you survive?",
     how: "WASD = walk · space = dodge hop · 1 2 3 = pick an upgrade · phone: drag to walk + the DASH button",
     psp: true,
     link: "/games/pink-high",
@@ -379,7 +379,7 @@ const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; 
     name: "Pink Kart",
     id: "kart",
     preview: "/previews/pinkkart.webp",
-    blurb: "NEW · ONLINE. PINKMANE's own racing game: drive as PINKMANE, TOMBFELL, BEARMANPIG or BOBO in a KART, a HOT ROD or a BUGGY, and paint it your way in the GARAGE. 7 psychedelic tracks: NIGHT FIELD, VOID HIGHWAY, HIGH HILLS (the karts grow wings), SMOKE OCEAN (ghost ships and slapping tentacles), 808 TEMPLE, HOTBOX HIGHWAY and TATRA TRIP (goats, bears and a cabin up the mountain). Easy, medium or hard. Race solo, or make a lobby code and race your friends.",
+    blurb: "NEW · ONLINE. PINKMANE's own racing game: 9 psychedelic tracks, 4 drivers, and a garage to paint your ride. Race solo or online with friends.",
     how: "arrows = drive · space = use your item · hold gas when 2 shows = rocket start · on a phone: the GAS and BRAKE pedals, tap the ITEM box",
     psp: true,
     link: "/games/pink-kart",
@@ -388,7 +388,7 @@ const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; 
     name: "Pink Hell",
     id: "hell",
     preview: "/previews/hell-maps.webp",
-    blurb: "Demons pour out of the portals in waves. Grab the shotgun and blast them all, BEARMANPIG waits every 5th wave!",
+    blurb: "Demons pour out of the portals in waves. Blast them, pick a card after every wave, and watch out: BEARMANPIG waits every 5th wave!",
     how: "WASD = move · mouse = aim · click = shoot · phone: joystick + FIRE",
     psp: true,
   },
@@ -396,7 +396,7 @@ const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; 
     name: "Pink Radar",
     id: "radar",
     preview: "/previews/pinkradar.webp",
-    blurb: "NEW · DAILY. One secret word a day, the same for everyone. Ping any word and the radar tells you how close it is in meaning: 1 is the secret word. PINK BARK the radar dog sleeps when you're ice cold and goes wild when you're close. Fewer guesses = more points for today's board and the weekly board, and leaves for the dog shop.",
+    blurb: "NEW · DAILY. One secret word a day, the same for everyone. Ping any word and the radar tells you how close it is. Fewer guesses = more points.",
     how: "type a word · enter = ping · lower number = closer",
     psp: true,
     link: "/games/pink-radar",
@@ -405,7 +405,7 @@ const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; 
     name: "Pink Dive",
     id: "dive",
     preview: "/previews/pinkdive.webp",
-    blurb: "NEW · DAILY. The daily word dive: 7 prompts, 25 seconds each, the same for everyone. Name a fish, a rapper, a Simpsons character... the RARER your answer, the DEEPER your pink sub sinks. See how deep you got next to today's other divers, and share it.",
+    blurb: "NEW · DAILY. 7 prompts, 25 seconds each, the same for everyone. The RARER your answer, the DEEPER you go: one day in a sub, the next day down a mine.",
     how: "type an answer · enter = send · rare answers sink deeper",
     psp: true,
     link: "/games/pink-dive",
@@ -414,7 +414,7 @@ const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; 
     name: "Pink Rush",
     id: "rush",
     preview: "/previews/pinkrush.webp",
-    blurb: "26 LEVELS. A fast platformer drawn in glowing text characters: run loops upside down, stomp bugs, ride the wind, hop over the void, climb towers, get sucked into the vortex.",
+    blurb: "26 LEVELS. A fast platformer drawn in glowing text characters: run loops upside down, stomp bugs and ride the wind.",
     how: "left/right = run · space = jump · down = slide (stomp in the air) · V = paper look",
     psp: true,
   },
@@ -430,7 +430,7 @@ const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; 
     name: "Weed Ninja",
     id: "ninja",
     preview: "/previews/ninja.webp",
-    blurb: "Weed nugs in every colour fly up, you chop them in half and the kief falls out. 3 in one swipe = combo. Don't cut the bombs! Or try ZEN mode: 60 seconds, no bombs.",
+    blurb: "Weed nugs fly up and you chop them in half. 3 in one swipe = combo. Don't cut the bombs!",
     how: "drag the mouse / swipe = slice",
     psp: true,
   },
@@ -446,7 +446,7 @@ const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; 
     name: "Pink Bomber",
     id: "bomber",
     preview: "/previews/bomber.webp",
-    blurb: "Drop bombs, blow up the speakers and the piglets. Clear them all and THE STASH opens. Power-ups hide in the speakers. Don't stand in your own blast!",
+    blurb: "Drop bombs, blow up the speakers and the piglets, and THE STASH opens. Don't stand in your own blast!",
     how: "arrows = walk · space = drop a bomb",
     psp: true,
   },
@@ -462,7 +462,7 @@ const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; 
     name: "Pink Ludo",
     id: "ludo",
     preview: "/previews/pinkludo.webp",
-    blurb: "NEW · ONLINE. The classic board game, PINKMANE style. Roll, race your weed leaves home and knock everyone else back to base. Play the computer, friends on one screen, or make a lobby code and play online with up to 4.",
+    blurb: "NEW · ONLINE. The classic board game, PINKMANE style. Play the computer, friends on one screen, or online with up to 4.",
     how: "space or tap the dice = roll · tap a glowing leaf = move it · 1 2 3 4 = move that leaf",
     psp: true,
     link: "/games/pink-ludo",
@@ -528,6 +528,8 @@ const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; 
 // (then it only shows when you run the site on your own computer).
 const DIVE_PUBLIC = true;
 const DIVE_SHOWN = DIVE_PUBLIC || process.env.NODE_ENV === "development";
+// PSP games that go FULL SCREEN by themselves when you start them on a computer (ESC leaves it)
+const AUTO_FULLSCREEN: GameId[] = ["rush"];
 const MAIN_GAMES = PICKER_GAMES.filter((g) => !g.mini && (g.id !== "dive" || DIVE_SHOWN));
 const MINI_GAMES = PICKER_GAMES.filter((g) => g.mini);
 const MINI_ROW = "Mini Games";
@@ -666,7 +668,7 @@ function GamePicker({
             </button>
             <div className="gp-title">
               {game.name.toUpperCase()}
-              <span className="gp-tag">{game.link ? "FULL SCREEN" : game.psp ? "PSP" : "IPOD"}</span>
+              <span className="gp-tag">{game.link || AUTO_FULLSCREEN.includes(game.id) ? "FULL SCREEN" : game.psp ? "PSP" : "IPOD"}</span>
             </div>
             <div className="gp-blurb">{game.blurb}</div>
             <div className="gp-how">{game.how}</div>
@@ -2495,6 +2497,35 @@ export default function Home() {
     } catch {}
   };
 
+  // ENTERING A GAME ON THE PSP: the FULLSCREEN cube shines and blinks for a few seconds, so your eye lands on it.
+  // PINK RUSH goes full screen by itself (it's drawn for a big screen). If the browser says no, the blinking button is right there.
+  const [fsHint, setFsHint] = useState(false);
+  useEffect(() => {
+    if (!playing || arcadeMode) {
+      setFsHint(false);
+      return;
+    }
+    if (isTouch) {
+      // PHONES + TABLETS: every game goes really full screen by itself, where the browser allows it (Android, iPad).
+      // An iPhone's Safari never allows it: there the game still fills the page edge to edge.
+      if (!document.fullscreenElement) {
+        try {
+          void document.documentElement.requestFullscreen?.({ navigationUI: "hide" })?.catch(() => {});
+        } catch {}
+      }
+      return;
+    }
+    setFsHint(true);
+    const t = window.setTimeout(() => setFsHint(false), FS_HINT_SECONDS * 1000);
+    if (AUTO_FULLSCREEN.includes(activeGame) && !document.fullscreenElement) {
+      const el = hhScreenRef.current;
+      try {
+        void el?.requestFullscreen?.({ navigationUI: "hide" })?.catch(() => {});
+      } catch {}
+    }
+    return () => window.clearTimeout(t);
+  }, [playing, activeGame, isTouch, arcadeMode]);
+
   const changeQuake = (value: number) => {
     const v = Math.max(0, Math.min(10, Math.round(value)));
     setQuake(v);
@@ -3637,7 +3668,7 @@ activeGame === "rush" ? (
       {/* PHONES + TABLETS: the game fills the screen, with big see-through thumb buttons on top */}
       {handheld && isTouch && (
         <div
-          className={`tp-overlay ${pixelFont.className} ${fsc.isFullscreen || fsc.isStandalone || arcadeMode ? "tp-full" : ""}`}
+          className={`tp-overlay ${pixelFont.className} tp-full`} /* ON A PHONE EVERY GAME FILLS THE WHOLE SCREEN, always (it used to need the FULL button first) */
           onContextMenu={(e) => e.preventDefault()}
         >
           {/* Background picture (still, to save battery) */}
@@ -4049,7 +4080,7 @@ activeGame === "rush" ? (
               <button className="hh-cube" onClick={goHome} onMouseDown={noFocus} aria-label="Home">
                 HOME
               </button>
-              <button className="hh-cube" onClick={toggleHhFull} onMouseDown={noFocus} data-instant="" aria-label="Full screen">
+              <button className={`hh-cube ${fsHint ? "pm-fs-hint" : ""}`} onClick={toggleHhFull} onMouseDown={noFocus} data-instant="" aria-label="Full screen">
                 FULLSCREEN
               </button>
               <button className="hh-cube hh-cube-sq" onClick={() => hhVolume(-0.1)} onMouseDown={noFocus} aria-label="Volume down">
@@ -5706,6 +5737,7 @@ activeGame === "rush" ? (
           cursor: pointer;
           white-space: nowrap;
         }
+        ${FS_HINT_CSS}
         .hh-cube-sq {
           min-width: 2.2cqw;
           font-size: 0.75cqw;

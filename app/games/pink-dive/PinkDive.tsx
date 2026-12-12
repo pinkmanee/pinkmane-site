@@ -15,6 +15,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { PROMPTS, TIERS, type Prompt } from "../../../game/dive/prompts";
 import { BANDS, DUEL, PER_DAY, SECONDS, bandOf, check, diveNumber, isMusicFriday, norm, practicePrompts, promptsForDive, suggest, type Hit } from "../../../game/dive/daily";
 import BackToWorld from "../../components/BackToWorld";
+import { FullscreenBlinkButton } from "../../components/Fullscreen";
 import Mine from "./Mine"; // PINK MINE: the other look of the dive (digging into the earth instead of sinking into the sea)
 import { buzz } from "../../../game/buzz"; // the phone buzz on a hit (game/buzz.ts)
 
@@ -2407,6 +2408,8 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
       >
         ← GAMES
       </Link>
+      {/* FULL SCREEN, next to it (it shines and blinks for a few seconds when you arrive) */}
+      <FullscreenBlinkButton className="pd-back pd-full" />
       <button className="pd-sound" onClick={() => (menu ? closeMenu() : openMenu())} aria-label="Menu and settings">
         {menu ? "✕ CLOSE" : "☰ MENU · ESC"}
       </button>
@@ -3177,6 +3180,8 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
           .pd-back, .pd-sound { top: max(54px, calc(env(safe-area-inset-top, 0px) + 14px)); }
         }
         .pd-back { left: max(12px, env(safe-area-inset-left)); }
+        .pd-back.pd-full { left: calc(max(12px, env(safe-area-inset-left)) + 106px); }
+        @media (pointer: coarse) { .pd-back.pd-full { left: calc(max(12px, env(safe-area-inset-left)) + 112px); } }
         .pd-sound { right: max(12px, env(safe-area-inset-right)); font-size: 7px; }
         .pd-panel {
           position: relative; z-index: 2; width: min(520px, 94vw); margin: 0 auto; text-align: center;

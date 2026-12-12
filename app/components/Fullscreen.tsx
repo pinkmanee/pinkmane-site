@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 
 // FULL SCREEN for phones and tablets.
 //
@@ -183,6 +183,50 @@ export function FullscreenCornerButton({ onClick, isFullscreen, className }: { o
     >
       {isFullscreen ? "SMALL" : "FULL"}
     </button>
+  );
+}
+
+// HOW LONG the FULL SCREEN button shines and blinks when you enter a game (seconds), so your eye lands on it
+export const FS_HINT_SECONDS = 6;
+// the shine + blink itself: put the class "pm-fs-hint" on any button (the PSP's FULLSCREEN cube uses it too)
+export const FS_HINT_CSS = `
+  @keyframes pm-fs-blink { 0%, 100% { background: #d63cc8; color: #fff; border-color: #fff; box-shadow: 0 0 0 0 rgba(255,216,74,0), 0 0 14px 3px rgba(255,95,210,0.9); } 50% { background: #ffd84a; color: #1a0822; border-color: #fff; box-shadow: 0 0 0 5px rgba(255,216,74,0.35), 0 0 22px 6px rgba(255,216,74,0.9); } }
+  @keyframes pm-fs-shine { 0% { left: -70%; } 55%, 100% { left: 140%; } }
+  .pm-fs-hint { position: relative; overflow: hidden; animation: pm-fs-blink 0.7s steps(2, jump-none) infinite; }
+  .pm-fs-hint::after { content: ""; position: absolute; top: -20%; bottom: -20%; left: -70%; width: 45%; transform: skewX(-20deg); background: linear-gradient(90deg, transparent, rgba(255,255,255,0.85), transparent); animation: pm-fs-shine 1.1s linear infinite; pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) { .pm-fs-hint { animation: none; background: #d63cc8; } .pm-fs-hint::after { display: none; } }
+`;
+// A FULL SCREEN button for the games that have their own page (PINK DIVE / PINK MINE, PINK RADAR, PINK HIGH).
+// It shines and blinks for the first few seconds. Where the browser can't go full screen (an iPhone), or the game already
+// runs from the Home Screen, it doesn't show at all.
+export function FullscreenBlinkButton({ className, style }: { className?: string; style?: CSSProperties }) {
+  const fsc = useFullscreen();
+  const [hint, setHint] = useState(true);
+  useEffect(() => {
+    const t = window.setTimeout(() => setHint(false), FS_HINT_SECONDS * 1000);
+    return () => window.clearTimeout(t);
+  }, []);
+  // ON A PHONE OR TABLET the game goes full screen by itself, on your first tap (a browser only allows it after a tap)
+  const { show, canFullscreen, isFullscreen, toggle } = fsc;
+  // (only once: if you leave full screen afterwards, it stays the way you want it)
+  const [autoDone, setAutoDone] = useState(false);
+  useEffect(() => {
+    if (autoDone || !show || !canFullscreen || isFullscreen || !window.matchMedia("(pointer: coarse)").matches) return;
+    const go = (e: PointerEvent) => {
+      setAutoDone(true);
+      if (!(e.target as HTMLElement | null)?.closest?.("[data-fs-button]")) void toggle(); // (a tap on the button itself is the button's job)
+    };
+    window.addEventListener("pointerup", go, { once: true });
+    return () => window.removeEventListener("pointerup", go);
+  }, [autoDone, show, canFullscreen, isFullscreen, toggle]);
+  if (!fsc.show || !fsc.canFullscreen) return null;
+  return (
+    <>
+      <button type="button" data-fs-button="" className={`${className ?? ""} ${hint && !fsc.isFullscreen ? "pm-fs-hint" : ""}`} style={style} onClick={fsc.toggle} aria-label={fsc.isFullscreen ? "Leave full screen" : "Full screen"}>
+        {fsc.isFullscreen ? "EXIT FULL SCREEN" : "FULL SCREEN"}
+      </button>
+      <style>{FS_HINT_CSS}</style>
+    </>
   );
 }
 

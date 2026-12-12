@@ -17,6 +17,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ScorePanel, type ScoreApi } from "../../components/Scoreboard";
 import { buzz } from "../../../game/buzz";
+import { FullscreenBlinkButton } from "../../components/Fullscreen";
 
 // ---------- EASY TUNING ----------
 const PLAYER_SPEED = 72; // pixels per second
@@ -1654,9 +1655,12 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
                 {room ? `ROOM ${room.code}` : "HEAD TO HEAD"}
               </button>
             )}
-            <button type="button" onClick={toggleMute}>
-              {muted ? "SOUND OFF" : "SOUND ON"}
-            </button>
+            <span className="ph-right">
+              <FullscreenBlinkButton />
+              <button type="button" onClick={toggleMute}>
+                {muted ? "SOUND OFF" : "SOUND ON"}
+              </button>
+            </span>
           </div>
         )}
         {roundOver && ui === "dead" && !lobby && (
@@ -1734,6 +1738,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         .ph-canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; touch-action: none; cursor: crosshair; }
         .ph-bar { position: absolute; top: 8px; left: 8px; right: 8px; z-index: 6; display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; pointer-events: none; }
         .ph-bar > * { pointer-events: auto; }
+        .ph-right { display: flex; gap: 6px; }
         .ph-root button, .ph-bar a { font-family: inherit; font-size: 9px; color: #fff; background: #2a1640; border: 2px solid #6a4c8c; padding: 8px 9px; text-decoration: none; cursor: pointer; touch-action: manipulation; line-height: 1.2; }
         .ph-root button:hover, .ph-bar a:hover, .ph-root button:focus-visible, .ph-bar a:focus-visible { border-color: #fff; outline: none; }
         .ph-root button:disabled { opacity: 0.45; cursor: default; }

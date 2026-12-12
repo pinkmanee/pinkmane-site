@@ -14,6 +14,7 @@
 // paid out as LEAVES for the DOG SHOP.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FullscreenBlinkButton } from "../../components/Fullscreen";
 import { GROUPS, PRACTICE, RADAR_LAUNCH, dailyPuzzle, groupOf, knownWord, radarDay, radarPoints, rankList, type Puzzle } from "../../../game/radar/words";
 
 const PINK = "#ff5fd2";
@@ -1140,6 +1141,8 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
       >
         ← GAMES
       </a>
+      {/* FULL SCREEN, next to it (it shines and blinks for a few seconds when you arrive) */}
+      <FullscreenBlinkButton className="pr-back pr-full" />
       <div className="pr-wrap">
         <main className="pr-panel pr-main">
           <Drips />
@@ -1537,6 +1540,9 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
         @media (prefers-reduced-motion: reduce) { .pr-callhead, .pr-callout, .pr-callout .pr-go::after { animation: none; } .pr-callout { box-shadow: 0 0 12px 2px rgba(255,216,74,0.6); } }
         .pr-back { position: fixed; left: max(10px, env(safe-area-inset-left)); top: calc(env(safe-area-inset-top, 0px) + 10px); z-index: 5; color: #fff; text-decoration: none; font-size: 9px; background: #2a1640; border: 2px solid #6a4c8c; padding: 7px 9px; }
         .pr-back:hover, .pr-back:focus-visible { border-color: #fff; outline: none; }
+        button.pr-back { font-family: inherit; cursor: pointer; }
+        .pr-back.pr-full { left: calc(max(10px, env(safe-area-inset-left)) + 102px); }
+        @media (pointer: coarse) { .pr-back.pr-full { left: calc(max(10px, env(safe-area-inset-left)) + 110px); } }
         /* ON A PHONE the back button sits clearly BELOW the clock / the notch (it couldn't be tapped up there) and is bigger
            to hit; the page starts lower to make room. Opened from the home screen like an app: at least 54px down. */
         @media (pointer: coarse) {
