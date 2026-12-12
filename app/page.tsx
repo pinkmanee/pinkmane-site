@@ -2527,6 +2527,37 @@ export default function Home() {
   useEffect(() => {
     if (!playing) setPhoneMenu(false);
   }, [playing, activeGame]);
+  // SIDEWAYS ONLY. Android phones can be told to stay sideways while a game is on (it needs full screen, which phones get
+  // by themselves here). iPhones don't allow a website to do that: there the TURN YOUR PHONE card covers the game instead.
+  // Turning the phone upright in the middle of a game opens the menu, so the game is paused under the card.
+  useEffect(() => {
+    if (!isTouch || !playing || gamePicker) return;
+    const so = screen.orientation as (ScreenOrientation & { lock?: (o: string) => Promise<void>; unlock?: () => void }) | undefined;
+    const lock = () => {
+      try {
+        so?.lock?.("landscape").catch(() => {});
+      } catch {}
+    };
+    lock();
+    document.addEventListener("fullscreenchange", lock);
+    const mq = window.matchMedia("(orientation: portrait)");
+    const onTurn = () => {
+      if (mq.matches && phonePausable) {
+        setPhoneMenu((open) => {
+          if (!open) tapKey("Escape");
+          return true;
+        });
+      }
+    };
+    mq.addEventListener?.("change", onTurn);
+    return () => {
+      document.removeEventListener("fullscreenchange", lock);
+      mq.removeEventListener?.("change", onTurn);
+      try {
+        so?.unlock?.();
+      } catch {}
+    };
+  }, [isTouch, playing, gamePicker, activeGame]);
 
   // A PHONE HELD SIDEWAYS (also when the site is opened from the Home Screen, where it can't be locked upright):
   // the iPod is taller than the screen then and got cut in half. It's shrunk so the whole iPod always fits.
@@ -3969,15 +4000,23 @@ activeGame === "rush" ? (
           )}
 
           <div className="tp-rotate">TURN YOUR PHONE SIDEWAYS FOR A BIGGER SCREEN</div>
-          {!gamePicker && !turnSeen && (
+          {/* THE GAMES ONLY PLAY SIDEWAYS. While the phone is upright in a game this card covers it (and the game is paused,
+              if it can pause). Turn the phone and it's gone. A website can't turn an iPhone's screen by itself, so the card
+              also says what to do if nothing happens (the rotation lock). */}
+          {!gamePicker && (
             <div className="tp-turn" role="dialog" aria-label="Turn your phone sideways">
               <div className="tp-turn-phone" aria-hidden="true">
                 <span />
               </div>
               <div className="tp-turn-title">TURN YOUR PHONE</div>
-              <div className="tp-turn-sub">sideways = a much bigger screen</div>
-              <button className="tp-small tp-turn-btn" onClick={seeTurn}>
-                PLAY UPRIGHT
+              <div className="tp-turn-sub">this game plays sideways</div>
+              <div className="tp-turn-lock">
+                NOTHING HAPPENS? YOUR ROTATION LOCK IS ON.
+                <br />
+                SWIPE DOWN FROM THE TOP RIGHT CORNER AND TAP THE PADLOCK
+              </div>
+              <button className="tp-small tp-turn-btn" onClick={goBack}>
+                BACK TO THE GAMES
               </button>
             </div>
           )}
@@ -4913,6 +4952,16 @@ activeGame === "rush" ? (
         .tp-small:active {
           background: #d63cc8;
         }
+        /* THE TOP 10 BOX IS UP: no joystick / round pad / arrows lying on top of the names (the OK button stays: it closes the box) */
+        .tp-overlay:has([data-scoreboard-open]) .hp-joy,
+        .tp-overlay:has([data-scoreboard-open]) .tp-dpad,
+        .tp-overlay:has([data-scoreboard-open]) .tp-walk,
+        .tp-overlay:has([data-scoreboard-open]) .tp-up,
+        .tp-overlay:has([data-scoreboard-open]) .tp-down,
+        .tp-overlay:has([data-scoreboard-open]) .tp-b,
+        .tp-overlay:has([data-scoreboard-open]) .hp-gun {
+          display: none;
+        }
         /* the one menu button (three little lines) */
         .tp-menu-btn {
           min-width: 34px;
@@ -5192,6 +5241,12 @@ activeGame === "rush" ? (
           font-size: 8px;
           line-height: 1.7;
           opacity: 0.85;
+        }
+        .tp-turn-lock {
+          font-size: 6px;
+          line-height: 2;
+          color: #b9a6d6;
+          max-width: 300px;
         }
         .tp-turn-btn {
           margin-top: 8px;

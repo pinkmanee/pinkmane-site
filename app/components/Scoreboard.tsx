@@ -468,7 +468,8 @@ export function ScorePanel({
   };
 
   return (
-    <div style={{ position: "absolute", inset: 0, zIndex: 2 }} onPointerDown={(e) => e.stopPropagation()}>
+    // (data-scoreboard-open: the phone page hides the joystick while this box is up, see page.tsx)
+    <div data-scoreboard-open="" style={{ position: "absolute", inset: 0, zIndex: 2 }} onPointerDown={(e) => e.stopPropagation()}>
       {attackHud}
       {/* a run is over: the big way back to PINKMANE WORLD (only when you came from there) */}
       <BackToWorldBig fontFamily={fontFamily} />
