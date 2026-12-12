@@ -35,6 +35,7 @@ const DASH_SPEED = 250; // ...how fast you fly (pixels per second)...
 const DASH_WAIT = 0.6; // ...and how long before you can hop again
 const SHOT_RANGE = 170; // THE HOP SHOT: how far away a monster can be and still get shot when you hop
 const SHOT_SPEED = 210; // how fast the shot flies
+const TOUGHER_EVERY = 80; // monsters get one "starting health" tougher every this many seconds (it was 55: smaller = harder sooner)
 const LEVELS_PER_ZONE = 4; // every this many joints you float up into the next zone
 const LEVELS_PER_TOOL = 5; // every this many joints the spikes turn into a better tool
 const MUSIC_VOLUME = 0.45;
@@ -817,7 +818,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       const d = MOBS[kind];
       const a = Math.random() * 6.283;
       const R = edge() + Math.random() * 30;
-      const tough = 1 + s.time / 55 + s.zone * 0.5; // they get tougher the longer you last
+      const tough = 1 + s.time / TOUGHER_EVERY + s.zone * 0.5; // they get tougher the longer you last
       s.mobs.push({ kind, x: s.px + Math.cos(a) * R, y: s.py + Math.sin(a) * R, hp: d.hp * tough, r: d.r, hit: 0, flash: 0, kx: 0, ky: 0, atk: 1 + Math.random() * 2, wind: 0, dx: 0, dy: 0, n: 0, side: Math.random() < 0.5 ? 1 : -1, t: Math.random() * 9 });
     };
     // the run is over (you ran out of hearts, or you won the HEAD TO HEAD round)
@@ -879,6 +880,11 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         s.zone = zone;
         s.flash = 0.8;
         banner(ZONES[zone].name, YELLOW, 3);
+        // a new zone is a jump in how hard it is, so you arrive with ALL YOUR HEARTS FULL
+        if (s.hp < s.maxHp) {
+          s.hp = s.maxHp;
+          pop(s.px, s.py - 24, "HEARTS FULL!", "#ff4a6a");
+        }
         s.shots = [];
         nextSong();
       }
