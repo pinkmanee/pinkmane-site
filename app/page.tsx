@@ -264,6 +264,10 @@ const VOID_BEATS: Track[] = [
   { title: "pinkmane random beat [lost keys]", file: "/music/beat-7.mp3", bpm: 86, offset: 0, link: "https://soundcloud.com/pinkmanee" },
 ];
 
+// The site remembers the song you were on and carries on from there next time. When you CHANGE THE ORDER of the
+// music, change this word (anything new works, e.g. the date): everybody then starts from the first beat again, once.
+const PLAYLIST_VERSION = "2026-12-12";
+
 // THE iPOD ON THE MAIN PAGE: a beat, a song, a beat, a song ... and when the songs run out, the rest of the beats.
 const TRACKS: Track[] = [];
 for (let i = 0; i < Math.max(SONGS.length, VOID_BEATS.length); i++) {
@@ -2337,9 +2341,10 @@ export default function Home() {
 
     // REMEMBER WHERE YOU WERE: the song you were on and how far in. Coming back continues from there (after CLICK TO START).
     try {
-      const saved = JSON.parse(localStorage.getItem("pinkmane-song") || "null") as { file?: string; time?: number } | null;
+      const saved = JSON.parse(localStorage.getItem("pinkmane-song") || "null") as { file?: string; time?: number; v?: string } | null;
       const list = tracksRef.current; // your songs (plus any beats you unlocked)
-      const i = saved?.file ? list.findIndex((t) => t.file === saved.file) : -1;
+      // (a song remembered from before the order last changed is forgotten: the site starts from the first beat)
+      const i = saved?.file && saved.v === PLAYLIST_VERSION ? list.findIndex((t) => t.file === saved.file) : -1;
       const at = Math.max(0, Number(saved?.time) || 0);
       if (i > 0 || (i === 0 && at > 5)) {
         trackRef.current = i;
@@ -2358,7 +2363,7 @@ export default function Home() {
       try {
         const t = tracksRef.current[trackRef.current];
         if (!t || !songRef.current || !hasStartedSong.current) return;
-        localStorage.setItem("pinkmane-song", JSON.stringify({ file: t.file, time: Math.floor(songRef.current.currentTime) }));
+        localStorage.setItem("pinkmane-song", JSON.stringify({ file: t.file, time: Math.floor(songRef.current.currentTime), v: PLAYLIST_VERSION }));
       } catch {}
     };
     const saveTimer = window.setInterval(saveSong, 5000);
