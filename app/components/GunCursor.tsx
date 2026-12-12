@@ -689,8 +689,8 @@ export default function GunCursor({ active, muted, font }: Props) {
     };
 
     // ---------- the ammo bar: centered under the iPod (or the handheld) ----------
-    const BOX = 64;
-    const GAP = 10;
+    const BOX = 42; // how big one ammo box is (it was 64: smaller now, so it doesn't steal the show)
+    const GAP = 7;
     const AMMO_W = AMMO.length * BOX + (AMMO.length - 1) * GAP;
     // the FX buttons: small, bottom left, right of the BASS QUAKE slider
     const FXB = 24; // button size
@@ -712,7 +712,7 @@ export default function GunCursor({ active, muted, font }: Props) {
       const cx = r && r.width > 0 ? r.left + r.width / 2 : vw / 2;
       const w = AMMO_W;
       // right under the iPod (with room for the name above it), or at the bottom if there's no room
-      const under = r && r.width > 0 ? r.bottom + 36 : vh;
+      const under = r && r.width > 0 ? r.bottom + 28 : vh;
       return { x: Math.round(cx - w / 2), y: Math.round(Math.min(under, vh - BOX - 14)), w, h: BOX };
     };
     // the FX - and + buttons (x, y, size)
@@ -917,15 +917,15 @@ export default function GunCursor({ active, muted, font }: Props) {
         ctx.fillStyle = on ? "rgba(214,60,200,0.95)" : hover ? "rgba(90,30,90,0.85)" : "rgba(26,6,24,0.75)";
         ctx.fillRect(x, bar.y, BOX, BOX);
         ctx.strokeStyle = on ? "#ffffff" : "rgba(255,255,255,0.3)";
-        ctx.lineWidth = on ? 3 : 1.5;
+        ctx.lineWidth = on ? 2 : 1.5;
         ctx.strokeRect(x + 1.5, bar.y + 1.5, BOX - 3, BOX - 3);
         // the one you're using bobs a little
         const bob = on ? Math.round(Math.sin(clock * 5) * 2) : 0;
-        drawAmmo(ctx, a.id, x + BOX / 2 + (a.id === "bullet" ? 20 : 0), bar.y + BOX / 2 + 3 + bob, 0, a.id === "leaf" ? 0.6 : 0, clock, 4.5);
-        text(String(i + 1), x + 5, bar.y + 5, 12, on ? "#ffffff" : "rgba(255,255,255,0.65)");
+        drawAmmo(ctx, a.id, x + BOX / 2 + (a.id === "bullet" ? 13 : 0), bar.y + BOX / 2 + 2 + bob, 0, a.id === "leaf" ? 0.6 : 0, clock, 3);
+        text(String(i + 1), x + 4, bar.y + 4, 8, on ? "#ffffff" : "rgba(255,255,255,0.65)");
       });
       const label = `${AMMO[ammoIx].name}  ·  RIGHT CLICK = SWITCH`;
-      text(label, bar.x + AMMO_W / 2, bar.y - 15, 9, ammoFlash > 0 && Math.floor(clock * 10) % 2 ? "#ffd84a" : "#ffffff", "center");
+      text(label, bar.x + AMMO_W / 2, bar.y - 13, 8, ammoFlash > 0 && Math.floor(clock * 10) % 2 ? "#ffd84a" : "#ffffff", "center");
       // FX VOLUME: [ - ] |||||||||| [ + ]   (small PSP style buttons you shoot, bottom left)
       fxAt = fxSpot();
       fxFlash.t -= 1 / 60;

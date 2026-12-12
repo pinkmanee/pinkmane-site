@@ -37,6 +37,7 @@ const RED = "#ff2a2a";
 const GREEN = "#7dff6a";
 const ICE = "#9fe8ff";
 const GREY = "#8a7a9a";
+const SHARP = 2; // the canvas has this many real pixels for every game pixel, so the corner texts can be drawn smaller than the game's pixels
 const W = 320; // the game is always 320 pixels wide. Its height follows the screen (180 on a computer, taller on a phone held upright)
 
 const BEST_KEY = "pinkhigh-best";
@@ -307,12 +308,16 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
     const c = cv.getContext("2d");
     if (!c) return;
     let H = 180;
+    let hudK = 2; // how big the corner things are drawn: 2 = the game's own pixel size, 1 = half of that
     const fit = () => {
       // 320 wide always; as tall as the screen's shape (a phone held upright gets a tall playfield)
       const r = box.getBoundingClientRect();
       H = Math.max(180, Math.min(640, Math.round((W * r.height) / Math.max(1, r.width))));
-      if (cv.height !== H) cv.height = H;
+      if (cv.height !== H * SHARP) cv.height = H * SHARP;
       c.imageSmoothingEnabled = false;
+      // THE CORNERS (hearts, the joint, the clock, the map, kills, your tool): half size on a big screen so the game gets
+      // the attention. On a phone they stay as they were, or they'd be too small to read.
+      hudK = r.width >= 900 ? 1 : 2;
     };
     fit();
     window.addEventListener("resize", fit);
@@ -1205,9 +1210,9 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       text(`${have}/${n}`, x + w + 6, y, GREEN, "left");
     };
     // THE MAP in the corner: you in the middle, monsters red, buds green, comets orange
-    const drawMap = (x: number, y: number) => {
-      const S = 40;
-      const k = 0.11; // map pixels per world pixel
+    const drawMap = (x: number, y: number, S: number) => {
+      const k = (0.11 * S) / 40; // map pixels per world pixel
+      const fat = S > 40 ? 1 : 0; // (on the small corner map the dots are a pixel fatter)
       c.fillStyle = "rgba(10,2,16,0.7)";
       c.fillRect(x, y, S, S);
       c.strokeStyle = "#6a4c8c";
@@ -1221,16 +1226,17 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         const my = Math.round(y + S / 2 + (wy - s.py) * k);
         if (mx < x + 1 || my < y + 1 || mx > x + S - 2 || my > y + S - 2) return;
         c.fillStyle = col;
-        c.fillRect(mx, my, big ? 2 : 1, big ? 2 : 1);
+        c.fillRect(mx, my, (big ? 2 : 1) + fat, (big ? 2 : 1) + fat);
       };
       for (const b of s.buds) dot(b.x, b.y, GREEN);
       for (const m of s.mobs) dot(m.x, m.y, RED, m.r > 4);
       for (const kk of s.comets) dot(kk.x, kk.y, "#ff9a1a", true);
       c.fillStyle = PINK;
-      c.fillRect(x + S / 2 - 1, y + S / 2 - 1, 3, 3);
+      c.fillRect(x + S / 2 - 1 - fat, y + S / 2 - 1 - fat, 3 + fat * 2, 3 + fat * 2);
     };
 
     const render = (clock: number) => {
+      c.setTransform(SHARP, 0, 0, SHARP, 0, 0);
       const net = netRef.current;
       const room = net.room;
       let sx = 0;
@@ -1388,8 +1394,12 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         c.fillRect(0, 0, W, H);
       }
 
-      // ---------- the top bar ----------
+      // ---------- the corners (drawn in their own, smaller pixels on a big screen: see hudK) ----------
       if (s.mode === "play") {
+        c.setTransform(hudK, 0, 0, hudK, 0, 0);
+        const HW = (W * SHARP) / hudK; // the screen's size counted in corner pixels
+        const HH = (H * SHARP) / hudK;
+        const small = hudK < SHARP;
         for (let i = 0; i < s.maxHp; i++) {
           const x = 4 + i * 10;
           c.fillStyle = i < s.hp ? "#ff4a6a" : "#3a2030";
@@ -1400,18 +1410,19 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
           c.fillRect(x + 2, 8, 3, 1);
           c.fillRect(x + 3, 9, 1, 1);
         }
-        drawJoint(W / 2 - 56, 3, 96, clock);
-        text(fmtTime(s.time * 10), W - (touchSeen && !s.versus ? 14 : 4), 4, "#fff", "right");
+        drawJoint(HW / 2 - 56, 3, 96, clock);
+        text(fmtTime(s.time * 10), HW - (touchSeen && !s.versus ? 14 : 4), 4, "#fff", "right");
         if (touchSeen && !s.versus) {
           // (a little pause sign for your thumb)
           c.fillStyle = "#fff";
-          c.fillRect(W - 10, 4, 2, 7);
-          c.fillRect(W - 6, 4, 2, 7);
+          c.fillRect(HW - 10, 4, 2, 7);
+          c.fillRect(HW - 6, 4, 2, 7);
         }
-        text(`${Math.floor(s.high)}M HIGH`, W / 2, 14, YELLOW);
-        drawMap(W - 44, 16);
-        text(`${s.kills} KILLS`, touchSeen ? W - 62 : W - 4, H - 11, "#c8b8d8", "right");
-        text(TOOLS[s.tool], 4, H - 11, ICE, "left");
+        text(`${Math.floor(s.high)}M HIGH`, HW / 2, 14, YELLOW);
+        const mapS = small ? 56 : 40;
+        drawMap(HW - mapS - 4, 16, mapS);
+        text(`${s.kills} KILLS`, touchSeen && !small ? HW - 62 : HW - 4, HH - 11, "#c8b8d8", "right");
+        text(TOOLS[s.tool], 4, HH - 11, ICE, "left");
         // HEAD TO HEAD: the others, down the left side (name + their time, greyed out when they're out)
         if (s.versus && room) {
           let row = 0;
@@ -1421,6 +1432,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
             row++;
           });
         }
+        c.setTransform(SHARP, 0, 0, SHARP, 0, 0);
         if (touchSeen) {
           // the DASH button for your other thumb (it fills up pink while it gets ready)
           const bx = W - 30;
@@ -1623,7 +1635,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
   return (
     <div className="ph-root" style={{ fontFamily: pixelFont }}>
       <div className="ph-box" ref={boxRef}>
-        <canvas ref={canvasRef} width={W} height={180} className="ph-canvas" />
+        <canvas ref={canvasRef} width={W * SHARP} height={180 * SHARP} className="ph-canvas" />
         <ScorePanel game="high" title="PINK HIGH" apiRef={boardRef} fontFamily={pixelFont} width={W} height={180} format={fmtTime} minScore={50} />
         {showBar && !lobby && (
           <div className="ph-bar">
