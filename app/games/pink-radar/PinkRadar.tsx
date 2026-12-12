@@ -55,6 +55,8 @@ type Guess = { w: string; r: number; hint: boolean; a: number };
 type Save = { day: number; guesses: { w: string; hint: boolean }[]; over: boolean; won: boolean; paid: boolean };
 type Boards = { top: { name: string; points: number; guesses: number }[]; week: { name: string; points: number }[]; players: number; daysLeft: number; mine: { name: string; guesses: number; hints: number; points: number } | null };
 
+// HEAD TO HEAD: every other player has a colour: a ring on YOUR radar shows how close their best guess is (never their words)
+const FOE_COLORS = ["#ffd84a", "#5ce8ff", "#ff9a1a", "#b48cff", "#7dff6a", "#ff4a6a", "#ffffff"];
 // HEAD TO HEAD: the room as the server tells it (app/api/radar, act "duel")
 type DuelRoom = { code: string; round: number; word: number; start: number; now: number; win: number; seat: number; players: { name: string; n: number; best: number; done: boolean; won: boolean }[] };
 const DUEL_WHY: Record<string, string> = { "no such room": "NO ROOM WITH THAT CODE", "room is full": "THAT ROOM IS FULL (8 PLAYERS)", "pick another name": "PICK ANOTHER NAME", "try again": "TRY AGAIN" };
@@ -882,8 +884,8 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
   const radarRef = useRef<HTMLCanvasElement>(null);
   const dogRef = useRef<HTMLCanvasElement>(null);
   const chartRef = useRef<HTMLCanvasElement>(null);
-  const live = useRef({ guesses, last, over, won, sel, tally, total: words.length, kind, coat, font: pixelFont });
-  live.current = { guesses, last, over, won, sel, tally, total: words.length, kind, coat, font: pixelFont };
+  const live = useRef({ guesses, last, over, won, sel, tally, total: words.length, kind, coat, font: pixelFont, foes });
+  live.current = { guesses, last, over, won, sel, tally, total: words.length, kind, coat, font: pixelFont, foes };
   const [dogSay, setDogSay] = useState("zzz");
   useEffect(() => {
     let raf = 0;
@@ -934,6 +936,18 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
           }
           c.globalAlpha = 1;
         }
+        // HEAD TO HEAD: the others. A ring in their colour at the distance of their best guess (it moves in as they get closer)
+        S.foes.forEach((f, i) => {
+          if (!f.best) return;
+          const rad = f.best === 1 ? 0 : 6 + 52 * (Math.log(f.best) / Math.log(S.total + 1));
+          const an = 0.7 + i * 2.4 + Math.sin(t * 0.5 + i) * 0.15;
+          const x = Math.round(m + Math.cos(an) * rad), y = Math.round(m + Math.sin(an) * rad);
+          const big = Math.floor(t * 3 + i) % 2 ? 3 : 4;
+          c.strokeStyle = FOE_COLORS[i % FOE_COLORS.length];
+          c.strokeRect(x - big + 0.5, y - big + 0.5, big * 2 - 1, big * 2 - 1);
+          c.fillStyle = "#0b0614";
+          c.fillRect(x - 1, y - 1, 2, 2);
+        });
         if (!S.over) {
           c.fillStyle = "#ffffff";
           c.fillRect(m - 2, m - 2, 4, 4);
@@ -1162,6 +1176,7 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
               ) : (
                 foes.map((f, i) => (
                   <div key={i}>
+                    <span style={{ display: "inline-block", width: 7, height: 7, border: `2px solid ${FOE_COLORS[i % FOE_COLORS.length]}`, marginRight: 6, verticalAlign: "middle" }} />
                     VS <b>{f.name}</b> · {f.n} {f.n === 1 ? "GUESS" : "GUESSES"} · CLOSEST <b style={{ color: f.best ? GROUPS[groupOf(f.best)].dot : "#fff" }}>{f.best || "-"}</b>
                     {f.won ? " · FOUND IT" : f.done ? " · GAVE UP" : ""}
                   </div>

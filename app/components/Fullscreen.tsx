@@ -186,6 +186,24 @@ export function FullscreenCornerButton({ onClick, isFullscreen, className }: { o
   );
 }
 
+// PHONES + TABLETS: the page goes full screen by itself on the first tap (a browser only allows it after a tap).
+// It draws nothing. For the games on their own page that have no FULL SCREEN button (PINK KART, PINKMANE WORLD, PINK LUDO).
+// On an iPhone nothing happens: Safari never lets a web page go full screen.
+export function PhoneAutoFullscreen() {
+  const { show, canFullscreen, isFullscreen, toggle } = useFullscreen();
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (done || !show || !canFullscreen || isFullscreen || !window.matchMedia("(pointer: coarse)").matches) return;
+    const go = () => {
+      setDone(true); // (only once: leave full screen afterwards and it stays the way you want it)
+      void toggle();
+    };
+    window.addEventListener("pointerup", go, { once: true });
+    return () => window.removeEventListener("pointerup", go);
+  }, [done, show, canFullscreen, isFullscreen, toggle]);
+  return null;
+}
+
 // HOW LONG the FULL SCREEN button shines and blinks when you enter a game (seconds), so your eye lands on it
 export const FS_HINT_SECONDS = 5;
 // the shine + blink itself: put the class "pm-fs-hint" on any button (the PSP's FULLSCREEN cube uses it too)

@@ -2584,7 +2584,7 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
           <p className="pd-how">
             7 prompts · {SECONDS} seconds each
             <br />
-            the rarer your answer, the deeper you sink
+            {mine ? "the rarer your answer, the deeper you dig" : "the rarer your answer, the deeper you sink"}
           </p>
           {isMusicFriday(dive) && <div className="pd-banner pd-banner-friday">🎧 MUSIC FRIDAY · ALL MUSIC QUESTIONS · DOUBLE LEAVES</div>}
           {challenge && (
@@ -2595,7 +2595,7 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
             </div>
           )}
           <button className="pd-btn pd-big" onClick={() => begin(false)}>
-            DIVE
+            {mine ? "DIG" : "DIVE"}
           </button>
           <div>
             <button className="pd-btn pd-duel-btn" onClick={() => openDuel()}>

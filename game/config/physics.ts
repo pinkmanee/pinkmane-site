@@ -41,11 +41,13 @@ export const PHYSICS = {
   jumpBuffer: 0.12, // pressing jump this long before you land still jumps when you land (s)
 
   // ---------- walls ----------
-  wallSlideSpeed: 230, // sliding down a wall: the fastest you slide (px/s)
+  wallSlideSpeed: 170, // sliding down a wall: the fastest you slide (px/s). (You stick to a wall by yourself now: see player.ts)
   wallJumpX: 640, // wall jump: push away from the wall (px/s)
   wallJumpY: 860, // wall jump: push up (px/s)
   wallJumpLock: 0.15, // after a wall jump, your keys don't steer for this long, so it's snappy (s)
-  wallCoyote: 0.09, // you can still wall jump this long after leaving the wall (s)
+  wallCarry: 0.32, // after a wall jump you keep flying across by yourself for this long (s): enough to reach the other wall
+  wallIgnore: 0.25, // ...and the arrow you were holding toward the old wall doesn't steer for this long (s)
+  wallCoyote: 0.15, // you can still wall jump this long after leaving the wall (s)
 
   // ---------- slide / roll (↓ while running) ----------
   slideMinSpeed: 240, // faster than this, ↓ = a slide. Slower = you crawl

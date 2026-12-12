@@ -540,6 +540,8 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       comets: [] as { x: number; y: number; a: number; warn: number; life: number }[],
       orbs: [] as Orb[],
       darts: [] as Dart[],
+      hx: 0, // which way you've been heading lately (a smoothed direction, 0 = standing or zigzagging)
+      hy: 0,
       spawnT: 1,
       cometT: 6,
       shake: 0,
@@ -836,7 +838,9 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       const z = ZONES[s.zone];
       const kind = z.mobs[Math.random() < 0.55 ? 0 : (1 + Math.random() * (z.mobs.length - 1)) | 0];
       const d = MOBS[kind];
-      const a = Math.random() * 6.283;
+      // when you keep running one way, most of them come from where you're HEADING (so you can't just outrun everything)
+      const going = Math.hypot(s.hx, s.hy);
+      const a = going > 0.5 && Math.random() < 0.75 ? Math.atan2(s.hy, s.hx) + (Math.random() - 0.5) * 2.2 : Math.random() * 6.283;
       const R = edge() + Math.random() * 30;
       const tough = 1 + s.time / TOUGHER_EVERY + s.zone * 0.5; // they get tougher the longer you last
       s.mobs.push({ kind, x: s.px + Math.cos(a) * R, y: s.py + Math.sin(a) * R, hp: d.hp * tough, r: d.r, hit: 0, flash: 0, kx: 0, ky: 0, atk: 1 + Math.random() * 2, wind: 0, dx: 0, dy: 0, n: 0, side: Math.random() < 0.5 ? 1 : -1, t: Math.random() * 9 });
@@ -991,6 +995,14 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         s.walk += dt * 9;
         if (Math.abs(ix) > 0.1) s.face = ix > 0 ? 1 : -1;
       }
+      // (where you're heading: follows the way you actually moved this frame, slowly)
+      {
+        const mvx = s.dash > 0 ? s.ddx : il > 0 ? ix / il : 0;
+        const mvy = s.dash > 0 ? s.ddy : il > 0 ? iy / il : 0;
+        const k = Math.min(1, dt * 1.2);
+        s.hx += (mvx - s.hx) * k;
+        s.hy += (mvy - s.hy) * k;
+      }
       // smoke from the joint
       if (Math.random() < dt * 9) s.parts.push({ x: s.px + s.face * 5, y: s.py - 1, vx: (Math.random() - 0.5) * 8, vy: -14 - Math.random() * 8, life: 0.8, col: Math.random() < 0.5 ? "#d8d0e0" : "#a89ab8", size: 1 });
 
@@ -1107,7 +1119,13 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
             }
           }
         if (m.hp > 0 && dist < m.r + 3) hurt();
-        if (dist > far) m.hp = 0; // (left too far behind)
+        if (dist > far) {
+          // left too far behind: it doesn't disappear, it comes back in from the edge you're heading for
+          const a2 = Math.hypot(s.hx, s.hy) > 0.3 ? Math.atan2(s.hy, s.hx) + (Math.random() - 0.5) * 1.8 : Math.random() * 6.283;
+          m.x = s.px + Math.cos(a2) * (edge() + 10);
+          m.y = s.py + Math.sin(a2) * (edge() + 10);
+          m.kx = m.ky = 0;
+        }
       }
       // they push each other apart a bit
       for (let i = 0; i < s.mobs.length; i++)

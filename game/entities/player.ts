@@ -44,6 +44,12 @@ export class Player {
   private jumpBuf = 0;
   private wallCoyote = 0;
   private lock = 0; // can't steer (after a wall jump)
+  // EASY WALLS: you stick to a wall you touch in the air BY YOURSELF (no holding toward it), and a wall jump carries you
+  // across to the other side without you steering. So climbing a shaft is just JUMP, JUMP, JUMP.
+  private carry = false; // flying off a wall jump: you keep your speed until you steer, land, or reach a wall
+  private carryT = 0; // ...for this long at most
+  private ignoreDir = 0; // the arrow you were still holding (toward the wall you just left) doesn't pull you back to it
+  private ignoreT = 0; // ...for this long: after that it steers again (so at the top you can swing back onto the wall)
   private springTime = 0; // just launched by a spring: letting go of jump doesn't cut it
   private skidding = false;
   private crawling = false; // (stays on until you speed up again, so the pose doesn't flicker)
@@ -69,6 +75,8 @@ export class Player {
     this.sliding = this.stomping = this.jumping = false;
     this.wallDir = this.lastWallDir = 0;
     this.coyote = this.jumpBuf = this.wallCoyote = this.lock = this.springTime = 0;
+    this.carry = false;
+    this.ignoreDir = 0;
   }
 
   // a spring / launcher: fly off with this speed
@@ -264,7 +272,15 @@ export class Player {
 
   // ======================= IN THE AIR =======================
   private airStep(dt: number, pad: Pad, t: Terrain) {
-    const dir = pad.dir;
+    let dir = pad.dir;
+    // the arrow still held toward the wall you just jumped off doesn't count, until you let go of it or press the other one
+    this.ignoreT = Math.max(0, this.ignoreT - dt);
+    this.carryT = Math.max(0, this.carryT - dt);
+    if (this.ignoreDir !== 0) {
+      if (pad.dir === this.ignoreDir && this.ignoreT > 0) dir = 0;
+      else this.ignoreDir = 0;
+    }
+    if (dir !== 0 || this.carryT <= 0) this.carry = false; // (you're steering yourself now, or the push has worn off)
 
     // jumps in the air: a late jump off an edge, a wall jump, or a stomp
     if (this.jumpBuf > 0) {
@@ -280,6 +296,10 @@ export class Player {
         this.vy = -P.wallJumpY;
         this.facing = away;
         this.lock = P.wallJumpLock;
+        this.carry = true;
+        this.carryT = P.wallCarry;
+        this.ignoreDir = -away;
+        this.ignoreT = P.wallIgnore;
         this.jumping = true;
         this.wallDir = 0;
         this.wallCoyote = 0;
@@ -302,7 +322,7 @@ export class Player {
           if (Math.sign(this.vx) === dir && Math.abs(this.vx) > P.airTopSpeed && before <= P.airTopSpeed) this.vx = dir * P.airTopSpeed;
         }
         this.facing = dir;
-      } else {
+      } else if (!this.carry) {
         this.vx *= Math.max(0, 1 - P.airDrag * dt);
       }
     }
@@ -364,10 +384,17 @@ export class Player {
       }
     }
 
-    // sliding down a wall (hold toward it)
-    if (touching === 0 && dir !== 0 && this.blockedSide(this.x + dir * 2, dir, t)) touching = dir;
-    this.wallDir = touching !== 0 && touching === dir && !this.stomping ? touching : 0;
+    // sliding down a wall: you stick to any wall you're touching in the air. Holding AWAY from it, or DOWN, lets go.
+    if (touching === 0) {
+      const first = this.facing >= 0 ? 1 : -1;
+      // (a step stops up to 6 pixels short of a wall, so look a little further than that)
+      if (this.blockedSide(this.x + first * 8, first, t)) touching = first;
+      else if (this.blockedSide(this.x - first * 8, -first, t)) touching = -first;
+    }
+    const letGo = touching !== 0 && (dir === -touching || pad.down);
+    this.wallDir = touching !== 0 && !letGo && !this.stomping ? touching : 0;
     if (this.wallDir !== 0) {
+      this.carry = false;
       this.lastWallDir = this.wallDir;
       this.wallCoyote = P.wallCoyote;
       if (this.vy > P.wallSlideSpeed) this.vy = P.wallSlideSpeed;
@@ -394,6 +421,8 @@ export class Player {
   private land(hit: GroundHit) {
     const impact = this.vy;
     this.onGround = true;
+    this.carry = false;
+    this.ignoreDir = 0;
     this.y = hit.y;
     this.angle = hit.angle;
     // your speed carries into the ground: landing on a downhill keeps (or adds) speed

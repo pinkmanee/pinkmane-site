@@ -3,6 +3,7 @@
 import type { Metadata } from "next";
 import { Pixelify_Sans, Press_Start_2P } from "next/font/google";
 import PinkLudo from "./PinkLudo";
+import { PhoneAutoFullscreen } from "../../components/Fullscreen"; // phones: full screen on the first tap
 
 // the pixel font every PSP game uses
 const pixel = Press_Start_2P({ weight: "400", subsets: ["latin"] });
@@ -15,5 +16,10 @@ export const metadata: Metadata = {
 };
 
 export default function PinkLudoPage() {
-  return <PinkLudo pixelFont={pixel.style.fontFamily} blockyFont={blocky.style.fontFamily} />;
+  return (
+    <>
+      <PinkLudo pixelFont={pixel.style.fontFamily} blockyFont={blocky.style.fontFamily} />
+      <PhoneAutoFullscreen />
+    </>
+  );
 }

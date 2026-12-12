@@ -10,6 +10,7 @@ import type { Metadata } from "next";
 import { readdirSync } from "fs";
 import path from "path";
 import PinkWorld from "./PinkWorld";
+import { PhoneAutoFullscreen } from "../../components/Fullscreen"; // phones: full screen on the first tap
 
 export const metadata: Metadata = {
   title: "PINKMANE WORLD",
@@ -29,5 +30,10 @@ function filesIn(folder: string): Clip[] {
 }
 
 export default function PinkWorldPage() {
-  return <PinkWorld videos={filesIn("videos")} visuals={filesIn("visuals")} />;
+  return (
+    <>
+      <PinkWorld videos={filesIn("videos")} visuals={filesIn("visuals")} />
+      <PhoneAutoFullscreen />
+    </>
+  );
 }
