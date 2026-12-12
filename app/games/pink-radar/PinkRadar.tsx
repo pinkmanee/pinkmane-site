@@ -1557,9 +1557,13 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
         .pr-side { display: grid; gap: 16px; }
         /* on a phone: the radar and the dog on top (small), then the game, then the boards */
         @media (max-width: 760px) {
-          .pr-wrap { display: flex; flex-direction: column; align-items: stretch; }
-          .pr-panel { width: 100%; }
+          /* (the page is a plain block here and no panel may be squeezed: on an iPhone the game panel got squashed flat
+             under the radar, because Safari shrank it to fit the screen's height) */
+          .pr-root { display: block; }
+          .pr-wrap { display: flex; flex-direction: column; align-items: stretch; height: auto; margin: 0 auto; gap: 22px; }
+          .pr-panel { width: 100%; box-sizing: border-box; flex: 0 0 auto; min-height: min-content; }
           .pr-side { display: contents; }
+          .pr-center .pr-radar { display: block; margin: 0 auto; }
           .pr-center { order: 1; }
           .pr-main { order: 2; }
           .pr-bd { order: 3; }
