@@ -1582,8 +1582,6 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
           .pr-center { order: 1; }
           .pr-main { order: 2; }
           .pr-bd { order: 3; }
-          .pr-center .pr-radar { max-width: 170px; }
-          .pr-center .pr-dog { max-width: 190px; }
           .pr-center .pr-legend, .pr-center .pr-how { display: none; }
         }
         .pr-panel { background: #1c1030; border: 2px solid ${PINK}; padding: 14px; min-width: 0; position: relative; }
@@ -1648,6 +1646,79 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
         .pr-root .pr-coat { padding: 8px 4px; text-align: center; }
         .pr-coat b { display: block; font-size: 7px; margin: 4px 0; font-weight: normal; }
         .pr-coat span { font-size: 7px; color: #b4ff8c; }
+        /* (these phone rules come LAST on purpose, so they win over the normal sizes above) */
+        @media (max-width: 760px) {
+          /* PHONES, COMPACT: everything you need to play is on ONE screen, also with the keyboard open.
+             On top a low strip: the radar (left) and the dog (right). Right under it the box you type in.
+             All text and buttons are smaller. Only the leaderboards are further down the page. */
+          .pr-root { padding-left: 8px; padding-right: 8px; padding-bottom: 20px; font-size: 8px; touch-action: pan-y; }
+          .pr-wrap { gap: 14px; }
+          .pr-panel { padding: 9px; }
+          .pr-center { display: grid; grid-template-columns: 84px minmax(0, 1fr); column-gap: 10px; align-items: center; justify-items: center; padding: 7px 9px; }
+          .pr-center .pr-radar { grid-column: 1; grid-row: 1 / 4; max-width: 84px; margin: 0; }
+          .pr-center .pr-dog { grid-column: 2; max-width: 104px; }
+          .pr-center .pr-dogsay { grid-column: 2; font-size: 7px; min-height: 10px; margin: 0; }
+          .pr-center .pr-sex { grid-column: 2; }
+          .pr-root .pr-sex { font-size: 6.5px; padding: 4px 7px; }
+          .pr-sym { font-size: 10px; }
+          .pr-title { font-size: 14px; text-shadow: 2px 2px 0 #4a1a5c; }
+          .pr-sub { font-size: 6px; margin: 3px 0 7px; }
+          .pr-root h3 { font-size: 9px; }
+          .pr-root button { padding: 7px 8px; font-size: 7.5px; }
+          .pr-form { gap: 6px; }
+          .pr-form input { font-size: 11px; padding: 8px; }
+          .pr-msg { min-height: 12px; margin: 6px 0 2px; font-size: 7.5px; }
+          .pr-stats { gap: 10px; font-size: 6.5px; margin: 2px 0 5px; }
+          .pr-row { padding: 5px 7px; margin-top: 4px; font-size: 8.5px; }
+          .pr-lastwrap { margin: 6px 0; padding-bottom: 6px; }
+          .pr-tools { gap: 5px; margin-top: 7px; }
+          .pr-vs { padding: 6px; font-size: 6.5px; margin-bottom: 6px; line-height: 1.6; }
+          .pr-dash { padding: 8px; margin: 4px 0 8px; }
+          .pr-dash h2 { font-size: 10px; }
+          .pr-big { font-size: 6.5px; margin-bottom: 6px; }
+          .pr-tile b { font-size: 11px; margin-bottom: 2px; }
+          .pr-root .pr-tile { padding: 5px 2px; }
+          .pr-line { font-size: 7px; padding: 4px 0; }
+          .pr-cap { font-size: 6px; }
+          .pr-back { font-size: 7.5px; }
+        }
+        @media (max-width: 760px) and (pointer: coarse) {
+          .pr-back { padding: 8px 10px; top: calc(env(safe-area-inset-top, 0px) + 8px); }
+          .pr-root { padding-top: calc(env(safe-area-inset-top, 0px) + 48px); }
+        }
+        /* A PHONE HELD SIDEWAYS: the game on the left, the radar and the dog on the right, all of it on one screen.
+           (The leaderboards are under the dog: scroll for those.) */
+        @media (orientation: landscape) and (max-height: 520px) {
+          .pr-root { padding: 44px max(10px, env(safe-area-inset-right)) 16px max(10px, env(safe-area-inset-left)); font-size: 8px; touch-action: pan-y; }
+          .pr-back { top: 8px; padding: 7px 9px; font-size: 7.5px; }
+          .pr-wrap { grid-template-columns: minmax(0, 1fr) 210px; gap: 12px; }
+          .pr-side { gap: 14px; }
+          .pr-panel { padding: 9px; }
+          .pr-center .pr-radar { max-width: 118px; display: block; margin: 0 auto; }
+          .pr-center .pr-dog { max-width: 120px; }
+          .pr-center .pr-dogsay { font-size: 7px; min-height: 10px; margin: 0 0 3px; }
+          .pr-center .pr-legend, .pr-center .pr-how { display: none; }
+          .pr-root .pr-sex { font-size: 6.5px; padding: 4px 7px; }
+          .pr-sym { font-size: 10px; }
+          .pr-title { font-size: 14px; text-shadow: 2px 2px 0 #4a1a5c; }
+          .pr-sub { font-size: 6px; margin: 3px 0 7px; }
+          .pr-root h3 { font-size: 9px; }
+          .pr-root button { padding: 7px 8px; font-size: 7.5px; }
+          .pr-form { gap: 6px; }
+          .pr-form input { font-size: 11px; padding: 8px; }
+          .pr-msg { min-height: 12px; margin: 6px 0 2px; font-size: 7.5px; }
+          .pr-stats { gap: 10px; font-size: 6.5px; margin: 2px 0 5px; }
+          .pr-row { padding: 5px 7px; margin-top: 4px; font-size: 8.5px; }
+          .pr-lastwrap { margin: 6px 0; padding-bottom: 6px; }
+          .pr-tools { gap: 5px; margin-top: 7px; }
+          .pr-vs { padding: 6px; font-size: 6.5px; margin-bottom: 6px; line-height: 1.6; }
+          .pr-line { font-size: 7px; padding: 4px 0; }
+          .pr-cap { font-size: 6px; }
+        }
+        @media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+          .pr-root { padding-top: 44px; }
+          .pr-back { top: 8px; }
+        }
       `}</style>
     </div>
   );
