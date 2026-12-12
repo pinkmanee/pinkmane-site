@@ -198,6 +198,26 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
     };
   }, [pixelFont]);
 
+  // PHONES: shrink the menu box until all of it fits on the screen (measured again after every change and every turn)
+  useEffect(() => {
+    if (!window.matchMedia("(hover: none) and (pointer: coarse)").matches) return;
+    const fit = () => {
+      const el = document.querySelector<HTMLElement>(".pk-panel");
+      if (!el) return;
+      el.style.setProperty("zoom", "1");
+      const r = el.getBoundingClientRect();
+      const k = Math.min(1, (window.innerHeight - 12) / Math.max(1, r.height), (window.innerWidth - 12) / Math.max(1, r.width));
+      el.style.setProperty("zoom", String(Math.max(0.4, k)));
+    };
+    fit();
+    const timers = [window.setTimeout(fit, 150), window.setTimeout(fit, 600)];
+    window.addEventListener("resize", fit);
+    return () => {
+      timers.forEach((t) => window.clearTimeout(t));
+      window.removeEventListener("resize", fit);
+    };
+  });
+
   // the map picker (and the game shows the picked map behind the menu)
   const pickTrack = (t: number) => {
     setTrack(t);
@@ -646,6 +666,8 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
   );
   const panel = (children: ReactNode, wide = false) => (
     <div
+      className="pk-panel"
+      data-wide={wide ? "1" : undefined}
       style={{
         position: "absolute",
         left: "50%",
@@ -780,7 +802,7 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
           ))}
         </div>
         {/* SINGLE PLAYER and MULTIPLAYER: a turquoise heading over each group of buttons (half as high as a button) */}
-        <div style={{ display: "grid", gap: 10 }}>
+        <div className="pk-modes" style={{ display: "grid", gap: 10 }}>
           {group("SINGLE PLAYER")}
           {btn("SOLO RACE", solo, { big: true, icon: "solo" })}
           <div style={{ height: 6 }} />
@@ -1062,9 +1084,30 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
 @media (max-width: 420px) { .pk-ico { display: none !important; } }
 .pk-thumbs { display: none; }
 @media (hover: none) and (pointer: coarse) { .pk-keys { display: none; } .pk-thumbs { display: block; }  .pk-menu-btn { display: none !important; } }
+/* PHONES: every menu box is shrunk until ALL of it fits on the screen (see the "fit" effect), so nothing needs scrolling.
+   Sideways the wide boxes may use more of the screen's width. And no moving map behind the menus: a plain dark backdrop. */
+.pk-backdrop { display: none; }
+@media (hover: none) and (pointer: coarse) {
+  .pk-panel { max-height: none !important; overflow: visible !important; padding: 12px !important; }
+  .pk-backdrop { display: block; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 40%, #3a0f48 0%, #1a0626 55%, #0a0312 100%); }
+}
+@media (hover: none) and (pointer: coarse) and (orientation: landscape) {
+  .pk-panel[data-wide] { width: min(800px, 90vw) !important; }
+  /* SINGLE PLAYER on the left, MULTIPLAYER on the right (side by side = a lower box = bigger letters) */
+  .pk-modes { grid-template-columns: 1fr 1fr; column-gap: 12px !important; row-gap: 8px !important; align-items: stretch; }
+  .pk-modes > :nth-child(1) { grid-column: 1; grid-row: 1; }
+  .pk-modes > :nth-child(2) { grid-column: 1; grid-row: 2; }
+  .pk-modes > :nth-child(3) { display: none; }
+  .pk-modes > :nth-child(4) { grid-column: 2; grid-row: 1; }
+  .pk-modes > :nth-child(5) { grid-column: 2; grid-row: 2; }
+  .pk-modes > :nth-child(6) { grid-column: 2; grid-row: 3; }
+  .pk-modes > :nth-child(7) { grid-column: 1; grid-row: 3; }
+}
 /* a sideways phone: the maps in 5 columns, so NEXT is on the screen without scrolling */
 @media (orientation: landscape) and (max-height: 520px) { .pk-maps { grid-template-columns: repeat(5, 1fr) !important; gap: 5px !important; } }
 @media (prefers-reduced-motion: reduce) { .pk-smoke, .pk-ember { animation: none; } }`}</style>
+      {/* phones: a plain backdrop behind the menus instead of the moving map (the maps show in the little pictures) */}
+      {overlay && screen !== "none" && !inRace && <div className="pk-backdrop" />}
       <div ref={navRef} className="pk-nav" style={{ touchAction: "auto", userSelect: "text" }}>{overlay}</div>
       {/* the lobby chat: in the lobby, on the results, and while you wait in line (not while you race) */}
       {view && s && (view.phase === "lobby" || view.phase === "results" || (view.phase === "race" && !inRace)) && (

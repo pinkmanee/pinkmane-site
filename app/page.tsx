@@ -4844,13 +4844,28 @@ activeGame === "rush" ? (
           }
           /* KONG BONG: its thumb buttons used to lie on top of the little dude at the start. The game now ends a bit
              higher and the buttons live in their own bar underneath it. */
+          /* (the bar is as tall as the buttons + the phone's home-bar space + a clear gap, so the buttons never touch the floor) */
+          .tp-full.tp-kongbar {
+            --kong-bar: calc(48px + max(5px, env(safe-area-inset-bottom)) + 10px);
+          }
           .tp-full.tp-kongbar .tp-screen {
             top: 0;
             transform: translateX(-50%);
-            height: calc(100vh - 58px);
-            height: calc(100dvh - 58px);
-            width: min(100vw, calc((100vh - 58px) * 64 / 30));
-            width: min(100vw, calc((100dvh - 58px) * 64 / 30));
+            height: calc(100vh - var(--kong-bar));
+            height: calc(100dvh - var(--kong-bar));
+            width: min(100vw, calc((100vh - var(--kong-bar)) * 64 / 30));
+            width: min(100vw, calc((100dvh - var(--kong-bar)) * 64 / 30));
+          }
+          /* the strips left and right of the game: the level's own sky colours, edge to edge (not the page's trippy picture) */
+          .tp-full.tp-kongbar::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: 0;
+            height: calc(100vh - var(--kong-bar));
+            height: calc(100dvh - var(--kong-bar));
+            background: linear-gradient(to bottom, var(--kong-sky-top, #120818), var(--kong-sky-mid, #241030) 65%, var(--kong-sky-low, #3a1848));
           }
           .tp-kongbar .tp-walk {
             bottom: max(5px, env(safe-area-inset-bottom));

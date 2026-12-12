@@ -1210,6 +1210,7 @@ export default function KongGame({ actionSignal, fontFamily, muted, touch = fals
       c.restore();
     };
 
+    let skyTold = "";
     const draw = () => {
       const lk = look();
       ctx.save();
@@ -1220,6 +1221,16 @@ export default function KongGame({ actionSignal, fontFamily, muted, touch = fals
         ctx.beginPath();
         ctx.rect(x0, -4, ww, H + 8);
         ctx.clip();
+        // (the phone page paints the strips left and right of the game in this level's sky colours, see page.tsx)
+        if (x0 < 0 && skyTold !== w.bg) {
+          skyTold = w.bg;
+          try {
+            const st = document.documentElement.style;
+            st.setProperty("--kong-sky-top", mixHex(w.bg, "#000000", 0.5));
+            st.setProperty("--kong-sky-mid", w.bg);
+            st.setProperty("--kong-sky-low", mixHex(w.bg, w.girder, 0.3));
+          } catch {}
+        }
         const sky = ctx.createLinearGradient(0, 0, 0, H);
         sky.addColorStop(0, mixHex(w.bg, "#000000", 0.5));
         sky.addColorStop(0.65, w.bg);
