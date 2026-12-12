@@ -22,9 +22,9 @@ const PINK = "#ff5fd2";
 const INK = "#0b0614";
 // PINK MINE (the demo): the same daily game with the other look. For now it only shows when the address ends in ?mine
 //   pinkmane.site/games/pink-dive?mine
-// MINE_DAILY = true makes the two take turns for everybody: sea on odd dive numbers, mine on even ones
+// MINE_DAILY = true makes the two take turns for everybody: mine on odd dive numbers, sea on even ones (dive 17 = 12 December 2026 = the first mine day)
 // (?mine and ?sea in the address still force one of them).
-const MINE_DAILY = false;
+const MINE_DAILY = true;
 const SAVE_KEY = "pinkdive-save";
 const SEEN_KEY = "pinkdive-seen"; // the prompts you've had lately (practice picks ones you haven't)
 const SOUND_KEY = "pinkmane-dive-sound";
@@ -1242,7 +1242,7 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
     const q = new URLSearchParams(window.location.search);
     setForced(q.has("mine") ? "mine" : q.has("sea") ? "sea" : "");
   }, []);
-  const mine = forced ? forced === "mine" : MINE_DAILY && dive % 2 === 0;
+  const mine = forced ? forced === "mine" : MINE_DAILY && dive % 2 === 1;
   const [practice, setPractice] = useState(false);
   const [prompts, setPrompts] = useState<Prompt[]>([]);
   const [at, setAt] = useState(0);
