@@ -396,7 +396,7 @@ const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; 
     name: "Pink Radar",
     id: "radar",
     preview: "/previews/pinkradar.webp",
-    blurb: "NEW · DAILY. One secret word a day, the same for everyone. Ping any word and the radar tells you how close it is. Fewer guesses = more points.",
+    blurb: "NEW · DAILY. A new secret word every day, the same for everyone. Ping any word and the radar tells you how close it is. Fewer guesses = more points.",
     how: "type a word · enter = ping · lower number = closer",
     psp: true,
     link: "/games/pink-radar",
@@ -405,7 +405,7 @@ const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; 
     name: "Pink Dive / Mine",
     id: "dive",
     preview: "/previews/pinkdive.webp",
-    blurb: "NEW · DAILY. PINK DIVE one day, PINK MINE the next: 7 prompts, 25 seconds each, the same for everyone. The RARER your answer, the DEEPER your sub sinks or your miner digs.",
+    blurb: "DAILY. 7 new questions every day, the same for everyone: PINK DIVE one day, PINK MINE the next. The RARER your answer, the DEEPER your sub sinks or your miner digs.",
     how: "type an answer · enter = send · rare answers sink deeper",
     psp: true,
     link: "/games/pink-dive",
@@ -528,6 +528,13 @@ const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; 
 // (then it only shows when you run the site on your own computer).
 const DIVE_PUBLIC = true;
 const DIVE_SHOWN = DIVE_PUBLIC || process.env.NODE_ENV === "development";
+// THE LITTLE TAGS at the right end of a row in the games list: "new" = a flashing NEW, "daily" = a green DAILY box.
+// The name must be written exactly like the game's name above. Take a game's "new" off when it isn't new any more.
+const ROW_BADGES: Record<string, ("new" | "daily")[]> = {
+  "Pink High": ["new"],
+  "Pink Radar": ["new", "daily"],
+  "Pink Dive / Mine": ["daily"],
+};
 // PSP games that go FULL SCREEN by themselves when you start them on a computer (ESC leaves it)
 const AUTO_FULLSCREEN: GameId[] = ["rush"];
 const MAIN_GAMES = PICKER_GAMES.filter((g) => !g.mini && (g.id !== "dive" || DIVE_SHOWN));
@@ -649,6 +656,15 @@ function GamePicker({
               />
             )}
             <span className="gp-name">{name}</span>
+            {ROW_BADGES[name] && (
+              <span className="gp-badges">
+                {ROW_BADGES[name].map((b) => (
+                  <span key={b} className={`gp-badge gp-badge-${b}`}>
+                    {b === "new" ? "NEW" : "DAILY"}
+                  </span>
+                ))}
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -4516,6 +4532,49 @@ activeGame === "rush" ? (
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
+          min-width: 0;
+        }
+        /* the tags at the right end of a row: a flashing NEW, a green DAILY */
+        .gp-badges {
+          margin-left: auto;
+          display: flex;
+          gap: 1.2cqh;
+          flex: 0 0 auto;
+        }
+        .gp-badge {
+          font-size: 2.7cqh;
+          line-height: 1;
+          padding: 1.1cqh 1.3cqh;
+          border: 0.5cqh solid #000;
+          text-shadow: none;
+          white-space: nowrap;
+        }
+        .gp-badge-daily {
+          background: #7dff6a;
+          color: #0b2a08;
+        }
+        .gp-badge-new {
+          background: #ffd84a;
+          color: #1a0822;
+          animation: gpNewFlash 0.5s steps(2, jump-none) infinite;
+        }
+        @keyframes gpNewFlash {
+          0%,
+          100% {
+            background: #ffd84a;
+            color: #1a0822;
+            box-shadow: 0 0 0 0 rgba(255, 216, 74, 0);
+          }
+          50% {
+            background: #ffffff;
+            color: #d63cc8;
+            box-shadow: 0 0 1.6cqh 0.6cqh rgba(255, 216, 74, 0.85);
+          }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .gp-badge-new {
+            animation: none;
+          }
         }
         .gp-side {
           display: flex;
