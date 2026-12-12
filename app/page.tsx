@@ -5357,6 +5357,11 @@ activeGame === "rush" ? (
         .quake-top .quake-main {
           width: clamp(180px, 22vw, 280px);
         }
+        /* ON THE iPOD VIEW the slider is half size, tucked into its corner (the FX buttons next to it shrink with it: GunCursor.tsx) */
+        .quake-page {
+          transform: scale(0.5);
+          transform-origin: left bottom;
+        }
         /* Upright phones: sit in the page flow instead of in the corner */
         @media (orientation: portrait) {
           .quake {

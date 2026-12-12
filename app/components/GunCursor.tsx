@@ -695,9 +695,14 @@ export default function GunCursor({ active, muted, font }: Props) {
     // the FX buttons: small, bottom left, right of the BASS QUAKE slider
     const FXB = 24; // button size
     const METER_W = 52; // the volume bars between - and +
+    // ON THE iPOD VIEW the BASS QUAKE slider is half size (see .quake-page in page.tsx), and so are the FX buttons
+    const FX_SMALL = 0.5;
+    let fxK = 1; // how big the FX buttons are drawn right now (1 = full size)
     const fxSpot = () => {
-      const q = document.querySelector(".quake")?.getBoundingClientRect();
-      if (q && q.width > 0) return { x: Math.round(q.right + 22), y: Math.round(q.bottom - FXB) };
+      const el = document.querySelector(".quake");
+      const q = el?.getBoundingClientRect();
+      fxK = el?.classList.contains("quake-page") && q && q.width > 0 ? FX_SMALL : 1;
+      if (q && q.width > 0) return { x: Math.round(q.right + 22 * fxK), y: Math.round(q.bottom - FXB) };
       return { x: 24, y: vh - FXB - 24 };
     };
     let fxAt = fxSpot();
@@ -713,7 +718,10 @@ export default function GunCursor({ active, muted, font }: Props) {
     // the FX - and + buttons (x, y, size)
     const fxMinus = () => ({ x: fxAt.x, y: fxAt.y, s: FXB });
     const fxPlus = () => ({ x: fxAt.x + FXB + 6 + METER_W + 6, y: fxAt.y, s: FXB });
-    const fxHit = (x: number, y: number) => {
+    const fxHit = (x0: number, y0: number) => {
+      // (the buttons are drawn smaller around their bottom left corner: the pointer is un-shrunk the same way)
+      const x = fxAt.x + (x0 - fxAt.x) / fxK;
+      const y = fxAt.y + FXB + (y0 - fxAt.y - FXB) / fxK;
       for (const [b, d] of [
         [fxMinus(), -1],
         [fxPlus(), 1],
@@ -921,6 +929,10 @@ export default function GunCursor({ active, muted, font }: Props) {
       // FX VOLUME: [ - ] |||||||||| [ + ]   (small PSP style buttons you shoot, bottom left)
       fxAt = fxSpot();
       fxFlash.t -= 1 / 60;
+      ctx.save();
+      ctx.translate(fxAt.x, fxAt.y + FXB);
+      ctx.scale(fxK, fxK);
+      ctx.translate(-fxAt.x, -(fxAt.y + FXB));
       for (const [b, d] of [
         [fxMinus(), -1],
         [fxPlus(), 1],
@@ -958,6 +970,7 @@ export default function GunCursor({ active, muted, font }: Props) {
         ctx.fillRect(x, fxAt.y + FXB - 3 - h, 3, h);
       }
       text(fxLevel === 0 ? "FX OFF" : "FX", m.x, fxAt.y - 13, 9, "#ffffff", "left");
+      ctx.restore();
     };
     // PINK HUNT, top right, in a see-through pink box
     const drawHunt = () => {
