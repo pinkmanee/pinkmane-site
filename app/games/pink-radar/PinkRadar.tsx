@@ -1158,7 +1158,9 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
       {/* FULL SCREEN, next to it (it shines and blinks for a few seconds when you arrive) */}
       <FullscreenBlinkButton className="pr-back pr-full" />
       <div className="pr-wrap">
-        <main className="pr-panel pr-main">
+        {/* (a div, NOT a <main>: opened from the Home Screen, the site makes every <main> exactly as tall as the screen and lets only
+            that scroll. This panel got that treatment: the radar stayed put and the game scrolled inside its own frame.) */}
+        <div className="pr-panel pr-main">
           <Drips />
           <h1 className="pr-title">PINK RADAR</h1>
           <div className="pr-sub">{versus ? `HEAD TO HEAD · ROOM ${duel!.code} · ROUND ${duel!.round} · ${duel!.players.length} PLAYERS` : practice ? "PRACTICE · DOESN'T COUNT" : `THE DAILY SECRET WORD · #${day}`}</div>
@@ -1360,7 +1362,7 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
             )}
           </div>
           {shared && <div className="pr-msg">{shared}</div>}
-        </main>
+        </div>
 
         <aside className="pr-side">
           <div className="pr-panel pr-center">
@@ -1531,6 +1533,9 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
       <style>{`
         .pr-root { min-height: 100vh; background: #0b0614; color: #fff; font-size: 10px; line-height: 1.5; padding: 44px 12px 40px; display: flex; justify-content: center; }
         .pr-root * { box-sizing: border-box; }
+        /* OPENED FROM THE HOME SCREEN the page itself is locked to the screen (see Fullscreen.tsx), so THIS is what scrolls:
+           the whole Pink Radar page, top to bottom, like in Safari. */
+        html.pm-standalone .pr-root { position: fixed; inset: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
         /* THE BACKGROUND PICTURE (public/radar/bg.jpg): behind everything, faded and a little soft so it doesn't pull focus.
            More of it: raise opacity (0.2 = faint, 0.5 = strong). Another picture: replace the file. */
         .pr-root::before { content: ""; position: fixed; inset: 0; background: url(/radar/bg.jpg) center top / auto 100vh repeat-x; opacity: 0.2; filter: blur(1px); pointer-events: none; z-index: 0; }
