@@ -3,7 +3,9 @@
 // PINK HIGH: walk around, the ring that spins around you kills the monsters, smoke the joint to get HIGHER.
 // How long can you survive?
 //   WASD / arrows      = walk (it stops and turns at once, so a dodge is a real dodge)
-//   SPACE / SHIFT      = the DODGE HOP: a quick jump + roll the way you're walking, nothing can hurt you in the air
+//   SPACE / SHIFT      = the DODGE HOP: a quick jump + roll the way you're walking, nothing can hurt you in the air.
+//                        Every hop also SHOOTS a spike at the closest monster. It hits as hard as one hit of your ring
+//                        (so SHARPER and better tools make it stronger too), and MULTI SHOT adds more spikes per hop
 //   1 2 3 / click      = pick an upgrade (every time a joint is full)
 //   P / ESC            = the pause menu: RESUME / RESTART / SHOP / GAME MENU (the same one as in PINKMANE VOID)
 //   S / DOWN           = the SHOP, on the start and the game over screen (skins only)        M = sound on / off
@@ -31,6 +33,8 @@ const START_SPIKES = 3;
 const DASH_TIME = 0.16; // the dodge hop: how long it lasts (seconds)...
 const DASH_SPEED = 250; // ...how fast you fly (pixels per second)...
 const DASH_WAIT = 0.6; // ...and how long before you can hop again
+const SHOT_RANGE = 170; // THE HOP SHOT: how far away a monster can be and still get shot when you hop
+const SHOT_SPEED = 210; // how fast the shot flies
 const LEVELS_PER_ZONE = 4; // every this many joints you float up into the next zone
 const LEVELS_PER_TOOL = 5; // every this many joints the spikes turn into a better tool
 const MUSIC_VOLUME = 0.45;
@@ -108,6 +112,7 @@ const UPS: { id: string; name: [string, string]; info: string; max: number; colo
   { id: "heart", name: ["EXTRA", "HEART"], info: "ONE MORE HEART, AND IT'S FULL", max: 4, color: "#ff4a6a" },
   { id: "magnet", name: ["BUD", "MAGNET"], info: "BUDS FLY TO YOU FROM FURTHER", max: 5, color: PINK },
   { id: "ring2", name: ["SECOND", "RING"], info: "A SMALL RING SPINS THE OTHER WAY", max: 1, color: "#b48cff" },
+  { id: "multi", name: ["MULTI", "SHOT"], info: "YOUR HOP SHOOTS ONE MORE SPIKE", max: 3, color: "#ffd84a" },
   { id: "munch", name: ["THE", "MUNCHIES"], info: "ALL YOUR HEARTS BACK RIGHT NOW", max: 99, color: "#ff9a1a" },
 ];
 const CARD_W = 92;
@@ -179,6 +184,7 @@ type Shot = { x: number; y: number; vx: number; vy: number; life: number; col: s
 type Part = { x: number; y: number; vx: number; vy: number; life: number; col: string; size: number };
 type Pop = { x: number; y: number; text: string; col: string; life: number };
 type Orb = { x: number; y: number };
+type Dart = { x: number; y: number; vx: number; vy: number; life: number }; // a spike you shot with a hop
 // HEAD TO HEAD: the room as the server tells it (app/api/high)
 type Room = { code: string; round: number; start: number; now: number; win: number; seat: number; players: { name: string; t: number; dead: boolean }[] };
 type Net = { room: Room | null; off: number }; // off = the server's clock minus this device's clock
@@ -514,6 +520,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       pops: [] as Pop[],
       comets: [] as { x: number; y: number; a: number; warn: number; life: number }[],
       orbs: [] as Orb[],
+      darts: [] as Dart[],
       spawnT: 1,
       cometT: 6,
       shake: 0,
@@ -570,6 +577,15 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       s.dash = DASH_TIME;
       s.dashCd = DASH_WAIT;
       tone(500, 1100, 0.1, "square", 0.03);
+      // THE HOP SHOT: a spike at the closest monster (MULTI SHOT: one more for each of the next closest)
+      const near = s.mobs
+        .filter((m) => m.hp > 0)
+        .map((m) => ({ m, d: Math.hypot(m.x - s.px, m.y - s.py) }))
+        .filter((x) => x.d < SHOT_RANGE)
+        .sort((a, b) => a.d - b.d)
+        .slice(0, 1 + up("multi"));
+      for (const { m, d: far } of near) s.darts.push({ x: s.px, y: s.py, vx: ((m.x - s.px) / (far || 1)) * SHOT_SPEED, vy: ((m.y - s.py) / (far || 1)) * SHOT_SPEED, life: 1.1 });
+      if (near.length) tone(1100, 700, 0.06, "square", 0.025);
     };
     const banner = (text: string, col: string, t = 2.2) => {
       s.banner = text;
@@ -1084,6 +1100,24 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
             b.y += dy * k;
           }
         }
+      // --- your hop shots: each one hits as hard as one hit of the ring ---
+      for (const b of s.darts) {
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.life -= dt;
+        for (const m of s.mobs) {
+          if (m.hp <= 0 || Math.hypot(m.x - b.x, m.y - b.y) > m.r + 2) continue;
+          b.life = 0;
+          m.hp -= dmg();
+          m.flash = 0.08;
+          m.kx += b.vx * 0.3;
+          m.ky += b.vy * 0.3;
+          burst(b.x, b.y, 4, ["#fff", PINK], 45);
+          if (m.hp <= 0) kill(m);
+          break;
+        }
+      }
+      s.darts = s.darts.filter((b) => b.life > 0);
       s.mobs = s.mobs.filter((m) => m.hp > 0);
       if (s.mode !== "play") return;
 
@@ -1489,6 +1523,19 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         c.fillStyle = "#fff";
         c.fillRect(X, Y, 1, 1);
       }
+      // your hop shots: a white spike with a pink tail
+      for (const b of s.darts) {
+        const X = Math.round(b.x - cx);
+        const Y = Math.round(b.y - cy);
+        const l = Math.hypot(b.vx, b.vy) || 1;
+        c.fillStyle = PINK;
+        c.fillRect(Math.round(X - (b.vx / l) * 4), Math.round(Y - (b.vy / l) * 4), 2, 2);
+        c.fillRect(Math.round(X - (b.vx / l) * 2), Math.round(Y - (b.vy / l) * 2), 2, 2);
+        c.fillStyle = "#111";
+        c.fillRect(X - 1, Y - 1, 4, 4);
+        c.fillStyle = "#fff";
+        c.fillRect(X, Y, 2, 2);
+      }
       for (const p of s.parts) {
         c.fillStyle = p.col;
         c.fillRect(Math.round(p.x - cx), Math.round(p.y - cy), p.size, p.size);
@@ -1677,7 +1724,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         else text(`${sk.name}: ${sk.price} BUDS  ${touchSeen ? "TAP = BUY" : "B = BUY"}`, W / 2, y0 + 96, shop.money() >= sk.price ? GREEN : "#ff8a8a");
         drawBud(W / 2 - 54, y0 + 111);
         text(`YOU HAVE ${shop.money()} BUDS`, W / 2 + 4, y0 + 107, GREEN);
-        text(touchSeen ? "DRAG = WALK   DASH = DODGE HOP" : "WASD = WALK  SPACE = HOP  S = SHOP", W / 2, y0 + 124, "#c8b8d8");
+        text(touchSeen ? "DRAG = WALK  DASH = HOP + SHOOT" : "WASD=WALK SPACE=HOP+SHOOT S=SHOP", W / 2, y0 + 124, "#c8b8d8");
         if (!room && Math.floor(clock * 2) % 2) text(touchSeen ? "TAP TO START" : "CLICK / SPACE TO START", W / 2, y0 + 142, "#fff");
         const top = boardRef.current?.top();
         text(top ? `#1 ${top.name} ${fmtTime(top.score)}` : best ? `BEST ${fmtTime(best)}` : "", W / 2, y0 + 160, GREY);
