@@ -63,6 +63,9 @@ const SKINS: Skin[] = [
   { id: "rainbow", name: "RAINBOW", price: 420, hull: "#ff46c8", light: "#ffffff", dark: "#6a2c8c", prop: "#ffffff", rainbow: true },
   { id: "ghost", name: "GHOST SHIP", price: 650, hull: "#d6ccf0", light: "#ffffff", dark: "#8a7cb0", prop: "#ffffff", ghost: true },
 ];
+// PINK MINE has its own short list: on the little miner most colours looked the same, so the MINER SHOP only sells these
+// (plus the free pink one). The sub still has every skin. A skin that isn't a miner skin shows as the pink miner on a mine day.
+const MINER_SKINS = ["pink", "toxic", "void", "chrome", "ghost", "bone"];
 const skinOf = (id: string) => SKINS.find((k) => k.id === id) ?? SKINS[0];
 // THE CUSTOM SUB: yours to paint (the hull and the propeller, any colour) once you've WON THE WEEK 3 times.
 // The light top edge and the dark bottom edge are worked out from the hull colour.
@@ -2387,7 +2390,7 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
     <div className={`pd-root ${opts.bigText ? "pd-bigtext" : ""}`} style={{ fontFamily: pixelFont }}>
       <BackToWorld font={pixelFont} />
       {mine ? (
-        <Mine depth={camDepth} font={pixelFont} ghosts={ghostSubs} skin={mySkin} vibe={opts.vibration} />
+        <Mine depth={camDepth} font={pixelFont} ghosts={ghostSubs} skin={skinId === "custom" || MINER_SKINS.includes(skinId) ? mySkin : SKINS[0]} vibe={opts.vibration} />
       ) : (
         <Sea depth={camDepth} font={pixelFont} ghosts={ghostSubs} skin={mySkin} vibe={opts.vibration} gear={gear} onSee={() => giveBadges(["leviathan"])} />
       )}
@@ -2551,7 +2554,7 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
                 <span className="pd-shop-name">{mine ? "CUSTOM MINER" : "CUSTOM SUB"}</span>
                 <span className="pd-shop-price">{customOpen ? (skinId === "custom" ? "ON · PAINT" : "USE · PAINT") : `WIN THE WEEK ${week ? Math.min(week.wins, week.need) : 0}/${week?.need ?? 3}`}</span>
               </button>
-              {SKINS.map((k) => {
+              {SKINS.filter((k) => !mine || MINER_SKINS.includes(k.id)).map((k) => {
                 const has = owned.includes(k.id), on = skinId === k.id, can = leaves >= k.price;
                 return (
                   <button key={k.id} className={`pd-shop-item ${on ? "pd-shop-on" : ""}`} onClick={() => buySkin(k)} disabled={!has && !can}>
