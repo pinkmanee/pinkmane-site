@@ -26,7 +26,8 @@ import {
 } from "./PinkShop";
 import { buzz } from "../../game/buzz"; // the phone buzz on a hit (game/buzz.ts)
 
-// PINK JETPACK (DEMO): an endless side-scrolling jetpack game.
+// PINK JETPACK: an endless side-scrolling jetpack game. The city never ends: every 400 meters you fly into the next
+// DISTRICT (its own colours and its own name on the screen), round and round, faster and faster.
 // Pinkmane flies through the night city. His jetpack shoots WEED LEAVES downwards, that's what pushes him up.
 //   HOLD  SPACE / UP / W / mouse button / finger on the screen  = fly up
 //   LET GO                                                      = fall down
@@ -152,6 +153,17 @@ const NEAR_CITY = "#2b1458"; // the buildings close by
 const NEAR_CITY_TOP = "#45238a"; // ...and their roof edge
 const GROUND = "#2e1852"; // the floor you run on
 const ROOF = "#1c0e36"; // the ceiling
+// THE DISTRICTS of the endless city. Every DISTRICT_M meters the next one starts (after the last comes the first again).
+// sky = top to bottom, far / near / top = the buildings, w1 / w2 = the lit windows, ground + line = the floor.
+const DISTRICT_M = 400;
+const DISTRICTS = [
+  { name: "NIGHT CITY", sky: SKY, far: FAR_CITY, near: NEAR_CITY, top: NEAR_CITY_TOP, w1: "#ff5fd2", w2: "#ffd400", ground: GROUND, line: "#ff5fd2", moon: "#ffe0f6" },
+  { name: "SUNSET STRIP", sky: ["#3a1c6e", "#8a2f8a", "#e0527a", "#ffa05a"], far: "#7a2a6a", near: "#3a1240", top: "#b04a7a", w1: "#ffd400", w2: "#ff8a3c", ground: "#3a1638", line: "#ffa05a", moon: "#ffe08a" },
+  { name: "TOXIC DISTRICT", sky: ["#0c2a22", "#12402e", "#1c6038", "#3a9048"], far: "#1c4a34", near: "#0c241c", top: "#2a7046", w1: "#7dff6a", w2: "#d8ff5a", ground: "#10281e", line: "#7dff6a", moon: "#d8ffb0" },
+  { name: "ICE BLOCK", sky: ["#10244a", "#1c3c78", "#2c62a8", "#5aa8d8"], far: "#2a4c8a", near: "#122a52", top: "#4a86c0", w1: "#9fe8ff", w2: "#ffffff", ground: "#16305a", line: "#9fe8ff", moon: "#e8f8ff" },
+  { name: "RED LIGHT ROW", sky: ["#2a0a14", "#5a1020", "#8a1a2a", "#c03040"], far: "#5a1428", near: "#2a0812", top: "#8a2238", w1: "#ff3050", w2: "#ffb0c0", ground: "#2c0c16", line: "#ff3050", moon: "#ffd0d8" },
+  { name: "THE PINK VOID", sky: ["#1a0420", "#3a0a48", "#6a1480", "#b02ab8"], far: "#5a1470", near: "#24062c", top: "#8a2a9a", w1: "#ffffff", w2: "#ff8ff0", ground: "#280a30", line: "#ffffff", moon: "#ffffff" },
+];
 
 // ---------- Pixel sprites ----------
 // a weed leaf (7 x 7)
@@ -928,8 +940,9 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
 
     // the night city: sky, stars, moon, two rows of buildings, the ceiling and the ground
     const drawCity = (t: number) => {
-      const bh = Math.ceil((FLOOR - CEIL) / SKY.length);
-      SKY.forEach((c, i) => {
+      const D = DISTRICTS[Math.floor(meters() / DISTRICT_M) % DISTRICTS.length];
+      const bh = Math.ceil((FLOOR - CEIL) / D.sky.length);
+      D.sky.forEach((c, i) => {
         ctx.fillStyle = c;
         ctx.fillRect(0, CEIL + i * bh, W, bh);
       });
@@ -940,7 +953,7 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
         ctx.fillRect(Math.round(mod(hash(i, 11) * W - s.scroll * 0.02, W)), Math.round(CEIL + 3 + hash(i, 12) * 58), 1, 1);
       }
       const mx = Math.round(mod(W * 0.8 - s.scroll * 0.02, W + 20)) - 10;
-      ctx.fillStyle = "#ffe0f6";
+      ctx.fillStyle = D.moon;
       ctx.fillRect(mx - 4, 24, 8, 10);
       ctx.fillRect(mx - 5, 25, 10, 8);
       ctx.fillStyle = "#f0a8dc";
@@ -948,7 +961,7 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
       ctx.fillRect(mx + 1, 30, 2, 1);
       // far buildings (move slowly)
       const off1 = s.scroll * 0.12;
-      ctx.fillStyle = FAR_CITY;
+      ctx.fillStyle = D.far;
       for (let b = Math.floor(off1 / 16); b * 16 - off1 < W; b++) {
         const h = 18 + hash(b, 5) * 36;
         ctx.fillRect(Math.round(b * 16 - off1), Math.round(FLOOR - h), 16, Math.ceil(h));
@@ -961,16 +974,16 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
         const h = Math.round(30 + hash(b, 9) * 54);
         const x = Math.round(b * 26 - off2);
         const top = FLOOR - h;
-        ctx.fillStyle = NEAR_CITY;
+        ctx.fillStyle = D.near;
         ctx.fillRect(x, top, 24, h);
-        ctx.fillStyle = NEAR_CITY_TOP;
+        ctx.fillStyle = D.top;
         ctx.fillRect(x, top, 24, 2);
         ctx.globalAlpha = glow;
         for (let wy = top + 5; wy < FLOOR - 6; wy += 7)
           for (let wx = 3; wx < 20; wx += 6) {
             const n = hash(b * 31 + wx, wy - top);
             if (n < 0.55) continue;
-            ctx.fillStyle = n > 0.85 ? YELLOW : PINK;
+            ctx.fillStyle = n > 0.85 ? D.w2 : D.w1;
             ctx.fillRect(x + wx, wy, 3, 3);
           }
         ctx.globalAlpha = 1;
@@ -983,9 +996,9 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
       ctx.fillStyle = PINK;
       ctx.fillRect(0, CEIL - 1, W, 1);
       // the ground
-      ctx.fillStyle = GROUND;
+      ctx.fillStyle = D.ground;
       ctx.fillRect(0, FLOOR, W, H - FLOOR);
-      ctx.fillStyle = PINK;
+      ctx.fillStyle = D.line;
       ctx.fillRect(0, FLOOR, W, 1);
       ctx.fillStyle = "#4a2a80";
       ctx.fillRect(0, FLOOR + 1, W, 2);
@@ -1326,6 +1339,15 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
       ctx.fillRect(gx + 3, 20, 1, 2);
       text(String(s.gems), gx - 2, 15, GREEN, 8, "right");
       if (best > 0) text(`BEST ${best}`, W / 2, 15, "#b48ad0");
+      {
+        const m = meters();
+        const into = m % DISTRICT_M;
+        if (m >= DISTRICT_M && into < 30 && Math.floor(into / 3) % 4 !== 3) {
+          const D = DISTRICTS[Math.floor(m / DISTRICT_M) % DISTRICTS.length];
+          text("NEXT DISTRICT", W / 2, 44, "#ffffff");
+          text(D.name, W / 2, 56, D.line, 16);
+        }
+      }
       // shields left this run
       for (let i = 0; i < s.shield; i++) {
         ctx.fillStyle = "#000";
@@ -1607,7 +1629,7 @@ export default function JetGame({ actionSignal, fontFamily, muted, touch = false
         ctx.fillStyle = "rgba(14,4,24,0.6)";
         ctx.fillRect(0, 0, W, H);
         text(GAME_TITLE, W / 2, 18 - Math.round(beatKick() * 2), PINK, 16); // (bounces to the music)
-        text("DEMO", W / 2, 38, YELLOW);
+        text("ENDLESS CITY", W / 2, 38, YELLOW);
         ctx.drawImage(leafImg[0], W / 2 - 60, 53, 14, 14);
         ctx.drawImage(leafImg[0], W / 2 + 46, 53, 14, 14);
         text("WEED POWERED", W / 2, 56, GREEN);

@@ -472,7 +472,7 @@ const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; 
     name: "Pink Jetpack",
     id: "jet",
     preview: "/previews/jet.webp",
-    blurb: "DEMO. Fly through the night city on a jetpack that shoots weed leaves. Dodge the zappers and the rockets!",
+    blurb: "Fly through an endless city on a jetpack that shoots weed leaves. Every 400 meters a new district. Dodge the zappers and the rockets!",
     how: "hold space / hold the screen = fly up · let go = fall",
     mini: true,
     psp: true,

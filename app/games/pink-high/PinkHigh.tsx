@@ -37,7 +37,6 @@ const SHOT_RANGE = 170; // THE HOP SHOT: how far away a monster can be and still
 const SHOT_SPEED = 210; // how fast the shot flies
 const TOUGHER_EVERY = 80; // monsters get one "starting health" tougher every this many seconds (it was 55: smaller = harder sooner)
 const LEVELS_PER_ZONE = 4; // every this many joints you float up into the next zone
-const LEVELS_PER_TOOL = 5; // every this many joints the spikes turn into a better tool
 const MUSIC_VOLUME = 0.45;
 
 const PINK = "#ff5fd2";
@@ -117,6 +116,7 @@ const UPS: { id: string; name: [string, string]; info: string; max: number; colo
   { id: "multi", name: ["MULTI", "SHOT"], info: "YOUR HOP SHOOTS ONE MORE SPIKE", max: 3, color: "#ffd84a" },
   { id: "munch", name: ["THE", "MUNCHIES"], info: "ALL YOUR HEARTS BACK RIGHT NOW", max: 99, color: "#ff9a1a" },
 ];
+const DMG_UPS = ["spike", "spin", "sharp", "ring2", "multi"]; // the cards that make you hit harder
 const CARD_W = 92;
 const CARD_H = 70;
 const cardX = (i: number) => 14 + i * 100;
@@ -931,7 +931,8 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         s.shots = [];
         nextSong();
       }
-      const tool = Math.min(TOOLS.length - 1, Math.floor((s.lvl - 1) / LEVELS_PER_TOOL));
+      // A NEW TOOL WITH EVERY ZONE (it used to change every 5 joints, on its own clock): new place, new weapon
+      const tool = Math.min(TOOLS.length - 1, s.zone);
       if (tool !== s.tool) {
         s.tool = tool;
         banner(`NEW: ${TOOLS[tool]}`, ICE, 3);
@@ -939,7 +940,19 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       // three upgrades to pick from
       const free = UPS.map((u, i) => i).filter((i) => up(UPS[i].id) < UPS[i].max && !(UPS[i].id === "munch" && s.hp >= s.maxHp));
       const opts: number[] = [];
+      // ALWAYS ONE DAMAGE CARD among the three (as long as one is left to take), so you can always choose to hit harder
+      const dmgCards = free.filter((i) => DMG_UPS.includes(UPS[i].id));
+      if (dmgCards.length) {
+        const d = dmgCards[(Math.random() * dmgCards.length) | 0];
+        opts.push(d);
+        free.splice(free.indexOf(d), 1);
+      }
       while (opts.length < 3 && free.length) opts.push(free.splice((Math.random() * free.length) | 0, 1)[0]);
+      // (shuffled, so the damage card isn't always the left one)
+      for (let i = opts.length - 1; i > 0; i--) {
+        const j = (Math.random() * (i + 1)) | 0;
+        [opts[i], opts[j]] = [opts[j], opts[i]];
+      }
       if (opts.length === 3) {
         s.pick = { opts, row: 1, t: 0 };
         keys.clear();
@@ -1297,7 +1310,30 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
               c.globalAlpha = 1;
             }
           } else if (s.zone === 2) {
-            if (h < 0.2) c.fillRect(X + (((h * 97) | 0) % T), Y + (((h * 53) | 0) % T), 1, 3);
+            // THE STRATOSPHERE: northern lights wave across the floor in green and violet bands, thin streaks of wind,
+            // and now and then a pale moon (before, this zone looked like Cloud 9 in another blue)
+            const wave = Math.sin(tx * 0.35 + clock * 0.7 + Math.sin(ty * 0.22 + clock * 0.4) * 2.2);
+            if (wave > 0.55) {
+              c.globalAlpha = 0.1 + (wave - 0.55) * 0.5;
+              c.fillStyle = (ty + ((tx / 3) | 0)) % 5 < 3 ? "#5cff8a" : "#b48cff";
+              c.fillRect(X, Y, T, T);
+              c.globalAlpha = 1;
+              c.fillStyle = z.deco;
+            }
+            if (h < 0.2) {
+              const d = ((clock * 22 + h * 400) | 0) % T;
+              c.globalAlpha = 0.5;
+              c.fillRect(X + d, Y + (((h * 53) | 0) % T), 4, 1);
+              c.globalAlpha = 1;
+            }
+            if (h > 0.988) {
+              c.fillStyle = "#e8f0ff";
+              c.fillRect(X + 4, Y + 3, 8, 10);
+              c.fillRect(X + 3, Y + 5, 10, 6);
+              c.fillStyle = "#b6c4e6";
+              c.fillRect(X + 6, Y + 5, 2, 2);
+              c.fillRect(X + 9, Y + 9, 2, 2);
+            }
           } else if (s.zone === 3) {
             // stars that twinkle + a planet now and then
             if (h < 0.3) {

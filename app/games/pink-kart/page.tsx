@@ -10,7 +10,7 @@ const pixel = Press_Start_2P({ weight: "400", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "PINK KART · PINKMANE",
-  description: "PINK KART: a hand-drawn PINKMANE racing game (demo).",
+  description: "PINK KART: a hand-drawn PINKMANE racing game.",
 };
 
 export default function PinkKartPage() {

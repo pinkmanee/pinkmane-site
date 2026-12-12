@@ -51,7 +51,10 @@ import { buzz } from "../../game/buzz"; // the phone buzz on a hit (game/buzz.ts
 //   IMP        = throws fireballs from far away (its eyes light up just before it throws)
 //   PIG DEMON  = pink, fat, fast. Runs at you and bites
 //   FIRE SKULL = small flying skull, dashes at you
+//   HELL BAT   = small and quick, flies over the walls in a wobbly line (from wave 3)
+//   THE BRUTE  = slow, tough, bites hard and stomps a ring of fire (from wave 6)
 //   BEARMANPIG = the boss every 5 waves, a giant floating head that flies through walls
+//   THE SKULL KING = the other boss (waves 10, 20, ...): charges, calls fire skulls, spits fire when he's hurt
 // Dead demons sometimes drop SHELLS (yellow) or a MEDKIT (white with a red cross).
 // ONLINE TOP 10: when you die, a good score lets you type your name (see Scoreboard.tsx). Board id: "hell".
 
@@ -158,9 +161,39 @@ const MAP2 = [
 "#S...................................S.#",
 "########################################",
 ];
+// THE CROSSROADS: four rooms around a middle square, joined by gates. Lava pools in the rooms, pillars in the middle.
+const MAP3 = [
+  "########################################",
+  "#S................#..#................S#",
+  "#.................#..#.................#",
+  "#....~~~~.........#..#.........~~~~....#",
+  "#....~~~~......................~~~~....#",
+  "#....~~~~......................~~~~....#",
+  "#.................#..#.................#",
+  "#.......##........#..#........##.......#",
+  "#.......##........#..#........##.......#",
+  "#.................#..#.................#",
+  "#######...#########..#########...#######",
+  "#......................................#",
+  "#S.........##......P.......##.........S#",
+  "#..........##..............##..........#",
+  "#......................................#",
+  "#######...#########..#########...#######",
+  "#.................#..#.................#",
+  "#.......##........#..#........##.......#",
+  "#.......##........#..#........##.......#",
+  "#.................#..#.................#",
+  "#....~~~~......................~~~~....#",
+  "#....~~~~......................~~~~....#",
+  "#....~~~~.........#..#.........~~~~....#",
+  "#.................#..#.................#",
+  "#S................#..#................S#",
+  "########################################",
+];
 const MAPS = [
   { name: "THE DUNGEON", rows: MAP },
   { name: "THE LAVA PIT", rows: MAP2 },
+  { name: "THE CROSSROADS", rows: MAP3 },
 ];
 const MW = MAP[0].length;
 const MH = MAP.length;
@@ -296,6 +329,27 @@ const PIG_COLORS: Record<string, string> = {
 };
 const SKULL_HALF = [".AAAA", "AWWWW", "AWWWW", "AWAAW", "AWARW", "AWWWA", ".AwWW", ".AWAW", "..AAA"];
 const SKULL_COLORS: Record<string, string> = { A: "#111111", W: "#ece6d2", w: "#a8a090", R: "#ff3030" };
+const BAT_HALF = ["AA....", "APA..A", "APPAAP", ".APPPP", "..APRP", "...APP", "....AA"];
+const BAT_COLORS: Record<string, string> = { A: "#111111", P: "#7a3cc8", R: "#ff3030" };
+const BRUTE_HALF = [
+  "A.....AAA",
+  "AA..AANNN",
+  "AHAANNNNN",
+  ".AANNNNNN",
+  ".ANNRRNNN",
+  ".ANNRANNN",
+  ".ANNNNNNN",
+  "AANNWAWAW",
+  "ANNNAAAAA",
+  "ANNNNNNNN",
+  "ANNANNNNN",
+  "ANNANNNNN",
+  ".AA.ANNNN",
+  "....ANNAA",
+  "....ANNA.",
+  "....AAAA.",
+];
+const BRUTE_COLORS: Record<string, string> = { A: "#111111", N: "#8a1a1a", H: "#e8dcc0", R: "#ffea00", W: "#f2f2f2" };
 // BEARMANPIG's face (the same one as in PINK JUNGLE), used for the boss
 const BOSS_HALF = [
   "AA......",
@@ -317,13 +371,21 @@ const BOSS_HALF = [
 ];
 const BOSS_COLORS: Record<string, string> = { A: "#111111", N: "#6b3d1f", P: "#ff8fb8", R: "#ff2a2a", W: "#f2f2f2" };
 
-type Kind = "imp" | "pig" | "skull" | "boss";
+type Kind = "imp" | "pig" | "skull" | "bat" | "brute" | "boss" | "boss2";
+const isBoss = (k: Kind) => k === "boss" || k === "boss2";
 // hp, speed, body radius, score, contact damage
 const DEMONS: Record<Kind, { hp: number; speed: number; r: number; score: number; bite: number }> = {
   imp: { hp: 3, speed: 26, r: 5, score: 100, bite: 8 },
   pig: { hp: 7, speed: 40, r: 7, score: 150, bite: 15 },
   skull: { hp: 1, speed: 32, r: 4, score: 50, bite: 8 },
+  // HELL BAT (from wave 3): weak and quick, flies straight over walls and lava in a wobbly line
+  bat: { hp: 2, speed: 62, r: 4, score: 80, bite: 6 },
+  // THE BRUTE (from wave 6): slow, a lot of health, bites hard, and stomps a ring of fire around itself
+  brute: { hp: 24, speed: 17, r: 9, score: 300, bite: 28 },
   boss: { hp: 60, speed: 15, r: 14, score: 2000, bite: 25 },
+  // THE SKULL KING (every second boss wave: 10, 20, ...): a giant crowned skull. It charges at you,
+  // calls fire skulls to help, and under half health it also spits a ring of fire
+  boss2: { hp: 85, speed: 20, r: 13, score: 3000, bite: 22 },
 };
 
 // THE SHOP IS SKINS ONLY NOW (the cards after every wave are the upgrades). Whoever bought the SMG or an upgrade
@@ -546,6 +608,7 @@ const rgb = (c: number[], k = 0) =>
 
 type Enemy = {
   kind: Kind;
+  n?: number; // (THE SKULL KING counts his attacks with this)
   x: number;
   y: number;
   hp: number;
@@ -620,7 +683,10 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
       imp: mk(IMP_HALF, IMP_COLORS, 11),
       pig: mk(PIG_HALF, PIG_COLORS, 11),
       skull: mk(SKULL_HALF, SKULL_COLORS, 99),
+      bat: mk(BAT_HALF, BAT_COLORS, 99),
+      brute: mk(BRUTE_HALF, BRUTE_COLORS, 13),
       boss: mk(BOSS_HALF, BOSS_COLORS, 99),
+      boss2: mk(SKULL_HALF, SKULL_COLORS, 99),
     };
 
     // ---------- the map, drawn once onto its own canvas (blood stains get painted onto it too) ----------
@@ -826,7 +892,7 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
         if (k === "skull") {
           noise(0.2, 0.12, 3000, 200);
           tone(900, 200, 0.15, "square", 0.04);
-        } else if (k === "boss") {
+        } else if (isBoss(k)) {
           noise(1.2, 0.3, 1500, 60);
           tone(200, 30, 1.2, "sawtooth", 0.14);
         } else {
@@ -1316,12 +1382,14 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
       const count = Math.round((boss ? 2 + n : 3 + n * 2) * (cardLvl("horde") ? 1.4 : 1));
       for (let i = 0; i < count; i++) {
         const r = Math.random();
-        if (n >= 2 && r < 0.25) list.push("skull");
+        if (n >= 6 && r > 0.93) list.push("brute");
+        else if (n >= 3 && r > 0.8) list.push("bat");
+        else if (n >= 2 && r < 0.25) list.push("skull");
         else if (n >= 2 && r < 0.5) list.push("pig");
         else if (n >= 4 && r < 0.6) list.push("pig");
         else list.push("imp");
       }
-      if (boss) list.splice(1, 0, "boss");
+      if (boss) list.splice(1, 0, (n / BOSS_EVERY) % 2 === 0 ? "boss2" : "boss"); // (BEARMANPIG on 5, 15, ... THE SKULL KING on 10, 20, ...)
       s.toSpawn = list;
       s.spawnT = 1;
       banner(boss ? "BOSS WAVE!" : `WAVE ${n}`, boss ? PINK : RED);
@@ -1407,7 +1475,7 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
         if (d > R + o.r) continue;
         o.hp -= 2;
         o.flash = 0.08;
-        if (o.kind !== "boss" && d > 0) {
+        if (!isBoss(o.kind) && d > 0) {
           o.kx += ((o.x - e.x) / d) * 60;
           o.ky += ((o.y - e.y) / d) * 60;
         }
@@ -1428,7 +1496,7 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
       const far = portals.filter((p) => Math.hypot(p.x - s.px, p.y - s.py) > 90);
       const p = (far.length ? far : portals)[(Math.random() * (far.length || portals.length)) | 0];
       const def = DEMONS[kind];
-      const hp = kind === "boss" ? def.hp + s.wave * 8 : def.hp;
+      const hp = isBoss(kind) ? def.hp + s.wave * 8 : def.hp;
       s.enemies.push({
         kind,
         x: p.x,
@@ -1452,8 +1520,8 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
       });
       burst(p.x, p.y, 16, ["#ff2a2a", "#ff7a1a", "#ffd400"], 50);
       sfx.spawn();
-      if (kind === "boss") {
-        banner("BEARMANPIG!", PINK, 2.5);
+      if (isBoss(kind)) {
+        banner(kind === "boss2" ? "THE SKULL KING!" : "BEARMANPIG!", kind === "boss2" ? YELLOW : PINK, 2.5);
         s.shake = 0.6;
       }
     };
@@ -1546,7 +1614,7 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
 
     const killEnemy = (e: Enemy) => {
       s.kills++;
-      s.souls += ((e.kind === "boss" ? 25 : 1) + cardLvl("dark") * 2) * (cardLvl("pact") ? 2 : 1);
+      s.souls += ((isBoss(e.kind) ? 25 : 1) + cardLvl("dark") * 2) * (cardLvl("pact") ? 2 : 1);
       if (s.power.magnet > 0) s.orbs.push({ x: e.x, y: e.y, v: 20 }); // MAGNET: an extra soul flies to you
       if (cardLvl("vamp") && s.mode === "play") s.hp = Math.min(maxHp(), s.hp + cardLvl("vamp"));
       const def = DEMONS[e.kind];
@@ -1554,8 +1622,8 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
       pop(e.x, e.y - e.r - 6, `+${def.score}`, YELLOW);
       sfx.die(e.kind);
       if (e.kind === "skull") burst(e.x, e.y, 18, ["#ece6d2", "#ff7a1a", "#ffd400"], 70, 0, 1);
-      else burst(e.x, e.y, e.kind === "boss" ? 120 : 26, ["#c00000", "#ff2a2a", "#7a0000", "#5a0000"], e.kind === "boss" ? 120 : 75, 0.7, 2);
-      if (e.kind === "boss") {
+      else burst(e.x, e.y, isBoss(e.kind) ? 120 : 26, ["#c00000", "#ff2a2a", "#7a0000", "#5a0000"], isBoss(e.kind) ? 120 : 75, 0.7, 2);
+      if (isBoss(e.kind)) {
         s.shake = 1;
         banner("BOSS DOWN!", YELLOW, 2.5);
         for (let i = 0; i < 4; i++) s.pickups.push({ x: e.x + (i - 1.5) * 8, y: e.y, kind: i % 2 ? "medkit" : "shells", t: i });
@@ -1564,7 +1632,7 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
         if (!solid(e.x, e.y)) s.pickups.push({ x: e.x, y: e.y, kind, t: 0 });
       }
       // a power-up (the boss always leaves one)
-      if (e.kind === "boss") dropPower(e.x, e.y + 12);
+      if (isBoss(e.kind)) dropPower(e.x, e.y + 12);
       else if (Math.random() < POWER_CHANCE * powerLong()) dropPower(e.x + 6, e.y);
       if (cardLvl("boom")) explode(e);
     };
@@ -1680,7 +1748,7 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
               target = e;
             }
           }
-          if (target) a = Math.atan2(target.y + (target.kind === "boss" ? 0 : 2) - s.py, target.x - s.px);
+          if (target) a = Math.atan2(target.y + (isBoss(target.kind) ? 0 : 2) - s.py, target.x - s.px);
         }
         s.angle = a;
         // the crosshair sits on the demon you're shooting, or in front of Pinkmane
@@ -1728,7 +1796,7 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
           }
           for (const e of s.enemies) {
             if (e.hp <= 0 || e.spawnT > 0.25 || e === b.last) continue;
-            if (Math.hypot(e.x - b.x, e.y - (b.y + (e.kind === "boss" ? 0 : 3))) < e.r + 2) {
+            if (Math.hypot(e.x - b.x, e.y - (b.y + (isBoss(e.kind) ? 0 : 3))) < e.r + 2) {
               // DRILL SHOTS: the bullet goes on through this demon
               if (b.pierce > 0) {
                 b.pierce--;
@@ -1737,7 +1805,7 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
               e.hp -= b.dmg;
               e.flash = 0.08;
               const l = Math.hypot(b.vx, b.vy);
-              const push = e.kind === "boss" ? b.push * 0.15 : b.push;
+              const push = isBoss(e.kind) ? b.push * 0.15 : e.kind === "brute" ? b.push * 0.35 : b.push;
               e.kx += (b.vx / l) * push;
               e.ky += (b.vy / l) * push;
               burst(b.x, b.y, 4, e.kind === "skull" ? ["#ece6d2", "#ff7a1a"] : ["#c00000", "#ff2a2a"], 50, 0.5);
@@ -1772,7 +1840,7 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
         e.losT -= dt;
         if (e.losT <= 0) {
           e.losT = 0.2 + Math.random() * 0.1;
-          e.los = e.kind === "boss" || sees(e.x, e.y, s.px, s.py);
+          e.los = isBoss(e.kind) || e.kind === "bat" || sees(e.x, e.y, s.px, s.py);
         }
         e.flash = Math.max(0, e.flash - dt);
         e.biteCd = Math.max(0, e.biteCd - dt);
@@ -1781,7 +1849,7 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
         // which way to walk
         let wx = 0;
         let wy = 0;
-        if (e.kind === "boss" || (e.los && dist < 140)) {
+        if (isBoss(e.kind) || e.kind === "bat" || (e.los && dist < 140)) {
           wx = dx / dist;
           wy = dy / dist;
         } else {
@@ -1790,8 +1858,70 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
           wy = p.y;
         }
         let speed = def.speed;
+        if (e.kind === "bat") {
+          // straight at you over everything, swinging left and right as it comes
+          const sw = Math.sin(e.walk * 0.9) * 0.9;
+          wx = dx / dist - (dy / dist) * sw;
+          wy = dy / dist + (dx / dist) * sw;
+        }
 
-        if (e.kind === "imp") {
+        if (e.kind === "brute") {
+          if (e.wind > 0) {
+            speed = 0; // it lifts its foot...
+            e.wind -= dt;
+            if (e.wind <= 0) {
+              // ...STOMP: a ring of fire
+              for (let i = 0; i < 8; i++) {
+                const a = (i / 8) * Math.PI * 2;
+                s.fballs.push({ x: e.x, y: e.y, vx: Math.cos(a) * 60, vy: Math.sin(a) * 60, life: 2.2, dmg: 12, big: false });
+              }
+              s.shake = Math.max(s.shake, 0.25);
+              sfx.fireball();
+              tone(90, 40, 0.3, "sawtooth", 0.08);
+            }
+          } else if (e.atk <= 0 && e.los && dist < 130) {
+            e.wind = 0.7;
+            e.atk = 3.5 + Math.random() * 1.5;
+          }
+        } else if (e.kind === "boss2") {
+          const rage = e.hp < e.maxHp / 2;
+          if (e.wind > 0) {
+            // THE CHARGE: flies in a straight line, fast
+            e.wind -= dt;
+            wx = e.dx;
+            wy = e.dy;
+            speed = 165;
+          } else if (e.atk <= 0) {
+            e.n = (e.n || 0) + 1;
+            if (e.n % 3 === 0) {
+              // calls fire skulls (not more than 12 demons around at once)
+              if (s.enemies.length < 12) {
+                for (let i = 0; i < (rage ? 3 : 2); i++) {
+                  const a = Math.random() * Math.PI * 2;
+                  const sd = DEMONS.skull;
+                  s.enemies.push({ kind: "skull", x: e.x + Math.cos(a) * 14, y: e.y + Math.sin(a) * 14, hp: sd.hp, maxHp: sd.hp, r: sd.r, kx: 0, ky: 0, flash: 0, atk: 1 + Math.random(), wind: 0, dx: 0, dy: 0, biteCd: 0, walk: Math.random() * 10, face: 1, los: false, losT: 0, spawnT: 0.4 });
+                }
+                burst(e.x, e.y, 20, ["#ece6d2", "#ff7a1a", YELLOW], 60);
+                sfx.spawn();
+              }
+              e.atk = 1.4;
+            } else {
+              e.wind = 0.7;
+              e.dx = dx / dist;
+              e.dy = dy / dist;
+              e.atk = rage ? 1.7 : 2.5;
+              tone(300, 900, 0.3, "square", 0.05);
+            }
+            if (rage) {
+              const a0 = Math.random() * Math.PI * 2;
+              for (let i = 0; i < 10; i++) {
+                const a = a0 + (i / 10) * Math.PI * 2;
+                s.fballs.push({ x: e.x, y: e.y, vx: Math.cos(a) * 62, vy: Math.sin(a) * 62, life: 3, dmg: 12, big: true });
+              }
+              sfx.fireball();
+            }
+          }
+        } else if (e.kind === "imp") {
           if (e.los && dist < 60) speed *= 0.25; // likes to keep its distance
           if (e.wind > 0) {
             speed = 0;
@@ -1846,7 +1976,7 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
 
         // keep away from the other demons a bit
         for (const o of s.enemies) {
-          if (o === e || o.hp <= 0 || o.kind === "boss" || e.kind === "boss") continue;
+          if (o === e || o.hp <= 0 || isBoss(o.kind) || isBoss(e.kind)) continue;
           const ox = e.x - o.x;
           const oy = e.y - o.y;
           const od = Math.hypot(ox, oy);
@@ -1859,7 +1989,7 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
 
         const mvx = wx * speed * dt + e.kx * dt;
         const mvy = wy * speed * dt + e.ky * dt;
-        if (e.kind === "boss") {
+        if (isBoss(e.kind) || e.kind === "bat") {
           e.x = Math.max(e.r, Math.min(WW - e.r, e.x + mvx));
           e.y = Math.max(e.r, Math.min(WH - e.r, e.y + mvy));
         } else move(e, mvx, mvy, 4);
@@ -1878,7 +2008,7 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
             e.kx = (-dx / dist) * BITE_BOUNCE;
             e.ky = (-dy / dist) * BITE_BOUNCE;
           }
-          if (e.kind === "skull") {
+          if (e.kind === "skull" || e.kind === "bat") {
             e.wind = 0;
             e.kx = (-dx / dist) * 80;
             e.ky = (-dy / dist) * 80;
@@ -2092,7 +2222,38 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
       const icy = s.power.freeze > 0 && (s.power.freeze > 1 || Math.floor(clock * 10) % 2 === 0);
       const img = e.flash > 0 ? spr.white[fi] : icy ? spr.ice[fi] : spr.frames[fi];
       if (e.spawnT > 0) ctx.globalAlpha = 1 - e.spawnT / 0.5;
-      if (e.kind === "boss") {
+      if (e.kind === "boss2") {
+        // THE SKULL KING: a giant skull with a gold crown, flames behind it, a pink health bar
+        const bob = Math.sin(clock * 2.4) * 2;
+        const w2 = 30, h2 = 27;
+        shadow(e.x, e.y + 16, 18);
+        const x = Math.round(e.x - w2 / 2);
+        const y = Math.round(e.y - h2 / 2 + bob);
+        for (let i = 0; i < 12; i++) {
+          const fh = 5 + (((Math.sin(clock * 13 + i * 2) + 1) * 4) | 0);
+          ctx.fillStyle = i % 2 ? "#ff7a1a" : YELLOW;
+          ctx.fillRect(x + 3 + i * 2, y - fh + 3, 2, fh);
+        }
+        ctx.drawImage(img, x, y, w2, h2);
+        ctx.fillStyle = "#111";
+        ctx.fillRect(x + 6, y - 6, 18, 6);
+        ctx.fillStyle = YELLOW;
+        ctx.fillRect(x + 7, y - 2, 16, 2);
+        for (let i = 0; i < 4; i++) ctx.fillRect(x + 7 + i * 5, y - 5, 1 + (i % 3 === 0 ? 0 : 1), 3);
+        ctx.fillStyle = RED;
+        ctx.fillRect(x + 14, y - 2, 2, 2);
+        eyes.push({ x: x + 10, y: y + 12, c: e.wind > 0 ? YELLOW : RED }, { x: x + 19, y: y + 12, c: e.wind > 0 ? YELLOW : RED });
+        ctx.fillStyle = "#111";
+        ctx.fillRect(x - 1, y - 11, 32, 3);
+        ctx.fillStyle = YELLOW;
+        ctx.fillRect(x, y - 10, Math.round(30 * (e.hp / e.maxHp)), 1);
+      } else if (e.kind === "bat") {
+        // a bat: its wings flap (the picture is squeezed and stretched), no legs on the ground
+        const flap = Math.floor(clock * 12 + e.walk) % 2;
+        shadow(e.x, e.y + 8, 5);
+        const hgt = flap ? img.height : img.height - 2;
+        ctx.drawImage(img, Math.round(e.x - img.width / 2), Math.round(e.y - 4 + (flap ? 0 : 1) + Math.sin(clock * 9 + e.walk) * 1.5), img.width, hgt);
+      } else if (isBoss(e.kind)) {
         const bob = Math.sin(clock * 2) * 2;
         const sz = 32;
         shadow(e.x, e.y + 16, 20);
@@ -2139,6 +2300,14 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
             ctx.fillRect(x + 6 - g, y - 2 - g, g * 2, g * 2);
             ctx.fillStyle = YELLOW;
             ctx.fillRect(x + 6 - Math.ceil(g / 2), y - 2 - Math.ceil(g / 2), Math.ceil(g / 2) * 2, Math.ceil(g / 2) * 2);
+          }
+        } else if (e.kind === "brute") {
+          const cB = e.wind > 0 ? "#ffffff" : YELLOW;
+          eyes.push({ x: x + 5, y: y + 4, c: cB }, { x: x + 12, y: y + 4, c: cB });
+          if (e.wind > 0) {
+            // the ground glows under it just before the stomp
+            ctx.fillStyle = "rgba(255,122,26,0.5)";
+            ctx.fillRect(Math.round(e.x - 12), Math.round(e.y + e.r - 1), 24, 2);
           }
         } else eyes.push({ x: x + 4, y: y + 3, c: YELLOW }, { x: x + 11, y: y + 3, c: YELLOW });
       }
@@ -2371,7 +2540,7 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
       for (const p of portals) drawPortal(p.x, p.y, clock);
       for (const p of s.pickups) drawPickup(p);
       // demons + Pinkmane, sorted so the lower ones are drawn in front
-      const things: { y: number; draw: () => void }[] = s.enemies.map((e) => ({ y: e.y + (e.kind === "boss" ? 100 : 0), draw: () => drawEnemy(e, clock) }));
+      const things: { y: number; draw: () => void }[] = s.enemies.map((e) => ({ y: e.y + (isBoss(e.kind) ? 100 : 0), draw: () => drawEnemy(e, clock) }));
       things.push({ y: s.py, draw: drawPlayer });
       things.sort((a, b) => a.y - b.y);
       for (const th of things) th.draw();
