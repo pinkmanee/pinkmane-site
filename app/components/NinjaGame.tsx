@@ -721,10 +721,7 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       if (s.mode !== "running" || pause.on) return;
       const len = Math.hypot(bx - ax, by - ay);
       if (len < 1.5) return; // (holding still doesn't cut)
-      if (len > 6 && clock - cut.swishT > 0.18) {
-        cut.swishT = clock;
-        sfx.swish();
-      }
+      // (no sound for just moving your finger any more: only an actual cut makes a sound)
       const ang = Math.atan2(by - ay, bx - ax);
       const reach = (touchRef.current ? CUT_REACH_TOUCH : CUT_REACH) + up("reach") * 1.5; // (+ the BIG BLADE upgrade)
       for (const t of s.things) {
@@ -1065,8 +1062,7 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
         const dh = ih * sc;
         const ox = (W - dw) / 2;
         const oy = (H - dh) / 2;
-        const k = beatKick();
-        wob += 1 / 60 + k * 0.03;
+        wob += 1 / 60; // (the picture drifts at one calm speed: it used to jump and flash pink on every beat)
         const STRIP = 2;
         for (let y = 0; y < H; y += STRIP) {
           const shift = Math.sin(wob * 1.6 + y * 0.06) * BG_WOBBLE;
@@ -1075,10 +1071,6 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
         }
         ctx.fillStyle = `rgba(10,4,20,${BG_DARKEN})`;
         ctx.fillRect(0, 0, W, H);
-        if (k > 0.05) {
-          ctx.fillStyle = `rgba(214,60,200,${k * 0.1})`;
-          ctx.fillRect(0, 0, W, H);
-        }
         return;
       }
       const bands = ["#140820", "#1c0c2c", "#241036", "#2c1440", "#34184a"];
@@ -1100,11 +1092,6 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       ctx.fillRect(0, H - 8, W, 8);
       ctx.fillStyle = "#4a2262";
       ctx.fillRect(0, H - 8, W, 1);
-      const k = beatKick(); // music: a soft pink pulse on every beat
-      if (k > 0.05) {
-        ctx.fillStyle = `rgba(214,60,200,${k * 0.1})`;
-        ctx.fillRect(0, 0, W, H);
-      }
     };
 
     // the speaker + volume slider, top left

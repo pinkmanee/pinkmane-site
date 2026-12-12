@@ -2312,7 +2312,21 @@ export default function Home() {
     };
 
     frame = requestAnimationFrame(tick);
+    // iPHONES: the music runs through the phone's "sound engine", and the phone switches that engine off when you leave the
+    // page for a moment (another app, the Control Centre, a screen recording, a call). It may only be switched back on from
+    // a TOUCH. Before, the song then "played" without any sound: you saw the beat names and heard nothing. Now every touch
+    // (and coming back to the page) wakes it up again.
+    const wake = () => {
+      if (ctx && ctx.state !== "running") ctx.resume().catch(() => {});
+    };
+    const wakeEvents = ["pointerdown", "touchend", "click", "keydown"] as const;
+    wakeEvents.forEach((ev) => window.addEventListener(ev, wake, true));
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("pageshow", wake);
     return () => {
+      wakeEvents.forEach((ev) => window.removeEventListener(ev, wake, true));
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("pageshow", wake);
       cancelAnimationFrame(frame);
       ctx?.close().catch(() => {});
     };
