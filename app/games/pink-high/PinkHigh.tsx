@@ -345,7 +345,19 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       hudK = r.width >= 900 ? 1 : 2;
     };
     fit();
-    window.addEventListener("resize", fit);
+    // TURNING THE PHONE: a phone says "I turned" a moment BEFORE its screen has its new shape, so one measurement
+    // right away got the old shape (the game then sat in a small box until you reloaded). It's measured again a few
+    // times after the turn, and whenever the game's box itself changes size.
+    const fitTimers: number[] = [];
+    const fitSoon = () => {
+      fit();
+      for (const ms of [120, 350, 800]) fitTimers.push(window.setTimeout(fit, ms));
+    };
+    window.addEventListener("resize", fitSoon);
+    window.addEventListener("orientationchange", fitSoon);
+    document.addEventListener("fullscreenchange", fitSoon);
+    const fitWatch = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => fit()) : null;
+    fitWatch?.observe(box);
     const top0 = () => Math.floor((H - 180) / 2); // the menus are 180 tall: on a tall screen they sit in the middle
 
     // ---------- pictures ----------
@@ -1844,7 +1856,11 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       cancelAnimationFrame(raf);
       if (s.mode === "play") shop.add(s.got); // leaving mid-run: keep the buds
       stopSong();
-      window.removeEventListener("resize", fit);
+      window.removeEventListener("resize", fitSoon);
+      window.removeEventListener("orientationchange", fitSoon);
+      document.removeEventListener("fullscreenchange", fitSoon);
+      fitWatch?.disconnect();
+      fitTimers.forEach((t) => window.clearTimeout(t));
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
