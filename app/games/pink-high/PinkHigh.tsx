@@ -5,8 +5,8 @@
 //   WASD / arrows      = walk (it stops and turns at once, so a dodge is a real dodge)
 //   SPACE / SHIFT      = the DODGE HOP: a quick jump + roll the way you're walking, nothing can hurt you in the air
 //   1 2 3 / click      = pick an upgrade (every time a joint is full)
-//   P / ESC            = pause        M = sound on / off
-//   FROM CLOUD 9 ON    = you shoot back by yourself: a spike flies at the nearest monster every second or so
+//   P / ESC            = the pause menu: RESUME / RESTART / SHOP / GAME MENU (the same one as in PINKMANE VOID)
+//   S / DOWN           = the SHOP, on the start and the game over screen (skins only)        M = sound on / off
 //   on a phone         = drag anywhere to walk, the DASH button (bottom right) to hop
 //   start screen       = LEFT / RIGHT pick a skin, B buys it with the BUDS you collected
 // THE JOINT at the top fills up green, one piece for every bud. Full = you get HIGHER and pick 1 of 3 upgrades.
@@ -19,6 +19,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ScorePanel, type ScoreApi } from "../../components/Scoreboard";
 import { buzz } from "../../../game/buzz";
 import { FullscreenBlinkButton } from "../../components/Fullscreen";
+// the pause menu and the shop every PINKMANE game shares (RESUME / RESTART / SHOP / GAME MENU)
+import { PAUSE_ROWS, drawPauseMenu, drawPinkShop, makeShop, newShopUi, pauseKey, pauseTapRow, shopKey, shopTap, type ShopHooks, type ShopRow } from "../../components/PinkShop";
 
 // ---------- EASY TUNING ----------
 const PLAYER_SPEED = 72; // pixels per second
@@ -29,10 +31,6 @@ const START_SPIKES = 3;
 const DASH_TIME = 0.16; // the dodge hop: how long it lasts (seconds)...
 const DASH_SPEED = 250; // ...how fast you fly (pixels per second)...
 const DASH_WAIT = 0.6; // ...and how long before you can hop again
-const SHOOT_FROM_ZONE = 1; // from this zone on (1 = CLOUD 9, where the monsters start shooting) YOU SHOOT BACK, by yourself
-const SHOOT_EVERY = 1.1; // seconds between your shots at the start (FASTER SHOTS makes it shorter)
-const SHOOT_RANGE = 150; // how far away a monster can be and still get shot at
-const SHOOT_SPEED = 190; // how fast your shots fly
 const LEVELS_PER_ZONE = 4; // every this many joints you float up into the next zone
 const LEVELS_PER_TOOL = 5; // every this many joints the spikes turn into a better tool
 const MUSIC_VOLUME = 0.45;
@@ -47,31 +45,38 @@ const SHARP = 2; // the canvas has this many real pixels for every game pixel, s
 const W = 320; // the game is always 320 pixels wide. Its height follows the screen (180 on a computer, taller on a phone held upright)
 
 const BEST_KEY = "pinkhigh-best";
-const BUDS_KEY = "pinkhigh-buds"; // the buds you've collected over all your runs (the money for skins)
-const SKINS_KEY = "pinkhigh-skins"; // the skins you own
-const SKIN_KEY = "pinkhigh-skin"; // the one you wear
+const SHOP_KEY = "pinkhigh-shop"; // your buds (the money for skins), the skins you own and the one you wear
+const BUDS_KEY = "pinkhigh-buds"; // (old, from the first days: moved into the shop once)
+const SKINS_KEY = "pinkhigh-skins"; // (old)
+const SKIN_KEY = "pinkhigh-skin"; // (old)
 const MUTE_KEY = "pinkhigh-mute";
 const NAME_KEY = "pinkrun-name"; // the same name as on the scoreboards
 const DEVICE_KEY = "pinkrun-device"; // the same "you" as the scoreboards
 const OWNER_KEY = "pinkrun-owner";
 
-// ---------- zones (song = the beat that plays there) ----------
+// THE MUSIC: your beats, one after another. They KEEP PLAYING when you die and start again (no starting over every run):
+// a beat changes when it's finished, or when you float up into a new zone. Every visit starts on a different one.
+const BEATS = ["/music/beat-6.mp3", "/music/beat-16.mp3", "/music/beat-12.mp3", "/music/beat-9.mp3", "/music/beat-13.mp3", "/music/beat-17.mp3", "/music/beat-10.mp3", "/music/beat-11.mp3", "/music/beat-14.mp3", "/music/beat-15.mp3"];
+
+// ---------- zones ----------
 const ZONES = [
-  { name: "THE BLOCK", a: "#2a2433", b: "#332c3e", deco: "#3e364a", mobs: ["slime", "rat"], song: "/music/beat-6.mp3" },
-  { name: "CLOUD 9", a: "#16384a", b: "#1b4256", deco: "#7fb0c4", mobs: ["bird", "cloud", "rat"], song: "/music/beat-9.mp3" },
-  { name: "THE STRATOSPHERE", a: "#1c2a5a", b: "#223066", deco: "#9fb6ff", mobs: ["eye", "bird", "cloud"], song: "/music/beat-11.mp3" },
-  { name: "OUTER SPACE", a: "#07060f", b: "#0b0916", deco: "#ffffff", mobs: ["alien", "ufo", "eye"], song: "/music/beat-13.mp3" },
-  { name: "THE PINK VOID", a: "#2a0730", b: "#360a3e", deco: "#ff5fd2", mobs: ["skull", "ufo", "alien", "eye"], song: "/music/beat-15.mp3" },
+  { name: "THE BLOCK", a: "#2a2433", b: "#332c3e", deco: "#3e364a", mobs: ["slime", "rat"] },
+  { name: "CLOUD 9", a: "#16384a", b: "#1b4256", deco: "#7fb0c4", mobs: ["bird", "cloud", "rat"] },
+  { name: "THE STRATOSPHERE", a: "#1c2a5a", b: "#223066", deco: "#9fb6ff", mobs: ["eye", "bird", "cloud"] },
+  { name: "OUTER SPACE", a: "#07060f", b: "#0b0916", deco: "#ffffff", mobs: ["alien", "ufo", "eye"] },
+  { name: "THE PINK VOID", a: "#2a0730", b: "#360a3e", deco: "#ff5fd2", mobs: ["skull", "ufo", "alien", "eye"] },
 ];
 const TOOLS = ["SPIKES", "SAW BLADES", "FIRE BALLS", "LIGHTNING", "PINK SUNS"];
 
 // ---------- skins (the shop: only looks, bought with buds) ----------
 // B = hair, D = dark hair, F = skin, A = outline, T = tee, J = joint, E = the lit end
-const SKINS: { name: string; price: number; pal: Record<string, string> }[] = [
-  { name: "PINK", price: 0, pal: { B: "#d63cc8", D: "#8a1f86", F: "#ffc800", A: "#111111", T: "#3a3a3a", J: "#f2f2f2", E: "#ff7a1a" } },
-  { name: "ALIEN", price: 200, pal: { B: "#5ce8ff", D: "#2a7a9a", F: "#7dff6a", A: "#111111", T: "#2a1640", J: "#f2f2f2", E: "#ff7a1a" } },
-  { name: "GHOST", price: 600, pal: { B: "#ffffff", D: "#c8c8d8", F: "#e8f4ff", A: "#4a4a5a", T: "#9a9aae", J: "#f2f2f2", E: "#9fe8ff" } },
+const SKINS: { id: string; name: string; price: number; pal: Record<string, string> }[] = [
+  { id: "pink", name: "PINK", price: 0, pal: { B: "#d63cc8", D: "#8a1f86", F: "#ffc800", A: "#111111", T: "#3a3a3a", J: "#f2f2f2", E: "#ff7a1a" } },
+  { id: "alien", name: "ALIEN", price: 200, pal: { B: "#5ce8ff", D: "#2a7a9a", F: "#7dff6a", A: "#111111", T: "#2a1640", J: "#f2f2f2", E: "#ff7a1a" } },
+  { id: "ghost", name: "GHOST", price: 600, pal: { B: "#ffffff", D: "#c8c8d8", F: "#e8f4ff", A: "#4a4a5a", T: "#9a9aae", J: "#f2f2f2", E: "#9fe8ff" } },
 ];
+// THE SHOP's rows (the shared PINK SHOP draws them): only skins, no upgrades
+const HIGH_SHOP_ROWS: ShopRow[] = [{ kind: "head", label: "SKINS" }, ...SKINS.map((k): ShopRow => ({ kind: "item", id: `skin:${k.id}`, name: `${k.name} PINKMANE`, prices: [k.price], wear: true, info: [`THE ${k.name} LOOK`, "ONLY A LOOK, NO EXTRA POWERS"] }))];
 const P_BODY = [".BBBBB...", "BBBDBBB..", "BBBBBBB..", "BFFFFFB..", "BFAFAFB..", ".FFFFFJJE", ".TTTTT...", "FTTTTTF..", ".TTTTT..."];
 const P_FRAMES = [
   [...P_BODY, ".A...A...", ".A...A..."],
@@ -103,9 +108,6 @@ const UPS: { id: string; name: [string, string]; info: string; max: number; colo
   { id: "heart", name: ["EXTRA", "HEART"], info: "ONE MORE HEART, AND IT'S FULL", max: 4, color: "#ff4a6a" },
   { id: "magnet", name: ["BUD", "MAGNET"], info: "BUDS FLY TO YOU FROM FURTHER", max: 5, color: PINK },
   { id: "ring2", name: ["SECOND", "RING"], info: "A SMALL RING SPINS THE OTHER WAY", max: 1, color: "#b48cff" },
-  // (these two only come up once you can shoot: from CLOUD 9 on)
-  { id: "rapid", name: ["FASTER", "SHOTS"], info: "YOU SHOOT 15% FASTER", max: 6, color: "#ff9af0" },
-  { id: "multi", name: ["MORE", "SHOTS"], info: "ONE MORE SHOT AT A TIME", max: 3, color: "#ffd84a" },
   { id: "munch", name: ["THE", "MUNCHIES"], info: "ALL YOUR HEARTS BACK RIGHT NOW", max: 99, color: "#ff9a1a" },
 ];
 const CARD_W = 92;
@@ -177,12 +179,11 @@ type Shot = { x: number; y: number; vx: number; vy: number; life: number; col: s
 type Part = { x: number; y: number; vx: number; vy: number; life: number; col: string; size: number };
 type Pop = { x: number; y: number; text: string; col: string; life: number };
 type Orb = { x: number; y: number };
-type Dart = { x: number; y: number; vx: number; vy: number; life: number }; // one of YOUR shots
 // HEAD TO HEAD: the room as the server tells it (app/api/high)
 type Room = { code: string; round: number; start: number; now: number; win: number; seat: number; players: { name: string; t: number; dead: boolean }[] };
 type Net = { room: Room | null; off: number }; // off = the server's clock minus this device's clock
 type Report = { t: number; dead: boolean; round: number }; // what the game tells the room about your run
-type Ui = "ready" | "play" | "dead" | "paused";
+type Ui = "ready" | "play" | "dead" | "paused" | "shop";
 const DUEL_WHY: Record<string, string> = {
   "pick another name": "PICK ANOTHER NAME",
   "no such room": "NO ROOM WITH THAT CODE",
@@ -201,6 +202,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
   const lobbyRef = useRef(false);
   const vsDeadRef = useRef<() => void>(() => {});
   const toggleMuteRef = useRef<() => void>(() => {});
+  const openShopRef = useRef<() => void>(() => {});
   const [ui, setUi] = useState<Ui>("ready");
   const [muted, setMuted] = useState(false);
   const [room, setRoom] = useState<Room | null>(null);
@@ -341,39 +343,43 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       mobImg[k] = { img, white: whiteCopy(img) };
     }
 
-    // ---------- the shop: buds + skins ----------
-    let bank = Number(read(BUDS_KEY)) || 0;
-    const owned = new Set<number>([0]);
-    (read(SKINS_KEY) || "").split(",").forEach((x) => {
-      const n = Number(x);
-      if (x !== "" && Number.isInteger(n) && n > 0 && n < SKINS.length) owned.add(n);
-    });
-    let skinOn = Math.max(0, Math.min(SKINS.length - 1, Number(read(SKIN_KEY)) || 0)); // the one you wear
-    if (!owned.has(skinOn)) skinOn = 0;
-    let skinSel = skinOn; // the one you're looking at on the start screen
+    // ---------- the shop: buds + skins (the same PINK SHOP as the other games) ----------
+    const shop = makeShop(SHOP_KEY, HIGH_SHOP_ROWS);
+    // (once: the buds and skins saved the old way move into the shop)
+    const oldBuds = Number(read(BUDS_KEY)) || 0;
+    if (oldBuds > 0 || read(SKINS_KEY)) {
+      shop.add(oldBuds);
+      (read(SKINS_KEY) || "").split(",").forEach((x) => {
+        const k = SKINS[Number(x)];
+        if (x !== "" && k && k.price > 0) shop.give(`skin:${k.id}`);
+      });
+      const worn = SKINS[Number(read(SKIN_KEY)) || 0];
+      if (worn && shop.level(`skin:${worn.id}`) > 0) shop.wear(`skin:${worn.id}`);
+      try {
+        localStorage.removeItem(BUDS_KEY);
+        localStorage.removeItem(SKINS_KEY);
+        localStorage.removeItem(SKIN_KEY);
+      } catch {}
+    }
+    const sid = (i: number) => `skin:${SKINS[i].id}`;
+    const has = (i: number) => shop.level(sid(i)) > 0;
+    const wornIx = () => Math.max(0, SKINS.findIndex((k) => `skin:${k.id}` === shop.wearing("skin")));
+    let skinSel = wornIx(); // the one you're looking at on the start screen
     const lookAt = (i: number) => {
       skinSel = (i + SKINS.length) % SKINS.length;
-      if (owned.has(skinSel)) {
-        skinOn = skinSel;
-        write(SKIN_KEY, String(skinOn));
-      }
+      if (has(skinSel)) shop.wear(sid(skinSel));
       tone(700, 700, 0.03);
     };
     const buySkin = () => {
       const sk = SKINS[skinSel];
-      if (owned.has(skinSel)) return;
-      if (bank < sk.price) {
+      if (has(skinSel)) return;
+      if (shop.money() < sk.price) {
         tone(200, 120, 0.15, "sawtooth", 0.05);
-        shopMsg = `YOU NEED ${sk.price - bank} MORE BUDS`;
+        shopMsg = `YOU NEED ${sk.price - shop.money()} MORE BUDS`;
         shopMsgT = 2;
         return;
       }
-      bank -= sk.price;
-      owned.add(skinSel);
-      skinOn = skinSel;
-      write(BUDS_KEY, String(bank));
-      write(SKINS_KEY, Array.from(owned).join(","));
-      write(SKIN_KEY, String(skinOn));
+      shop.buy(sid(skinSel), sk.price);
       shopMsg = `${sk.name} IS YOURS!`;
       shopMsgT = 2;
       tone(523, 523, 0.08);
@@ -381,6 +387,51 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
     };
     let shopMsg = "";
     let shopMsgT = 0;
+    // THE SHOP SCREEN (from the pause menu, or S on the start / game over screen)
+    const shopUi = { open: false, fromPause: false, ui: newShopUi(HIGH_SHOP_ROWS) };
+    const openShop = (fromPause: boolean) => {
+      shopUi.open = true;
+      shopUi.fromPause = fromPause;
+      shopUi.ui.msg = "";
+      keys.clear();
+      tone(700, 700, 0.03);
+    };
+    const closeShop = () => {
+      shopUi.open = false;
+      skinSel = wornIx();
+      tone(700, 700, 0.03);
+    };
+    const shopHooks: ShopHooks = {
+      money: shop.money,
+      moneyName: "BUDS",
+      icon: (g, x, y) => {
+        g.fillStyle = "#1a5a1a";
+        g.fillRect(x + 1, y + 2, 6, 5);
+        g.fillStyle = GREEN;
+        g.fillRect(x + 2, y + 1, 4, 5);
+        g.fillRect(x + 1, y + 3, 1, 2);
+        g.fillRect(x + 6, y + 3, 1, 2);
+      },
+      level: shop.level,
+      worn: shop.worn,
+      buy: shop.buy,
+      wear: shop.wear,
+      preview: (g, id, box, t) => {
+        const i = Math.max(0, SKINS.findIndex((k) => `skin:${k.id}` === (id ?? shop.wearing("skin"))));
+        const img = players[i][Math.floor(Math.max(0, t) * 4) % 2];
+        const w = Math.min(54, Math.floor(box.w * 0.6));
+        g.drawImage(img, Math.round(box.x + box.w / 2 - w / 2), Math.round(box.y + box.h / 2 - (w * 11) / 18), w, Math.round((w * 11) / 9));
+      },
+      sound: (w) => {
+        if (w === "buy") {
+          tone(523, 523, 0.08);
+          tone(784, 1046, 0.2, "square", 0.04, 0.08);
+        } else if (w === "no") tone(200, 120, 0.15, "sawtooth", 0.05);
+        else tone(700, 700, 0.03);
+      },
+    };
+    const menuTop = () => Math.floor((H - 150) / 2); // the pause menu and the shop are made for a 150 tall screen: they sit in the middle
+    let pauseRow = 0;
 
     // ---------- sound + music ----------
     let ac: AudioContext | null = null;
@@ -402,26 +453,32 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         o.stop(st + t + 0.02);
       } catch {}
     };
-    // one of your beats per zone
     let song: HTMLAudioElement | null = null;
-    let songZone = -1;
-    const playSong = (zone: number) => {
-      if (songZone === zone && song) return;
-      songZone = zone;
+    let beatAt = Math.floor(Math.random() * BEATS.length);
+    // the next beat in the list (when one ends, and when you reach a new zone)
+    const nextSong = () => {
+      beatAt = (beatAt + 1) % BEATS.length;
       try {
         song?.pause();
-        song = new Audio(ZONES[zone].song);
-        song.loop = true;
-        song.volume = mutedRef.current ? 0 : MUSIC_VOLUME;
-        void song.play().catch(() => {});
+        const a = new Audio(BEATS[beatAt]);
+        a.volume = mutedRef.current ? 0 : MUSIC_VOLUME;
+        a.addEventListener("ended", () => {
+          if (song === a) nextSong();
+        });
+        song = a;
+        void a.play().catch(() => {});
       } catch {}
+    };
+    // a run starts: if a beat is already on, it just carries on
+    const keepSong = () => {
+      if (!song) nextSong();
+      else if (song.paused) void song.play().catch(() => {});
     };
     const stopSong = () => {
       try {
         song?.pause();
       } catch {}
       song = null;
-      songZone = -1;
     };
 
     // ---------- state ----------
@@ -457,8 +514,6 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       pops: [] as Pop[],
       comets: [] as { x: number; y: number; a: number; warn: number; life: number }[],
       orbs: [] as Orb[],
-      darts: [] as Dart[],
-      dartT: 1, // seconds until your next shot
       spawnT: 1,
       cometT: 6,
       shake: 0,
@@ -528,9 +583,9 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       s.versus = versus;
       banner(versus ? "LAST ONE ALIVE WINS" : ZONES[0].name, versus ? YELLOW : PINK);
       tone(300, 900, 0.25);
-      playSong(0);
+      keepSong();
     };
-    const canStart = () => !boardRef.current?.busy() && !lobbyRef.current && !netRef.current.room && (s.mode === "ready" || (s.mode === "dead" && s.t > 1.3));
+    const canStart = () => !shopUi.open && !boardRef.current?.busy() && !lobbyRef.current && !netRef.current.room && (s.mode === "ready" || (s.mode === "dead" && s.t > 1.3));
     const choose = (i: number) => {
       if (!s.pick || s.pick.t < 0.35) return;
       const u = UPS[s.pick.opts[i]];
@@ -551,9 +606,29 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       for (let i = 0; i < 3; i++) if (x >= cardX(i) && x < cardX(i) + CARD_W && y >= y0 && y < y0 + CARD_H) return i;
       return -1;
     };
+    // the pause menu's rows (the same four as in every PINKMANE game)
+    const pauseChoose = () => {
+      const pick = PAUSE_ROWS[pauseRow];
+      if (pick === "RESUME") return setPause(false);
+      if (pick === "SHOP") return openShop(true);
+      shop.add(s.got); // leaving this run: keep its buds
+      s.got = 0;
+      s.paused = false;
+      if (pick === "RESTART") start(false);
+      else {
+        // GAME MENU: back to the games list on the main page
+        s = fresh();
+        stopSong();
+        try {
+          sessionStorage.setItem("pinkmane-open-games", "1");
+        } catch {}
+        window.location.href = "/";
+      }
+    };
     const setPause = (on: boolean) => {
       if (s.mode !== "play" || s.pick || s.versus) return; // (a HEAD TO HEAD round can't be paused)
       s.paused = on;
+      pauseRow = 0;
       keys.clear();
       stick.on = false;
       stick.x = stick.y = 0;
@@ -564,8 +639,24 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       const k = e.key.toLowerCase();
       if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
       if (lobbyRef.current) return;
+      if (shopUi.open) {
+        // the shop: up / down / OK / ESC
+        if (e.repeat && (e.key === "Enter" || e.key === " ")) return;
+        if (shopKey(HIGH_SHOP_ROWS, shopUi.ui, shopHooks, e.key) === "close") closeShop();
+        return;
+      }
       if (k === "m" && !e.repeat) {
         toggleMuteRef.current();
+        return;
+      }
+      if (s.paused) {
+        // UP / DOWN / OK move and pick on the pause menu, ESC / P = back to the game
+        const pm = { row: pauseRow };
+        const did = pauseKey(pm, PAUSE_ROWS.length, e.key);
+        pauseRow = pm.row;
+        if (did === "move") tone(700, 700, 0.03);
+        else if (!e.repeat && did === "choose") pauseChoose();
+        else if (!e.repeat && did === "resume") setPause(false);
         return;
       }
       if (s.pick) {
@@ -577,7 +668,12 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       }
       if (e.repeat) return;
       if ((k === "p" || k === "escape") && s.mode === "play") {
-        setPause(!s.paused);
+        setPause(true);
+        return;
+      }
+      // the start + game over screen: S / DOWN = the shop
+      if ((k === "s" || k === "arrowdown") && s.mode !== "play" && canStart()) {
+        openShop(false);
         return;
       }
       if (s.mode === "ready" && canStart()) {
@@ -616,8 +712,17 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         if (i >= 0) choose(i);
         return;
       }
+      if (shopUi.open) {
+        if (shopTap(HIGH_SHOP_ROWS, shopUi.ui, shopHooks, p.x, p.y - menuTop(), W, 150) === "close") closeShop();
+        return;
+      }
       if (s.paused) {
-        setPause(false);
+        // a click / tap on a pause menu row picks it
+        const r = pauseTapRow(p.x, p.y - menuTop(), W, PAUSE_ROWS.length);
+        if (r >= 0) {
+          pauseRow = r;
+          pauseChoose();
+        }
         return;
       }
       if (s.mode === "ready" && canStart()) {
@@ -627,7 +732,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
           if (p.x < W / 2 - 24) return lookAt(skinSel - 1);
           if (p.x > W / 2 + 24) return lookAt(skinSel + 1);
         }
-        if (!owned.has(skinSel) && p.y >= y0 + 92 && p.y < y0 + 118) return buySkin();
+        if (!has(skinSel) && p.y >= y0 + 92 && p.y < y0 + 118) return buySkin();
       }
       if (s.mode !== "play") {
         if (canStart()) start(false);
@@ -711,9 +816,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         s.newBest = true;
         write(BEST_KEY, String(best));
       }
-      bank += s.got; // the buds you picked up go in your pocket (for skins)
-      write(BUDS_KEY, String(bank));
-      stopSong();
+      shop.add(s.got); // the buds you picked up go in your pocket (for skins)
       if (s.versus) {
         reportRef.current = { t: score, dead: true, round: vsRound };
         vsDeadRef.current();
@@ -760,9 +863,8 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         s.zone = zone;
         s.flash = 0.8;
         banner(ZONES[zone].name, YELLOW, 3);
-        if (zone === SHOOT_FROM_ZONE) pop(s.px, s.py - 24, "NOW YOU SHOOT BACK!", PINK);
         s.shots = [];
-        playSong(zone);
+        nextSong();
       }
       const tool = Math.min(TOOLS.length - 1, Math.floor((s.lvl - 1) / LEVELS_PER_TOOL));
       if (tool !== s.tool) {
@@ -770,7 +872,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         banner(`NEW: ${TOOLS[tool]}`, ICE, 3);
       }
       // three upgrades to pick from
-      const free = UPS.map((u, i) => i).filter((i) => up(UPS[i].id) < UPS[i].max && !(UPS[i].id === "munch" && s.hp >= s.maxHp) && !((UPS[i].id === "rapid" || UPS[i].id === "multi") && s.zone < SHOOT_FROM_ZONE));
+      const free = UPS.map((u, i) => i).filter((i) => up(UPS[i].id) < UPS[i].max && !(UPS[i].id === "munch" && s.hp >= s.maxHp));
       const opts: number[] = [];
       while (opts.length < 3 && free.length) opts.push(free.splice((Math.random() * free.length) | 0, 1)[0]);
       if (opts.length === 3) {
@@ -982,40 +1084,6 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
             b.y += dy * k;
           }
         }
-      // --- YOUR SHOTS (from CLOUD 9 on): a spike flies off at the nearest monsters, all by itself ---
-      if (s.zone >= SHOOT_FROM_ZONE) {
-        s.dartT -= dt;
-        if (s.dartT <= 0) {
-          const near = s.mobs
-            .filter((m) => m.hp > 0)
-            .map((m) => ({ m, d: Math.hypot(m.x - s.px, m.y - s.py) }))
-            .filter((x) => x.d < SHOOT_RANGE)
-            .sort((a, b) => a.d - b.d)
-            .slice(0, 1 + up("multi"));
-          if (near.length) {
-            s.dartT = SHOOT_EVERY * Math.pow(0.85, up("rapid"));
-            for (const { m, d } of near) s.darts.push({ x: s.px, y: s.py, vx: ((m.x - s.px) / (d || 1)) * SHOOT_SPEED, vy: ((m.y - s.py) / (d || 1)) * SHOOT_SPEED, life: 1.1 });
-            tone(1100, 700, 0.06, "square", 0.02);
-          } else s.dartT = 0.15; // (nobody close enough: look again in a moment)
-        }
-      }
-      for (const b of s.darts) {
-        b.x += b.vx * dt;
-        b.y += b.vy * dt;
-        b.life -= dt;
-        for (const m of s.mobs) {
-          if (m.hp <= 0 || Math.hypot(m.x - b.x, m.y - b.y) > m.r + 2) continue;
-          b.life = 0;
-          m.hp -= dmg();
-          m.flash = 0.08;
-          m.kx += b.vx * 0.3;
-          m.ky += b.vy * 0.3;
-          burst(b.x, b.y, 3, ["#fff", PINK], 40);
-          if (m.hp <= 0) kill(m);
-          break;
-        }
-      }
-      s.darts = s.darts.filter((b) => b.life > 0);
       s.mobs = s.mobs.filter((m) => m.hp > 0);
       if (s.mode !== "play") return;
 
@@ -1377,7 +1445,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       }
       // Pinkmane
       if (s.mode === "play") {
-        const img = players[skinOn][Math.floor(s.walk) % 2];
+        const img = players[wornIx()][Math.floor(s.walk) % 2];
         const X = Math.round(s.px - cx);
         const Y = Math.round(s.py - cy);
         c.fillStyle = "rgba(0,0,0,0.4)";
@@ -1420,19 +1488,6 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         c.fillRect(X - b.r + 1, Y - b.r, b.r * 2 - 1, b.r * 2 + 1);
         c.fillStyle = "#fff";
         c.fillRect(X, Y, 1, 1);
-      }
-      // your shots: a white spike with a pink tail
-      for (const b of s.darts) {
-        const X = Math.round(b.x - cx);
-        const Y = Math.round(b.y - cy);
-        const l = Math.hypot(b.vx, b.vy) || 1;
-        c.fillStyle = PINK;
-        c.fillRect(Math.round(X - (b.vx / l) * 4), Math.round(Y - (b.vy / l) * 4), 2, 2);
-        c.fillRect(Math.round(X - (b.vx / l) * 2), Math.round(Y - (b.vy / l) * 2), 2, 2);
-        c.fillStyle = "#111";
-        c.fillRect(X - 1, Y - 1, 4, 4);
-        c.fillStyle = "#fff";
-        c.fillRect(X, Y, 2, 2);
       }
       for (const p of s.parts) {
         c.fillStyle = p.col;
@@ -1545,11 +1600,24 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         text(touchSeen ? "TAP A CARD" : "CLICK A CARD   OR   1  2  3", W / 2, y0 + 142, GREY);
         if (s.versus) text(`${Math.max(0, Math.ceil(6 - s.pick.t))}`, W / 2, y0 + 156, YELLOW);
       }
-      if (s.paused) {
-        c.fillStyle = "rgba(10,2,16,0.75)";
+      if (s.paused && !shopUi.open) {
+        c.fillStyle = "rgba(10,2,16,0.6)";
         c.fillRect(0, 0, W, H);
-        text("PAUSED", W / 2, y0 + 70, "#fff", "center", 16);
-        text(touchSeen ? "TAP = BACK TO THE GAME" : "P = BACK TO THE GAME", W / 2, y0 + 96, GREY);
+        c.save();
+        c.translate(0, menuTop());
+        drawPauseMenu(c, pixelFont, { W, H: 150, row: pauseRow, t: clock, touch: touchSeen, stats: `${fmtTime(s.time * 10)}  ${s.kills} KILLS  +${s.got}` });
+        c.restore();
+      }
+      if (shopUi.open) {
+        // THE SHOP (only skins), the same screen as in the other games
+        shopUi.ui.t = clock;
+        c.fillStyle = "#2a1040";
+        c.fillRect(0, 0, W, H);
+        c.save();
+        c.translate(0, menuTop());
+        drawPinkShop(c, pixelFont, HIGH_SHOP_ROWS, shopUi.ui, shopHooks, { W, H: 150, touch: touchSeen, backLine: shopUi.fromPause ? "BACK TO YOUR GAME" : "BACK TO THE START SCREEN" });
+        c.restore();
+        return;
       }
 
       // HEAD TO HEAD: counting down to GO
@@ -1592,7 +1660,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         for (let i = 0; i < 3; i++) spike(i, false);
         c.drawImage(img, mx - 18, my - 22 + bob, 36, 44);
         for (let i = 0; i < 3; i++) spike(i, true);
-        if (!owned.has(skinSel)) {
+        if (!has(skinSel)) {
           // not yours yet: a little lock next to him
           c.fillStyle = YELLOW;
           c.fillRect(mx + 20, my - 12, 7, 6);
@@ -1605,11 +1673,11 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         text("\u2190", W / 2 - 48, y0 + 66, "#fff");
         text("\u2192", W / 2 + 48, y0 + 66, "#fff");
         if (shopMsgT > 0) text(shopMsg, W / 2, y0 + 96, YELLOW);
-        else if (owned.has(skinSel)) text(sk.name, W / 2, y0 + 96, "#fff");
-        else text(`${sk.name}: ${sk.price} BUDS  ${touchSeen ? "TAP = BUY" : "B = BUY"}`, W / 2, y0 + 96, bank >= sk.price ? GREEN : "#ff8a8a");
+        else if (has(skinSel)) text(sk.name, W / 2, y0 + 96, "#fff");
+        else text(`${sk.name}: ${sk.price} BUDS  ${touchSeen ? "TAP = BUY" : "B = BUY"}`, W / 2, y0 + 96, shop.money() >= sk.price ? GREEN : "#ff8a8a");
         drawBud(W / 2 - 54, y0 + 111);
-        text(`YOU HAVE ${bank} BUDS`, W / 2 + 4, y0 + 107, GREEN);
-        text(touchSeen ? "DRAG = WALK   DASH = DODGE HOP" : "WASD = WALK   SPACE = DODGE HOP", W / 2, y0 + 124, "#c8b8d8");
+        text(`YOU HAVE ${shop.money()} BUDS`, W / 2 + 4, y0 + 107, GREEN);
+        text(touchSeen ? "DRAG = WALK   DASH = DODGE HOP" : "WASD = WALK  SPACE = HOP  S = SHOP", W / 2, y0 + 124, "#c8b8d8");
         if (!room && Math.floor(clock * 2) % 2) text(touchSeen ? "TAP TO START" : "CLICK / SPACE TO START", W / 2, y0 + 142, "#fff");
         const top = boardRef.current?.top();
         text(top ? `#1 ${top.name} ${fmtTime(top.score)}` : best ? `BEST ${fmtTime(best)}` : "", W / 2, y0 + 160, GREY);
@@ -1642,6 +1710,10 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       }
     };
 
+    openShopRef.current = () => {
+      if (s.mode === "play" && !s.paused) return;
+      openShop(s.paused);
+    };
     let raf = 0;
     let last = performance.now();
     let lastUi = "";
@@ -1658,10 +1730,10 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       }
       if (song) {
         if (s.paused && !song.paused) song.pause();
-        else if (!s.paused && song.paused && s.mode === "play") void song.play().catch(() => {});
+        else if (!s.paused && song.paused && s.mode === "play" && !song.ended) void song.play().catch(() => {});
       }
       // the buttons on top of the game (GAMES, HEAD TO HEAD, SOUND) only show when you're not playing
-      const st: Ui = s.paused ? "paused" : s.mode;
+      const st: Ui = shopUi.open ? "shop" : s.paused ? "paused" : s.mode;
       if (st !== lastUi) {
         lastUi = st;
         setUi(st);
@@ -1672,7 +1744,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
 
     return () => {
       cancelAnimationFrame(raf);
-      if (s.mode === "play") write(BUDS_KEY, String(bank + s.got)); // leaving mid-run: keep the buds
+      if (s.mode === "play") shop.add(s.got); // leaving mid-run: keep the buds
       stopSong();
       window.removeEventListener("resize", fit);
       window.removeEventListener("keydown", onKey);
@@ -1691,7 +1763,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
 
   const roundOn = !!room && room.start > 0 && room.win < 0;
   const roundOver = !!room && room.start > 0 && room.win >= 0;
-  const showBar = ui !== "play";
+  const showBar = ui !== "play" && ui !== "shop";
   return (
     <div className="ph-root" style={{ fontFamily: pixelFont }}>
       <div className="ph-box" ref={boxRef}>
@@ -1709,12 +1781,17 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
             >
               ← GAMES
             </a>
-            {!roundOn && (
+            {!roundOn && ui !== "paused" && (
               <button type="button" className="ph-h2h" onClick={() => setLobby(true)}>
                 {room ? `ROOM ${room.code}` : "HEAD TO HEAD"}
               </button>
             )}
             <span className="ph-right">
+              {!roundOn && (
+                <button type="button" onClick={() => openShopRef.current()}>
+                  SHOP
+                </button>
+              )}
               <FullscreenBlinkButton />
               <button type="button" onClick={toggleMute}>
                 {muted ? "SOUND OFF" : "SOUND ON"}
@@ -1797,7 +1874,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         .ph-canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; touch-action: none; cursor: crosshair; }
         .ph-bar { position: absolute; top: 8px; left: 8px; right: 8px; z-index: 6; display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; pointer-events: none; }
         .ph-bar > * { pointer-events: auto; }
-        .ph-right { display: flex; gap: 6px; }
+        .ph-right { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
         .ph-root button, .ph-bar a { font-family: inherit; font-size: 9px; color: #fff; background: #2a1640; border: 2px solid #6a4c8c; padding: 8px 9px; text-decoration: none; cursor: pointer; touch-action: manipulation; line-height: 1.2; }
         .ph-root button:hover, .ph-bar a:hover, .ph-root button:focus-visible, .ph-bar a:focus-visible { border-color: #fff; outline: none; }
         .ph-root button:disabled { opacity: 0.45; cursor: default; }
