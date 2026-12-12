@@ -570,7 +570,8 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
     // ---------- input ----------
     const keys = new Set<string>();
     const stick = { on: false, id: -1, ox: 0, oy: 0, x: 0, y: 0 };
-    let touchSeen = false;
+    // a phone or tablet: show the finger instructions straight away (before, the first screen talked about W A S D and SPACE until you touched it)
+    let touchSeen = typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
     const toC = (e: PointerEvent) => {
       const r = cv.getBoundingClientRect();
       const sc = Math.min(r.width / W, r.height / H); // (the canvas uses objectFit: contain)
@@ -1965,6 +1966,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         .ph-canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; touch-action: none; cursor: crosshair; }
         .ph-bar { position: absolute; top: 8px; left: 8px; right: 8px; z-index: 6; display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; pointer-events: none; }
         .ph-bar > * { pointer-events: auto; }
+        .ph-h2h { margin-right: auto; } /* sits next to ← GAMES: in the middle it covered the PINK HIGH title on a sideways phone */
         .ph-right { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
         .ph-root button, .ph-bar a { font-family: inherit; font-size: 9px; color: #fff; background: #2a1640; border: 2px solid #6a4c8c; padding: 8px 9px; text-decoration: none; cursor: pointer; touch-action: manipulation; line-height: 1.2; }
         .ph-root button:hover, .ph-bar a:hover, .ph-root button:focus-visible, .ph-bar a:focus-visible { border-color: #fff; outline: none; }

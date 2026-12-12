@@ -591,12 +591,12 @@ function GamePicker({
     if (!list || !row) return;
     if (tappedRef.current) {
       tappedRef.current = false;
-      const top = row.offsetTop, bottom = top + row.offsetHeight;
+      const top = row.offsetTop - list.offsetTop, bottom = top + row.offsetHeight; // (measured from the top of the list itself)
       if (top < list.scrollTop) list.scrollTo({ top, behavior: "smooth" });
       else if (bottom > list.scrollTop + list.clientHeight) list.scrollTo({ top: bottom - list.clientHeight, behavior: "smooth" });
       return;
     }
-    const top = row.offsetTop - list.clientHeight / 2 + row.offsetHeight / 2;
+    const top = row.offsetTop - list.offsetTop - list.clientHeight / 2 + row.offsetHeight / 2;
     list.scrollTo({ top, behavior: "smooth" });
   }, [selected]);
 
@@ -2515,6 +2515,33 @@ export default function Home() {
     } catch {}
   };
 
+  // A PHONE HELD SIDEWAYS (also when the site is opened from the Home Screen, where it can't be locked upright):
+  // the iPod is taller than the screen then and got cut in half. It's shrunk so the whole iPod always fits.
+  useEffect(() => {
+    if (!isTouch) return;
+    const fit = () => {
+      const el = document.querySelector<HTMLElement>(".ipod-col");
+      if (!el) return;
+      el.style.setProperty("zoom", "");
+      const h = el.getBoundingClientRect().height;
+      const room = window.innerHeight - 48; // (the page keeps 20 pixels free above and below)
+      if (h > room && h > 0) el.style.setProperty("zoom", String(Math.max(0.3, room / h)));
+    };
+    fit();
+    const timers: number[] = [window.setTimeout(fit, 600), window.setTimeout(fit, 2500)]; // (again once the pictures are in)
+    const later = () => {
+      fit();
+      timers.push(window.setTimeout(fit, 250), window.setTimeout(fit, 700)); // (a phone takes a moment to finish turning)
+    };
+    window.addEventListener("resize", later);
+    window.addEventListener("orientationchange", later);
+    return () => {
+      timers.forEach((t) => window.clearTimeout(t));
+      window.removeEventListener("resize", later);
+      window.removeEventListener("orientationchange", later);
+    };
+  }, [isTouch, handheld, playing]);
+
   // ENTERING A GAME ON THE PSP: the FULLSCREEN cube shines and blinks for a few seconds, so your eye lands on it.
   // PINK RUSH goes full screen by itself (it's drawn for a big screen). If the browser says no, the blinking button is right there.
   const [fsHint, setFsHint] = useState(false);
@@ -3687,7 +3714,7 @@ activeGame === "rush" ? (
       {/* PHONES + TABLETS: the game fills the screen, with big see-through thumb buttons on top */}
       {handheld && isTouch && (
         <div
-          className={`tp-overlay ${pixelFont.className} tp-full`} /* ON A PHONE EVERY GAME FILLS THE WHOLE SCREEN, always (it used to need the FULL button first) */
+          className={`tp-overlay ${pixelFont.className} tp-full ${gamePicker ? "tp-picking" : ""}`} /* ON A PHONE EVERY GAME FILLS THE WHOLE SCREEN, always (it used to need the FULL button first) */
           onContextMenu={(e) => e.preventDefault()}
         >
           {/* Background picture (still, to save battery) */}
@@ -4636,6 +4663,89 @@ activeGame === "rush" ? (
           gap: 3cqh;
           height: 100%;
         }
+        /* THE GAME LIST ON AN UPRIGHT PHONE: it used to sit in the small strip at the top (rows too thin to tap).
+           Now it fills the whole screen: preview on top, the list under it with rows a thumb can hit. */
+        @media (orientation: portrait) {
+          .tp-picking .tp-screen {
+            height: calc(100vh - max(6px, env(safe-area-inset-top)) - 40px);
+            height: calc(100dvh - max(6px, env(safe-area-inset-top)) - 40px);
+          }
+          .tp-picking .gp {
+            grid-template-columns: 1fr;
+            grid-template-rows: auto minmax(0, 1fr);
+            gap: 3vw;
+            padding: 3.5vw 3.5vw max(3.5vw, env(safe-area-inset-bottom));
+          }
+          .tp-picking .gp-side {
+            order: -1;
+            gap: 1.6vw;
+          }
+          .tp-picking .gp-preview {
+            height: 44vw;
+            border-width: 0.7vw;
+            box-shadow: 0 0 0 0.5vw #d63cc8, 1vw 1vw 0 #000;
+          }
+          .tp-picking .gp-title {
+            font-size: 4.6vw;
+            text-shadow: 0.5vw 0.5vw 0 #d63cc8;
+            padding: 0;
+            gap: 2vw;
+          }
+          .tp-picking .gp-tag {
+            font-size: 2.5vw;
+            padding: 0.6vw 1.2vw;
+          }
+          .tp-picking .gp-blurb {
+            font-size: 2.9vw;
+            min-height: 12.6vw; /* room for 3 lines, so the list under it doesn't jump from game to game */
+          }
+          .tp-picking .gp-how {
+            font-size: 2.7vw;
+            min-height: 7vw;
+          }
+          .tp-picking .gp-play {
+            display: none;
+          }
+          .tp-picking .gp-list {
+            gap: 1.8vw;
+            padding: 1vw 1.5vw 1vw 0.5vw;
+            min-height: 0;
+          }
+          .tp-picking .gp-row {
+            height: 12.4vw;
+            gap: 3vw;
+            padding: 0 3vw;
+            border-width: 0.6vw;
+            font-size: 4.3vw;
+            box-shadow: 0.8vw 0.8vw 0 #000;
+          }
+          .tp-picking .gp-row.gp-on {
+            text-shadow: 0.4vw 0.4vw 0 #4a1447;
+            transform: translateX(1.2vw);
+          }
+          .tp-picking .gp-row.gp-world {
+            background-size: 3vw 0.7vw, 3vw 0.7vw, 0.7vw 3vw, 0.7vw 3vw;
+          }
+          .tp-picking .gp-icon {
+            height: 8.6vw;
+            width: 8.6vw;
+          }
+          .tp-picking .gp-badges {
+            gap: 1.2vw;
+          }
+          .tp-picking .gp-badge {
+            font-size: 2.6vw;
+            padding: 1.1vw 1.3vw;
+            border-width: 0.5vw;
+          }
+          .tp-picking .gp-back {
+            gap: 3vw;
+            height: auto;
+          }
+          .tp-picking .tp-rotate {
+            display: none; /* (it sat on top of the game's name) */
+          }
+        }
         @keyframes gpBlink {
           to {
             visibility: hidden;
@@ -4669,23 +4779,22 @@ activeGame === "rush" ? (
           background: #242842;
           overflow: hidden;
         }
-        /* FULL SCREEN on a sideways phone (or when it's opened from the Home Screen): the game fills the whole screen
-           and the small buttons sit on top of its corners. */
+        /* FULL SCREEN on a sideways phone (or when it's opened from the Home Screen): the game is as big as fits BETWEEN the
+           two columns of small buttons. Before, the game ran edge to edge and the small buttons sat on top of its corners:
+           they hid the score, the speaker, and PINK RUSH's TOP 10 / OVERALL buttons (which couldn't be tapped at all).
+           The thin strips at the sides are also where an iPhone's notch is, so the game isn't hidden behind it any more. */
         @media (orientation: landscape) {
           .tp-full .tp-screen {
-            width: min(100vw, calc(100vh * 64 / 30));
-            width: min(100vw, calc(100dvh * 64 / 30));
-            height: min(100vh, calc(100vw * 30 / 64));
-            height: min(100dvh, calc(100vw * 30 / 64));
+            width: min(calc(100vw - 116px), calc(100vh * 64 / 30));
+            width: min(calc(100vw - 116px), calc(100dvh * 64 / 30));
+            height: min(100vh, calc((100vw - 116px) * 30 / 64));
+            height: min(100dvh, calc((100vw - 116px) * 30 / 64));
           }
-        }
-        /* phones that are almost the game's shape (most of them): edge to edge, no gaps at all
-           (it gets stretched a tiny bit, you can't really see it) */
-        @media (orientation: landscape) and (min-aspect-ratio: 49/25) and (max-aspect-ratio: 59/25) {
-          .tp-full .tp-screen {
-            width: 100vw;
-            height: 100vh;
-            height: 100dvh;
+          .tp-full .tp-corner-l {
+            left: 6px;
+          }
+          .tp-full .tp-corner-r {
+            right: 6px;
           }
         }
         .tp-corner {
