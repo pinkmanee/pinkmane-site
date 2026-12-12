@@ -606,7 +606,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       if (s.mode === "ready" && canStart()) {
         // the skin picker on the start screen
         const y0 = top0();
-        if (p.y >= y0 + 54 && p.y < y0 + 92 && Math.abs(p.x - W / 2) < 70) {
+        if (p.y >= y0 + 46 && p.y < y0 + 94 && Math.abs(p.x - W / 2) < 70) {
           if (p.x < W / 2 - 24) return lookAt(skinSel - 1);
           if (p.x > W / 2 + 24) return lookAt(skinSel + 1);
         }
@@ -1494,18 +1494,44 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       if (s.mode === "ready") {
         c.fillStyle = "rgba(10,2,16,0.72)";
         c.fillRect(0, 0, W, H);
-        text("PINK HIGH", W / 2, y0 + 12, PINK, "center", 24);
-        text("HOW HIGH CAN YOU GET?", W / 2, y0 + 42, YELLOW);
-        // the skin picker
+        text("PINK HIGH", W / 2, y0 + 8, PINK, "center", 24);
+        text("HOW HIGH CAN YOU GET?", W / 2, y0 + 36, YELLOW);
+        // the skin picker: the skin itself, big, floating with its spikes going round (no box behind it)
         const sk = SKINS[skinSel];
         const img = players[skinSel][Math.floor(clock * 4) % 2];
-        c.fillStyle = "rgba(255,255,255,0.06)";
-        c.fillRect(W / 2 - 20, y0 + 54, 40, 38);
-        if (!owned.has(skinSel)) c.globalAlpha = 0.45;
-        c.drawImage(img, W / 2 - 13, y0 + 57, 27, 33);
-        c.globalAlpha = 1;
-        text("←", W / 2 - 40, y0 + 68, "#fff");
-        text("→", W / 2 + 40, y0 + 68, "#fff");
+        const mx = W / 2;
+        const my = y0 + 70;
+        const bob = Math.round(Math.sin(clock * 3) * 2);
+        c.fillStyle = "rgba(0,0,0,0.45)";
+        c.fillRect(mx - 12, my + 22, 24, 2);
+        c.fillRect(mx - 9, my + 24, 18, 1);
+        // (the spikes behind him first, then him, then the ones in front)
+        const spike = (i: number, front: boolean) => {
+          const a = clock * 2.4 + (i * 6.283) / 3;
+          if (Math.sin(a) > 0 !== front) return;
+          const X = Math.round(mx + Math.cos(a) * 26);
+          const Y = Math.round(my + 2 + Math.sin(a) * 7);
+          c.fillStyle = "#111";
+          c.fillRect(X - 2, Y - 2, 5, 5);
+          c.fillStyle = "#e8e8f0";
+          c.fillRect(X - 1, Y - 2, 3, 5);
+          c.fillRect(X - 2, Y - 1, 5, 3);
+        };
+        for (let i = 0; i < 3; i++) spike(i, false);
+        c.drawImage(img, mx - 18, my - 22 + bob, 36, 44);
+        for (let i = 0; i < 3; i++) spike(i, true);
+        if (!owned.has(skinSel)) {
+          // not yours yet: a little lock next to him
+          c.fillStyle = YELLOW;
+          c.fillRect(mx + 20, my - 12, 7, 6);
+          c.fillRect(mx + 21, my - 16, 1, 4);
+          c.fillRect(mx + 25, my - 16, 1, 4);
+          c.fillRect(mx + 22, my - 17, 3, 1);
+          c.fillStyle = "#111";
+          c.fillRect(mx + 23, my - 10, 1, 2);
+        }
+        text("\u2190", W / 2 - 48, y0 + 66, "#fff");
+        text("\u2192", W / 2 + 48, y0 + 66, "#fff");
         if (shopMsgT > 0) text(shopMsg, W / 2, y0 + 96, YELLOW);
         else if (owned.has(skinSel)) text(sk.name, W / 2, y0 + 96, "#fff");
         else text(`${sk.name}: ${sk.price} BUDS  ${touchSeen ? "TAP = BUY" : "B = BUY"}`, W / 2, y0 + 96, bank >= sk.price ? GREEN : "#ff8a8a");
