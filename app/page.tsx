@@ -204,7 +204,7 @@ const ITEM_ICONS: Record<string, string> = {
   "Pink High": "/icons/pinkhigh.webp",
   "Pink Kart": "/icons/pinkkart.webp",
   "Pink Radar": "/icons/pinkradar.webp", // PINK BARK, wagging
-  "Pink Dive": "/icons/pinkdive.webp",
+  "Pink Dive / Mine": "/icons/pinkdive.webp",
   "Pink Treasure": "/icons/pinktreasure.webp",
   Back: "/icons/arrow.webp",
 };
@@ -402,10 +402,10 @@ const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; 
     link: "/games/pink-radar",
   },
   {
-    name: "Pink Dive",
+    name: "Pink Dive / Mine",
     id: "dive",
     preview: "/previews/pinkdive.webp",
-    blurb: "NEW · DAILY. 7 prompts, 25 seconds each, the same for everyone. The RARER your answer, the DEEPER you go: one day in a sub, the next day down a mine.",
+    blurb: "NEW · DAILY. PINK DIVE one day, PINK MINE the next: 7 prompts, 25 seconds each, the same for everyone. The RARER your answer, the DEEPER your sub sinks or your miner digs.",
     how: "type an answer · enter = send · rare answers sink deeper",
     psp: true,
     link: "/games/pink-dive",
@@ -906,8 +906,10 @@ const HH_BG_MODES = [
   { label: "MODE 1", sources: ["/handheld-bg.png", "/handheld-bg.jpg", "/topshelf.png"], focus: 0.5, glow: "214, 60, 200" },
   { label: "MODE 2", sources: ["/bg/mode1.png", "/topshelf.png"], focus: 0.15, glow: "246, 211, 238" },
   { label: "MODE 3", sources: ["/bg/mode2.png", "/topshelf.png"], focus: 0.15, glow: "215, 239, 188" },
-  { label: "MODE 4", sources: ["/bg/mode3.png", "/topshelf.png"], focus: 0.15, glow: "248, 208, 202" },
+  { label: "MODE 4", sources: ["/bg/mode3.png", "/topshelf.png"], focus: 0.15, glow: "248, 208, 202", glowA: 0 }, // (the red one: no glow at all, it looked like a white halo)
 ];
+// how strong the glow around the PSP is in every mode (0 = none, 0.55 = how it always was). A mode without glowA uses this
+const HH_GLOW_STRENGTH = 0.55;
 
 // live = the music is really playing right now (not paused or muted): the game's painted background only wiggles then
 type BeatState = { kick: number; sway: number; bass: number; quake: number; live: boolean };
@@ -2937,6 +2939,7 @@ activeGame === "rush" ? (
         "--screen-rgb": BG_MODES[bgMode].screenRgb,
         // glow colour of the handheld (PSP) for its picked background mode
         "--hh-glow": HH_BG_MODES[hhBgMode].glow,
+        "--hh-glow-a": (HH_BG_MODES[hhBgMode] as { glowA?: number }).glowA ?? HH_GLOW_STRENGTH,
       } as React.CSSProperties}
     >
       <BackToWorld />
@@ -4357,6 +4360,8 @@ activeGame === "rush" ? (
       )}
 
       {showTrace && <TraceOverlay />}
+      {/* (computers) a tiny hint: F11 makes the whole browser full screen */}
+      {!isTouch && !arcadeMode && !fsc.isFullscreen && <div className={`fs-tip ${pixelFont.className}`}>F11 = FULL SCREEN (LAPTOP: FN + F11)</div>}
       {/* FULL SCREEN: a small corner button on the menus (phones + tablets), and the "how to" popup where the browser can't do it itself */}
       {isTouch && !handheld && fsc.show && (
         <FullscreenCornerButton onClick={fsc.toggle} isFullscreen={fsc.isFullscreen} className={pixelFont.className} />
@@ -5388,6 +5393,29 @@ activeGame === "rush" ? (
         .quake-top .quake-main {
           width: clamp(180px, 22vw, 280px);
         }
+        /* ...and half size on the PSP view too, like on the iPod view (zoom also shrinks the room it takes) */
+        .quake-top {
+          zoom: 0.5;
+        }
+        /* a tiny hint at the top of the page (computers only): how to make the whole browser full screen */
+        .fs-tip {
+          position: fixed;
+          top: 5px;
+          left: 50%;
+          transform: translateX(-50%);
+          z-index: 3;
+          font-size: 6px;
+          color: #fff;
+          opacity: 0.45;
+          text-shadow: 1px 1px 0 #000;
+          pointer-events: none;
+          white-space: nowrap;
+        }
+        @media (display-mode: fullscreen) {
+          .fs-tip {
+            display: none;
+          }
+        }
         /* ON THE iPOD VIEW the slider is half size, tucked into its corner (the FX buttons next to it shrink with it: GunCursor.tsx) */
         .quake-page {
           transform: scale(0.5);
@@ -5422,19 +5450,19 @@ activeGame === "rush" ? (
         /* The 3 pixel BACKGROUND MODE buttons above the iPod */
         .bg-modes {
           display: flex;
-          gap: 10px;
+          gap: 7px;
           justify-content: center;
           flex-wrap: wrap;
         }
         .bg-mode-btn {
           font-family: inherit;
-          font-size: 9px;
-          padding: 7px 10px;
+          font-size: 7px;
+          padding: 5px 7px;
           color: #fff;
           background: rgba(0, 0, 0, 0.45);
           border: 2px solid #fff;
           border-radius: 0;
-          box-shadow: 0 3px 0 #fff;
+          box-shadow: 0 2px 0 #fff;
           text-shadow: 1px 1px 0 #000;
           cursor: pointer;
           image-rendering: pixelated;
@@ -5634,7 +5662,7 @@ activeGame === "rush" ? (
           z-index: 1;
           width: min(96vw, 1300px, calc((100dvh - 170px) * 2.41));
           aspect-ratio: 94 / 39;
-          filter: drop-shadow(0 12px 0 rgba(0, 0, 0, 0.3)) drop-shadow(0 0 24px rgba(var(--hh-glow, 214, 60, 200), 0.55));
+          filter: drop-shadow(0 12px 0 rgba(0, 0, 0, 0.3)) drop-shadow(0 0 24px rgba(var(--hh-glow, 214, 60, 200), var(--hh-glow-a, 0.55)));
         }
         .hh-art {
           position: absolute;

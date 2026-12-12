@@ -6,6 +6,7 @@
 //   SPACE / SHIFT      = the DODGE HOP: a quick jump + roll the way you're walking, nothing can hurt you in the air
 //   1 2 3 / click      = pick an upgrade (every time a joint is full)
 //   P / ESC            = pause        M = sound on / off
+//   FROM CLOUD 9 ON    = you shoot back by yourself: a spike flies at the nearest monster every second or so
 //   on a phone         = drag anywhere to walk, the DASH button (bottom right) to hop
 //   start screen       = LEFT / RIGHT pick a skin, B buys it with the BUDS you collected
 // THE JOINT at the top fills up green, one piece for every bud. Full = you get HIGHER and pick 1 of 3 upgrades.
@@ -28,6 +29,10 @@ const START_SPIKES = 3;
 const DASH_TIME = 0.16; // the dodge hop: how long it lasts (seconds)...
 const DASH_SPEED = 250; // ...how fast you fly (pixels per second)...
 const DASH_WAIT = 0.6; // ...and how long before you can hop again
+const SHOOT_FROM_ZONE = 1; // from this zone on (1 = CLOUD 9, where the monsters start shooting) YOU SHOOT BACK, by yourself
+const SHOOT_EVERY = 1.1; // seconds between your shots at the start (FASTER SHOTS makes it shorter)
+const SHOOT_RANGE = 150; // how far away a monster can be and still get shot at
+const SHOOT_SPEED = 190; // how fast your shots fly
 const LEVELS_PER_ZONE = 4; // every this many joints you float up into the next zone
 const LEVELS_PER_TOOL = 5; // every this many joints the spikes turn into a better tool
 const MUSIC_VOLUME = 0.45;
@@ -98,6 +103,9 @@ const UPS: { id: string; name: [string, string]; info: string; max: number; colo
   { id: "heart", name: ["EXTRA", "HEART"], info: "ONE MORE HEART, AND IT'S FULL", max: 4, color: "#ff4a6a" },
   { id: "magnet", name: ["BUD", "MAGNET"], info: "BUDS FLY TO YOU FROM FURTHER", max: 5, color: PINK },
   { id: "ring2", name: ["SECOND", "RING"], info: "A SMALL RING SPINS THE OTHER WAY", max: 1, color: "#b48cff" },
+  // (these two only come up once you can shoot: from CLOUD 9 on)
+  { id: "rapid", name: ["FASTER", "SHOTS"], info: "YOU SHOOT 15% FASTER", max: 6, color: "#ff9af0" },
+  { id: "multi", name: ["MORE", "SHOTS"], info: "ONE MORE SHOT AT A TIME", max: 3, color: "#ffd84a" },
   { id: "munch", name: ["THE", "MUNCHIES"], info: "ALL YOUR HEARTS BACK RIGHT NOW", max: 99, color: "#ff9a1a" },
 ];
 const CARD_W = 92;
@@ -169,6 +177,7 @@ type Shot = { x: number; y: number; vx: number; vy: number; life: number; col: s
 type Part = { x: number; y: number; vx: number; vy: number; life: number; col: string; size: number };
 type Pop = { x: number; y: number; text: string; col: string; life: number };
 type Orb = { x: number; y: number };
+type Dart = { x: number; y: number; vx: number; vy: number; life: number }; // one of YOUR shots
 // HEAD TO HEAD: the room as the server tells it (app/api/high)
 type Room = { code: string; round: number; start: number; now: number; win: number; seat: number; players: { name: string; t: number; dead: boolean }[] };
 type Net = { room: Room | null; off: number }; // off = the server's clock minus this device's clock
@@ -448,6 +457,8 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       pops: [] as Pop[],
       comets: [] as { x: number; y: number; a: number; warn: number; life: number }[],
       orbs: [] as Orb[],
+      darts: [] as Dart[],
+      dartT: 1, // seconds until your next shot
       spawnT: 1,
       cometT: 6,
       shake: 0,
@@ -749,6 +760,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         s.zone = zone;
         s.flash = 0.8;
         banner(ZONES[zone].name, YELLOW, 3);
+        if (zone === SHOOT_FROM_ZONE) pop(s.px, s.py - 24, "NOW YOU SHOOT BACK!", PINK);
         s.shots = [];
         playSong(zone);
       }
@@ -758,7 +770,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         banner(`NEW: ${TOOLS[tool]}`, ICE, 3);
       }
       // three upgrades to pick from
-      const free = UPS.map((u, i) => i).filter((i) => up(UPS[i].id) < UPS[i].max && !(UPS[i].id === "munch" && s.hp >= s.maxHp));
+      const free = UPS.map((u, i) => i).filter((i) => up(UPS[i].id) < UPS[i].max && !(UPS[i].id === "munch" && s.hp >= s.maxHp) && !((UPS[i].id === "rapid" || UPS[i].id === "multi") && s.zone < SHOOT_FROM_ZONE));
       const opts: number[] = [];
       while (opts.length < 3 && free.length) opts.push(free.splice((Math.random() * free.length) | 0, 1)[0]);
       if (opts.length === 3) {
@@ -970,6 +982,40 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
             b.y += dy * k;
           }
         }
+      // --- YOUR SHOTS (from CLOUD 9 on): a spike flies off at the nearest monsters, all by itself ---
+      if (s.zone >= SHOOT_FROM_ZONE) {
+        s.dartT -= dt;
+        if (s.dartT <= 0) {
+          const near = s.mobs
+            .filter((m) => m.hp > 0)
+            .map((m) => ({ m, d: Math.hypot(m.x - s.px, m.y - s.py) }))
+            .filter((x) => x.d < SHOOT_RANGE)
+            .sort((a, b) => a.d - b.d)
+            .slice(0, 1 + up("multi"));
+          if (near.length) {
+            s.dartT = SHOOT_EVERY * Math.pow(0.85, up("rapid"));
+            for (const { m, d } of near) s.darts.push({ x: s.px, y: s.py, vx: ((m.x - s.px) / (d || 1)) * SHOOT_SPEED, vy: ((m.y - s.py) / (d || 1)) * SHOOT_SPEED, life: 1.1 });
+            tone(1100, 700, 0.06, "square", 0.02);
+          } else s.dartT = 0.15; // (nobody close enough: look again in a moment)
+        }
+      }
+      for (const b of s.darts) {
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.life -= dt;
+        for (const m of s.mobs) {
+          if (m.hp <= 0 || Math.hypot(m.x - b.x, m.y - b.y) > m.r + 2) continue;
+          b.life = 0;
+          m.hp -= dmg();
+          m.flash = 0.08;
+          m.kx += b.vx * 0.3;
+          m.ky += b.vy * 0.3;
+          burst(b.x, b.y, 3, ["#fff", PINK], 40);
+          if (m.hp <= 0) kill(m);
+          break;
+        }
+      }
+      s.darts = s.darts.filter((b) => b.life > 0);
       s.mobs = s.mobs.filter((m) => m.hp > 0);
       if (s.mode !== "play") return;
 
@@ -1374,6 +1420,19 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         c.fillRect(X - b.r + 1, Y - b.r, b.r * 2 - 1, b.r * 2 + 1);
         c.fillStyle = "#fff";
         c.fillRect(X, Y, 1, 1);
+      }
+      // your shots: a white spike with a pink tail
+      for (const b of s.darts) {
+        const X = Math.round(b.x - cx);
+        const Y = Math.round(b.y - cy);
+        const l = Math.hypot(b.vx, b.vy) || 1;
+        c.fillStyle = PINK;
+        c.fillRect(Math.round(X - (b.vx / l) * 4), Math.round(Y - (b.vy / l) * 4), 2, 2);
+        c.fillRect(Math.round(X - (b.vx / l) * 2), Math.round(Y - (b.vy / l) * 2), 2, 2);
+        c.fillStyle = "#111";
+        c.fillRect(X - 1, Y - 1, 4, 4);
+        c.fillStyle = "#fff";
+        c.fillRect(X, Y, 2, 2);
       }
       for (const p of s.parts) {
         c.fillStyle = p.col;
