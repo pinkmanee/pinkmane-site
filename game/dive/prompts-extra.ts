@@ -430,7 +430,7 @@ export const EXTRA: Prompt[] = [
   P("board", "SPORTS & GAMES", "NAME A BOARD GAME OR A CARD GAME",
     "monopoly, chess, uno, scrabble, poker",
     "cluedo|clue, risk, jenga, checkers|draughts, catan|settlers of catan, ludo, backgammon, solitaire, blackjack, go",
-    "trivial pursuit, guess who, battleship, connect four, twister, cards against humanity, exploding kittens, ticket to ride, carcassonne, pictionary, taboo, mahjong, dominoes, bridge",
+    "trivial pursuit, guess who, battleship, connect four, twister, cards against humanity, exploding kittens, ticket to ride, carcassonne, pictionary, taboo, mahjong, dominoes, bridge, bang",
     "pandemic, codenames, dixit, azul, splendor, 7 wonders, dominion, agricola, terraforming mars, wingspan, gloomhaven, dungeons and dragons|d&d, magic the gathering|mtg, yu gi oh, pokemon cards, mensch argere dich nicht|clovece nehnevaj sa, canasta, rummy",
     "twilight imperium, terra mystica, brass, puerto rico, el grande, tigris and euphrates, through the ages, spirit island, root, arkham horror, mage knight, cosmic encounter, hanabi, the resistance, coup, love letter, sushi go, skull, crokinole, hnefatafl, mancala, shogi, xiangqi, sheepshead, marias"),
   P("console", "SPORTS & GAMES", "NAME A GAME CONSOLE",
@@ -516,7 +516,7 @@ export const EXTRA: Prompt[] = [
   P("pinkthing", "STUFF", "NAME SOMETHING THAT'S PINK",
     "flamingo, pig, barbie, cotton candy|candyfloss, bubblegum",
     "pink panther, piglet, strawberry milk, patrick star|patrick, kirby, peach|princess peach, cherry blossom, pink lemonade, lipstick",
-    "salmon, shrimp, rose quartz, pink floyd, hello kitty, jigglypuff, pinkie pie, lotus, tongue, ham, axolotl, dragon fruit, watermelon inside|watermelon, peony",
+    "salmon, shrimp, rose quartz, pink floyd, hello kitty, jigglypuff, pinkie pie, lotus, tongue, ham, axolotl, dragon fruit, watermelon inside|watermelon, peony, lungs|lung, pussy",
     "pinkmane, pink sand, pink dolphin|amazon river dolphin, roseate spoonbill, galah, pink himalayan salt|himalayan salt, peppa pig, mew, clefairy, majin buu, princess bubblegum, the pink ladies, pink diamond, flamingo lawn ornament, pepto bismol, turkish delight",
     "lake hillier, pink lake, pink sand beach, pink fairy armadillo, orchid mantis, pink grasshopper, hot lips plant, pink katydid, pink pigeon, pink iguana, pink robin, pink pepper, rhodochrosite, pink tourmaline, morganite, pink moon, the pink panther theme, pink champagne, rose wine|rose, cherry blossom festival"),
 ];

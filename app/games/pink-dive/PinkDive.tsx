@@ -222,8 +222,36 @@ function Leaf({ size = 12 }: { size?: number }) {
   );
 }
 // a small picture of a sub in a skin's colours (for the shop)
-function SubPic({ skin, w = 60 }: { skin: Skin; w?: number }) {
+// (miner = a PINK MINE day: the same skin on the miner's helmet instead)
+function SubPic({ skin, w = 60, miner = false }: { skin: Skin; w?: number; miner?: boolean }) {
   const col = (x: number) => (skin.rainbow ? `hsl(${(x * 9) % 360}, 90%, 62%)` : skin.hull);
+  if (miner) {
+    const h = Math.round(w * 0.75); // (taller than the sub's picture, so the miner isn't tiny)
+    return (
+      <svg width={h} height={h} viewBox="-2 -1 19 19" style={{ imageRendering: "pixelated", opacity: skin.ghost ? 0.6 : 1 }} aria-hidden="true">
+        {/* the helmet in the skin's colours, with its lamp */}
+        {Array.from({ length: 8 }, (_, i) => (
+          <rect key={i} x={1 + i} y={1} width={1} height={3} fill={col(i * 5)} />
+        ))}
+        <rect x={0} y={3} width={10} height={1} fill={skin.dark} />
+        <rect x={4} y={0} width={2} height={1} fill={skin.light} />
+        <rect x={8} y={1} width={2} height={2} fill="#fff0a8" />
+        {/* pink hair, face, overalls, boots */}
+        <rect x={0} y={4} width={2} height={3} fill="#ff5fd2" />
+        <rect x={2} y={4} width={6} height={4} fill="#f0c09a" />
+        <rect x={6} y={5} width={1} height={1} fill="#1a0c14" />
+        <rect x={2} y={8} width={6} height={5} fill="#2c4a8a" />
+        <rect x={2} y={8} width={6} height={1} fill="#4a6cc0" />
+        <rect x={2} y={13} width={2} height={3} fill="#1c2c50" />
+        <rect x={6} y={13} width={2} height={3} fill="#1c2c50" />
+        {/* the pickaxe (its head in the skin's colours too) */}
+        <rect x={11} y={3} width={1} height={11} fill="#8a5a2a" />
+        <rect x={9} y={2} width={5} height={1} fill={skin.prop} />
+        <rect x={8} y={3} width={1} height={1} fill={skin.prop} />
+        <rect x={14} y={3} width={1} height={1} fill={skin.prop} />
+      </svg>
+    );
+  }
   return (
     <svg width={w} height={(w * 24) / 46} viewBox="-4 -12 46 24" style={{ imageRendering: "pixelated", opacity: skin.ghost ? 0.6 : 1 }} aria-hidden="true">
       <path fill="rgba(170,240,255,0.35)" d="M10 0h12v-3h-2v-2h-2v-1h-4v1h-2v2h-2z" />
@@ -1243,6 +1271,10 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
     setForced(q.has("mine") ? "mine" : q.has("sea") ? "sea" : "");
   }, []);
   const mine = forced ? forced === "mine" : MINE_DAILY && dive % 2 === 1;
+  // THE SHOP ON A MINE DAY is the MINER SHOP: the same skins (the ones you own stay yours), shown on the miner's helmet.
+  // The trails, lights and toppers are things for the sub, so their tabs stay away until the next sea day.
+  const tabNow = mine && (shopTab === "trail" || shopTab === "light" || shopTab === "top") ? "subs" : shopTab;
+  const shopName = mine ? "MINER SHOP" : "SUB SHOP";
   const [practice, setPractice] = useState(false);
   const [prompts, setPrompts] = useState<Prompt[]>([]);
   const [at, setAt] = useState(0);
@@ -2047,7 +2079,7 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
     { label: "HOW TO PLAY", act: () => setHelp((h) => !h) },
     ...(screen === "play" ? [] : [
           {
-            label: "SUB SHOP",
+            label: shopName,
             act: () => {
               setMenu(false);
               setShop(true);
@@ -2423,27 +2455,29 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
 
       {shop && (
         <div className="pd-menu-wrap" onClick={(e) => e.target === e.currentTarget && setShop(false)}>
-          <div className="pd-panel pd-menu pd-shop" role="dialog" aria-label="Sub shop">
-            <h2 className="pd-menu-title">SUB SHOP</h2>
+          <div className="pd-panel pd-menu pd-shop" role="dialog" aria-label={mine ? "Miner shop" : "Sub shop"}>
+            <h2 className="pd-menu-title">{shopName}</h2>
             <div className="pd-menu-sub">
               <Leaf /> {leaves} WEED LEAVES · every daily dive pays 5, +1 for every 100 m
             </div>
             <div className="pd-shop-tabs">
               {(
                 [
-                  ["subs", "SUBS"],
+                  ["subs", mine ? "MINERS" : "SUBS"],
                   ["trail", "TRAILS"],
                   ["light", "LIGHTS"],
                   ["top", "TOPPERS"],
                   ["badges", `BADGES ${badges.length}/${BADGES.length}`],
                 ] as const
-              ).map(([id, label]) => (
-                <button key={id} className={`pd-shop-tab ${shopTab === id ? "pd-shop-tab-on" : ""}`} onClick={() => setShopTab(id)}>
+              )
+                .filter(([id]) => !mine || id === "subs" || id === "badges")
+                .map(([id, label]) => (
+                <button key={id} className={`pd-shop-tab ${tabNow === id ? "pd-shop-tab-on" : ""}`} onClick={() => setShopTab(id)}>
                   {label}
                 </button>
               ))}
             </div>
-            {shopTab === "badges" && (
+            {tabNow === "badges" && (
               <div className="pd-badge-grid">
                 {BADGES.map((b) => {
                   const has = badges.includes(b.id);
@@ -2457,7 +2491,7 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
                 })}
               </div>
             )}
-            {(shopTab === "trail" || shopTab === "light" || shopTab === "top") && (
+            {(tabNow === "trail" || tabNow === "light" || tabNow === "top") && (
               <div className="pd-shop-grid">
                 {GEAR.filter((g) => g.kind === shopTab).map((g) => {
                   const has = g.price === 0 || owned.includes(g.id), on = gear[g.kind] === g.id, can = leaves >= g.price;
@@ -2477,10 +2511,10 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
                 })}
               </div>
             )}
-            {shopTab === "subs" && painting && customOpen && (
+            {tabNow === "subs" && painting && customOpen && (
               <div className="pd-paint">
                 <div className="pd-paint-top">
-                  <SubPic skin={customSkin(custom)} w={120} />
+                  <SubPic miner={mine} skin={customSkin(custom)} w={120} />
                   <div className="pd-paint-parts">
                     {(
                       [
@@ -2507,19 +2541,19 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
                 </button>
               </div>
             )}
-            {shopTab === "subs" && !(painting && customOpen) && (
+            {tabNow === "subs" && !(painting && customOpen) && (
             <div className="pd-shop-grid">
               <button className={`pd-shop-item pd-shop-custom ${skinId === "custom" ? "pd-shop-on" : ""}`} onClick={() => (customOpen ? wearCustom() : beep(160, 110, 0.15, "square", 0.06))}>
-                {customOpen ? <SubPic skin={customSkin(custom)} /> : <span className="pd-gear-icon">♛</span>}
-                <span className="pd-shop-name">CUSTOM SUB</span>
+                {customOpen ? <SubPic miner={mine} skin={customSkin(custom)} /> : <span className="pd-gear-icon">♛</span>}
+                <span className="pd-shop-name">{mine ? "CUSTOM MINER" : "CUSTOM SUB"}</span>
                 <span className="pd-shop-price">{customOpen ? (skinId === "custom" ? "ON · PAINT" : "USE · PAINT") : `WIN THE WEEK ${week ? Math.min(week.wins, week.need) : 0}/${week?.need ?? 3}`}</span>
               </button>
               {SKINS.map((k) => {
                 const has = owned.includes(k.id), on = skinId === k.id, can = leaves >= k.price;
                 return (
                   <button key={k.id} className={`pd-shop-item ${on ? "pd-shop-on" : ""}`} onClick={() => buySkin(k)} disabled={!has && !can}>
-                    <SubPic skin={k} />
-                    <span className="pd-shop-name">{k.name}</span>
+                    <SubPic miner={mine} skin={k} />
+                    <span className="pd-shop-name">{mine ? k.name.replace("SUB", "MINER") : k.name}</span>
                     <span className="pd-shop-price">
                       {on ? "ON" : has ? "USE" : (
                         <>
@@ -2571,7 +2605,7 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
               <Leaf /> {leaves}
             </span>
             <button className="pd-btn pd-shop-btn" onClick={() => setShop(true)}>
-              SUB SHOP
+              {shopName}
             </button>
           </div>
           <div className="pd-tiers">
@@ -2934,7 +2968,7 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
               <div className="pd-week-how">every day you put your name on today&apos;s board, that dive is added to your week (monday to sunday)</div>
               {week.last && <div className="pd-board-you">♛ LAST WEEK&apos;S WINNER: {week.last.name} · {metres(week.last.score)}</div>}
               <div className="pd-week-wins">
-                {customOpen ? "CUSTOM SUB UNLOCKED: PAINT IT IN THE SUB SHOP" : `YOUR WEEKLY WINS: ${Math.min(week.wins, week.need)}/${week.need} · ${week.need} WINS UNLOCK THE CUSTOM SUB`}
+                {customOpen ? (mine ? "CUSTOM MINER UNLOCKED: PAINT IT IN THE MINER SHOP" : "CUSTOM SUB UNLOCKED: PAINT IT IN THE SUB SHOP") : `YOUR WEEKLY WINS: ${Math.min(week.wins, week.need)}/${week.need} · ${week.need} WINS UNLOCK THE CUSTOM SUB`}
               </div>
             </div>
           )}
@@ -3055,7 +3089,7 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
             <div className="pd-earned">
               +{earned} <Leaf size={14} /> WEED LEAVES · YOU HAVE {leaves} ·{" "}
               <button className="pd-link" onClick={() => setShop(true)}>
-                SUB SHOP
+                {shopName}
               </button>
               {earnNotes.length > 0 && <div className="pd-earn-notes">{earnNotes.join(" · ")}</div>}
             </div>
@@ -3104,7 +3138,7 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
               {practice && !replay ? "PRACTICE AGAIN" : "PRACTICE"}
             </button>
             <button className="pd-btn" onClick={() => setShop(true)}>
-              SUB SHOP
+              {shopName}
             </button>
           </div>
           {shareMsg && <div className="pd-better" style={{ textAlign: "center" }}>{shareMsg}</div>}

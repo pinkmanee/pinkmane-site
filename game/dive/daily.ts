@@ -315,22 +315,30 @@ export function check(p: Prompt, typed: string): Hit | null {
   return close[0].hit;
 }
 
-/** "DID YOU MEAN ...?": up to 3 answers close to a word that didn't count (a bigger typo, or a part of a longer name) */
+/**
+ * "DID YOU MEAN ...?": up to 3 answers close to a word that didn't count.
+ * It must not hand out deep answers, so there are two kinds only:
+ *   - SPELLING: an answer that's a slip of the finger away from what was typed (any tier: you clearly knew it)
+ *   - a HINT (the start or a part of an answer, or a bigger typo): only PLANKTON answers, the ones everyone says
+ */
 export function suggest(p: Prompt, typed: string): Hit[] {
   const k = norm(typed);
-  if (k.replace(/ /g, "").length < 3) return [];
-  const out: Hit[] = [];
-  // the start of an answer, at least 4 letters and half of it (so it helps with a cut-off word, but can't be used to fish
-  // for answers): "hammer" -> HAMMERHEAD SHARK, "guin" -> GUINEA
+  const len = k.replace(/ /g, "").length;
+  if (len < 3) return [];
+  const close = near(p, typed, 1);
+  const slip = Math.max(1, allowance(len)); // how far off still counts as a spelling slip
+  const out: Hit[] = close.filter((x) => x.d <= slip).map((x) => x.hit);
+  const hints: Hit[] = [];
+  const add = (hit: Hit) => {
+    if (hit.tier === 0 && !out.includes(hit) && !hints.includes(hit)) hints.push(hit);
+  };
+  // the start of an answer, at least 4 letters and half of it: "flam" -> FLAMINGO
+  if (k.length >= 4) for (const [key, hit] of indexOf(p)) if (key.length > k.length && key.length <= k.length * 2 && key.startsWith(k)) add(hit);
+  for (const x of close) add(x.hit);
+  // a part of a longer answer: "candy" -> COTTON CANDY
   if (k.length >= 4)
-    for (const [key, hit] of indexOf(p)) if (!out.includes(hit) && key.length > k.length && key.length <= k.length * 2 && key.startsWith(k)) out.push(hit);
-  out.sort((x, y) => x.tier - y.tier);
-  for (const c of near(p, typed, 1)) if (!out.includes(c.hit)) out.push(c.hit);
-  // a part of a longer answer: "romagnolo" -> LAGOTTO ROMAGNOLO, "fringehead" -> SARCASTIC FRINGEHEAD
-  if (k.length >= 4)
-    for (const [key, hit] of indexOf(p))
-      if (!out.includes(hit) && key.includes(" ") && key.split(" ").some((w) => w === k || (k.length >= 5 && w.startsWith(k)))) out.push(hit);
-  return out.slice(0, 3);
+    for (const [key, hit] of indexOf(p)) if (key.includes(" ") && key.split(" ").some((w) => w === k || (k.length >= 5 && w.startsWith(k)))) add(hit);
+  return [...out, ...hints].slice(0, 3);
 }
 
 /** the answer by its exact name (what the page sends to the server) */
