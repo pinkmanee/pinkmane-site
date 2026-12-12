@@ -255,13 +255,13 @@ const VOID_BEATS: Track[] = [
   { title: "pinkmane random beat [gotta dip]", file: "/music/beat-10.mp3", bpm: 136, offset: 0, link: "https://soundcloud.com/pinkmanee" },
   { title: "pinkmane random beat [bumbu]", file: "/music/beat-11.mp3", bpm: 86, offset: 0, link: "https://soundcloud.com/pinkmanee" },
   { title: "pinkmane random beat [bee attack]", file: "/music/beat-14.mp3", bpm: 126, offset: 0, link: "https://soundcloud.com/pinkmanee" },
-  { title: "pinkmane random beat [lost keys]", file: "/music/beat-7.mp3", bpm: 86, offset: 0, link: "https://soundcloud.com/pinkmanee" },
   { title: "pinkmane random beat [skate n create]", file: "/music/beat-15.mp3", bpm: 130, offset: 0, link: "https://soundcloud.com/pinkmanee" },
-  { title: "pinkmane random beat 12", file: "/sounds/song.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
-  { title: "pinkmane random beat 13", file: "/music/beat-2.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
-  { title: "pinkmane random beat 14", file: "/music/beat-3.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
-  { title: "pinkmane random beat 15", file: "/music/beat-4.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
-  { title: "pinkmane random beat 16", file: "/music/beat-5.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane random beat 11", file: "/sounds/song.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane random beat 12", file: "/music/beat-2.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane random beat 13", file: "/music/beat-3.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane random beat 14", file: "/music/beat-4.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane random beat 15", file: "/music/beat-5.mp3", bpm: 140, offset: 0, link: "https://soundcloud.com/pinkmanee" },
+  { title: "pinkmane random beat [lost keys]", file: "/music/beat-7.mp3", bpm: 86, offset: 0, link: "https://soundcloud.com/pinkmanee" },
 ];
 
 // THE iPOD ON THE MAIN PAGE: a beat, a song, a beat, a song ... and when the songs run out, the rest of the beats.
