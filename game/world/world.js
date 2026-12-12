@@ -542,7 +542,7 @@ const QUALITY = [[854, 480], [640, 360], [1280, 720]]; // G switches: AUTO / nor
 let qi = -1;   // -1 = AUTO: the world watches how fast it runs and picks the sharpness itself
 // AUTO's steps, sharpest first. It starts in the middle, steps down when the picture gets choppy, and back up when there's room.
 const AUTO_Q = [[1280, 720], [1067, 600], [854, 480], [704, 396], [576, 324], [448, 252]];
-const AQ = { i: 2, cap: 0, t: 0, n: 0, slow: 0, fast: 0, last: 0 };
+const AQ = { i: 2, cap: 0, t: 0, n: 0, slow: 0, fast: 0, last: 0, was: 0, hold: false };
 function autoQuality(now) {
   const d = now - AQ.last; AQ.last = now;
   if (qi !== -1 || d > 250 || d <= 0 || document.hidden) return;   // (not while you picked a quality yourself, or the tab was away)
@@ -550,8 +550,11 @@ function autoQuality(now) {
   if (AQ.t < 2000) return;
   const fps = (AQ.n * 1000) / AQ.t; AQ.t = 0; AQ.n = 0;
   AQ.slow = fps < 40 ? AQ.slow + 1 : 0; AQ.fast = fps > 56 ? AQ.fast + 1 : 0;
-  if (AQ.slow >= 2 && AQ.i < AUTO_Q.length - 1) { AQ.i++; AQ.cap = AQ.i; AQ.slow = 0; makeTargets(); }             // choppy for 4 s: one step softer (and don't go back above it)
-  else if (AQ.fast >= 5 && AQ.i > AQ.cap) { AQ.i--; AQ.fast = 0; makeTargets(); }                                   // smooth for 10 s: one step sharper
+  // A softer step that bought no speed means the SCREEN is the limit, not the picture (an iPhone in low power mode shows 30
+  // a second whatever you draw): take that step back and stop stepping down, or the world sinks to its blurriest and stays there.
+  if (AQ.slow >= 2 && !AQ.hold && AQ.was && fps < AQ.was * 1.15) { AQ.i = Math.max(0, AQ.i - 1); AQ.cap = AQ.i; AQ.hold = true; AQ.slow = 0; makeTargets(); }
+  else if (AQ.slow >= 2 && !AQ.hold && AQ.i < AUTO_Q.length - 1) { AQ.was = fps; AQ.i++; AQ.cap = AQ.i; AQ.slow = 0; makeTargets(); }             // choppy for 4 s: one step softer (and don't go back above it)
+  else if (AQ.fast >= 5 && AQ.i > AQ.cap) { AQ.i--; AQ.fast = 0; AQ.was = 0; makeTargets(); }                                   // smooth for 10 s: one step sharper
 }
 // THE VISUALS' OWN CLOCK, ZOOM and MORPH: the waves and patterns run on FX.t (FX.speed = how fast, set in the menu, remembered);
 // hold Z to zoom in on anything (the waves get smaller and finer as you zoom); FX.m drifts slowly so the patterns never repeat

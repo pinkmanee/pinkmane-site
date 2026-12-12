@@ -695,6 +695,7 @@ export default function HexGame({ actionSignal, spinRef, fontFamily, muted, touc
       const sc = Math.min(r.width / W, r.height / H);
       return { x: (cx - r.left - (r.width - W * sc) / 2) / sc, y: (cy - r.top - (r.height - H * sc) / 2) / sc };
     };
+    const fingers = new Map<number, number>(); // every finger that is down on the game, and its side
     const onDown = (e: PointerEvent) => {
       const g = toGame(e.clientX, e.clientY);
       if (arc.tap(g.x, g.y)) {
@@ -708,13 +709,16 @@ export default function HexGame({ actionSignal, spinRef, fontFamily, muted, touc
       }
       canvas.setPointerCapture(e.pointerId);
       touchSide = g.x < W / 2 ? -1 : 1;
+      fingers.set(e.pointerId, touchSide);
     };
     const onMove = (e: PointerEvent) => {
       if (arc.dragging()) arc.drag(toGame(e.clientX, e.clientY).y);
     };
-    const onUp = () => {
+    const onUp = (e: PointerEvent) => {
       if (arc.dragging()) arc.drag(-1);
-      touchSide = 0;
+      // two thumbs: lifting one keeps turning the way of the thumb that is still down
+      fingers.delete(e.pointerId);
+      touchSide = [...fingers.values()].pop() ?? 0;
     };
     canvas.addEventListener("pointerdown", onDown);
     window.addEventListener("pointermove", onMove);
@@ -738,6 +742,7 @@ export default function HexGame({ actionSignal, spinRef, fontFamily, muted, touc
         spinRef.current = 0;
         held.ccw = held.cw = false;
         touchSide = 0;
+        fingers.clear();
       } else update(dt);
       draw();
       raf = requestAnimationFrame(loop);

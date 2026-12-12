@@ -464,6 +464,7 @@ export class KartGame {
   private sendT = 0;
   private itemN = 0;
   private firstFin = -1; // (host) when the first player crossed the line
+  private guessed = new Set<string>(); // players who are known to have finished, but whose own time has not arrived
   private resultsSent = false;
   private results: ResultRow[] | null = null;
   private tags: { x: number; y: number; name: string; col: [number, number, number]; emo: string }[] = [];
@@ -1847,6 +1848,7 @@ export class KartGame {
     this.menuOpen = false;
     this.resultsSent = false;
     this.firstFin = -1;
+    this.guessed.clear();
     this.sendT = 0;
     this.camA = this.me.a;
     this.clock = 0;
@@ -1902,7 +1904,8 @@ export class KartGame {
 
   remoteFinish(from: string, time: number) {
     const k = this.karts.find((o) => o.id === from && o.ctl === "remote");
-    if (!k || k.finished || typeof time !== "number" || !isFinite(time)) return;
+    if (!k || (k.finished && !this.guessed.has(k.id)) || typeof time !== "number" || !isFinite(time)) return;
+    this.guessed.delete(k.id); // (their own time has arrived: it replaces the stand-in)
     k.finished = true;
     k.time = time;
     if (this.firstFin < 0) this.firstFin = this.clock;
@@ -1955,7 +1958,14 @@ export class KartGame {
     const flags = last[6];
     k.boost = flags & 1 ? 0.1 : 0;
     k.rev = flags & 8 ? 0 : -1;
-    if (flags & 2 && !k.finished) k.finished = true;
+    if (flags & 2 && !k.finished) {
+      // their kart says it has finished but their time has not arrived (yet, or it got lost on the way): it used to
+      // count as a time of 0, which put them first. Now: the moment we heard of it, until their real time comes.
+      k.finished = true;
+      k.time = this.clock;
+      this.guessed.add(k.id);
+      if (this.firstFin < 0) this.firstFin = this.clock;
+    }
     // flying: the same rise and dip as on that player's own screen
     const altT = this.typeAt(k.x, k.y) === 5 ? this.track.alt?.[k.idx] || 70 : 0;
     k.alt += (altT - k.alt) * Math.min(1, (altT > k.alt ? 2.2 : 3.2) / 60);

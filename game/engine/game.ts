@@ -409,9 +409,19 @@ export class Game {
     }
     this.paused = false;
     this.input.clearPresses();
+    // leaving a finished run before its time was sent: send the time first (the Top 10 opens), nothing is lost
+    if (pick !== "RESUME" && this.sendTime()) return;
     if (pick === "RESTART") this.restart();
     else if (pick === "LEVEL MAP") this.goSelect();
     else if (pick === "GAME MENU") this.onGameMenu();
+  }
+
+  // a finished run's time goes to the level's Top 10, once. true = it was sent just now (the Top 10 box is opening)
+  private sendTime() {
+    if (!this.finished || this.boardShown) return false;
+    this.boardShown = true;
+    this.onLevelDone(this.levelIndex, this.runTime);
+    return true;
   }
 
   // after the done card: back to the map, standing on the stop you just beat (walk on to the next one yourself, like VOID)
@@ -895,19 +905,17 @@ export class Game {
       return;
     }
     if (inp.take("pause")) this.pause();
-    if (inp.take("restart")) this.restart();
-    if (inp.take("menu")) {
+    // (leaving a finished run early sends its time first: an early tap used to throw the time away)
+    if (inp.take("restart") && !this.sendTime()) this.restart();
+    if (inp.take("menu") && !this.sendTime()) {
       this.goSelect();
       this.raf = requestAnimationFrame(this.frame);
       return;
     }
     // the time goes to the level's Top 10 once the done card is up
-    if (this.finished && !this.boardShown && this.warpT >= VORTEX.card + 1.1) {
-      this.boardShown = true;
-      this.onLevelDone(this.levelIndex, this.runTime);
-    }
-    // the done card: SPACE / ENTER = back to the map
-    if (this.finished && this.warpT >= VORTEX.card + 0.4 && (inp.take("jump") || inp.take("confirm"))) this.nextLevel();
+    if (this.warpT >= VORTEX.card + 1.1) this.sendTime();
+    // the done card: SPACE / ENTER = back to the map (an early press opens the Top 10 first, so the time is never lost)
+    if (this.finished && this.warpT >= VORTEX.card + 0.4 && (inp.take("jump") || inp.take("confirm")) && !this.sendTime()) this.nextLevel();
     if (this.paused) {
       this.acc = 0;
     } else {

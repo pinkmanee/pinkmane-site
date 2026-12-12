@@ -554,7 +554,7 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       guard: 0, // bombs the BOMB GUARD can still stop this game
     };
     // the blade: where the finger / mouse has been in the last moment (that's the trail you see)
-    const cut = { down: false, pts: [] as { x: number; y: number; t: number }[], swishT: 0, cut: 0, cutT: 0, cutX: 0, cutY: 0 };
+    const cut = { down: false, pts: [] as { x: number; y: number; t: number }[], swishT: 0, cut: 0, cutT: 0, cutX: 0, cutY: 0, ax: 0, ay: 0 };
     let clock = 0;
     let pauseClock = 0;
 
@@ -727,7 +727,8 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       for (const t of s.things) {
         if (t.done) continue;
         const r = t.bomb ? BOMB_R : ITEMS[t.item].r;
-        if (segDist(t.x, t.y, ax, ay, bx, by) > r + reach) continue;
+        // (the BIG BLADE upgrade only reaches further for nugs: it must not make bombs easier to hit)
+        if (segDist(t.x, t.y, ax, ay, bx, by) > r + (t.bomb ? reach - up("reach") * 1.5 : reach)) continue;
         if (t.bomb) {
           explode(t);
           return;
@@ -887,6 +888,8 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
           return;
         }
         cut.down = true;
+        cut.ax = x;
+        cut.ay = y;
         cut.pts = [{ x, y, t: clock }];
       },
       move: (x, y) => {
@@ -895,8 +898,13 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
           return;
         }
         if (!cut.down) return;
-        const last = cut.pts[cut.pts.length - 1];
-        if (last) cutBetween(last.x, last.y, x, y);
+        // cut from where the blade last cut to here. Tiny moves add up (a slow drag on a fast phone screen is many
+        // moves of under a pixel each: one by one they were all thrown away, so a slow swipe cut nothing)
+        if (Math.hypot(x - cut.ax, y - cut.ay) >= 1.5) {
+          cutBetween(cut.ax, cut.ay, x, y);
+          cut.ax = x;
+          cut.ay = y;
+        }
         cut.pts.push({ x, y, t: clock });
         // the FIRE and GOLD blades throw a few sparks
         if ((blade === "fire" || blade === "gold") && Math.random() < 0.35 && s.parts.length < 300)
@@ -1561,21 +1569,23 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
         onPointerDown={(e) => {
           e.stopPropagation();
           e.preventDefault();
+          if (!e.isPrimary) return; // one blade: a second finger (a resting thumb) used to draw a cut between the two fingers
           e.currentTarget.setPointerCapture(e.pointerId);
           measure();
           api.current?.down(gx(e.clientX), gy(e.clientY));
         }}
         onPointerMove={(e) => {
+          if (!e.isPrimary) return;
           const list = e.nativeEvent.getCoalescedEvents?.() ?? [];
           if (list.length > 1) for (const p of list) api.current?.move(gx(p.clientX), gy(p.clientY));
           else api.current?.move(gx(e.clientX), gy(e.clientY));
         }}
         onPointerUp={(e) => {
           e.stopPropagation();
-          api.current?.up();
+          if (e.isPrimary) api.current?.up();
         }}
-        onPointerCancel={() => api.current?.up()}
-        onLostPointerCapture={() => api.current?.up()}
+        onPointerCancel={(e) => e.isPrimary && api.current?.up()}
+        onLostPointerCapture={(e) => e.isPrimary && api.current?.up()}
         onContextMenu={(e) => e.preventDefault()}
         style={{
           position: "absolute",

@@ -571,11 +571,16 @@ export default function BomberGame({ actionSignal, fontFamily, muted, touch = fa
       let step = (SPEED + Math.min(MAX_SPEED_UPS, s.speedUps) * 0.5) * dt;
       p.walkT += dt;
       if (dx) {
-        const row = Math.round(p.y);
         const col = Math.round(p.x);
         // not lined up with the row: slide into it first (that's what makes corners easy)
+        let row = Math.round(p.y);
         if (Math.abs(p.y - row) > 0.001) {
-          if (!openForPlayer(col + dx, row) && Math.abs(p.x - col) < 0.01) return;
+          if (!openForPlayer(col + dx, row) && Math.abs(p.x - col) < 0.01) {
+            // the nearer row is a wall: the turn you mean is the row on the other side, so walk on into that one
+            const other = p.y > row ? row + 1 : row - 1;
+            if (!openForPlayer(col, other) || !openForPlayer(col + dx, other)) return;
+            row = other;
+          }
           const m = Math.min(step, Math.abs(p.y - row));
           p.y += Math.sign(row - p.y) * m;
           step -= m;
@@ -584,10 +589,14 @@ export default function BomberGame({ actionSignal, fontFamily, muted, touch = fa
         if (!openForPlayer(col + dx, row)) nx = dx > 0 ? Math.min(nx, col) : Math.max(nx, col);
         p.x = nx;
       } else {
-        const col = Math.round(p.x);
+        let col = Math.round(p.x);
         const row = Math.round(p.y);
         if (Math.abs(p.x - col) > 0.001) {
-          if (!openForPlayer(col, row + dy) && Math.abs(p.y - row) < 0.01) return;
+          if (!openForPlayer(col, row + dy) && Math.abs(p.y - row) < 0.01) {
+            const other = p.x > col ? col + 1 : col - 1;
+            if (!openForPlayer(other, row) || !openForPlayer(other, row + dy)) return;
+            col = other;
+          }
           const m = Math.min(step, Math.abs(p.x - col));
           p.x += Math.sign(col - p.x) * m;
           step -= m;

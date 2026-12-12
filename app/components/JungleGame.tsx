@@ -3332,12 +3332,14 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
 
       if (s.mode === "running") {
         s.speedMul += (1 - s.speedMul) * Math.min(1, dt * 1.2);
-        s.dist += speed() * dt;
+        const moved = speed() * dt; // how far the path came at you this frame
+        s.dist += moved;
         s.px += Math.sign(s.lane * LANE - s.px) * Math.min(Math.abs(s.lane * LANE - s.px), 9 * dt);
         // jump
         if (s.jumpY > 0 || s.vy > 0) {
+          // (worked out exactly, so the jump is the same height on a slow screen as on a fast one: it was 10% lower at 30 a second)
+          s.jumpY += s.vy * dt - 6.25 * dt * dt;
           s.vy -= 12.5 * dt;
-          s.jumpY += s.vy * dt;
           if (s.jumpY <= 0) {
             s.jumpY = 0;
             s.vy = 0;
@@ -3385,7 +3387,9 @@ export default function JungleGame({ actionSignal, spinRef, fontFamily, muted, t
           if (o.hit) continue;
           const d = o.at - s.dist;
           if (d > 0.3) break;
-          if (d < -0.3) {
+          // (d + moved > 0.3 = it was still ahead last frame and is behind now: one big step went right over it, so it is
+          //  checked now. At top speed, or on a phone in low power mode, you used to run straight through obstacles.)
+          if (d < -0.3 && !(d + moved > 0.3 && !o.passed)) {
             // got past it without touching it: missions count jumps and slides
             if (!o.passed) {
               o.passed = true;

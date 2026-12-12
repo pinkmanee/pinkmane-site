@@ -1899,9 +1899,27 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
               // calls fire skulls (not more than 12 demons around at once)
               if (s.enemies.length < 12) {
                 for (let i = 0; i < (rage ? 3 : 2); i++) {
-                  const a = Math.random() * Math.PI * 2;
                   const sd = DEMONS.skull;
-                  s.enemies.push({ kind: "skull", x: e.x + Math.cos(a) * 14, y: e.y + Math.sin(a) * 14, hp: sd.hp, maxHp: sd.hp, r: sd.r, kx: 0, ky: 0, flash: 0, atk: 1 + Math.random(), wind: 0, dx: 0, dy: 0, biteCd: 0, walk: Math.random() * 10, face: 1, los: false, losT: 0, spawnT: 0.4 });
+                  // (never inside a wall: the king flies over walls, and a skull stuck in one could not move or be shot, so the wave never ended)
+                  const roomAt = (x: number, y: number) => !solid(x - 4, y - 4) && !solid(x + 4, y - 4) && !solid(x - 4, y + 4) && !solid(x + 4, y + 4);
+                  let sx = e.x;
+                  let sy = e.y;
+                  let found = false;
+                  const a0 = Math.random() * Math.PI * 2;
+                  for (let k = 0; k < 24 && !found; k++) {
+                    const a = a0 + (k % 8) * (Math.PI / 4);
+                    const far = 14 + Math.floor(k / 8) * 12;
+                    sx = e.x + Math.cos(a) * far;
+                    sy = e.y + Math.sin(a) * far;
+                    found = roomAt(sx, sy);
+                  }
+                  if (!found) {
+                    if (!portals.length) continue;
+                    const pt = portals[Math.floor(Math.random() * portals.length)];
+                    sx = pt.x;
+                    sy = pt.y;
+                  }
+                  s.enemies.push({ kind: "skull", x: sx, y: sy, hp: sd.hp, maxHp: sd.hp, r: sd.r, kx: 0, ky: 0, flash: 0, atk: 1 + Math.random(), wind: 0, dx: 0, dy: 0, biteCd: 0, walk: Math.random() * 10, face: 1, los: false, losT: 0, spawnT: 0.4 });
                 }
                 burst(e.x, e.y, 20, ["#ece6d2", "#ff7a1a", YELLOW], 60);
                 sfx.spawn();
