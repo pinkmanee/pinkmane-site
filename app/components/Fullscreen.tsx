@@ -187,7 +187,7 @@ export function FullscreenCornerButton({ onClick, isFullscreen, className }: { o
 }
 
 // HOW LONG the FULL SCREEN button shines and blinks when you enter a game (seconds), so your eye lands on it
-export const FS_HINT_SECONDS = 6;
+export const FS_HINT_SECONDS = 5;
 // the shine + blink itself: put the class "pm-fs-hint" on any button (the PSP's FULLSCREEN cube uses it too)
 export const FS_HINT_CSS = `
   @keyframes pm-fs-blink { 0%, 100% { background: #d63cc8; color: #fff; border-color: #fff; box-shadow: 0 0 0 0 rgba(255,216,74,0), 0 0 14px 3px rgba(255,95,210,0.9); } 50% { background: #ffd84a; color: #1a0822; border-color: #fff; box-shadow: 0 0 0 5px rgba(255,216,74,0.35), 0 0 22px 6px rgba(255,216,74,0.9); } }

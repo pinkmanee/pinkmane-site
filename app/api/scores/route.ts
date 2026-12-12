@@ -39,6 +39,36 @@ async function soulNames(redis: NonNullable<ReturnType<typeof getRedis>>, key: s
   }
 }
 
+// PINK RUSH, ALL LEVELS: everybody's best time on every level added up (asked for as game "rush-all", nobody can post to it).
+// More levels beaten comes first; with the same number of levels the shorter total time wins.
+// A line is packed as  levels * 100,000,000 + (99,999,999 - total ms). Worked out at most once a minute.
+const RUSH_LEVELS = 30;
+const RUSH_ALL_CACHE = "pinkrush:all:cache";
+async function rushAll(redis: NonNullable<ReturnType<typeof getRedis>>) {
+  const cached = await redis.get<{ name: string; score: number }[]>(RUSH_ALL_CACHE);
+  if (Array.isArray(cached)) return cached;
+  const lists = await Promise.all(
+    Array.from({ length: RUSH_LEVELS }, (_, i) => redis.zrange(`pinkrush:l${i + 1}:times`, 0, MAX_ENTRIES - 1, { rev: true, withScores: true }) as Promise<(string | number)[]>)
+  );
+  const sum = new Map<string, { levels: number; ms: number }>();
+  for (const raw of lists)
+    for (let i = 0; i + 1 < raw.length; i += 2) {
+      const name = String(raw[i]);
+      const ms = LEVEL_TIME_BASE - Number(raw[i + 1]);
+      if (!(ms > 0)) continue;
+      const e = sum.get(name) ?? { levels: 0, ms: 0 };
+      e.levels += 1;
+      e.ms += ms;
+      sum.set(name, e);
+    }
+  const scores = [...sum]
+    .map(([name, e]) => ({ name, score: e.levels * 1e8 + (99999999 - Math.min(99999999, Math.round(e.ms))) }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 10);
+  await redis.set(RUSH_ALL_CACHE, scores, { ex: 60 });
+  return scores;
+}
+
 function fail(error: string, status = 400) {
   return NextResponse.json({ error }, { status });
 }
@@ -48,6 +78,13 @@ export async function GET(req: Request) {
   const redis = getRedis();
   if (!redis) return fail("offline", 503);
   const q = new URL(req.url).searchParams;
+  if (q.get("game") === "rush-all") {
+    try {
+      return NextResponse.json({ scores: await rushAll(redis), souls: [] });
+    } catch {
+      return fail("offline", 503);
+    }
+  }
   const game = gameConfig(q.get("game"));
   if (!game) return fail("unknown game");
   try {

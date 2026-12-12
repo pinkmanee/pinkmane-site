@@ -23,6 +23,12 @@ const GHOST_KEY = "pinkrush-ghosts"; // { "LEVEL NAME": [x, y, x, y, ...] } one 
 const GHOST_STEP = 0.05; // seconds between two recorded points
 const GHOST_MAX = 12000; // points at most (10 minutes): a longer run isn't recorded past that
 const GHOST_ON = true; // false = no ghosts at all
+// A TOP 10 GHOST: a run that got on a level's Top 10 is saved with its time (a "soul", like in PINK JUNGLE), and anybody
+// can race it: open the level's TOP 10, pick a name with a little ghost next to it. It runs in yellow with its name on.
+const SOUL_EVERY = 2; // every 2nd recorded point goes into a soul (so one point every 0.1 seconds: half the size)
+const SOUL_OFFSET = 100000; // (added to every number so it's never negative)
+export type RushSoul = { v: number; pv: number; seed: number; step: number; d: number; data: string };
+type Rival = { level: number; name: string; step: number; pts: number[] };
 
 // the colours of each look. In the ASCII look, brightness decides the character (dark = empty, bright = #)
 type Theme = {
@@ -221,6 +227,9 @@ export class Game {
   onLevelDone: (level: number, seconds: number) => void = () => {}; // a level was beaten: offer its Top 10
   onShowBoard: (level: number) => void = () => {}; // just look at a level's Top 10
   isBusy: () => boolean = () => false; // a Top 10 box is open: the game ignores keys
+  onShowOverall: () => void = () => {}; // the ALL LEVELS board (everybody's best times added up)
+  private rivalPick: Rival | null = null; // the Top 10 ghost you picked to race (it waits on its level)
+  private rival: Rival | null = null; // ...and the one running in this level right now
   // GAME MENU on the pause menu (on its own page: back to the site and open the game list; on the PSP: the page swaps this)
   onGameMenu: () => void = () => {
     try {
@@ -342,6 +351,8 @@ export class Game {
     if (this.mode === "select") {
       const tb = this.topBtn();
       if (x >= tb.x && x <= tb.x + tb.w && y >= tb.y && y <= tb.y + tb.h) return this.onShowBoard(this.levelIndex);
+      const ab = this.allBtn();
+      if (x >= ab.x && x <= ab.x + ab.w && y >= ab.y && y <= ab.y + ab.h) return this.onShowOverall();
       // tap a stop: walk there (tap the one you're on = play it)
       const m = this.mapFrame();
       const hit = MAP_NODES.findIndex((n) => {
@@ -511,6 +522,63 @@ export class Game {
     this.rec = [];
     this.recT = 0;
     this.ghost = this.ghostFor();
+    this.rival = this.rivalPick && this.rivalPick.level === this.levelIndex ? this.rivalPick : null;
+  }
+
+  // ---------- TOP 10 GHOSTS ----------
+  /** the run that just ended on this level, packed small for the scoreboard (undefined = nothing to send) */
+  soulOfRun(level: number): RushSoul | undefined {
+    if (!GHOST_ON || level !== this.levelIndex || !this.finished || this.rec.length < 8) return undefined;
+    const enc = (v: number) => Math.max(0, Math.min(1679615, Math.round(v) + SOUL_OFFSET)).toString(36).padStart(4, "0");
+    let data = "";
+    for (let i = 0; i * 2 + 1 < this.rec.length; i += SOUL_EVERY) data += enc(this.rec[i * 2]) + enc(this.rec[i * 2 + 1]);
+    data += enc(this.player.x) + enc(this.player.y); // (where it crossed the line)
+    return { v: 1, pv: 1, seed: 0, step: GHOST_STEP * SOUL_EVERY, d: Math.round(this.runTime * 1000) / 1000, data };
+  }
+  /** the player picked a name on a level's Top 10: that run's ghost waits on that level. false = it couldn't be read */
+  raceSoul(level: number, name: string, soul: unknown): boolean {
+    const o = soul as Partial<RushSoul> | null;
+    if (!o || typeof o.data !== "string" || o.data.length < 16 || o.data.length % 8 !== 0 || !(Number(o.step) > 0)) return false;
+    const pts: number[] = [];
+    for (let i = 0; i < o.data.length; i += 4) {
+      const v = parseInt(o.data.slice(i, i + 4), 36);
+      if (!Number.isFinite(v)) return false;
+      pts.push(v - SOUL_OFFSET);
+    }
+    this.rivalPick = { level, name: String(name).slice(0, 12), step: Number(o.step), pts };
+    if (this.mode !== "select") this.goSelect();
+    this.flash = 3.5;
+    this.flashText = `${this.rivalPick.name}'S GHOST WAITS ON LVL ${level + 1}: OK TO RACE`;
+    return true;
+  }
+  // where the Top 10 ghost is at a time of the run (null = it has finished, or there is none)
+  private rivalAt(t: number): [number, number] | null {
+    const r = this.rival;
+    if (!r) return null;
+    const f = t / r.step;
+    const i = Math.floor(f);
+    if (i * 2 + 3 >= r.pts.length) return null;
+    const k = f - i;
+    const g = r.pts;
+    return [g[i * 2] + (g[i * 2 + 2] - g[i * 2]) * k, g[i * 2 + 1] + (g[i * 2 + 3] - g[i * 2 + 1]) * k];
+  }
+  // seconds you are ahead of the Top 10 ghost (+) or behind it (-), worked out like ghostGap
+  private rivalGap(): number | null {
+    const r = this.rival;
+    if (!r || !this.started) return null;
+    const p = this.player;
+    let bestI = -1;
+    let bestD = 220 * 220;
+    for (let i = 0; i * 2 + 1 < r.pts.length; i++) {
+      const dx = r.pts[i * 2] - p.x;
+      const dy = r.pts[i * 2 + 1] - p.y;
+      const d = dx * dx + dy * dy;
+      if (d < bestD) {
+        bestD = d;
+        bestI = i;
+      }
+    }
+    return bestI < 0 ? null : bestI * r.step - this.runTime;
   }
 
   // YOUR GHOST for this level (null = no best run recorded yet)
@@ -549,15 +617,29 @@ export class Game {
   }
   private drawGhost() {
     if (!this.started || this.finished) return;
+    // the Top 10 ghost you're racing: yellow, with its name over its head
+    const rv = this.rivalAt(this.runTime);
+    if (rv && this.rival) this.drawOneGhost(rv[0], rv[1], "#ffd84a", this.rival.name);
     const at = this.ghostAt(this.runTime);
-    if (!at) return;
+    if (at) this.drawOneGhost(at[0], at[1], "#ff3bd0", "");
+  }
+  private drawOneGhost(x: number, y: number, color: string, name: string) {
     const ctx = this.dctx;
-    const [x, y] = at;
-    const bob = Math.sin(this.clock * 6) * 2;
+    const bob = Math.sin(this.clock * 6 + (name ? 1.5 : 0)) * 2;
     ctx.save();
-    ctx.globalAlpha = 0.45;
+    if (name) {
+      ctx.globalAlpha = 0.9;
+      ctx.font = `14px ${this.pixelFont}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "bottom";
+      ctx.fillStyle = "#111111";
+      ctx.fillText(name, x + 1, y - 64 + bob + 1);
+      ctx.fillStyle = color;
+      ctx.fillText(name, x, y - 64 + bob);
+    }
+    ctx.globalAlpha = name ? 0.6 : 0.45;
     // a little ghost: round head, body, wavy hem
-    ctx.fillStyle = "#ff3bd0";
+    ctx.fillStyle = color;
     ctx.beginPath();
     ctx.arc(x, y - 44 + bob, 15, Math.PI, 0);
     ctx.lineTo(x + 15, y - 6 + bob);
@@ -774,6 +856,7 @@ export class Game {
         else if (k === "ArrowDown" || k === "s" || k === "S") this.mapMove(0, 1);
         else if (k === "Enter" || k === " " || k === "z" || k === "Z") this.playPick();
         else if (k === "t" || k === "T") this.onShowBoard(this.levelIndex);
+        else if (k === "o" || k === "O") this.onShowOverall();
       }
       inp.clearPresses();
       this.updateMap(dt);
@@ -1351,6 +1434,14 @@ export class Game {
       ctx.textBaseline = "middle";
       ctx.fillStyle = "#ffffff";
       ctx.fillText(this.touch ? "TOP 10" : "T: TOP 10", tb.x + tb.w / 2, tb.y + tb.h / 2 + ui * 0.5);
+      // ALL LEVELS: everybody's best times added up
+      const ab = this.allBtn();
+      ctx.fillStyle = UI.ink;
+      ctx.fillRect(ab.x, ab.y, ab.w, ab.h);
+      ctx.fillStyle = "#6a2aa8";
+      ctx.fillRect(ab.x + ui, ab.y + ui, ab.w - 2 * ui, ab.h - 2 * ui);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(this.touch ? "OVERALL" : "O: ALL", ab.x + ab.w / 2, ab.y + ab.h / 2 + ui * 0.5);
       const top = this.topOf(this.levelIndex);
       if (top && !this.mapWalk && this.viewW >= 560) {
         ctx.font = `${Math.round(6 * ui)}px ${this.pixelFont}`;
@@ -1380,6 +1471,13 @@ export class Game {
     const ui = this.uiScale();
     const w = (this.touch ? 52 : 66) * ui;
     return { x: this.viewW - w - 12, y: 12, w, h: 14 * ui };
+  }
+  // the ALL LEVELS button, under the TOP 10 one
+  private allBtn() {
+    const ui = this.uiScale();
+    const tb = this.topBtn();
+    // (under the TOP 10 button and its "#1 ..." line, so it never sits on the level's name in the middle)
+    return { x: tb.x, y: tb.y + tb.h + (this.viewW >= 560 ? 14 : 4) * ui, w: tb.w, h: tb.h };
   }
 
   // the size of the shared menus / boxes (they're drawn for a 336 x 160 screen, like the other games)
@@ -2069,11 +2167,13 @@ export class Game {
     ctx.textAlign = "right";
     ctx.fillText(fmtTime(this.runTime), (pb.x - 10) / hs, 16);
     // YOUR GHOST: how far ahead of your best run (green) or behind it (pink) you are right now
-    const gap = this.finished ? null : this.ghostGap();
+    // (racing a Top 10 ghost: it's that one you're measured against, with its name)
+    const vs = this.finished ? null : this.rivalGap();
+    const gap = vs !== null ? vs : this.finished ? null : this.ghostGap();
     if (gap !== null) {
       ctx.font = font(16);
       ctx.fillStyle = gap >= 0 ? "#3ee05a" : th.pink;
-      ctx.fillText(`GHOST ${gap >= 0 ? "-" : "+"}${Math.abs(gap).toFixed(2)}`, (pb.x - 10) / hs, 46);
+      ctx.fillText(`${vs !== null && this.rival ? this.rival.name : "GHOST"} ${gap >= 0 ? "-" : "+"}${Math.abs(gap).toFixed(2)}`, (pb.x - 10) / hs, 46);
       ctx.fillStyle = th.hudText;
       ctx.font = font(26);
     }

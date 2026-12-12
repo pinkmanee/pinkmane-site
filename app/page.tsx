@@ -920,9 +920,9 @@ const BG_MODES = [
 //   background (light pink, light green, light red).
 const HH_BG_MODES = [
   { label: "MODE 1", sources: ["/handheld-bg.png", "/handheld-bg.jpg", "/topshelf.png"], focus: 0.5, glow: "214, 60, 200" },
-  { label: "MODE 2", sources: ["/bg/mode1.png", "/topshelf.png"], focus: 0.15, glow: "246, 211, 238" },
-  { label: "MODE 3", sources: ["/bg/mode2.png", "/topshelf.png"], focus: 0.15, glow: "215, 239, 188" },
-  { label: "MODE 4", sources: ["/bg/mode3.png", "/topshelf.png"], focus: 0.15, glow: "248, 208, 202", glowA: 0 }, // (the red one: no glow at all, it looked like a white halo)
+  { label: "MODE 2", sources: ["/bg/mode1.png", "/topshelf.png"], focus: 0.15, glow: "246, 211, 238", glowA: 0 },
+  { label: "MODE 3", sources: ["/bg/mode2.png", "/topshelf.png"], focus: 0.15, glow: "215, 239, 188", glowA: 0 },
+  { label: "MODE 4", sources: ["/bg/mode3.png", "/topshelf.png"], focus: 0.15, glow: "248, 208, 202", glowA: 0 }, // (MODE 2, 3 and 4: no glow at all, it looked like a white halo. Only MODE 1 keeps its pink glow)
 ];
 // how strong the glow around the PSP is in every mode (0 = none, 0.55 = how it always was). A mode without glowA uses this
 const HH_GLOW_STRENGTH = 0.55;
@@ -4556,7 +4556,7 @@ activeGame === "rush" ? (
         .gp-badge-new {
           background: #ffd84a;
           color: #1a0822;
-          animation: gpNewFlash 0.5s steps(2, jump-none) infinite;
+          animation: gpNewFlash 0.5s steps(2, jump-none) 10; /* flashes for the first 5 seconds after the list opens, then stays yellow */
         }
         @keyframes gpNewFlash {
           0%,

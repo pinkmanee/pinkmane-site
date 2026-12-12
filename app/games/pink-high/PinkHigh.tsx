@@ -437,7 +437,25 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         else tone(700, 700, 0.03);
       },
     };
-    const menuTop = () => Math.floor((H - 150) / 2); // the pause menu and the shop are made for a 150 tall screen: they sit in the middle
+    // THE PAUSE MENU AND THE SHOP are made for a 320 x 150 screen. On a big screen they're drawn in the small corner
+    // pixels (half size, see hudK), as a window in the middle, so their text isn't huge. On a phone they fill the width.
+    const menuBox = () => {
+      const k = SHARP / hudK; // menu pixels per game pixel
+      return { k, ox: Math.floor((W * k - 320) / 2), oy: Math.floor((H * k - 150) / 2) };
+    };
+    // a click / tap, counted in the menu's own pixels
+    const menuAt = (p: { x: number; y: number }) => {
+      const m = menuBox();
+      return { x: p.x * m.k - m.ox, y: p.y * m.k - m.oy };
+    };
+    const menuDraw = (draw: () => void) => {
+      const m = menuBox();
+      c.save();
+      c.setTransform(hudK, 0, 0, hudK, 0, 0);
+      c.translate(m.ox, m.oy);
+      draw();
+      c.restore();
+    };
     let pauseRow = 0;
 
     // ---------- sound + music ----------
@@ -730,12 +748,14 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         return;
       }
       if (shopUi.open) {
-        if (shopTap(HIGH_SHOP_ROWS, shopUi.ui, shopHooks, p.x, p.y - menuTop(), W, 150) === "close") closeShop();
+        const q = menuAt(p);
+        if (shopTap(HIGH_SHOP_ROWS, shopUi.ui, shopHooks, q.x, q.y, 320, 150) === "close") closeShop();
         return;
       }
       if (s.paused) {
         // a click / tap on a pause menu row picks it
-        const r = pauseTapRow(p.x, p.y - menuTop(), W, PAUSE_ROWS.length);
+        const q = menuAt(p);
+        const r = pauseTapRow(q.x, q.y, 320, PAUSE_ROWS.length);
         if (r >= 0) {
           pauseRow = r;
           pauseChoose();
@@ -1656,20 +1676,20 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       if (s.paused && !shopUi.open) {
         c.fillStyle = "rgba(10,2,16,0.6)";
         c.fillRect(0, 0, W, H);
-        c.save();
-        c.translate(0, menuTop());
-        drawPauseMenu(c, pixelFont, { W, H: 150, row: pauseRow, t: clock, touch: touchSeen, stats: `${fmtTime(s.time * 10)}  ${s.kills} KILLS  +${s.got}` });
-        c.restore();
+        menuDraw(() => drawPauseMenu(c, pixelFont, { W: 320, H: 150, row: pauseRow, t: clock, touch: touchSeen, stats: `${fmtTime(s.time * 10)}  ${s.kills} KILLS  +${s.got}` }));
       }
       if (shopUi.open) {
         // THE SHOP (only skins), the same screen as in the other games
         shopUi.ui.t = clock;
-        c.fillStyle = "#2a1040";
+        c.fillStyle = "#160a22";
         c.fillRect(0, 0, W, H);
-        c.save();
-        c.translate(0, menuTop());
-        drawPinkShop(c, pixelFont, HIGH_SHOP_ROWS, shopUi.ui, shopHooks, { W, H: 150, touch: touchSeen, backLine: shopUi.fromPause ? "BACK TO YOUR GAME" : "BACK TO THE START SCREEN" });
-        c.restore();
+        menuDraw(() => {
+          drawPinkShop(c, pixelFont, HIGH_SHOP_ROWS, shopUi.ui, shopHooks, { W: 320, H: 150, touch: touchSeen, backLine: shopUi.fromPause ? "BACK TO YOUR GAME" : "BACK TO THE START SCREEN" });
+          // (a pink frame round the window)
+          c.strokeStyle = "#d63cc8";
+          c.lineWidth = 2;
+          c.strokeRect(-1, -1, 322, 152);
+        });
         return;
       }
 

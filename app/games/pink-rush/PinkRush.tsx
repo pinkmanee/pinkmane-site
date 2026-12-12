@@ -20,11 +20,16 @@ const fmtTime = (ms: number) => {
   return `${m}:${String(sec).padStart(2, "0")}.${String(cs).padStart(2, "0")}`;
 };
 const fmtScore = (score: number) => fmtTime(LEVEL_TIME_BASE - score);
+// THE ALL LEVELS BOARD: a line is kept as  levels beaten * 100,000,000 + (99,999,999 - all their best times added up, in ms)
+// so more levels beaten comes first, and with the same number of levels the shorter total time wins.
+const fmtAll = (score: number) => `${Math.floor(score / 1e8)}/${LEVELS.length}  ${fmtTime(99999999 - (score % 1e8))}`;
 
 export default function PinkRush({ font, pixelFont }: { font: string; pixelFont: string }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // one Top 10 box per level
   const boards = useRef<{ current: ScoreApi | null }[]>(LEVELS.map(() => ({ current: null })));
+  const allBoard = useRef<ScoreApi | null>(null); // the ALL LEVELS board
+  const gameRef = useRef<Game | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -35,7 +40,9 @@ export default function PinkRush({ font, pixelFont }: { font: string; pixelFont:
     const b = boards.current;
     game.onLevelDone = (level, seconds) => b[level]?.current?.gameOver(LEVEL_TIME_BASE - Math.round(seconds * 1000), seconds);
     game.onShowBoard = (level) => b[level]?.current?.show();
-    game.isBusy = () => b.some((x) => x.current?.busy());
+    game.isBusy = () => b.some((x) => x.current?.busy()) || !!allBoard.current?.busy();
+    game.onShowOverall = () => allBoard.current?.show();
+    gameRef.current = game;
     game.topOf = (level) => {
       const t = b[level]?.current?.top();
       return t ? { name: t.name, time: (LEVEL_TIME_BASE - t.score) / 1000 } : null;
@@ -59,8 +66,15 @@ export default function PinkRush({ font, pixelFont }: { font: string; pixelFont:
           height={160}
           format={fmtScore}
           minScore={1}
+          soul={() => gameRef.current?.soulOfRun(i)}
+          onRace={(entry, soul) => {
+            // a name with a ghost was picked on this level's Top 10: race that run
+            if (gameRef.current?.raceSoul(i, entry.name, soul)) boards.current[i].current?.hide();
+          }}
         />
       ))}
+      {/* everybody's best times on all the levels added up (only to look at: it fills itself from the level boards) */}
+      <ScorePanel game="rush-all" title="PINK RUSH: ALL LEVELS" apiRef={allBoard} fontFamily={pixelFont} width={336} height={160} format={fmtAll} minScore={1} />
       {/* back to the main site */}
       <Link
         href="/"
