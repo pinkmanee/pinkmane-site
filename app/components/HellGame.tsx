@@ -57,6 +57,8 @@ import { buzz } from "../../game/buzz"; // the phone buzz on a hit (game/buzz.ts
 //   BEARMANPIG = the boss every 5 waves, a giant floating head that flies through walls
 //   THE SKULL KING = the other boss (waves 10, 20, ...): charges, calls fire skulls, spits fire when he's hurt
 // Dead demons sometimes drop SHELLS (yellow) or a MEDKIT (white with a red cross).
+// THE GUN GETS HOT: hold fire too long and it OVERHEATS (the bar under the gun in the status bar). Then it can't shoot until it has cooled down.
+// THE SHADOW: stand on one spot too long while demons are around and a black monster comes for you. One touch = dead. Keep moving!
 // ONLINE TOP 10: when you die, a good score lets you type your name (see Scoreboard.tsx). Board id: "hell".
 
 type Props = {
@@ -94,6 +96,18 @@ const BOSS_EVERY = 5; // the boss comes every this many waves
 const DARKNESS = 0.62; // 0 = no darkness, 1 = pitch black outside your light
 const LIGHT_RADIUS = 95; // how far your light reaches
 const AUTO_AIM_RANGE = 200; // phones: while you hold FIRE, Pinkmane aims at the nearest demon he can see this close (pixels)
+// THE GUN GETS HOT. Every shot heats it (0 = cold, 1 = full), and it cools by itself all the time.
+// Full = OVERHEAT: no shooting at all until it is cold again. Holding fire overheats any gun in about 4 seconds.
+const HEAT_PER_SHOT = [0.115, 0.3, 0.04]; // how much one shot heats the gun: pistol, shotgun, SMG (bigger = overheats sooner)
+const HEAT_COOL = 0.2; // how fast it cools, per second (bigger = you can hold fire longer)
+const OVERHEAT_COOL = 0.5; // how fast it cools once it has overheated (1 / this = seconds you can't shoot: 2)
+// THE SHADOW: the black monster that comes when you stand still.
+const STILL_SPACE = 14; // you count as "standing still" until you get this many pixels away from your spot
+const STILL_WARN = 3.5; // seconds on one spot before the MOVE! warning
+const STILL_TIME = 5; // seconds on one spot before THE SHADOW comes
+const SHADE_SPEED = 115; // how fast it flies at you (you walk 70, so you can't outrun it for long)
+const SHADE_LIFE = 6; // seconds it hunts you before it gives up
+const SLOW_CURSE = 0.5; // the HEAVY CHAINS curse: your speed times this (0.5 = 35, slower than a pig demon)
 
 // ---------- Screen ----------
 const W = 320;
@@ -480,6 +494,8 @@ const CARDS: CardDef[] = [
     icon: [".........", ".X.X.....", ".XXX.X.X.", ".XWX.XXX.", ".XXX.XWX.", ".....XXX.", "..X.X....", "..XXX....", "..XWX...."] },
   { id: "dark", name: ["LIGHTS", "OUT"], info: ["+2 SOULS FOR EVERY KILL", "BUT YOUR LIGHT GETS MUCH SMALLER"], curse: true, max: 1, color: "#b48cff",
     icon: ["...XXX...", "..XX.....", ".XX......", ".XX......", ".XX......", ".XX......", ".XX....X.", "..XX..XX.", "...XXXX.."] },
+  { id: "slow", name: ["HEAVY", "CHAINS"], info: ["YOUR BULLETS PUSH DEMONS BACK TWICE AS HARD", "BUT YOU WALK SLOWER THAN THE DEMONS"], curse: true, max: 1, color: "#b0b6c8",
+    icon: ["XX.......", "XWX......", ".XX......", "..XX.....", "...XX....", "....XXXX.", "...XXXXXX", "...XXWXXX", "....XXXX."] },
 ];
 // where the three cards sit on the screen
 const CARD_W = 92;
@@ -983,6 +999,13 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
       pick: null as null | { opts: number[]; row: number; t: number; armed: number; held: boolean; mx: number; my: number },
       power: { rage: 0, freeze: 0, magnet: 0 } as Record<Power, number>, // seconds left of every power-up
       orbs: [] as { x: number; y: number; v: number }[], // souls flying to you (MAGNET)
+      heat: 0, // how hot the gun is: 0 = cold, 1 = full
+      overheat: false, // true = it overheated: no shooting until heat is back at 0
+      stillX: startX, // the spot you are "standing on" (see STILL_SPACE)
+      stillY: startY,
+      stillT: 0, // seconds on that spot while demons are around
+      beat: 0, // (the heartbeat of the MOVE! warning)
+      shade: null as null | { x: number; y: number; life: number }, // THE SHADOW, while it hunts you
     });
     let s = fresh();
 
@@ -1532,7 +1555,7 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
     // one bullet (the cards decide how hard it hits, if it bounces and if it goes through demons)
     const fire = (x: number, y: number, a: number, v: number, life: number, push: number) => {
       const bounce = cardLvl("bounce");
-      s.bullets.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: life + (bounce ? 0.25 : 0), dmg: dmgNow(), push, bounce, pierce: cardLvl("pierce"), last: null });
+      s.bullets.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: life + (bounce ? 0.25 : 0), dmg: dmgNow(), push: push * (cardLvl("slow") ? 2 : 1), bounce, pierce: cardLvl("pierce"), last: null });
     };
     const shoot = () => {
       const tipX = s.px + Math.cos(s.angle) * 9;
@@ -1578,6 +1601,14 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
         movePlayer(-Math.cos(s.angle) * 2, -Math.sin(s.angle) * 2);
       }
       burst(tipX, tipY, 3, ["#fff6a0", YELLOW], 40);
+      // the shot heats the gun. Full = OVERHEAT
+      s.heat = Math.min(1, s.heat + HEAT_PER_SHOT[s.weapon]);
+      if (s.heat >= 1) {
+        s.overheat = true;
+        pop(s.px, s.py - 14, "OVERHEAT!", "#ff7a1a");
+        noise(0.5, 0.12, 5000, 800); // hiss
+        tone(900, 200, 0.3, "sawtooth", 0.04);
+      }
     };
 
     const hurtPlayer = (dmg: number, fromX: number, fromY: number) => {
@@ -1719,7 +1750,7 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
       const inLava = lavaAt(s.px, s.py) && !cardLvl("boots"); // (LAVA BOOTS)
       if (ix || iy) {
         const l = Math.hypot(ix, iy);
-        const sp = PLAYER_SPEED * (1 + cardLvl("speed") * 0.15) * power * (inLava ? 0.6 : 1) * dt;
+        const sp = PLAYER_SPEED * (1 + cardLvl("speed") * 0.15) * (cardLvl("slow") ? SLOW_CURSE : 1) * power * (inLava ? 0.6 : 1) * dt;
         movePlayer((ix / l) * sp, (iy / l) * sp);
         s.walk += dt * 10;
       }
@@ -1732,6 +1763,47 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
         }
       } else s.lavaT = 0;
       if (s.mode !== "play") return;
+
+      // --- standing still: THE SHADOW comes for you (only while there are demons around, not between waves) ---
+      if (Math.hypot(s.px - s.stillX, s.py - s.stillY) > STILL_SPACE) {
+        s.stillX = s.px;
+        s.stillY = s.py;
+        s.stillT = 0;
+      } else if (s.enemies.length > 0 || s.toSpawn.length > 0) s.stillT += dt;
+      if (!s.shade && s.stillT >= STILL_WARN) {
+        // the warning: a heartbeat (the screen shows MOVE!)
+        s.beat -= dt;
+        if (s.beat <= 0) {
+          s.beat = 0.42;
+          tone(75, 45, 0.14, "sine", 0.14);
+          tone(60, 40, 0.12, "sine", 0.1, 0.14);
+        }
+      }
+      if (!s.shade && s.stillT >= STILL_TIME) {
+        const a = Math.random() * Math.PI * 2;
+        s.shade = { x: s.px + Math.cos(a) * 90, y: s.py + Math.sin(a) * 90, life: SHADE_LIFE };
+        s.stillT = 0;
+        banner("THE SHADOW!", "#b48cff", 1.6);
+        s.shake = Math.max(s.shake, 0.3);
+        tone(160, 30, 0.9, "sawtooth", 0.1);
+        noise(0.7, 0.12, 600, 60);
+      }
+      if (s.shade && !frozen) {
+        // it flies straight at you, through walls. You can't shoot it. One touch = dead
+        const sh = s.shade;
+        const d = Math.hypot(s.px - sh.x, s.py - sh.y) || 1;
+        sh.x += ((s.px - sh.x) / d) * SHADE_SPEED * dt;
+        sh.y += ((s.py - sh.y) / d) * SHADE_SPEED * dt;
+        sh.life -= dt;
+        if (d < 8) {
+          s.shade = null;
+          hurtPlayer(99999, sh.x, sh.y);
+          if (s.mode !== "play") return;
+        } else if (sh.life <= 0) {
+          burst(sh.x, sh.y, 14, ["#000000", "#3a2a5a", "#b48cff"], 50);
+          s.shade = null;
+        }
+      }
 
       // --- aim: Pinkmane looks at the crosshair ---
       if (stick.pad) {
@@ -1769,7 +1841,20 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
       s.recoil = Math.max(0, s.recoil - dt);
       s.muzzle = Math.max(0, s.muzzle - dt);
       s.hurt = Math.max(0, s.hurt - dt);
-      if ((mouse.down || stick.fire) && !s.needRelease && s.cd <= 0) shoot();
+      // the gun cools down (an overheated gun cools all the way before it shoots again)
+      if (s.overheat) {
+        s.heat = Math.max(0, s.heat - OVERHEAT_COOL * dt);
+        if (s.heat === 0) {
+          s.overheat = false;
+          tone(500, 900, 0.08, "square", 0.04); // ready again
+        }
+      } else s.heat = Math.max(0, s.heat - HEAT_COOL * dt);
+      if ((mouse.down || stick.fire) && !s.needRelease && s.cd <= 0) {
+        if (s.overheat) {
+          s.cd = 0.3;
+          sfx.empty(); // click: too hot
+        } else shoot();
+      }
 
       // --- bullets ---
       for (const b of s.bullets) {
@@ -2481,6 +2566,11 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
       ctx.fillRect(6, y + 5, s.weapon === 1 ? 12 : s.weapon === 2 ? 10 : 7, 3);
       ctx.fillRect(6, y + 8, 3, 3);
       text(s.weapon === 1 ? `${s.shells}` : "--", 22, y + 4, s.weapon === 1 && s.shells < 4 ? RED : YELLOW, 8, "left");
+      // how hot the gun is (it blinks when it has overheated)
+      ctx.fillStyle = "#0a0808";
+      ctx.fillRect(5, y + 11, 36, 3);
+      ctx.fillStyle = s.overheat ? (Math.floor(clockNow * 8) % 2 ? RED : "#ffffff") : s.heat > 0.7 ? "#ff7a1a" : YELLOW;
+      ctx.fillRect(6, y + 12, Math.round(34 * s.heat), 1);
       // health
       const hx = 70;
       ctx.fillStyle = "#e01010";
@@ -2623,6 +2713,43 @@ export default function HellGame({ actionSignal, spinRef, fontFamily, muted }: P
           const a = clock * 5 + (i * Math.PI) / 2;
           ctx.fillStyle = i % 2 ? "#ffffff" : PINK;
           ctx.fillRect(Math.round(s.px - s.camX + Math.cos(a) * 11), Math.round(s.py - s.camY + Math.sin(a) * 11), 1, 1);
+        }
+      }
+      if (s.mode === "play") {
+        // the gun is getting hot: a little bar over Pinkmane (so you see it without looking down)
+        if (s.heat > 0.5 || s.overheat) {
+          const hx2 = Math.round(s.px - s.camX) - 7;
+          const hy2 = Math.round(s.py - s.camY) - 15;
+          ctx.fillStyle = "#000";
+          ctx.fillRect(hx2 - 1, hy2 - 1, 16, 3);
+          ctx.fillStyle = s.overheat ? (Math.floor(clock * 8) % 2 ? RED : "#ffffff") : "#ff7a1a";
+          ctx.fillRect(hx2, hy2, Math.round(14 * s.heat), 1);
+        }
+        // standing still too long: the dark closes in and it says MOVE!
+        if (!s.shade && s.stillT >= STILL_WARN) {
+          const k = (s.stillT - STILL_WARN) / (STILL_TIME - STILL_WARN);
+          const a = 0.25 + k * 0.4 + Math.sin(clock * 14) * 0.06;
+          ctx.fillStyle = `rgba(0,0,0,${a})`;
+          const m = Math.round(6 + k * 22);
+          ctx.fillRect(0, 0, VW, m);
+          ctx.fillRect(0, VH - m, VW, m);
+          ctx.fillRect(0, m, m, VH - m * 2);
+          ctx.fillRect(VW - m, m, m, VH - m * 2);
+          if (Math.floor(clock * 6) % 2) text("MOVE!", W / 2, 46, "#b48cff", 16);
+        }
+        // THE SHADOW: a black shape with white eyes (drawn on top of the darkness, so you always see it coming)
+        if (s.shade) {
+          const x = Math.round(s.shade.x - s.camX);
+          const y = Math.round(s.shade.y - s.camY + Math.sin(clock * 9) * 1.5);
+          ctx.fillStyle = "rgba(180,140,255,0.3)";
+          ctx.fillRect(x - 9, y - 10, 18, 20);
+          ctx.fillStyle = "#000";
+          ctx.fillRect(x - 6, y - 9, 12, 15);
+          ctx.fillRect(x - 8, y - 6, 16, 10);
+          for (let i = 0; i < 6; i++) ctx.fillRect(x - 6 + i * 2, y + 6, 2, 2 + (((Math.sin(clock * 12 + i * 1.7) + 1) * 2) | 0));
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(x - 4, y - 5, 2, 3);
+          ctx.fillRect(x + 2, y - 5, 2, 3);
         }
       }
       for (const p of s.pops) text(p.text, p.x - s.camX, p.y - s.camY, p.color);
