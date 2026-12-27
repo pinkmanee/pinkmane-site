@@ -537,7 +537,8 @@ const ROW_BADGES: Record<string, ("new" | "daily")[]> = {
 };
 // PSP games that go FULL SCREEN by themselves when you start them on a computer (ESC leaves it)
 const AUTO_FULLSCREEN: GameId[] = ["rush"];
-const MAIN_GAMES = PICKER_GAMES.filter((g) => !g.mini && (g.id !== "dive" || DIVE_SHOWN));
+// (PINKMANE WORLD is in this list, but the page only shows it while the world is open: see worldOpen in Home)
+const ALL_MAIN_GAMES = PICKER_GAMES.filter((g) => !g.mini && (g.id !== "dive" || DIVE_SHOWN));
 const MINI_GAMES = PICKER_GAMES.filter((g) => g.mini);
 const MINI_ROW = "Mini Games";
 
@@ -1222,6 +1223,28 @@ export default function Home() {
   const spinRef = useRef(0);
   // PHONES + TABLETS (see below): the full-screen layout instead of the drawn handheld
   const [isTouch, setIsTouch] = useState(false);
+  // PINKMANE WORLD is only on the page while it's open: while you're live on Twitch (or you opened the door by hand).
+  // The site is asked when the page opens and then every 2 minutes (app/api/world/open). Closed = no row, no menu line.
+  const [worldOpen, setWorldOpen] = useState(false);
+  useEffect(() => {
+    let gone = false;
+    const check = () => {
+      if (document.hidden) return;
+      fetch("/api/world/open")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (!gone && d) setWorldOpen(d.open === true || d.owner === true);
+        })
+        .catch(() => {});
+    };
+    check();
+    const t = window.setInterval(check, 120000);
+    return () => {
+      gone = true;
+      window.clearInterval(t);
+    };
+  }, []);
+  const MAIN_GAMES = useMemo(() => (worldOpen ? ALL_MAIN_GAMES : ALL_MAIN_GAMES.filter((g) => g.id !== "world")), [worldOpen]);
   // Every game plays on the wide handheld (PSP), except Pink Hexagon and Pink Run, which stay on the iPod on a computer.
   // On a phone / tablet those two go full screen like every other game.
   const hhGame = playing && (isTouch || (activeGame !== "hex" && activeGame !== "pinkrun"));
@@ -1484,7 +1507,8 @@ export default function Home() {
 
   const menus = {
     // (phones: PINKMANE WORLD isn't on the main menu, the small screen only fits 4 rows; it's the first game under Games)
-    main: isTouch ? ["Music", "Socials", "Merch", "Games"] : ["Music", "Pinkmane World", "Socials", "Merch", "Games"],
+    // (and it's only there at all while the world is open: worldOpen)
+    main: isTouch || !worldOpen ? ["Music", "Socials", "Merch", "Games"] : ["Music", "Pinkmane World", "Socials", "Merch", "Games"],
     music: ["SoundCloud", "Spotify", "YouTube", "Apple Music", "Bandcamp", "Back"],
     socials: ["Instagram", "Twitch", "Drop Alerts", "Releases", "Back"],
     releases: [...RELEASES.map((r) => r.name), "Back"],

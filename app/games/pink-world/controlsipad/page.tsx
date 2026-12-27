@@ -13,5 +13,5 @@ export const metadata: Metadata = {
 };
 
 export default function ControlsPage() {
-  return <PinkWorld />;
+  return <PinkWorld remote />; // (remote = no door screen: the remote asks for your owner code itself)
 }

@@ -15,6 +15,7 @@ import { PhoneAutoFullscreen } from "../../components/Fullscreen"; // phones: fu
 export const metadata: Metadata = {
   title: "PINKMANE WORLD",
   description: "PINKMANE WORLD: make your character and chill on a trippy island, online.",
+  robots: { index: false, follow: false }, // (the world is only open while PINKMANE is live, so Google doesn't list it)
 };
 
 type Clip = { title: string; file: string };

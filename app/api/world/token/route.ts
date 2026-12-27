@@ -4,12 +4,14 @@
 // (world:PUBLIC, or world:ABCD for a room code), so the real key in your Vercel settings (ABLY_API_KEY) never leaves the site.
 // The player's name is checked (the scoreboard's word filter; PINKMANE needs your owner code) and written into the pass
 // ("id~NAME"); Ably stamps every message with it, so nobody can send messages under someone else's name.
+// While the world is closed (PINKMANE isn't live) only PINKMANE gets a pass: see ../door.ts.
 
 import { NextResponse } from "next/server";
 import { createHash } from "crypto";
 import { BLOCKED, getRedis, isOwner, isReserved, lettersOnly } from "../../scores/shared";
 import { isOwnerAccount } from "../../auth/shared";
 import { cleanCode, cleanRacerName, isCode } from "../../../../game/kart/links";
+import { worldDoor } from "../door";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +50,9 @@ export async function POST(req: Request) {
       // the counter is down: let people in
     }
   }
+
+  // THE DOOR: the world only lets visitors in while PINKMANE is live (app/api/world/door.ts). PINKMANE always gets in.
+  if (!ownerOk && !(await worldDoor()).open) return fail(403, "THE WORLD IS CLOSED · IT OPENS WHEN PINKMANE IS LIVE");
 
   const name = cleanRacerName(body.name);
   if (!name) return fail(400, "TYPE A NAME");
