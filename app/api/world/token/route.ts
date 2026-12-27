@@ -11,7 +11,7 @@ import { createHash } from "crypto";
 import { BLOCKED, getRedis, isOwner, isReserved, lettersOnly } from "../../scores/shared";
 import { isOwnerAccount } from "../../auth/shared";
 import { cleanCode, cleanRacerName, isCode } from "../../../../game/kart/links";
-import { worldDoor } from "../door";
+import { hasOwnerPass, worldDoor } from "../door";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +52,7 @@ export async function POST(req: Request) {
   }
 
   // THE DOOR: the world only lets visitors in while PINKMANE is live (app/api/world/door.ts). PINKMANE always gets in.
-  if (!ownerOk && !(await worldDoor()).open) return fail(403, "THE WORLD IS CLOSED · IT OPENS WHEN PINKMANE IS LIVE");
+  if (!ownerOk && !hasOwnerPass(req) && !(await worldDoor()).open) return fail(403, "THE WORLD IS CLOSED · IT OPENS WHEN PINKMANE IS LIVE");
 
   const name = cleanRacerName(body.name);
   if (!name) return fail(400, "TYPE A NAME");

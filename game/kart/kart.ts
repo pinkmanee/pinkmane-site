@@ -6,6 +6,7 @@ import { isLook, paintedSheet, parseLook } from "./garage";
 import { KartSound } from "./sound";
 import { cobblePixel, fieldPixel, makeIceCave, makePsyProps, makePsySky, makeTempleWall, plankPixel, psyColours, seaHeight, tilePixel, waterPixel, type PsyTheme } from "./psy"; // the psychedelic look
 import { buzz } from "../buzz"; // the phone buzz on a hit (game/buzz.ts)
+import { FX, KartFx } from "./fx"; // THE JUICE: dust, sparks, boost jet, bursts, speed lines, screen shake (all tunable in fx.ts)
 
 // THE MUSIC IN PINK KART: which of your beats plays where (files in public/music). Change a file name to change the song.
 const MUSIC: Record<string, string> = {
@@ -450,6 +451,7 @@ export class KartGame {
   private karts: Kart[] = [];
   private me!: Kart;
   private things: Thing[] = [];
+  private fx = new KartFx(); // the effects on top of the pictures (game/kart/fx.ts)
   private boxes: { x: number; y: number; back: number }[] = [];
   private state: "title" | "count" | "race" | "done" = "title";
   private clock = 0;
@@ -567,6 +569,7 @@ export class KartGame {
           this.step(1 / 60);
           this.acc -= 1 / 60;
         }
+        this.stepFx(dt);
       }
       // the engine hum follows your kart's speed (quiet in menus, paused, falling or after the finish)
       if (this.ready) {
@@ -914,6 +917,7 @@ export class KartGame {
     const N = C.length;
     this.karts = [];
     this.things = [];
+    this.fx.reset();
     this.boxes = this.track.boxes.map(([x, y]) => ({ x, y, back: 0 }));
     for (let i = 0; i < 6; i++) {
       const row = Math.floor(i / 2);
@@ -1531,6 +1535,27 @@ export class KartGame {
     order.forEach((k, i) => (k.place = i + 1));
   }
 
+  // THE JUICE: tell the effects (game/kart/fx.ts) what's going on; they work out the dust, sparks, bursts and shake
+  private stepFx(dt: number) {
+    if (!this.me) return;
+    this.fx.update(dt, {
+      karts: this.karts,
+      me: this.me,
+      things: this.things,
+      state: this.state,
+      typeAt: (x, y) => this.typeAt(x, y),
+      groundCol: (x, y) => {
+        const n = this.gsize, ix = Math.floor(x * this.gs), iy = Math.floor(y * this.gs);
+        if (ix < 0 || iy < 0 || ix >= n || iy >= n) return [90, 60, 100];
+        const c = this.ground[iy * n + ix];
+        return [c & 255, (c >> 8) & 255, (c >> 16) & 255];
+      },
+      colourOf: (k) => skinColor(k.skin),
+      orangeFire: (k) => k.skin > 0 && BOTS[(k.skin - 1) % BOTS.length].fire === "orange",
+      onIce: (k) => !!this.track.ice && this.track.ice.some(([a, b]) => (k as Kart).idx >= a && (k as Kart).idx <= b),
+    });
+  }
+
   private rank(k: Kart) {
     return this.karts.filter((o) => !o.left && o.total > k.total).length + 1;
   }
@@ -1759,6 +1784,7 @@ export class KartGame {
     if (!this.ready) return;
     this.online = null;
     this.things = [];
+    this.fx.reset();
     this.menuOpen = false;
     this.paused = false;
     this.snd.setDuck(false);
@@ -1790,6 +1816,7 @@ export class KartGame {
     const N = C.length;
     this.karts = [];
     this.things = [];
+    this.fx.reset();
     this.boxes = this.track.boxes.map(([x, y]) => ({ x, y, back: 0 }));
     seats.forEach((st, i) => {
       // the grid: two by two, the first seat at the front
@@ -2059,7 +2086,9 @@ export class KartGame {
     }
     this.drawWorld();
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(this.buf, ox, oy, UW * u, UH * u);
+    // (THE SHAKE: only the race picture is pushed around; the numbers and buttons on top stay still)
+    const shaking = this.state !== "title" && !this.paused;
+    ctx.drawImage(this.buf, ox + (shaking ? this.fx.shakeX * u : 0), oy + (shaking ? this.fx.shakeY * u : 0), UW * u, UH * u);
     ctx.save();
     ctx.beginPath();
     ctx.rect(ox, oy, UW * u, UH * u);
@@ -2492,7 +2521,7 @@ export class KartGame {
     // when you fall into the void the camera slowly pulls back a little and tilts down, so you watch your kart drop
     // and burst below the road (gently: the road always stays on screen)
     this.fallCam += ((me.fall > 0 ? 1 : 0) - this.fallCam) * (me.fall > 0 ? 0.035 : 0.08);
-    const back = CAM_BACK + 120 * this.fallCam;
+    const back = CAM_BACK + 120 * this.fallCam + 9 * this.fx.kick * FX.camKick; // (boosting: the camera drops back a touch, so the kart pulls away from you)
     const camX = me.x - dx * back, camY = me.y - dy * back;
     // HILLS: the camera rides at the height of the ground under your kart, and tilts with the slope ahead:
     // up a climb the horizon moves down (you look up the hill), over a crest it moves up (you look down the other side)
@@ -3066,6 +3095,17 @@ export class KartGame {
       b.globalAlpha = 1;
       if (clipped) b.restore();
     }
+    // ---- THE JUICE (game/kart/fx.ts): dust, sparks, the boost jet and the bursts, then the speed lines over everything
+    this.fx.draw(b, (x, y, h) => {
+      const ex = x - camX, ey = y - camY;
+      const z = ex * dx + ey * dy;
+      if (z < 14 || z > 900) return null;
+      const sc = FOCAL / z;
+      const px = BW / 2 + (ex * rx + ey * ry) * sc;
+      if (px < -20 || px > BW + 20) return null;
+      return { px, py: hz + (camZ - gh(x, y) - h) * sc, sc };
+    });
+    if (this.state === "race" || this.state === "done") this.fx.drawSpeedLines(b, BW, BH, now, false);
     // ---- SNOW (FROZEN FREQUENCY): flakes drifting down over the picture, swaying, a few big ones near the camera
     if (this.track.snow && !(this.track.tunnel?.[me.idx])) {
       for (let i = 0; i < 90; i++) {

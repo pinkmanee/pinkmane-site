@@ -161,16 +161,15 @@ export default function PinkWorld({ videos = [], visuals = [], remote = false }:
               <button type="button" style={{ ...btn, borderColor: "#7dffb0", color: "#7dffb0" }} onClick={() => setDoor("open")}>
                 ENTER THE WORLD
               </button>
-              {(code || byHand) && (
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
-                  <button type="button" style={btn} disabled={busy} onClick={() => knock("open")}>
-                    OPEN FOR EVERYONE (6 HOURS)
-                  </button>
-                  <button type="button" style={btn} disabled={busy} onClick={() => knock("auto")}>
-                    ONLY WHILE I&apos;M LIVE
-                  </button>
-                </div>
-              )}
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center" }}>
+                <button type="button" style={btn} disabled={busy} onClick={() => knock("open")}>
+                  OPEN FOR EVERYONE (6 HOURS)
+                </button>
+                <button type="button" style={btn} disabled={busy} onClick={() => knock("auto")}>
+                  ONLY WHILE I&apos;M LIVE
+                </button>
+              </div>
+              {byHand && <div style={{ fontSize: 11, opacity: 0.7 }}>RIGHT NOW: OPENED BY HAND</div>}
             </div>
           )}
 
