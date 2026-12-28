@@ -509,7 +509,7 @@ export class KartGame {
   private grain = makeGrain();
   // a picture twice as fine (made the first time it's needed, one a frame, so nothing ever stutters)
   private fineOf(im: Img): HTMLCanvasElement | null {
-    if (this.q <= 1) return null;
+    if (this.q <= 1 || resOf(im) >= 3) return null; // (those are fine enough already)
     const had = this.fines.get(im);
     if (had) return had;
     const now = this.last;
@@ -883,11 +883,13 @@ export class KartGame {
   }
 
   private async load() {
-    const names = ["sky", "sky-void", "props", "itembox", "peak", "ring", "wings", "kart3d-mane", "ghostship", "tentacle", "speaker", "eq", "gate", "pillar", "smokering", "puff", "alp", "cave", "crystal", "pine", "goat", "bear", "cabin", "kart3d-tomb", "kart3d-bmp", "kart3d-bobo", "cactus", "skull", "devil", "icecrystal", "icewave", ...ITEMS.map((i) => `item-${i}`)];
+    const names = ["sky", "sky-void", "props", "itembox", "peak", "ring", "wings", "kart3d-mane", "ghostship", "tentacle", "speaker", "eq", "gate", "pillar", "smokering", "puff", "alp", "cave", "crystal", "pine", "goat", "bear", "cabin", "kart3d-tomb", "kart3d-bmp", "kart3d-bobo", "cactus", "skull", "devil", "icecrystal", "icegate", "icespeaker", "snowpine", "snowman", ...ITEMS.map((i) => `item-${i}`)];
     const [packs] = await Promise.all([Promise.all(TRACKS.map((t) => this.loadTrack(t.id))), ...names.map((n) => this.loadImg(n)), this.loadTrip()]);
     this.packs = packs;
     for (const it of ITEMS) (this.img[`item-${it}`] as { pkRes?: number }).pkRes = this.img[`item-${it}`].width / 48;
     (this.img["props"] as { pkRes?: number }).pkRes = this.img["props"].height / 64;
+    // FROZEN FREQUENCY's things are drawn at triple detail
+    for (const [n, h] of [["icecrystal", 96], ["icegate", 150], ["icespeaker", 84], ["snowpine", 80], ["snowman", 68]] as [string, number][]) (this.img[n] as { pkRes?: number }).pkRes = this.img[n].height / h;
     this.useTrack(0);
     // kart colours
     // skin 0 = the drawing as it is, skins 1 - 7 = the same kart in another colour
@@ -2843,6 +2845,15 @@ export class KartGame {
     const out = this.tframe32, R = this.q, RW = this.rw, RH = this.rh, F = FOCAL * R, mips = this.mips;
     const far1 = (1.3 * F) / this.gs, far2 = far1 * 2, far3 = far1 * 4; // from here on the smaller ground pictures are used
     out.fill(0);
+    // PAST THE EDGE OF THE MAP the last strip of land is mirrored on and on (FROZEN FREQUENCY: from the top you see that far;
+    // before, the last pixels were stretched into long stripes)
+    const edge = this.track.snow ? Math.floor(280 * this.gs) : 0, edgeH = this.track.snow ? (280 * this.hgN) / this.track.size : 0;
+    const fold = (v: number, size: number, band: number) => {
+      const o = v < 0 ? -v : v > size ? v - size : 0;
+      if (!o) return v;
+      const m = o % (band * 2), q = m > band ? band * 2 - m : m;
+      return v < 0 ? q : size - q;
+    };
     const n = this.hgN, cell = this.track.size / n, inv = 1 / cell, top = n - 1.001;
     const G = this.ground, S = this.gsize, gs = this.gs;
     const fog = this.pal.fog;
@@ -2863,6 +2874,10 @@ export class KartGame {
         const wx = camX + vx * z, wy = camY + vy * z;
         // the height here (blended between the 4 nearest squares)
         let fx = wx * inv - 0.5, fy = wy * inv - 0.5;
+        if (edgeH && (fx < 0 || fx > top || fy < 0 || fy > top)) {
+          fx = fold(fx, top, edgeH);
+          fy = fold(fy, top, edgeH);
+        }
         fx = fx < 0 ? 0 : fx > top ? top : fx;
         fy = fy < 0 ? 0 : fy > top ? top : fy;
         const ix = fx | 0, iy = fy | 0, ax = fx - ix, ay = fy - iy, o = iy * n + ix;
@@ -2885,6 +2900,10 @@ export class KartGame {
             for (let e = 0; e < wide; e++) {
             const ux = (camX + (vx + (rx * e) / F) * zr) * gs, uy = (camY + (vy + (ry * e) / F) * zr) * gs;
             let gx = ux | 0, gy = uy | 0;
+            if (edge && (gx < 0 || gx >= S || gy < 0 || gy >= S)) {
+              gx = fold(gx, S, edge);
+              gy = fold(gy, S, edge);
+            }
             gx = gx < 0 ? 0 : gx >= S ? S - 1 : gx;
             gy = gy < 0 ? 0 : gy >= S ? S - 1 : gy;
             let c = R > 1 && zr < 95 ? blend4(G, S, Math.floor(ux - 0.5), Math.floor(uy - 0.5), ux - 0.5 - Math.floor(ux - 0.5), uy - 0.5 - Math.floor(uy - 0.5)) : L ? mips[L][(gy >> L) * (S >> L) + (gx >> L)] : G[gy * S + gx];
@@ -3480,11 +3499,16 @@ export class KartGame {
         }
       }
       else if (d[2] === "cabin") list.push({ far: true, img: this.img["cabin"], sx: Math.floor(now / 500) % 2 ? 120 : 0, sw: 120, sh: 100, x: d[0], y: d[1], k: d[3], lift: -3, flip: false, shadow: false });
-      // FROZEN FREQUENCY: the ice crystals glow brighter on the beat; the frozen sound waves shimmer
-      else if (d[2] === "icecrystal") {
-        const lvl = Math.max(0, Math.min(3, Math.round(3 * Math.pow(1 - beat, 1.6)) - (d[0] % 2)));
-        list.push({ img: this.img["icecrystal"], sx: lvl * 48, sw: 48, sh: 96, x: d[0], y: d[1], k: d[3] * 0.55, lift: -1, flip: d[1] % 2 === 0, shadow: false });
-      } else if (d[2] === "icewave") list.push({ img: this.img["icewave"], sx: (Math.floor(now / 450 + d[0]) % 2) * 96, sw: 96, sh: 48, x: d[0], y: d[1], k: d[3], lift: -2, flip: d[1] % 2 === 0, shadow: false });
+      // FROZEN FREQUENCY: they stand still and keep their colour (they used to jump from dark to bright on every beat);
+      // only the light of the frozen speakers and the gates breathes, slowly
+      else if (d[2] === "icecrystal") list.push({ img: this.img["icecrystal"], sx: ((d[0] * 7 + d[1] * 3) % 4) * 48, sw: 48, sh: 96, x: d[0], y: d[1], k: d[3] * 0.55, lift: -2, flip: d[1] % 2 === 0, shadow: false });
+      else if (d[2] === "snowpine") list.push({ img: this.img["snowpine"], sx: (d[0] % 2) * 48, sw: 48, sh: 80, x: d[0], y: d[1], k: d[3] * 0.72, lift: -2, flip: d[1] % 2 === 0, shadow: false });
+      else if (d[2] === "snowman") list.push({ img: this.img["snowman"], sx: 0, sw: 44, sh: 68, x: d[0], y: d[1], k: d[3] * 0.62, lift: -1, flip: false, shadow: false });
+      else if (d[2] === "icegate") list.push({ img: this.img["icegate"], sx: 0, sw: 240, sh: 150, x: d[0], y: d[1], k: d[3] * 0.78, lift: -3, flip: false, shadow: false, glow: "#5cd8ff", glowK: 0.3 + 0.08 * Math.sin(now / 900) });
+      else if (d[2] === "icespeaker") {
+        const hum = Math.sin((1 - beat) * Math.PI) ** 2; // (soft: it swells and fades with the beat)
+        list.push({ img: this.img["icespeaker"], sx: 0, sw: 56, sh: 84, x: d[0], y: d[1], k: d[3] * 0.62, lift: -2, flip: false, shadow: false, sy: 1 + hum * 0.025, squash: 1 + hum * 0.012, glow: "#ff5fd2", glowK: 0.22 + hum * 0.16 });
+      }
       // ACID CANYON: the glowing cacti breathe in and out, the bleached skulls lie in the sand, the dust devils wander
       else if (d[2] === "cactus") list.push({ img: this.img["cactus"], sx: Math.floor(now / 1100 + d[0] * 0.01) % 2 ? 40 : 0, sw: 40, sh: 72, x: d[0], y: d[1], k: d[3] * 0.5, lift: -2, flip: d[0] % 2 === 0, shadow: false });
       else if (d[2] === "skull") list.push({ img: this.img["skull"], sx: 0, sw: 32, sh: 20, x: d[0], y: d[1], k: d[3] * 0.8, lift: -1, flip: d[1] % 2 === 0, shadow: false });
