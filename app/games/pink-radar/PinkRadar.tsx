@@ -13,9 +13,11 @@
 // (never under 10). Giving up = 0. Points go on today's board and add up on the weekly board. Half of them are
 // paid out as LEAVES for the DOG SHOP.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FullscreenBlinkButton } from "../../components/Fullscreen";
 import { GROUPS, PRACTICE, RADAR_LAUNCH, dailyPuzzle, groupOf, knownWord, radarDay, radarPoints, rankList, type Puzzle } from "../../../game/radar/words";
+import { finer } from "../../../game/dive/look"; // makes pixel art finer without blurring it
+import { Scope, angleOf } from "./scope"; // THE RADAR SCREEN
 
 const PINK = "#ff5fd2";
 const SAVE_KEY = "pinkradar-save"; // today's round (so a reload carries on)
@@ -141,7 +143,7 @@ function Liquid({ onReady }: { onReady: () => void }) {
     gl.enableVertexAttribArray(loc);
     gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     const U = (n: string) => gl.getUniformLocation(pr, n);
-    let ok = false, raf = 0, size = [1, 1], gone = false;
+    let ok = false, raf = 0, size = [1, 1], gone = false, drawn = 0;
     const im = new Image();
     im.onload = () => {
       if (gone) return;
@@ -158,7 +160,8 @@ function Liquid({ onReady }: { onReady: () => void }) {
     im.src = BG_SRC;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
-      if (!ok || document.hidden) return;
+      if (!ok || document.hidden || now - drawn < 45) return;
+      drawn = now;
       const w = Math.round(cv.clientWidth), h = Math.round(cv.clientHeight);
       if (cv.width !== w || cv.height !== h) {
         cv.width = w;
@@ -201,6 +204,7 @@ function Drips() {
       still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     } catch {}
     let W = 0, H = 0; // the panel, in goo pixels
+    let sidesAt = -9; // when the goo down the sides was last drawn (it is slow and long, so only a few times a second)
     // WHAT'S UNDERNEATH: if another panel sits right below this one (within reach of a drop), the goo CONNECTS to it:
     // drops land on its top edge with a little splash, and some drips stretch into a strand that reaches it, holds,
     // then snaps. land = how far down that panel's top edge is (in goo pixels below this panel), 0 = nothing there.
@@ -219,8 +223,10 @@ function Drips() {
     const size = () => {
       W = Math.ceil(box.clientWidth / DRIP_PX) + 2;
       H = Math.ceil(box.clientHeight / DRIP_PX) + 2;
-      cv.width = W;
-      cv.height = H + Math.ceil(DRIP_ROOM / DRIP_PX);
+      if (cv.width !== W) cv.width = W;
+      const tall = H + Math.ceil(DRIP_ROOM / DRIP_PX);
+      if (cv.height !== tall) cv.height = tall;
+      sidesAt = -9;
       if (still) draw(3);
     };
     const R = (x: number, y: number, w: number, h: number, col: string) => {
@@ -250,7 +256,15 @@ function Drips() {
         looked = t;
         lookBelow();
       }
-      c.clearRect(0, 0, cv.width, cv.height);
+      // (a long panel full of guesses used to be cleared and redrawn from top to bottom 60 times a second: that was the lag)
+      const sides = t - sidesAt > 0.14;
+      if (sides) {
+        sidesAt = t;
+        c.clearRect(0, 0, W, cv.height);
+      } else {
+        c.clearRect(4, 0, W - 8, 14);
+        c.clearRect(0, H - 1, W, cv.height - H + 1);
+      }
       const seed = W * 0.37;
       // ---- the bottom edge: a wavy fringe hanging off the frame ----
       for (let x = 1; x < W - 1; x++) {
@@ -323,6 +337,7 @@ function Drips() {
       }
       // ---- the two side edges: goo runs down the inside of the frame (its waves travel downward), with fat drops
       //      sliding down through it ----
+      if (!sides) return;
       for (let y = 2; y < H - 1; y++) {
         for (let side = 0; side < 2; side++) {
           const th = Math.max(1, Math.min(3, Math.round(1.6 + Math.sin(y * 0.3 + seed + side * 2 - t * 1.6) * 1.1 + Math.sin(y * 0.11 + side - t * 0.6) * 0.8)));
@@ -343,14 +358,20 @@ function Drips() {
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(size) : null;
     ro?.observe(box);
     let raf = 0;
+    let seen = true, drawn = 0;
+    const io = typeof IntersectionObserver !== "undefined" ? new IntersectionObserver((e) => (seen = e[e.length - 1].isIntersecting), { rootMargin: "60px" }) : null;
+    io?.observe(box);
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
-      if (!document.hidden) draw(now / 1000);
+      if (document.hidden || !seen || now - drawn < 60) return; // (16 pictures a second is plenty for goo)
+      drawn = now;
+      draw(now / 1000);
     };
     if (!still) raf = requestAnimationFrame(loop);
     return () => {
       cancelAnimationFrame(raf);
       ro?.disconnect();
+      io?.disconnect();
     };
   }, []);
   return <canvas ref={ref} className="pr-drips" aria-hidden="true" />;
@@ -520,14 +541,29 @@ function drawDog(d: CanvasRenderingContext2D, t: number, mood: number, chill: bo
     }
   d.globalAlpha = 1;
 }
+// THE DOG, 4 TIMES AS FINE: drawn small like always, then every pixel is cut into smaller ones with round corners
+let smallDog: HTMLCanvasElement | null = null;
+function paintDog(d: CanvasRenderingContext2D, t: number, mood: number, chill: boolean, kind: number, coat: Coat) {
+  if (!smallDog) {
+    smallDog = document.createElement("canvas");
+    smallDog.width = 84;
+    smallDog.height = 48;
+  }
+  const c = smallDog.getContext("2d", { willReadFrequently: true });
+  if (!c) return;
+  drawDog(c, t, mood, chill, kind, coat);
+  d.clearRect(0, 0, 336, 192);
+  d.imageSmoothingEnabled = false;
+  d.drawImage(finer(smallDog, 2), 0, 0);
+}
 // a still picture of a dog in a coat (for the shop)
 function DogPic({ coat, kind }: { coat: Coat; kind: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current?.getContext("2d");
-    if (c) drawDog(c, 0.4, 2, false, kind, coat);
+    if (c) paintDog(c, 0.4, 2, false, kind, coat);
   }, [coat, kind]);
-  return <canvas ref={ref} width={84} height={48} className="pr-dogpic" aria-hidden="true" />;
+  return <canvas ref={ref} width={336} height={192} className="pr-dogpic" aria-hidden="true" />;
 }
 
 // ---------------------------------------------------------------- the game
@@ -556,6 +592,14 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
   const [left, setLeft] = useState("");
   const [copied, setCopied] = useState(false);
   const [liq, setLiq] = useState(false); // the liquid background is running (so the still one can go)
+  // ON A PHONE the game is laid out like an app: it fills the screen, only the list of guesses scrolls, and the boards and
+  // everything else open as a sheet from the bottom
+  const [phone, setPhone] = useState(false);
+  const [keys, setKeys] = useState(false); // the keyboard is open
+  const [sheet, setSheet] = useState<"" | "board" | "more" | "how">("");
+  const [picked, setPicked] = useState(""); // the word you tapped on the radar
+  const rootRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const overAt = useRef(0);
   // INVITE A FRIEND: someone opened your link (?vs=NAME&g=12&d=day): their result for today, to beat
@@ -608,7 +652,7 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
       if (s && s.day === d && Array.isArray(s.guesses)) {
         const list = rankList(p);
         const rk = new Map(list.map((w, i) => [w, i + 1]));
-        const g = s.guesses.filter((x) => rk.has(x.w)).map((x, i) => ({ w: x.w, r: rk.get(x.w)!, hint: !!x.hint, a: hash2(i, d) * Math.PI * 2 }));
+        const g = s.guesses.filter((x) => rk.has(x.w)).map((x) => ({ w: x.w, r: rk.get(x.w)!, hint: !!x.hint, a: angleOf(x.w) }));
         setGuesses(g);
         setLast(g.length ? g[g.length - 1] : null);
         setOver(!!s.over);
@@ -632,6 +676,63 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
       }
     } catch {}
   }, [loadBoards]);
+
+  useLayoutEffect(() => {
+    const q = window.matchMedia("(max-width: 760px), (orientation: landscape) and (max-height: 520px)");
+    const on = () => setPhone(q.matches);
+    on();
+    q.addEventListener?.("change", on);
+    return () => q.removeEventListener?.("change", on);
+  }, []);
+  // THE KEYBOARD: the game always gets exactly the part of the screen that's still free (without this the page jumps up and
+  // the box you type in ends up under the keyboard)
+  useEffect(() => {
+    if (!phone) return;
+    const vv = window.visualViewport, el = document.documentElement;
+    const was = [document.body.style.overflow, el.style.overflow];
+    document.body.style.overflow = el.style.overflow = "hidden";
+    let full = 0;
+    const fit = () => {
+      const h = vv ? vv.height * (vv.scale || 1) : window.innerHeight, root = rootRef.current;
+      full = Math.max(full, h, window.innerHeight);
+      if (!root) return;
+      root.style.height = `${Math.round(h)}px`;
+      root.style.transform = vv && vv.offsetTop > 1 ? `translateY(${Math.round(vv.offsetTop)}px)` : "";
+      const typing = document.activeElement === inputRef.current;
+      setKeys(typing && h < full * 0.78);
+      if (window.scrollY) window.scrollTo(0, 0);
+    };
+    let wide = window.innerWidth;
+    const turned = () => {
+      if (Math.abs(window.innerWidth - wide) < 80) return; // (only the keyboard, not really turned)
+      wide = window.innerWidth;
+      full = 0;
+      window.setTimeout(fit, 250);
+    };
+    const soon = () => window.setTimeout(fit, 60);
+    fit();
+    vv?.addEventListener("resize", fit);
+    vv?.addEventListener("scroll", fit);
+    window.addEventListener("resize", fit);
+    window.addEventListener("orientationchange", turned);
+    document.addEventListener("focusin", soon);
+    document.addEventListener("focusout", soon);
+    return () => {
+      vv?.removeEventListener("resize", fit);
+      vv?.removeEventListener("scroll", fit);
+      window.removeEventListener("resize", fit);
+      window.removeEventListener("orientationchange", turned);
+      document.removeEventListener("focusin", soon);
+      document.removeEventListener("focusout", soon);
+      document.body.style.overflow = was[0];
+      el.style.overflow = was[1];
+      if (rootRef.current) rootRef.current.style.height = rootRef.current.style.transform = "";
+    };
+  }, [phone]);
+  // every new ping: the list goes back to the top, where the newest one is
+  useEffect(() => {
+    if (phone) listRef.current?.scrollTo({ top: 0 });
+  }, [phone, last, over]);
 
   // save today's round after every change (practice rounds aren't saved)
   useEffect(() => {
@@ -732,12 +833,14 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
       setMsg(`You already pinged ${w.toUpperCase()}: ${had.r}.`);
       return;
     }
-    const g: Guess = { w, r: ranks.get(w)!, hint, a: Math.random() * Math.PI * 2 };
+    const g: Guess = { w, r: ranks.get(w)!, hint, a: angleOf(w) };
     const list = [...guesses, g];
     setGuesses(list);
     setLast(g);
     setSel(0);
+    setPicked("");
     if (g.r === 1) {
+      inputRef.current?.blur();
       finish(true, list);
       setMsg(`FOUND IT: ${w.toUpperCase()}!`);
     } else {
@@ -815,7 +918,9 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
     setWon(false);
     setSel(0);
     setMsg("PRACTICE: a random word. It doesn't count and can't spoil a day.");
-    window.setTimeout(() => inputRef.current?.focus(), 30);
+    setSheet("");
+    setPicked("");
+    if (!phone) window.setTimeout(() => inputRef.current?.focus(), 30);
   };
   const backToDaily = () => window.location.reload();
 
@@ -884,95 +989,38 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
   const radarRef = useRef<HTMLCanvasElement>(null);
   const dogRef = useRef<HTMLCanvasElement>(null);
   const chartRef = useRef<HTMLCanvasElement>(null);
-  const live = useRef({ guesses, last, over, won, sel, tally, total: words.length, kind, coat, font: pixelFont, foes });
-  live.current = { guesses, last, over, won, sel, tally, total: words.length, kind, coat, font: pixelFont, foes };
+  const scope = useRef<Scope | null>(null);
+  const live = useRef({ guesses, last, over, won, sel, tally, total: words.length, kind, coat, font: pixelFont, foes, picked, phone });
+  live.current = { guesses, last, over, won, sel, tally, total: words.length, kind, coat, font: pixelFont, foes, picked, phone };
   const [dogSay, setDogSay] = useState("zzz");
   useEffect(() => {
     let raf = 0;
-    let said = "";
+    let said = "", dogAt = 0, chartAt = 0, radarAt = 0;
+    let still = false;
+    try {
+      still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    } catch {}
     const SAY = ["zzz", "hm?", "ooh, warmer", "close! close!", "RIGHT THERE! WOOF!", "YOU GOT IT!"];
     const frame = (now: number) => {
       const S = live.current;
       const t = now / 1000;
       // ---- the radar: the secret in the middle, every guess a dot (closer in = closer in meaning)
-      const c = radarRef.current?.getContext("2d");
-      if (c) {
-        const Z = 126, m = Z / 2;
-        c.fillStyle = "#0b0614";
-        c.fillRect(0, 0, Z, Z);
-        c.strokeStyle = "#3a2658";
-        for (const r of [18, 38, 58]) {
-          c.beginPath();
-          c.arc(m, m, r, 0, 7);
-          c.stroke();
-        }
-        c.beginPath();
-        c.moveTo(m, 4);
-        c.lineTo(m, Z - 4);
-        c.moveTo(4, m);
-        c.lineTo(Z - 4, m);
-        c.stroke();
-        const a = t * 1.6;
-        for (let i = 0; i < 14; i++) {
-          c.strokeStyle = `rgba(255,95,210,${0.5 - i * 0.035})`;
-          c.beginPath();
-          c.moveTo(m, m);
-          c.lineTo(m + Math.cos(a - i * 0.05) * 58, m + Math.sin(a - i * 0.05) * 58);
-          c.stroke();
-        }
-        for (const g of S.guesses) {
-          if (g.r === 1) continue;
-          const rad = 6 + 52 * (Math.log(g.r) / Math.log(S.total + 1));
-          const x = Math.round(m + Math.cos(g.a) * rad), y = Math.round(m + Math.sin(g.a) * rad);
-          const mine = S.sel !== 0 && groupOf(g.r) === S.sel; // picked on the result board: these flash
-          const flash = mine && Math.floor(t * 7) % 2 === 0;
-          c.globalAlpha = S.sel && !mine ? 0.22 : 1;
-          c.fillStyle = flash ? "#ffffff" : GROUPS[groupOf(g.r)].dot;
-          const big = mine ? (flash ? 5 : 3) : g === S.last && !S.over ? (Math.sin(t * 8) > 0 ? 4 : 3) : 2;
-          c.fillRect(Math.round(x - big / 2), Math.round(y - big / 2), big, big);
-          if (mine && flash) {
-            c.strokeStyle = GROUPS[groupOf(g.r)].dot;
-            c.strokeRect(Math.round(x - 4) + 0.5, Math.round(y - 4) + 0.5, 7, 7);
-          }
-          c.globalAlpha = 1;
-        }
-        // HEAD TO HEAD: the others. A ring in their colour at the distance of their best guess (it moves in as they get closer)
-        S.foes.forEach((f, i) => {
-          if (!f.best) return;
-          const rad = f.best === 1 ? 0 : 6 + 52 * (Math.log(f.best) / Math.log(S.total + 1));
-          const an = 0.7 + i * 2.4 + Math.sin(t * 0.5 + i) * 0.15;
-          const x = Math.round(m + Math.cos(an) * rad), y = Math.round(m + Math.sin(an) * rad);
-          const big = Math.floor(t * 3 + i) % 2 ? 3 : 4;
-          c.strokeStyle = FOE_COLORS[i % FOE_COLORS.length];
-          c.strokeRect(x - big + 0.5, y - big + 0.5, big * 2 - 1, big * 2 - 1);
-          c.fillStyle = "#0b0614";
-          c.fillRect(x - 1, y - 1, 2, 2);
-        });
-        if (!S.over) {
-          c.fillStyle = "#ffffff";
-          c.fillRect(m - 2, m - 2, 4, 4);
-        } else {
-          // the round is over: the middle turns into a flashing weed leaf
-          const on = Math.floor(t * 5) % 2 === 0;
-          c.fillStyle = "#0b0614";
-          c.fillRect(m - 9, m - 9, 18, 18);
-          c.strokeStyle = on ? "rgba(92,255,138,0.8)" : "rgba(255,255,255,0.5)";
-          c.beginPath();
-          c.arc(m, m, 10 + ((t * 6) % 5), 0, 7);
-          c.stroke();
-          c.fillStyle = on ? "#5cff8a" : "#eaffd8";
-          LEAF.forEach((row, y) => {
-            for (let x = 0; x < row.length; x++) if (row[x] === "#") c.fillRect(m - 6 + x, m - 7 + y, 1, 1);
-          });
-        }
+      const rc = radarRef.current, c = rc?.getContext("2d");
+      const touch = live.current.phone;
+      if (rc && c && rc.clientWidth > 0 && !document.hidden && (!touch || now - radarAt > 30)) {
+        radarAt = now; // (a phone gets 30 pictures a second at double sharpness, a computer everything)
+        const Z = Math.min(touch ? 540 : 840, Math.round(rc.clientWidth * Math.min(touch ? 2 : 3, window.devicePixelRatio || 1)));
+        if (rc.width !== Z) rc.width = rc.height = Z;
+        (scope.current ??= new Scope()).draw(c, Z, t, { guesses: S.guesses, last: S.last, over: S.over, won: S.won, sel: S.sel, total: S.total, font: S.font, foes: S.foes, foeColors: FOE_COLORS, picked: S.picked, still });
       }
       // ---- the dog reacts to your last ping
       const d = dogRef.current?.getContext("2d");
-      if (d) {
+      if (d && now - dogAt > (live.current.phone ? 80 : 45)) {
+        dogAt = now;
         const r = S.last ? S.last.r : 0;
         const mood = !S.last ? 0 : S.over && S.won ? 5 : S.over ? 1 : r <= 20 ? 4 : r <= 100 ? 3 : r <= 500 ? 2 : r <= 1500 ? 1 : 0;
         const chill = mood === 5 && (now - overAt.current) / 1000 > 2.2;
-        drawDog(d, t, mood, chill, S.kind, coatOf(S.coat));
+        paintDog(d, t, mood, chill, S.kind, coatOf(S.coat));
         const say = chill ? DOGS[S.kind].good : S.over && !S.won ? "next time..." : SAY[mood];
         if (say !== said) {
           said = say;
@@ -981,8 +1029,9 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
       }
       // ---- the column chart on the result board: weed, flames, pink bark, ice
       const cv = chartRef.current;
-      const k = S.over ? cv?.getContext("2d") : null;
+      const k = S.over && now - chartAt > 32 ? cv?.getContext("2d") : null;
       if (k) {
+        chartAt = now;
         const { W, H, L, B, T, bw } = CH;
         const n = S.tally;
         k.setTransform(2, 0, 0, 2, 0, 0);
@@ -1139,31 +1188,15 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
       <span>{g.r}</span>
     </div>
   );
-  const myCoat = coatOf(coat);
+  const tapRadar = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const w = scope.current?.hit((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, { ...live.current, foeColors: FOE_COLORS, still: false }) ?? "";
+    setPicked((p) => (p === w ? "" : w));
+  };
 
-  return (
-    <div className={`pr-root ${liq ? "pr-liq" : ""}`} style={{ fontFamily: pixelFont }}>
-      <Liquid onReady={() => setLiq(true)} />
-      <a
-        className="pr-back"
-        href="/"
-        onClick={() => {
-          try {
-            sessionStorage.setItem("pinkmane-open-games", "1");
-          } catch {}
-        }}
-      >
-        ← GAMES
-      </a>
-      {/* FULL SCREEN, next to it (it shines and blinks for a few seconds when you arrive) */}
-      <FullscreenBlinkButton className="pr-back pr-full" />
-      <div className="pr-wrap">
-        {/* (a div, NOT a <main>: opened from the Home Screen, the site makes every <main> exactly as tall as the screen and lets only
-            that scroll. This panel got that treatment: the radar stayed put and the game scrolled inside its own frame.) */}
-        <div className="pr-panel pr-main">
-          <Drips />
-          <h1 className="pr-title">PINK RADAR</h1>
-          <div className="pr-sub">{versus ? `HEAD TO HEAD · ROOM ${duel!.code} · ROUND ${duel!.round} · ${duel!.players.length} PLAYERS` : practice ? "PRACTICE · DOESN'T COUNT" : `THE DAILY SECRET WORD · #${day}`}</div>
+  // ---- the pieces, used by the computer page and by the phone app
+  const vsBlock = (
+    <>
           {rival && !practice && (
             <div className="pr-vs">
               <b>{rival.name}</b> FOUND TODAY&apos;S WORD IN <b>{rival.g}</b> {rival.g === 1 ? "GUESS" : "GUESSES"}. {over ? (won ? (mineCount < rival.g ? `YOU WIN: ${mineCount} vs ${rival.g}!` : mineCount === rival.g ? "A DRAW!" : `${rival.name} WINS: ${rival.g} vs ${mineCount}.`) : `${rival.name} WINS.`) : "BEAT THAT."}
@@ -1187,23 +1220,25 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
             </div>
           )}
 
+    </>
+  );
+  const askBox = (
           <form
             className="pr-form"
             onSubmit={(e) => {
               e.preventDefault();
               if (text.trim()) guess(text);
               setText("");
-              inputRef.current?.focus();
+              if (text.trim()) inputRef.current?.focus();
             }}
           >
-            <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} disabled={over || waitLeft > 0} autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={24} placeholder={waitLeft > 0 ? "get ready..." : over ? (practice ? "round over" : "done for today") : "type any word"} aria-label="Your guess" />
-            <button className="pr-go" disabled={over || waitLeft > 0}>
+            <input ref={inputRef} enterKeyHint="send" inputMode="text" autoCorrect="off" onPointerUp={(e) => e.stopPropagation()} value={text} onChange={(e) => setText(e.target.value)} disabled={over || waitLeft > 0} autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={24} placeholder={waitLeft > 0 ? "get ready..." : over ? (practice ? "round over" : "done for today") : "type any word"} aria-label="Your guess" />
+            <button className="pr-go" disabled={over || waitLeft > 0} onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()}>
               PING
             </button>
           </form>
-          <div className="pr-msg" role="status">
-            {msg}
-          </div>
+  );
+  const statLine = (
           <div className="pr-stats">
             <span>
               GUESSES <b>{mineCount}</b>
@@ -1218,7 +1253,9 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
               <LeafIcon /> <b>{leaves}</b>
             </span>
           </div>
-
+  );
+  const resultBoard = (
+    <>
           {over && (
             <div className="pr-dash">
               <h2>
@@ -1323,9 +1360,224 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
             </div>
           )}
 
-          {last && <div className="pr-lastwrap">{row(last, last.r === 1 ? "pr-win" : "pr-last", "last")}</div>}
-          <div>{sorted.map((g) => row(g, g.r === 1 ? "pr-win" : "", g.w))}</div>
+    </>
+  );
+  const lastRow = last && last.r > 1 ? row(last, "pr-last", "last") : null;
+  const allRows = sorted.map((g) => row(g, g.r === 1 ? "pr-win" : "", g.w));
+  const boardPanels = (
+    <>
+          <div className="pr-panel pr-bd">
+            <Drips />
+            <h3>TODAY · #{day}</h3>
+            <div className="pr-cap">{boards ? `${boards.players} ${boards.players === 1 ? "PLAYER" : "PLAYERS"} TODAY` : "LOADING..."}</div>
+            {boards && boards.top.length === 0 && <div className="pr-cap">NOBODY YET. BE THE FIRST.</div>}
+            {boards?.top.map((e, i) => (
+              <div key={e.name} className={`pr-line ${boards.mine?.name === e.name ? "pr-me" : ""}`}>
+                <span>
+                  {i + 1}. {e.name}
+                </span>
+                <span>
+                  {e.points} · {e.guesses}G
+                </span>
+              </div>
+            ))}
+          </div>
+          <div className="pr-panel pr-bd">
+            <Drips />
+            <h3>THIS WEEK</h3>
+            <div className="pr-cap">{boards ? (boards.daysLeft === 0 ? "LAST DAY OF THE WEEK" : `${boards.daysLeft} ${boards.daysLeft === 1 ? "DAY" : "DAYS"} LEFT · EVERY DAY'S POINTS ADD UP`) : ""}</div>
+            {boards && boards.week.length === 0 && <div className="pr-cap">NOBODY YET.</div>}
+            {boards?.week.map((e, i) => (
+              <div key={e.name} className={`pr-line ${boards.mine?.name === e.name ? "pr-me" : ""}`}>
+                <span>
+                  {i + 1}. {e.name}
+                </span>
+                <span>{e.points}</span>
+              </div>
+            ))}
+          </div>
+    </>
+  );
+  const radarPic = <canvas ref={radarRef} width={252} height={252} className="pr-radar" onClick={tapRadar} aria-hidden="true" />;
+  const dogPic = <canvas ref={dogRef} width={336} height={192} className="pr-dog" aria-hidden="true" />;
+  const legend = (
+    <div className="pr-legend">
+      {[1, 2, 3, 4].map((g) => (
+        <div key={g}>
+          <span className="pr-dot" style={{ background: GROUPS[g].dot }} />
+          {GROUPS[g].name.toLowerCase()} <i>{["1 to 100", "101 to 500", "501 to 1,500", "over 1,500"][g - 1]}</i>
+        </div>
+      ))}
+    </div>
+  );
+  const how = (
+    <div className="pr-how">
+      Every word you ping gets a number. <b>1 is the secret word.</b> The lower the number, the closer your word is in meaning. One word a day, the same for everyone. Fewer guesses = more points.
+    </div>
+  );
+  const subLine = versus ? `HEAD TO HEAD · ROOM ${duel!.code} · ROUND ${duel!.round} · ${duel!.players.length} PLAYERS` : practice ? "PRACTICE · DOESN'T COUNT" : `THE DAILY SECRET WORD · #${day}`;
+  const goBack = () => {
+    try {
+      sessionStorage.setItem("pinkmane-open-games", "1");
+    } catch {}
+  };
+  const closeSheet = () => setSheet("");
 
+  return (
+    <div ref={rootRef} className={`pr-root ${liq ? "pr-liq" : ""} ${phone ? "pr-phone" : ""} ${keys ? "pr-keys" : ""} ${over ? "pr-isover" : ""}`} style={{ fontFamily: pixelFont }}>
+      <Liquid onReady={() => setLiq(true)} />
+      {phone ? (
+        <div className="pr-app">
+          {/* THE TOP BAR */}
+          <div className="pr-top">
+            <Drips />
+            <a className="pr-ic" href="/" onClick={goBack} aria-label="Back to the games">
+              ←
+            </a>
+            <div className="pr-name">
+              <b>PINK RADAR</b>
+              <span>{versus ? `ROOM ${duel!.code} · ROUND ${duel!.round}` : practice ? "PRACTICE" : `TODAY'S WORD · #${day}`}</span>
+            </div>
+            <button type="button" className="pr-ic pr-leafbtn" onClick={() => setShop(true)} aria-label="Dog shop">
+              <LeafIcon size={13} /> {leaves}
+            </button>
+            <FullscreenBlinkButton className="pr-fsauto" />
+          </div>
+          {/* THE RADAR AND THE DOG */}
+          <div className="pr-hero">
+            {radarPic}
+            <button type="button" className="pr-pup" onClick={pickDog} aria-label="Switch dog: PINK BARK, PINK BARKILLA or BARKIE">
+              <em>{dogSay}</em>
+              {dogPic}
+              <span>
+                <span className="pr-sym">{dog.sym}</span> {dog.name}
+              </span>
+            </button>
+          </div>
+          {/* THE BOX YOU TYPE IN (always in view, right above the keyboard's part of the screen) */}
+          {!over && (
+            <div className="pr-ask">
+              {askBox}
+              <div className="pr-msg" role="status">
+                {msg}
+              </div>
+            </div>
+          )}
+          {/* ONLY THIS SCROLLS */}
+          <div className="pr-list" ref={listRef}>
+            {vsBlock}
+            {resultBoard}
+            {!over && lastRow && (
+              <div className="pr-lastwrap">
+                <small>YOUR LAST PING</small>
+                {lastRow}
+              </div>
+            )}
+            {!over && guesses.length === 0 && (
+              <div className="pr-empty">
+                {how}
+                {legend}
+              </div>
+            )}
+            {guesses.length > 0 && <small className="pr-listhead">{over ? "ALL YOUR WORDS" : `${mineCount} ${mineCount === 1 ? "GUESS" : "GUESSES"}${hints ? ` · ${hints} ${hints === 1 ? "HINT" : "HINTS"}` : ""} · CLOSEST FIRST`}</small>}
+            {allRows}
+          </div>
+          {/* THE BUTTONS */}
+          <div className="pr-tabs">
+            {over ? (
+              <button type="button" onClick={startPractice} disabled={versus}>
+                PRACTICE
+              </button>
+            ) : (
+              <button type="button" onClick={giveHint}>
+                HINT
+              </button>
+            )}
+            <button type="button" onClick={() => setSheet("board")}>
+              BOARD
+            </button>
+            <button type="button" onClick={() => setShop(true)}>
+              DOG SHOP
+            </button>
+            <button type="button" onClick={() => setSheet("more")}>
+              MORE
+            </button>
+          </div>
+          {sheet && (
+            <div className="pr-sheetwrap" onClick={(e) => e.target === e.currentTarget && closeSheet()}>
+              <div className="pr-sheet" role="dialog" aria-label={sheet === "board" ? "The boards" : "More"}>
+                <button type="button" className="pr-x" onClick={closeSheet} aria-label="Close">
+                  ✕
+                </button>
+                {sheet === "board" ? (
+                  boardPanels
+                ) : sheet === "how" ? (
+                  <>
+                    <h3>HOW TO PLAY</h3>
+                    {how}
+                    {legend}
+                    <div className="pr-how">Tap a dot on the radar to see its word. A hint costs 8 points, every extra guess 2.</div>
+                  </>
+                ) : (
+                  <div className="pr-menu">
+                    <h3>MORE</h3>
+                    {!versus && (
+                      <button type="button" onClick={() => (closeSheet(), setDuelOpen(true))}>
+                        HEAD TO HEAD
+                      </button>
+                    )}
+                    {!versus && (
+                      <button type="button" onClick={invite}>
+                        INVITE A FRIEND
+                      </button>
+                    )}
+                    {!versus && !practice && (
+                      <button type="button" onClick={startPractice}>
+                        PRACTICE A RANDOM WORD
+                      </button>
+                    )}
+                    {practice && (
+                      <button type="button" onClick={backToDaily}>
+                        {versus ? "LEAVE THE ROOM" : "BACK TO TODAY'S WORD"}
+                      </button>
+                    )}
+                    <button type="button" onClick={() => setSheet("how")}>
+                      HOW TO PLAY
+                    </button>
+                    {!over && (
+                      <button type="button" className="pr-quit" onClick={() => (closeSheet(), giveUp())}>
+                        GIVE UP (SHOWS THE WORD)
+                      </button>
+                    )}
+                    {shared && <div className="pr-msg">{shared}</div>}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        <>
+          <a className="pr-back" href="/" onClick={goBack}>
+            ← GAMES
+          </a>
+          {/* FULL SCREEN, next to it (it shines and blinks for a few seconds when you arrive) */}
+          <FullscreenBlinkButton className="pr-back pr-full" />
+          <div className="pr-wrap">
+            {/* (a div, NOT a <main>: opened from the Home Screen, the site makes every <main> exactly as tall as the screen) */}
+            <div className="pr-panel pr-main">
+              <Drips />
+              <h1 className="pr-title">PINK RADAR</h1>
+              <div className="pr-sub">{subLine}</div>
+              {vsBlock}
+              {askBox}
+              <div className="pr-msg" role="status">
+                {msg}
+              </div>
+              {statLine}
+              {resultBoard}
+              {lastRow && <div className="pr-lastwrap">{lastRow}</div>}
+              <div>{allRows}</div>
           <div className="pr-tools">
             {!over && (
               <>
@@ -1361,63 +1613,25 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
               </button>
             )}
           </div>
-          {shared && <div className="pr-msg">{shared}</div>}
-        </div>
-
-        <aside className="pr-side">
-          <div className="pr-panel pr-center">
-            <Drips />
-            <canvas ref={radarRef} width={126} height={126} className="pr-radar" aria-hidden="true" />
-            <canvas ref={dogRef} width={84} height={48} className="pr-dog" aria-hidden="true" />
-            <div className="pr-dogsay">{dogSay}</div>
-            <button type="button" className="pr-sex" onClick={pickDog} aria-label="Switch dog: PINK BARK, PINK BARKILLA or BARKIE">
-              <span className="pr-sym">{dog.sym}</span> {dog.name}
-            </button>
-            <div className="pr-legend">
-              {[1, 2, 3, 4].map((g) => (
-                <div key={g}>
-                  <span className="pr-dot" style={{ background: GROUPS[g].bar }} />
-                  {g}: {GROUPS[g].name.toLowerCase()} ({["1 to 100", "101 to 500", "501 to 1,500", "over 1,500"][g - 1]})
-                </div>
-              ))}
+              {shared && <div className="pr-msg">{shared}</div>}
             </div>
-            <div className="pr-how">
-              Every word you ping gets a number. <b>1 is the secret word.</b> The lower the number, the closer your word is in meaning. One word a day, the same for everyone. Fewer guesses = more points.
-            </div>
-          </div>
-
-          <div className="pr-panel pr-bd">
-            <Drips />
-            <h3>TODAY · #{day}</h3>
-            <div className="pr-cap">{boards ? `${boards.players} ${boards.players === 1 ? "PLAYER" : "PLAYERS"} TODAY` : "LOADING..."}</div>
-            {boards && boards.top.length === 0 && <div className="pr-cap">NOBODY YET. BE THE FIRST.</div>}
-            {boards?.top.map((e, i) => (
-              <div key={e.name} className={`pr-line ${boards.mine?.name === e.name ? "pr-me" : ""}`}>
-                <span>
-                  {i + 1}. {e.name}
-                </span>
-                <span>
-                  {e.points} · {e.guesses}G
-                </span>
+            <aside className="pr-side">
+              <div className="pr-panel pr-center">
+                <Drips />
+                {radarPic}
+                {dogPic}
+                <div className="pr-dogsay">{dogSay}</div>
+                <button type="button" className="pr-sex" onClick={pickDog} aria-label="Switch dog: PINK BARK, PINK BARKILLA or BARKIE">
+                  <span className="pr-sym">{dog.sym}</span> {dog.name}
+                </button>
+                {legend}
+                {how}
               </div>
-            ))}
+              {boardPanels}
+            </aside>
           </div>
-          <div className="pr-panel pr-bd">
-            <Drips />
-            <h3>THIS WEEK</h3>
-            <div className="pr-cap">{boards ? (boards.daysLeft === 0 ? "LAST DAY OF THE WEEK" : `${boards.daysLeft} ${boards.daysLeft === 1 ? "DAY" : "DAYS"} LEFT · EVERY DAY'S POINTS ADD UP`) : ""}</div>
-            {boards && boards.week.length === 0 && <div className="pr-cap">NOBODY YET.</div>}
-            {boards?.week.map((e, i) => (
-              <div key={e.name} className={`pr-line ${boards.mine?.name === e.name ? "pr-me" : ""}`}>
-                <span>
-                  {i + 1}. {e.name}
-                </span>
-                <span>{e.points}</span>
-              </div>
-            ))}
-          </div>
-        </aside>
-      </div>
+        </>
+      )}
 
       {duelOpen && (
         <div className="pr-shopwrap" onClick={(e) => e.target === e.currentTarget && !duel && setDuelOpen(false)}>
@@ -1535,7 +1749,7 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
         .pr-root * { box-sizing: border-box; }
         /* OPENED FROM THE HOME SCREEN the page itself is locked to the screen (see Fullscreen.tsx), so THIS is what scrolls:
            the whole Pink Radar page, top to bottom, like in Safari. */
-        html.pm-standalone .pr-root { position: fixed; inset: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+        html.pm-standalone .pr-root:not(.pr-phone) { position: fixed; inset: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
         /* THE BACKGROUND PICTURE (public/radar/bg.jpg): behind everything, faded and a little soft so it doesn't pull focus.
            More of it: raise opacity (0.2 = faint, 0.5 = strong). Another picture: replace the file. */
         .pr-root::before { content: ""; position: fixed; inset: 0; background: url(/radar/bg.jpg) center top / auto 100vh repeat-x; opacity: 0.2; filter: blur(1px); pointer-events: none; z-index: 0; }
@@ -1573,22 +1787,8 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
           .pr-back { top: max(54px, calc(env(safe-area-inset-top, 0px) + 14px)); }
           .pr-root { padding-top: max(100px, calc(env(safe-area-inset-top, 0px) + 60px)); }
         }
-        .pr-wrap { width: 100%; max-width: 900px; display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; align-items: start; }
+        .pr-wrap { width: 100%; max-width: 980px; display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 18px; align-items: start; }
         .pr-side { display: grid; gap: 16px; }
-        /* on a phone: the radar and the dog on top (small), then the game, then the boards */
-        @media (max-width: 760px) {
-          /* (the page is a plain block here and no panel may be squeezed: on an iPhone the game panel got squashed flat
-             under the radar, because Safari shrank it to fit the screen's height) */
-          .pr-root { display: block; }
-          .pr-wrap { display: flex; flex-direction: column; align-items: stretch; height: auto; margin: 0 auto; gap: 22px; }
-          .pr-panel { width: 100%; box-sizing: border-box; flex: 0 0 auto; min-height: min-content; }
-          .pr-side { display: contents; }
-          .pr-center .pr-radar { display: block; margin: 0 auto; }
-          .pr-center { order: 1; }
-          .pr-main { order: 2; }
-          .pr-bd { order: 3; }
-          .pr-center .pr-legend, .pr-center .pr-how { display: none; }
-        }
         .pr-panel { background: #1c1030; border: 2px solid ${PINK}; padding: 14px; min-width: 0; position: relative; }
         /* the dripping goo: over the panel's edges, never in the way of a click (it hangs ${DRIP_ROOM}px below the panel) */
         .pr-drips { position: absolute; left: -2px; top: -2px; width: calc(100% + 4px); height: calc(100% + 4px + ${DRIP_ROOM}px); image-rendering: pixelated; pointer-events: none; z-index: 3; }
@@ -1624,24 +1824,24 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
         .pr-root .pr-tile { border: 2px solid #3a2658; background: none; padding: 8px 2px; text-align: center; display: block; width: 100%; margin: 0; }
         .pr-root .pr-tile.pr-sel, .pr-root .pr-coat.pr-sel { border-color: #fff; background: #2a1640; }
         .pr-tile b { display: block; font-size: 15px; margin-bottom: 4px; }
-        .pr-tile span { font-size: 5.5px; color: #b9a6d6; line-height: 1.6; display: block; }
+        .pr-tile span { font-size: 7px; color: #b9a6d6; line-height: 1.6; display: block; }
         .pr-chart { margin-top: 12px; border: 2px solid #3a2658; padding: 8px 8px 4px; background: #0b0614; }
         .pr-chart canvas { display: block; width: 100%; height: auto; cursor: pointer; }
-        .pr-cap { font-size: 6.5px; color: #b9a6d6; margin: 6px 0 2px; line-height: 1.7; }
+        .pr-cap { font-size: 7.5px; color: #b9a6d6; margin: 6px 0 2px; line-height: 1.7; }
         .pr-path { display: flex; flex-wrap: wrap; gap: 3px; margin: 12px 0 4px; }
         .pr-path i { width: 12px; height: 12px; display: block; }
         .pr-path .pr-leafsq { background: #5cff8a; outline: 2px solid #fff; }
         .pr-next { margin-top: 12px; font-size: 8px; color: #b9a6d6; } .pr-next b { color: #fff; }
         .pr-boards { margin: 0 0 12px; }
-        .pr-radar { width: 100%; max-width: 252px; height: auto; image-rendering: pixelated; }
+        .pr-radar { width: 100%; max-width: 300px; height: auto; cursor: pointer; display: block; margin: 0 auto; }
         .pr-dog { width: 100%; max-width: 252px; height: auto; image-rendering: pixelated; display: block; margin: 0 auto; }
         .pr-dogpic { width: 126px; max-width: 100%; height: auto; image-rendering: pixelated; display: block; margin: 0 auto; }
         .pr-dogsay { font-size: 8px; color: #ffd84a; min-height: 14px; margin: 2px 0 6px; }
         .pr-sex { font-size: 8px; }
         .pr-sym { font-family: system-ui, "Segoe UI Symbol", sans-serif; font-size: 13px; line-height: 1; vertical-align: -1px; }
-        .pr-legend { font-size: 6.5px; color: #b9a6d6; line-height: 2.1; text-align: left; margin-top: 12px; }
+        .pr-legend { font-size: 7.5px; color: #b9a6d6; line-height: 2.1; text-align: left; margin-top: 12px; }
         .pr-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; vertical-align: -1px; }
-        .pr-how { font-size: 7px; color: #d8cbee; line-height: 1.9; margin-top: 12px; text-align: left; }
+        .pr-how { font-size: 8px; color: #d8cbee; line-height: 1.9; margin-top: 12px; text-align: left; }
         .pr-line { display: flex; justify-content: space-between; gap: 8px; font-size: 8px; padding: 5px 0; border-bottom: 1px dashed #3a2658; }
         .pr-line.pr-me { color: #ffd84a; }
         .pr-shopwrap { position: fixed; inset: 0; background: rgba(5, 2, 10, 0.8); display: flex; align-items: center; justify-content: center; padding: 12px; z-index: 10; }
@@ -1651,78 +1851,87 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
         .pr-root .pr-coat { padding: 8px 4px; text-align: center; }
         .pr-coat b { display: block; font-size: 7px; margin: 4px 0; font-weight: normal; }
         .pr-coat span { font-size: 7px; color: #b4ff8c; }
-        /* (these phone rules come LAST on purpose, so they win over the normal sizes above) */
-        @media (max-width: 760px) {
-          /* PHONES, COMPACT: everything you need to play is on ONE screen, also with the keyboard open.
-             On top a low strip: the radar (left) and the dog (right). Right under it the box you type in.
-             All text and buttons are smaller. Only the leaderboards are further down the page. */
-          .pr-root { padding-left: 8px; padding-right: 8px; padding-bottom: 20px; font-size: 8px; touch-action: pan-y; }
-          .pr-wrap { gap: 14px; }
-          .pr-panel { padding: 9px; }
-          .pr-center { display: grid; grid-template-columns: 84px minmax(0, 1fr); column-gap: 10px; align-items: center; justify-items: center; padding: 7px 9px; }
-          .pr-center .pr-radar { grid-column: 1; grid-row: 1 / 4; max-width: 84px; margin: 0; }
-          .pr-center .pr-dog { grid-column: 2; max-width: 104px; }
-          .pr-center .pr-dogsay { grid-column: 2; font-size: 7px; min-height: 10px; margin: 0; }
-          .pr-center .pr-sex { grid-column: 2; }
-          .pr-root .pr-sex { font-size: 6.5px; padding: 4px 7px; }
-          .pr-sym { font-size: 10px; }
-          .pr-title { font-size: 14px; text-shadow: 2px 2px 0 #4a1a5c; }
-          .pr-sub { font-size: 6px; margin: 3px 0 7px; }
-          .pr-root h3 { font-size: 9px; }
-          .pr-root button { padding: 7px 8px; font-size: 7.5px; }
-          .pr-form { gap: 6px; }
-          .pr-form input { font-size: 11px; padding: 8px; }
-          .pr-msg { min-height: 12px; margin: 6px 0 2px; font-size: 7.5px; }
-          .pr-stats { gap: 10px; font-size: 6.5px; margin: 2px 0 5px; }
-          .pr-row { padding: 5px 7px; margin-top: 4px; font-size: 8.5px; }
-          .pr-lastwrap { margin: 6px 0; padding-bottom: 6px; }
-          .pr-tools { gap: 5px; margin-top: 7px; }
-          .pr-vs { padding: 6px; font-size: 6.5px; margin-bottom: 6px; line-height: 1.6; }
-          .pr-dash { padding: 8px; margin: 4px 0 8px; }
-          .pr-dash h2 { font-size: 10px; }
-          .pr-big { font-size: 6.5px; margin-bottom: 6px; }
-          .pr-tile b { font-size: 11px; margin-bottom: 2px; }
-          .pr-root .pr-tile { padding: 5px 2px; }
-          .pr-line { font-size: 7px; padding: 4px 0; }
-          .pr-cap { font-size: 6px; }
-          .pr-back { font-size: 7.5px; }
-        }
-        @media (max-width: 760px) and (pointer: coarse) {
-          .pr-back { padding: 8px 10px; top: calc(env(safe-area-inset-top, 0px) + 8px); }
-          .pr-root { padding-top: calc(env(safe-area-inset-top, 0px) + 48px); }
-        }
-        /* A PHONE HELD SIDEWAYS: the game on the left, the radar and the dog on the right, all of it on one screen.
-           (The leaderboards are under the dog: scroll for those.) */
-        @media (orientation: landscape) and (max-height: 520px) {
-          .pr-root { padding: 44px max(10px, env(safe-area-inset-right)) 16px max(10px, env(safe-area-inset-left)); font-size: 8px; touch-action: pan-y; }
-          .pr-back { top: 8px; padding: 7px 9px; font-size: 7.5px; }
-          .pr-wrap { grid-template-columns: minmax(0, 1fr) 210px; gap: 12px; }
-          .pr-side { gap: 14px; }
-          .pr-panel { padding: 9px; }
-          .pr-center .pr-radar { max-width: 118px; display: block; margin: 0 auto; }
-          .pr-center .pr-dog { max-width: 120px; }
-          .pr-center .pr-dogsay { font-size: 7px; min-height: 10px; margin: 0 0 3px; }
-          .pr-center .pr-legend, .pr-center .pr-how { display: none; }
-          .pr-root .pr-sex { font-size: 6.5px; padding: 4px 7px; }
-          .pr-sym { font-size: 10px; }
-          .pr-title { font-size: 14px; text-shadow: 2px 2px 0 #4a1a5c; }
-          .pr-sub { font-size: 6px; margin: 3px 0 7px; }
-          .pr-root h3 { font-size: 9px; }
-          .pr-root button { padding: 7px 8px; font-size: 7.5px; }
-          .pr-form { gap: 6px; }
-          .pr-form input { font-size: 11px; padding: 8px; }
-          .pr-msg { min-height: 12px; margin: 6px 0 2px; font-size: 7.5px; }
-          .pr-stats { gap: 10px; font-size: 6.5px; margin: 2px 0 5px; }
-          .pr-row { padding: 5px 7px; margin-top: 4px; font-size: 8.5px; }
-          .pr-lastwrap { margin: 6px 0; padding-bottom: 6px; }
-          .pr-tools { gap: 5px; margin-top: 7px; }
-          .pr-vs { padding: 6px; font-size: 6.5px; margin-bottom: 6px; line-height: 1.6; }
-          .pr-line { font-size: 7px; padding: 4px 0; }
-          .pr-cap { font-size: 6px; }
-        }
-        @media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
-          .pr-root { padding-top: 44px; }
-          .pr-back { top: 8px; }
+        .pr-legend i { font-style: normal; opacity: 0.65; margin-left: 4px; }
+        /* ============ ON A PHONE: AN APP ============ (these rules come last on purpose) */
+        .pr-root.pr-phone { position: fixed; left: 0; top: 0; right: 0; bottom: auto; height: 100dvh; min-height: 0; padding: 0; display: block; overflow: hidden; font-size: 10px; touch-action: manipulation; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+        .pr-app { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; max-width: 560px; margin: 0 auto; padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); }
+        .pr-top .pr-drips { z-index: 1; } .pr-top > :not(.pr-drips) { position: relative; z-index: 2; }
+        .pr-phone button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+        .pr-phone button:active:not(:disabled) { transform: translateY(2px); }
+        .pr-top { position: relative; background: #1c1030; border-bottom: 2px solid ${PINK}; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; padding: calc(env(safe-area-inset-top, 0px) + 8px) 14px 8px; flex: 0 0 auto; }
+        .pr-top .pr-ic { min-width: 44px; height: 44px; padding: 0 10px; display: flex; align-items: center; justify-content: center; gap: 6px; background: #1c1030; border: 2px solid #6a4c8c; color: #fff; text-decoration: none; font-size: 12px; }
+        .pr-top .pr-leafbtn { font-size: 10px; color: #b4ff8c; }
+        .pr-name { flex: 1; min-width: 0; text-align: center; }
+        .pr-name b { display: block; color: ${PINK}; font-size: 14px; font-weight: normal; text-shadow: 2px 2px 0 #4a1a5c; }
+        .pr-name span { display: block; margin-top: 5px; font-size: 8px; color: #b9a6d6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .pr-root.pr-phone .pr-fsauto { display: none; }
+        .pr-hero { position: relative; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; padding: 2px 10px 6px; }
+        .pr-phone .pr-radar { width: min(66vw, 35vh); max-width: none; height: auto; flex: 0 0 auto; image-rendering: auto; margin-right: 27vw; }
+        .pr-root.pr-phone .pr-pup { position: absolute; right: 8px; bottom: 6px; width: 34vw; max-width: 170px; background: none; border: 0; padding: 0; text-align: center; font-size: 8px; color: #d8cbee; }
+        .pr-pup em { display: inline-block; font-style: normal; font-size: 8px; line-height: 1.5; color: #1c1030; background: #fff; padding: 5px 7px; margin-bottom: 5px; position: relative; max-width: 100%; }
+        .pr-pup em::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 6px; height: 6px; background: #fff; }
+        .pr-phone .pr-dog { max-width: none; width: 100%; }
+        .pr-phone .pr-pup > span { display: block; margin-top: 4px; white-space: nowrap; }
+        .pr-ask { flex: 0 0 auto; padding: 4px 10px 2px; }
+        /* 16px and not smaller: an iPhone zooms the whole page in when you tap a box with smaller letters */
+        .pr-phone input { font-size: 16px !important; }
+        .pr-phone .pr-form input { height: 50px; padding: 0 12px; border-color: ${PINK}; background: rgba(11,6,20,0.92); border-radius: 0; -webkit-appearance: none; }
+        .pr-phone .pr-form .pr-go { min-width: 84px; height: 50px; font-size: 12px; padding: 0 12px; }
+        .pr-phone .pr-msg { font-size: 9px; line-height: 1.6; min-height: 15px; margin: 8px 0 4px; }
+        .pr-list { flex: 1 1 0; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 4px 10px 14px; touch-action: pan-y; }
+        .pr-list small { display: block; font-size: 8px; color: #b9a6d6; margin: 8px 0 2px; }
+        .pr-phone .pr-row { padding: 0 11px; min-height: 36px; margin-top: 5px; font-size: 11px; }
+        .pr-phone .pr-lastwrap { margin: 0 0 6px; padding-bottom: 10px; }
+        .pr-phone .pr-lastwrap .pr-row { min-height: 44px; font-size: 13px; }
+        .pr-phone .pr-row.pr-last { animation: pr-land 0.35s ease-out; }
+        @keyframes pr-land { 0% { transform: scale(1.05); } 100% { transform: none; } }
+        .pr-tabs { flex: 0 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 8px 10px calc(env(safe-area-inset-bottom, 0px) + 8px); background: #140a22; border-top: 2px solid #3a2658; }
+        .pr-root.pr-phone .pr-tabs button { height: 46px; padding: 0 2px; font-size: 8px; }
+        /* the keyboard is open: a small radar, no buttons, so your words stay in view */
+        .pr-keys .pr-tabs { display: none; }
+        .pr-keys .pr-top { padding: 4px 10px; } .pr-keys .pr-top .pr-ic { height: 34px; } .pr-keys .pr-name span { display: none; }
+        .pr-keys .pr-hero { justify-content: flex-start; padding-bottom: 2px; }
+        .pr-root.pr-phone.pr-keys .pr-radar { width: min(38vw, 27vh); margin: 0 0 0 6px; }
+        .pr-root.pr-phone.pr-keys .pr-pup { width: 30vw; right: 14vw; bottom: 0; } .pr-keys .pr-pup > span { display: none !important; }
+        .pr-isover .pr-hero { padding-bottom: 8px; }
+        .pr-root.pr-phone.pr-isover .pr-radar { width: min(50vw, 26vh); margin-right: 34vw; }
+        .pr-phone .pr-how { font-size: 9.5px; line-height: 2; margin-top: 8px; }
+        .pr-phone .pr-legend { font-size: 9px; line-height: 2.5; margin-top: 10px; }
+        .pr-phone .pr-dot { width: 10px; height: 10px; }
+        .pr-phone .pr-vs { font-size: 8.5px; margin: 4px 0 8px; }
+        .pr-phone .pr-dash { margin: 2px 0 10px; }
+        .pr-phone .pr-dash h2 { font-size: 13px; } .pr-phone .pr-big { font-size: 9px; }
+        .pr-phone .pr-tiles { grid-template-columns: repeat(2, 1fr); } .pr-phone .pr-tiles > :last-child { grid-column: 1 / 3; }
+        .pr-phone .pr-tile span { font-size: 8px; } .pr-root.pr-phone .pr-tile { min-height: 48px; }
+        .pr-phone .pr-cap { font-size: 8px; }
+        .pr-phone .pr-tools button { min-height: 44px; font-size: 9px; flex: 1 1 auto; }
+        .pr-phone .pr-next { font-size: 9px; }
+        .pr-phone .pr-line { font-size: 10px; padding: 9px 0; }
+        .pr-phone h3 { font-size: 13px; }
+        .pr-sheetwrap { position: absolute; inset: 0; z-index: 8; background: rgba(5,2,10,0.72); display: flex; align-items: flex-end; }
+        .pr-sheet { position: relative; width: 100%; max-height: 82%; overflow-y: auto; overscroll-behavior: contain; background: #1c1030; border-top: 3px solid ${PINK}; padding: 18px 14px calc(env(safe-area-inset-bottom, 0px) + 18px); animation: pr-up 0.18s ease-out; }
+        @keyframes pr-up { 0% { transform: translateY(40%); } 100% { transform: none; } }
+        .pr-sheet .pr-panel { border: 0; padding: 0; background: none; margin-bottom: 22px; } .pr-sheet .pr-drips { display: none; }
+        .pr-root.pr-phone .pr-x { position: absolute; right: 8px; top: 8px; width: 44px; height: 44px; padding: 0; font-size: 14px; z-index: 2; font-family: system-ui, sans-serif; }
+        .pr-menu { display: grid; gap: 8px; } .pr-menu h3 { margin-bottom: 10px; }
+        .pr-root.pr-phone .pr-menu button { min-height: 50px; font-size: 10px; text-align: left; padding: 0 14px; }
+        .pr-root.pr-phone .pr-menu .pr-quit { border-color: #8a2c4c; color: #ff9ab4; }
+        .pr-phone .pr-shopwrap { padding: 8px; position: absolute; } .pr-phone .pr-shop { max-height: 96%; padding: 14px 12px; overscroll-behavior: contain; }
+        .pr-phone .pr-coat b, .pr-phone .pr-coat span { font-size: 8.5px; }
+        /* A PHONE HELD SIDEWAYS: the radar on the left, the words on the right */
+        /* (at least 540px wide: with the keyboard open, a small phone held upright is also "wider than it is high") */
+        @media (orientation: landscape) and (max-height: 520px) and (min-width: 540px) {
+          .pr-app { max-width: none; display: grid; grid-template-columns: minmax(200px, 44vh) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; column-gap: 12px; }
+          .pr-top { grid-column: 1 / 3; padding: 4px 10px; } .pr-top .pr-ic { height: 34px; }
+          .pr-name { display: flex; justify-content: center; gap: 14px; align-items: center; } .pr-name span { margin: 0; }
+          .pr-hero { grid-column: 1; grid-row: 2 / 5; align-items: flex-start; padding: 0 0 0 10px; }
+          .pr-root.pr-phone .pr-radar, .pr-root.pr-phone.pr-isover .pr-radar { width: min(100%, calc(100vh - 118px)); margin: 0; }
+          .pr-root.pr-phone.pr-keys .pr-radar { width: min(100%, calc(var(--vvh, 50vh) - 50px)); }
+          .pr-root.pr-phone .pr-pup { bottom: 2px; right: 0; width: 92px; } .pr-pup > span { display: none !important; }
+          .pr-ask { grid-column: 2; grid-row: 2; padding: 0 10px 0 0; } .pr-list { grid-column: 2; grid-row: 3; padding: 0 10px 8px 0; }
+          .pr-tabs { grid-column: 2; grid-row: 4; padding: 5px 10px 5px 0; background: none; border: 0; } .pr-root.pr-phone .pr-tabs button { height: 36px; }
+          .pr-phone .pr-form input, .pr-phone .pr-form .pr-go { height: 40px; }
+          .pr-phone .pr-msg { margin: 4px 0; }
         }
       `}</style>
     </div>

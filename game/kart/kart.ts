@@ -211,7 +211,7 @@ const UW = 480; // the menus, numbers and buttons are laid out on a 480 x 270 gr
 const UH = 270;
 // THE LOOK AND FEEL OF THE DRIVING. Change a number, 0 = off:
 const DETAIL = 3; // how fine the picture is on a computer: 1 = the old chunky 480 x 270, 3 = three times as fine
-const DETAIL_HILLS = 2; // ...and on the mountain maps, which are the most work (phones always use 1; a slow computer steps down by itself)
+const DETAIL_HILLS = 2; // ...and on the mountain maps and the sea, which are the most work (phones always use 1; a slow computer steps down by itself)
 const BANK = 0.032; // how far the whole view leans into a curve
 const LEAN = 0.075; // how far a kart leans into a curve
 const STEER_EASE = 11; // how softly the wheel turns with the keys (lower = softer, 0 = instant like before)
@@ -219,7 +219,8 @@ const BLOOM = 0.3; // the soft neon glow around bright colours (computers only)
 const HORIZON = 100;
 const FOCAL = 260;
 const CAM_H = 34;
-const SMOKE_TALL = 9; // SMOKE OCEAN: how high the waves rise (world units; a kart is about 19 tall)
+const SEA_DROP = 15; // SMOKE OCEAN: how far below the road the sea lies (world units). Keep it bigger than SMOKE_TALL, or the waves reach the road
+const SMOKE_TALL = 10; // SMOKE OCEAN: how high the waves rise (world units; a kart is about 19 tall)
 const CAM_BACK = 65; // how far the camera sits behind your kart
 const PITCH_UP = 60; // HILLS: how far the camera may tilt down over a crest (pixels the horizon moves up)
 const MAX_ROWS = BH - HORIZON + PITCH_UP; // the most ground rows there can be on screen
@@ -292,6 +293,7 @@ const MENU_TOP = (UH - 160) / 2; // the pause menu sits in a 160-tall block in t
 const FX_BAR = [216, 80] as const; // the FX VOLUME slider in the pause menu: where its bar starts, how long it is
 const BOMB_SPLASH = 74; // THE 808 BOMB: how far its blast reaches (world units; it was 46, a kart is about 20 wide)
 const TUNE_TIME = 1.7; // AUTOTUNE: how long a hit kart keeps wobbling in rainbow colours (seconds)
+const MUTE_FLY = 1.25; // THE MUTE SPELL: seconds from leaving the car to landing on somebody
 const SPIN_TIME = 1.0; // a spin-out: two full turns, always this long
 const GO_TIME = 3; // the countdown: 3 (0s) 2 (1s) 1 (2s) GO (3s)
 const REV_FROM = 1; // hold the gas from when the 2 shows = ROCKET START. Earlier = TOO EARLY, the engine chokes
@@ -396,7 +398,7 @@ type Kart = {
   wasUp?: boolean;
 };
 type Thing = {
-  kind: "vinyl" | "wall" | "bomb" | "mic" | "boom" | "wave";
+  kind: "vinyl" | "wall" | "bomb" | "mic" | "boom" | "wave" | "mute";
   x: number;
   y: number;
   vx: number;
@@ -407,10 +409,12 @@ type Thing = {
   life: number;
   owner: Kart;
   idx: number;
+  to?: Kart; // THE MUTE SPELL: the racer this eye is flying to
+  from?: [number, number, number]; // ...and where it left (x, y, height)
   id: string; // online: the same item has the same id on every screen
   tune?: boolean; // the boom of an AUTOTUNE hit (not the bomb's)
 };
-type Sprite = { hue?: number; sink?: boolean; sy?: number; low?: boolean; glow?: string; glowK?: number; shade?: number; sway?: number; far?: boolean; img: Img; sx: number; sw: number; sh: number; x: number; y: number; k: number; lift: number; flip: boolean; shadow: boolean; squash?: number; kart?: boolean; rot?: number };
+type Sprite = { sea?: boolean; hue?: number; sink?: boolean; sy?: number; low?: boolean; glow?: string; glowK?: number; shade?: number; sway?: number; far?: boolean; img: Img; sx: number; sw: number; sh: number; x: number; y: number; k: number; lift: number; flip: boolean; shadow: boolean; squash?: number; kart?: boolean; rot?: number };
 
 // THE GRAIN: fine texture on the ground right in front of you (little pits, scratches and grit, 4 to a game pixel), so the
 // road looks like a road up close. 128 = no change.
@@ -506,6 +510,23 @@ export class KartGame {
   private fines = new Map<Img, HTMLCanvasElement>(); // your pictures, made twice as fine (computers only)
   private fineAt = -1;
   private maxQ = 3; // the finest this computer has shown it can do
+  private halves = new Map<Img, HTMLCanvasElement>();
+  // FAR AWAY THINGS are drawn from a smaller copy of their picture. (From the big one only every 3rd or 4th pixel would be
+  // used, a different one every moment: that was the BLINKING snow on the trees.)
+  private halfOf(im: Img): HTMLCanvasElement {
+    let c = this.halves.get(im);
+    if (!c) {
+      c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(im.width / 2));
+      c.height = Math.max(1, Math.round(im.height / 2));
+      const g = c.getContext("2d")!;
+      g.imageSmoothingEnabled = true;
+      g.imageSmoothingQuality = "high";
+      g.drawImage(im, 0, 0, c.width, c.height);
+      this.halves.set(im, c);
+    }
+    return c;
+  }
   private grain = makeGrain();
   // a picture twice as fine (made the first time it's needed, one a frame, so nothing ever stutters)
   private fineOf(im: Img): HTMLCanvasElement | null {
@@ -547,6 +568,7 @@ export class KartGame {
   driver = "mane"; // who you drive as (picked in the kart menu)
   private seaHt = new Uint8Array(0);
   private seaCol = new Uint32Array(0); // SMOKE OCEAN: each sea pixel's own colour (the waves are drawn from it)
+  private sideMap = new Uint8Array(0);
   private seaTop = new Int16Array(BW); // SMOKE OCEAN: per column, how high the nearer waves already reach // SMOKE OCEAN: how high the smoke stands at each pixel of the ground picture
   private mini!: HTMLCanvasElement;
   private pal!: Pal;
@@ -889,7 +911,7 @@ export class KartGame {
     for (const it of ITEMS) (this.img[`item-${it}`] as { pkRes?: number }).pkRes = this.img[`item-${it}`].width / 48;
     (this.img["props"] as { pkRes?: number }).pkRes = this.img["props"].height / 64;
     // FROZEN FREQUENCY's things are drawn at triple detail
-    for (const [n, h] of [["icecrystal", 96], ["icegate", 150], ["icespeaker", 84], ["snowpine", 80], ["snowman", 68]] as [string, number][]) (this.img[n] as { pkRes?: number }).pkRes = this.img[n].height / h;
+    for (const [n, h] of [["icecrystal", 96], ["icegate", 150], ["icespeaker", 84], ["snowpine", 80], ["snowman", 68], ["pine", 80]] as [string, number][]) (this.img[n] as { pkRes?: number }).pkRes = this.img[n].height / h;
     this.useTrack(0);
     // kart colours
     // skin 0 = the drawing as it is, skins 1 - 7 = the same kart in another colour
@@ -1474,7 +1496,7 @@ export class KartGame {
     this.slope = 0;
     this.ground = p.ground;
     this.pads = p.pads;
-    const wantQ = Math.min(this.maxQ, p.track.terrain || p.track.hill ? DETAIL_HILLS : DETAIL);
+    const wantQ = Math.min(this.maxQ, p.track.terrain || p.track.hill || p.track.water ? DETAIL_HILLS : DETAIL);
     if (wantQ !== this.q && this.buf) this.setDetail(wantQ);
     this.mips = p.mips ??= this.makeMips(p.ground, p.gsize);
     this.gsize = p.gsize;
@@ -1590,6 +1612,7 @@ export class KartGame {
 
     for (const k of this.karts) {
       if (k.ctl === "remote") {
+        if (k.blind > 0) k.blind -= dt; // (the MUTE eye on their head wears off here too)
         this.stepRemote(k);
         continue;
       }
@@ -1963,8 +1986,14 @@ export class KartGame {
       for (const o of this.karts) if (o !== k && Math.abs(o.alt - k.alt) < 30 && Math.hypot(o.x - ev.x, o.y - ev.y) < 150) this.hit(o, 1.1);
     }
     if (ev.kind === "mute") {
-      for (const o of this.karts) if (o !== k && !o.finished && this.mine(o)) o.blind = 3.5;
-      if (!k.player) this.say(this.online ? `${k.name} MUTED YOU!` : "MUTED!", 1.2);
+      // one eye jumps out of the car for every other racer: up, over, and down on their head. It works the moment it lands
+      let n = 0;
+      for (const o of this.karts)
+        if (o !== k && !o.finished && !o.left) {
+          this.things.push({ kind: "mute", x: ev.x, y: ev.y, vx: 0, vy: 0, z: 10, alt: 0, t: -n * 0.09, life: MUTE_FLY, owner: k, to: o, from: [ev.x, ev.y, 10 + (ev.h ?? 0)], idx: n, id: `${ev.id}-${n}` });
+          n++;
+        }
+      if (k !== this.me) this.say("MUTE INCOMING!", 0.9);
     }
   }
 
@@ -2044,6 +2073,29 @@ export class KartGame {
     const N = C.length;
     for (const t of this.things) {
       t.t += dt;
+      if (t.kind === "mute") {
+        const o = t.to!, [fx, fy, fh] = t.from!;
+        if (o.left || o.finished) {
+          t.t = t.life;
+          continue;
+        }
+        // first it leaps out of the car and fans out, then it flies to them, waits over their head for a blink, and drops
+        const f = clamp(t.t / t.life, 0, 1), go = clamp((f - 0.12) / 0.62, 0, 1), k = go * go * (3 - 2 * go), a = t.owner.a + (t.idx - 2) * 0.55;
+        const out = Math.sin(Math.min(1, f / 0.5) * Math.PI) * 26;
+        t.x = fx + (o.x - fx) * k + Math.cos(a) * out;
+        t.y = fy + (o.y - fy) * k + Math.sin(a) * out;
+        const over = o.alt + 46, fall = clamp((f - 0.8) / 0.2, 0, 1);
+        t.z = (fh + (over - fh) * Math.min(1, f / 0.3)) * (1 - fall * fall) + (o.alt + 16) * fall * fall + Math.sin(k * Math.PI) * 14;
+        if (t.t >= t.life) {
+          // PLOP
+          o.blind = 3.5; // (another player's kart: here only so you see the eye sitting on it, their own screen does the rest)
+          if (o === this.me) {
+            buzz();
+            this.say(this.online ? `${t.owner.name} MUTED YOU!` : "MUTED!", 1.2);
+          } else if (t.owner === this.me) this.say(`MUTED ${o.name}!`, 0.7);
+        }
+        continue;
+      }
       if (t.kind === "bomb") {
         t.x += t.vx * dt;
         t.y += t.vy * dt;
@@ -2960,6 +3012,328 @@ export class KartGame {
     this.bctx.drawImage(this.tcanvas, 0, 0, BW, BH);
   }
 
+  // THE GROUND of a flat map: road, field, void or sea, pixel by pixel
+  private flatGround({ camX, camY, camZ, camH, dx, dy, rx, ry, F, zf, off, rows, hills }: { camX: number; camY: number; camZ: number; camH: number; dx: number; dy: number; rx: number; ry: number; F: number; zf: number; off: number; rows: number; hills: boolean }) {
+    const terrain = false, pal = this.pal, R = this.q, RW = this.rw, S = this.gsize, gs = this.gs, out = this.frame32, G = this.ground, rowZ = this.rowZ, rowH = this.rowH;
+    const types = this.types, TH = this.track.size / 2, grain = this.grain;
+    if (this.pads && !terrain) this.runPads(G, this.pads, performance.now() / 1000);
+    const mask = this.mask, seed = this.seedMap;
+    const outside = this.track.outside ?? 0; // what's past the edge of the map: more field (0) or the void (3)
+    // far away the ground fades into the haze: pink over the field, deep purple in the void
+    const FOG_R = Math.round(pal.fog[0] + (pal.vfog[0] - pal.fog[0]) * zf), FOG_G = Math.round(pal.fog[1] + (pal.vfog[1] - pal.fog[1]) * zf), FOG_B = Math.round(pal.fog[2] + (pal.vfog[2] - pal.fog[2]) * zf);
+    const water = !!this.track.water, seaT = performance.now() / 1000, seaSplit = this.track.seaSplit ?? 0;
+    // SMOKE OCEAN: how high the smoke stands at each pixel (filled in below, used for the smoke waves)
+    if (water && this.seaHt.length !== out.length) this.seaHt = new Uint8Array(out.length);
+    const seaHt = this.seaHt;
+    if (water) seaHt.fill(0);
+    const seaK = (camZ + SEA_DROP) / camZ; // (the sea lies lower than the road, so looking at the same spot of the screen you see further out)
+    let seaLast = -2, seaC = 0;
+    if (water && this.seaCol.length !== out.length) this.seaCol = new Uint32Array(out.length);
+    const seaCol = this.seaCol;
+    const [fogAt, fogLen] = this.track.fog ?? [500, 2600]; // (HOTBOX HIGHWAY: thick smoke, so the haze starts close)
+    for (let r = 0; r < (terrain ? 0 : rows); r++) {
+      const z = rowZ[r];
+      const stepX = (rx * z) / F, stepY = (ry * z) / F;
+      // far rows read the smaller ground pictures (otherwise the road sparkles and crawls in the distance)
+      const fuzz = (z / F) * gs * Math.sqrt(Math.max(1, z / camH));
+      const L = fuzz < 1.6 ? 0 : fuzz < 3.2 ? 1 : fuzz < 6.4 ? 2 : 3, GL = this.mips[L] ?? G, SL = S >> L;
+      const nearK = Math.max(0, 1.15 * (1 - z / 170)); // (the grain fades out with the distance)
+      const close = R > 1 && z < 170; // (near the camera: smooth edges)
+      let wx = camX + dx * z - stepX * (RW / 2), wy = camY + dy * z - stepY * (RW / 2);
+      const fog = z > fogAt ? Math.min(0.85, (z - fogAt) / fogLen) : 0;
+      const f256 = (fog * 256) | 0, inv = 256 - f256;
+      // THE VOID has no ground: it's the haze at the horizon, getting darker towards your feet
+      const vd = Math.min(1, r / (70 * R));
+      const voidC = 0xff000000 | (Math.round(FOG_B + (pal.vdeep[2] - FOG_B) * vd) << 16) | (Math.round(FOG_G + (pal.vdeep[1] - FOG_G) * vd) << 8) | Math.round(FOG_R + (pal.vdeep[0] - FOG_R) * vd);
+      let o = r * RW;
+      for (let x = 0; x < RW; x++, o++) {
+        const ix = (wx * gs) | 0, iy = (wy * gs) | 0;
+        let c: number;
+        let field = 1;
+        let t = outside;
+        const inside = ix >= 0 && iy >= 0 && ix < S && iy < S;
+        if (inside) {
+          t = types[((wy | 0) >> 1) * TH + ((wx | 0) >> 1)];
+          if (close) {
+            // the edge of the road: rounded between the squares of the surface map, so curves are curves
+            const ax = wx * 0.5 - 0.5, ay = wy * 0.5 - 0.5, jx = ax | 0, jy = ay | 0;
+            if (ax >= 0 && ay >= 0 && jx < TH - 1 && jy < TH - 1) {
+              const q0 = jy * TH + jx, t0 = types[q0], t1 = types[q0 + 1], t2 = types[q0 + TH], t3 = types[q0 + TH + 1];
+              if (t0 !== t1 || t0 !== t2 || t0 !== t3) {
+                const gx = ax - jx, gy = ay - jy, w3 = gx * gy, w1 = gx - w3, w2 = gy - w3, w0 = 1 - w1 - w2 - w3;
+                const wv = (t0 === 3 ? w0 : 0) + (t1 === 3 ? w1 : 0) + (t2 === 3 ? w2 : 0) + (t3 === 3 ? w3 : 0);
+                const wf = (t0 === 0 ? w0 : 0) + (t1 === 0 ? w1 : 0) + (t2 === 0 ? w2 : 0) + (t3 === 0 ? w3 : 0);
+                t = wv > 0.5 ? 3 : wf > 1 - wv - wf ? 0 : 1;
+              }
+            }
+          }
+        }
+        if (t === 3) {
+          field = 2;
+          if (water) {
+            // the sea: moving waves, fading into the haze far away
+            // west: water, east: smoke (mixed pixel by pixel over a wide band, so the change is soft)
+            // (worked out on every other pixel only: the one in between copies its neighbour, half the work, same look)
+            if (x & 1 && seaLast === o - 1) {
+              c = seaC;
+              seaHt[o] = seaHt[o - 1];
+            } else if (r & 1 && r > 0 && mask[o - RW] === 2 && seaHt[o - RW]) {
+              // (and every other row copies the row above, haze and all: a quarter of the work in all)
+              out[o] = seaCol[o] = seaCol[o - RW];
+              seaHt[o] = seaHt[o - RW];
+              mask[o] = field;
+              seed[o] = 0;
+              seaLast = -2;
+              wx += stepX;
+              wy += stepY;
+              continue;
+            } else {
+              const qx = camX + (wx - camX) * seaK, qy = camY + (wy - camY) * seaK;
+              const sm = seaSplit ? (qx - seaSplit) / 420 + 0.5 : 1;
+              c = seaC = waterPixel(qx, qy, seaT, sm >= 1 || (sm > 0 && ((((qx | 0) * 73856093) ^ ((qy | 0) * 19349663)) & 1023) < sm * 1024));
+              seaHt[o] = (seaHeight() * 255) | 0;
+            }
+            seaLast = o;
+            if (f256) {
+              const cr = ((c & 255) * inv + FOG_R * f256) >> 8;
+              const cg = (((c >> 8) & 255) * inv + FOG_G * f256) >> 8;
+              const cb = (((c >> 16) & 255) * inv + FOG_B * f256) >> 8;
+              c = 0xff000000 | (cb << 16) | (cg << 8) | cr;
+            }
+            out[o] = c;
+            seaCol[o] = c;
+            mask[o] = field;
+            seed[o] = 0;
+            wx += stepX;
+            wy += stepY;
+            continue;
+          }
+          // void: far-away stars that turn with you but never come closer
+          let h = Math.imul(((x / R) | 0) + (off | 0), 374761393) + Math.imul((r / R) | 0, 668265263);
+          h = Math.imul(h ^ (h >>> 13), 1274126177);
+          c = r > 6 * R && ((h ^ (h >>> 16)) & 1023) === 0 ? ((h >>> 20) & 1 ? 0xffdc96ff : 0xffb4ffaa) : voidC;
+        } else {
+          if (inside) {
+            if (close) {
+              const gx = wx * gs - 0.5, gy = wy * gs - 0.5, jx = Math.floor(gx), jy = Math.floor(gy);
+              c = blend4(G, S, jx, jy, gx - jx, gy - jy);
+              if (t !== 2) {
+                const m = 256 + (((grain[(((wy * 4) & 255) << 8) + ((wx * 4) & 255)] - 128) * nearK) | 0);
+                const r0 = ((c & 255) * m) >> 8, g0 = (((c >> 8) & 255) * m) >> 8, b0 = (((c >> 16) & 255) * m) >> 8;
+                c = 0xff000000 | ((b0 > 255 ? 255 : b0) << 16) | ((g0 > 255 ? 255 : g0) << 8) | (r0 > 255 ? 255 : r0);
+              }
+            } else c = GL[(iy >> L) * SL + (ix >> L)];
+            if (t) field = 0;
+          } else c = ((ix % 96) + 96) % 96 < 3 || ((iy % 96) + 96) % 96 < 3 ? pal.farLine : pal.farDark; // past the map: more dark field
+          if (f256) {
+            const cr = ((c & 255) * inv + FOG_R * f256) >> 8;
+            const cg = (((c >> 8) & 255) * inv + FOG_G * f256) >> 8;
+            const cb = (((c >> 16) & 255) * inv + FOG_B * f256) >> 8;
+            c = 0xff000000 | (cb << 16) | (cg << 8) | cr;
+          }
+        }
+        out[o] = c;
+        mask[o] = field;
+        seed[o] = ((ix >> 2) * 7 + (iy >> 2) * 13) & 255; // which clump of grass this spot belongs to
+        wx += stepX;
+        wy += stepY;
+      }
+      // HILLS: slopes facing you are lit, slopes facing away are in shade
+      if (hills && r > 0) {
+        const sl = (rowH[r - 1] - rowH[r]) / Math.max(1, rowZ[r - 1] - rowZ[r]);
+        const f = Math.round(clamp(1 + sl * 2.4, 0.6, 1.35) * 256);
+        if (f !== 256)
+          for (let o2 = r * RW, end = o2 + RW; o2 < end; o2++) {
+            const c = out[o2];
+            out[o2] = 0xff000000 | (Math.min(255, (((c >> 16) & 255) * f) >> 8) << 16) | (Math.min(255, (((c >> 8) & 255) * f) >> 8) << 8) | Math.min(255, ((c & 255) * f) >> 8);
+          }
+      }
+    }
+    // ---- EDGES. The field sits higher than the road: a fringe of dark grass with pink tips stands up along the edge and sways.
+    // Over the void the road (and the field) is a floating slab: you see its dark side wherever it ends towards you.
+    const sway = performance.now() / 1000;
+    if (water && this.sideMap.length !== out.length) this.sideMap = new Uint8Array(out.length);
+    const side = this.sideMap; // (where you see the side of the road: the waves don't wash over it)
+    if (water) side.fill(0);
+    for (let r = 2; r < (terrain ? 0 : rows); r++) {
+      const z = rowZ[r];
+      const tall = (GRASS_TALL * F) / z; // how tall a blade is on screen at this distance
+      const thick = Math.max(1, Math.round(((water ? SEA_DROP - 3 : SLAB_THICK) * F) / z)); // how thick the slab looks at this distance
+      const row = r * RW;
+      for (let x = 0; x < RW; x++) {
+        const o = row + x;
+        const here = mask[o], above = mask[o - RW];
+        if (here === above) continue;
+        if (here === 2 || above === 2) {
+          if (here === 2)
+            for (let k = 0; k < thick && r + k < rows; k++) {
+              if (k && mask[o + k * RW] !== 2) break; // (never over a piece of road that's nearer)
+              out[o + k * RW] = k < R ? pal.lip : (seed[o - RW] & 3) === 0 ? pal.rib : pal.side;
+              if (water) side[o + k * RW] = 1;
+            }
+          continue;
+        }
+        if (z > 620) continue; // too far away to see blades
+        // the field pixel right at the edge decides how its clump looks
+        const sd = here ? seed[o] : seed[o - RW];
+        const wave = 0.75 + 0.25 * Math.sin(sway * 4 + sd * 0.7 + (x / R) * 0.05);
+        const h = Math.max(1, Math.round(tall * (0.45 + (sd & 7) / 9) * wave));
+        if (!here) {
+          // field behind the road: a dark bank facing you, grass on top of it
+          const bank = Math.max(1, Math.round(tall * 0.35));
+          for (let k = 0; k < bank && r + k < rows; k++) out[o + k * RW] = pal.gBank;
+        }
+        for (let k = 1; k <= h && r - k >= 0; k++) out[o - k * RW] = k > h - R ? pal.gTip : k > h - 2 * R && h > 3 ? pal.gMid : pal.gDark;
+      }
+    }
+    // ---- SMOKE WAVES (SMOKE OCEAN): every bit of smoke stands up out of the sea by its height, far rows first, so nearer
+    // waves hide the ones behind them (never the road: that lies higher). Its top edge catches the light.
+    // (nearest rows first: each column remembers how high the nearer waves already reach, so every pixel is painted once)
+    if (water) this.waves(out, rows, rowZ, seaK, F);
+  }
+
+  // SMOKE OCEAN: the waves stand up out of the sea
+  private waves(out: Uint32Array, rows: number, rowZ: Float32Array | Float64Array | number[], seaK: number, F: number) {
+    const RW = this.rw, R = this.q, mask = this.mask, side = this.sideMap, seaHt = this.seaHt, seaCol = this.seaCol;
+    {
+      const colTop = this.seaTop;
+      colTop.fill(rows);
+      for (let r = rows - 1; r >= 1; r--) {
+        const z = rowZ[r];
+        const scale = (SMOKE_TALL * F) / (z * seaK);
+        if (scale < 0.6) break;
+        const row = r * RW;
+        for (let x = 0; x < RW; x++) {
+          const o = row + x;
+          const h = seaHt[o];
+          if (!h) continue;
+          const up = Math.min(20 * R, Math.round((h / 255) * scale));
+          if (up < 1) continue;
+          const top = r - up, upto = Math.min(r, colTop[x]);
+          if (top >= upto) continue;
+          const c = seaCol[o];
+          const cr = c & 255, cg = (c >> 8) & 255, cb = (c >> 16) & 255;
+          // the side of the wave is in shadow at the bottom and lights up towards its rounded top
+          for (let yy = Math.max(0, top); yy < upto; yy++) {
+            const q = yy * RW + x;
+            if (mask[q] !== 2 || side[q]) continue; // THE ROAD LIES HIGHER: a wave can never cover it
+            const k = r - yy;
+            const f = k > up - R ? 1.18 : 0.72 + 0.3 * (k / up);
+            out[yy * RW + x] = 0xff000000 | (Math.min(255, (cb * f) | 0) << 16) | (Math.min(255, (cg * f) | 0) << 8) | Math.min(255, (cr * f) | 0);
+            mask[yy * RW + x] = 2;
+          }
+          colTop[x] = top < 0 ? 0 : top;
+        }
+      }
+    }
+  }
+
+  // everything standing beside the road, plus the items lying around and flying.
+  // (Its own function on purpose: when drawWorld gets too long the browser stops making it fast, and every map gets slow)
+  private standing(list: Sprite[], now: number, beat: number, rx: number, ry: number) {
+    // big things standing around: ghost ships and tentacles (SMOKE OCEAN), speakers and equalizer towers (808 TEMPLE)
+    for (const d of this.track.decor ?? []) {
+      if (d[2] === "ship") list.push({ img: this.img["ghostship"], sx: 0, sw: 72, sh: 46, x: d[0], y: d[1], k: d[3], lift: -7 + Math.sin(now / 700 + d[0]) * 3, flip: d[0] % 2 === 0, shadow: false, sea: true });
+      else if (d[2] === "speaker") list.push({ img: this.img["speaker"], sx: beat < 0.2 ? 80 : 0, sw: 80, sh: 112, x: d[0], y: d[1], k: d[3] / 2, lift: 0, flip: false, shadow: true });
+      // (808 TEMPLE's speakers, towers, gates and pillars are 3D renders at double detail: public/kart/speaker.png etc.)
+      // TATRA TRIP: mountain goats up on the rock (now and then one looks up from grazing), a bear sitting at the forest edge
+      // (sniffing the air), and the log cabin with smoke coming out of its chimney
+      else if (d[2] === "goat" || d[2] === "bear") {
+        // they walk back and forth along the slope (d[3] = which way), slowing down at each end; a goat stops to graze
+        // there, a bear sits down for a rest before it walks back
+        const goat = d[2] === "goat";
+        const range = goat ? 55 : 85, speed = goat ? 0.13 : 0.09;
+        const ph = (now / 1000) * speed + d[0] * 0.013;
+        const off = Math.sin(ph) * range, vel = Math.cos(ph);
+        const wx = d[0] + Math.cos(d[3]) * off, wy = d[1] + Math.sin(d[3]) * off;
+        const walking = Math.abs(vel) > (goat ? 0.35 : 0.3);
+        // facing: which way it's going across the screen
+        const right = (Math.cos(d[3]) * rx + Math.sin(d[3]) * ry) * vel > 0;
+        const step = Math.floor(now / (goat ? 230 : 320)) % 2;
+        if (goat) {
+          const fr = walking ? 2 + step : Math.floor(now / 1800 + d[0]) % 3 === 0 ? 0 : 1;
+          list.push({ far: true, img: this.img["goat"], sx: fr * 24, sw: 24, sh: 20, x: wx, y: wy, k: 1.8, lift: -1, flip: right, shadow: false });
+        } else {
+          const fr = walking ? 2 + step : Math.floor(now / 900 + d[0]) % 4 === 0 ? 1 : 0;
+          list.push({ img: this.img["bear"], sx: fr * 40, sw: 40, sh: 30, x: wx, y: wy, k: 0.95, lift: -1, flip: walking ? !right : false, shadow: true });
+        }
+      }
+      else if (d[2] === "cabin") list.push({ far: true, img: this.img["cabin"], sx: Math.floor(now / 500) % 2 ? 120 : 0, sw: 120, sh: 100, x: d[0], y: d[1], k: d[3], lift: -3, flip: false, shadow: false });
+      // FROZEN FREQUENCY: they stand still and keep their colour (they used to jump from dark to bright on every beat);
+      // only the light of the frozen speakers and the gates breathes, slowly
+      else if (d[2] === "icecrystal") list.push({ img: this.img["icecrystal"], sx: ((d[0] * 7 + d[1] * 3) % 4) * 48, sw: 48, sh: 96, x: d[0], y: d[1], k: d[3] * 0.55, lift: -2, flip: d[1] % 2 === 0, shadow: false });
+      else if (d[2] === "snowpine") list.push({ img: this.img["snowpine"], sx: (d[0] % 2) * 48, sw: 48, sh: 80, x: d[0], y: d[1], k: d[3] * 0.72, lift: -2, flip: d[1] % 2 === 0, shadow: false });
+      else if (d[2] === "snowman") list.push({ img: this.img["snowman"], sx: 0, sw: 44, sh: 68, x: d[0], y: d[1], k: d[3] * 0.62, lift: -1, flip: false, shadow: false });
+      else if (d[2] === "icegate") list.push({ img: this.img["icegate"], sx: 0, sw: 240, sh: 150, x: d[0], y: d[1], k: d[3] * 0.78, lift: -3, flip: false, shadow: false, glow: "#5cd8ff", glowK: 0.3 + 0.08 * Math.sin(now / 900) });
+      else if (d[2] === "icespeaker") {
+        const hum = Math.sin((1 - beat) * Math.PI) ** 2; // (soft: it swells and fades with the beat)
+        list.push({ img: this.img["icespeaker"], sx: 0, sw: 56, sh: 84, x: d[0], y: d[1], k: d[3] * 0.62, lift: -2, flip: false, shadow: false, sy: 1 + hum * 0.025, squash: 1 + hum * 0.012, glow: "#ff5fd2", glowK: 0.22 + hum * 0.16 });
+      }
+      // ACID CANYON: the glowing cacti breathe in and out, the bleached skulls lie in the sand, the dust devils wander
+      else if (d[2] === "cactus") list.push({ img: this.img["cactus"], sx: Math.floor(now / 1100 + d[0] * 0.01) % 2 ? 40 : 0, sw: 40, sh: 72, x: d[0], y: d[1], k: d[3] * 0.5, lift: -2, flip: d[0] % 2 === 0, shadow: false });
+      else if (d[2] === "skull") list.push({ img: this.img["skull"], sx: 0, sw: 32, sh: 20, x: d[0], y: d[1], k: d[3] * 0.8, lift: -1, flip: d[1] % 2 === 0, shadow: false });
+      else if (d[2] === "devil") {
+        const ang = now / 5200 + d[3];
+        list.push({ img: this.img["devil"], sx: (Math.floor(now / 110) % 3) * 48, sw: 48, sh: 80, x: d[0] + Math.cos(ang) * 160, y: d[1] + Math.sin(ang * 1.3) * 110, k: 1.15, lift: 0, flip: false, shadow: false });
+      } else if (d[2] === "pine") {
+        // TATRA TRIP: five kinds of tree (mostly the sharp ones). High up they have snow lying on them, low down none
+        const kind = [0, 1, 2, 0, 3, 1, 0, 4, 2, 1, 3][(d[0] * 7 + d[1] * 13) % 11], high = this.groundH(d[0], d[1]) + ((d[0] * 31 + d[1] * 17) % 120) > 330;
+        list.push({ img: this.img["pine"], sx: (kind + (high ? 5 : 0)) * 48, sw: 48, sh: 80, x: d[0], y: d[1], k: d[3] * 0.5, lift: -2, flip: d[0] % 2 === 0, shadow: false });
+      }
+      else if (d[2] === "alp") list.push({ far: true, img: this.img["alp"], sx: 0, sw: 240, sh: 200, x: d[0], y: d[1], k: d[3] / 2.6, lift: -10, flip: d[0] % 2 === 0, shadow: false });
+      else if (d[2] === "cave") list.push({ img: this.img["cave"], sx: beat < 0.2 ? 240 : 0, sw: 240, sh: 192, x: d[0], y: d[1], k: d[3] * 0.7, lift: 0, flip: false, shadow: false });
+      else if (d[2] === "crystal") list.push({ img: this.img["crystal"], sx: Math.floor(now / 400 + d[0]) % 3 === 0 ? 60 : 0, sw: 60, sh: 180, x: d[0], y: d[1], k: d[3] * 0.28, lift: 0, flip: d[1] % 2 === 0, shadow: false });
+      else if (d[2] === "puff") list.push({ img: this.img["puff"], sx: (Math.floor(now / 900 + d[0]) % 2) * 96, sw: 96, sh: 80, x: d[0], y: d[1], k: d[3] / 2, lift: 4 + Math.sin(now / 1100 + d[1]) * 4, flip: d[0] % 2 === 0, shadow: false });
+      else if (d[2] === "gate") list.push({ img: this.img["gate"], sx: beat < 0.2 ? 240 : 0, sw: 240, sh: 192, x: d[0], y: d[1], k: d[3] * 0.7, lift: 0, flip: false, shadow: false });
+      else if (d[2] === "pillar") list.push({ img: this.img["pillar"], sx: beat < 0.2 ? 60 : 0, sw: 60, sh: 180, x: d[0], y: d[1], k: d[3] * 0.38, lift: 0, flip: false, shadow: false });
+      else if (d[2] === "eq") {
+        // loud right on the beat, then dropping; every tower a little different
+        const lvl = Math.max(0, Math.min(7, Math.round(7 * Math.pow(1 - beat, 1.3)) - (d[0] % 3) + (beat > 0.5 && beat < 0.62 ? 2 : 0)));
+        list.push({ img: this.img["eq"], sx: lvl * 64, sw: 64, sh: 128, x: d[0], y: d[1], k: d[3] / 2, lift: 0, flip: d[1] % 2 === 0, shadow: true });
+      } else if (d[2] === "tentacle") list.push({ img: this.img["tentacle"], sx: (Math.floor(now / 380 + d[1]) % 2) * 24, sw: 24, sh: 64, x: d[0], y: d[1], k: d[3], lift: -6, flip: d[1] % 2 === 0, shadow: false, sea: true });
+    }
+    // the smoke rings, floating over the road and slowly wobbling
+    for (const r of this.track.smokeRings ?? []) list.push({ img: this.img["smokering"], sx: (Math.floor(now / 500 + r[0]) % 2) * 96, sw: 96, sh: 96, x: r[0], y: r[1], k: 0.72, lift: 6 + Math.sin(now / 600 + r[1]) * 3, flip: false, shadow: false });
+    // the slapping tentacles
+    (this.track.slaps ?? []).forEach(([i, side], n) => {
+      const p = this.slapPhase(n);
+      const { ex, ey, fx, fy } = this.slapLine(i, side);
+      const wave = (Math.floor(now / 380 + n) % 2) * 24;
+      if (p < SLAP_RISE) list.push({ img: this.img["tentacle"], sx: wave, sw: 24, sh: 64, x: ex, y: ey, k: 2.1, lift: -6, flip: side < 0, shadow: false, sea: true });
+      else if (p < SLAP_DOWN) {
+        // rearing up, taller and taller, while its shadow darkens across the road
+        const f = (p - SLAP_RISE) / (SLAP_DOWN - SLAP_RISE);
+        list.push({ img: this.img["tentacle"], sx: wave, sw: 24, sh: 64, x: ex, y: ey, k: 2.1 + f * 1.3, lift: -6 + f * 8, flip: side < 0, shadow: false, sea: true });
+        for (let s = 0; s <= 1.001; s += 0.12) list.push({ img: this.slapShade, sx: f > 0.55 ? 18 : 0, sw: 18, sh: 6, x: ex + (fx - ex) * s, y: ey + (fy - ey) * s, k: 1.5, lift: -2, flip: false, shadow: false });
+      } else {
+        // down across the road, then sliding back into the water from the far end
+        const reach = p < SLAP_BACK ? 1 : 1 - (p - SLAP_BACK) / (SLAP_CYCLE - SLAP_BACK);
+        for (let s = 0; s <= reach + 0.001; s += 0.08) list.push({ img: this.slapSeg, sx: 0, sw: 18, sh: 12, x: ex + (fx - ex) * s, y: ey + (fy - ey) * s, k: 1.55 - s * 0.45, lift: -1, flip: false, shadow: false });
+      }
+    });
+    // the flying part: mountain tops standing in the hills, and rings hanging in the air
+    for (const pk of this.track.peaks ?? []) list.push({ img: this.img["peak"], sx: 0, sw: 64, sh: 100, x: pk[0], y: pk[1], k: 1.05, lift: 0, flip: false, shadow: false });
+    for (const rg of this.track.rings ?? []) list.push({ img: this.img["ring"], sx: (Math.floor(now / 200) % 2) * 48, sw: 48, sh: 48, x: rg[0], y: rg[1], k: 0.9, lift: rg[2] - 12, flip: false, shadow: false });
+    for (const t of this.things) {
+      if (t.kind === "wave") continue;
+      if (t.kind === "boom") {
+        // the blast: 6 frames, always the same size, sitting on the ground
+        const f = Math.min(5, Math.floor((t.t / t.life) * 6));
+        if (t.tune) list.push({ img: this.boom, sx: f * 64, sw: 64, sh: 64, x: t.x, y: t.y, k: 0.95 + f * 0.08, lift: t.alt - 6, flip: false, shadow: false, hue: 60 + f * 70, glow: "#ff5fd2", glowK: 1.3 * (1 - t.t / t.life) });
+        else list.push({ img: this.boom, sx: f * 64, sw: 64, sh: 64, x: t.x, y: t.y, k: 1.75, lift: t.alt - 16, flip: false, shadow: false, glow: "#ff9a28", glowK: 3.4 * (1 - t.t / t.life) });
+      } else {
+        if (t.kind === "mute") {
+          if (t.t < 0) continue;
+          const f = t.t / t.life, drop = clamp((f - 0.8) / 0.2, 0, 1);
+          list.push({ img: this.img["item-mute"], sx: 0, sw: 48, sh: 48, x: t.x, y: t.y, k: 0.2 + 0.3 * Math.min(1, f / 0.35), lift: t.z - 8, flip: false, shadow: false, sy: 1 + 0.35 * drop, squash: 1 - 0.2 * drop, rot: Math.sin(t.t * 9 + t.idx) * 0.25 * (1 - drop), glow: "#c846ff", glowK: 0.35 + 0.3 * f, kart: true });
+          continue;
+        }
+        const name = t.kind === "bomb" ? "item-bomb" : t.kind === "mic" ? "item-mic" : t.kind === "vinyl" ? "item-vinyl" : "item-wall";
+        list.push({ img: this.img[name], sx: 0, sw: 48, sh: 48, x: t.x, y: t.y, k: t.kind === "wall" ? 0.95 : 0.42, lift: t.z + t.alt + (t.kind === "mic" ? 4 : 0), flip: false, shadow: t.kind !== "wall" });
+      }
+    }
+  }
+
   private drawWorld() {
     const me = this.me;
     const R = this.q, RW = this.rw, RH = this.rh, F = FOCAL * R; // (R picture pixels per game pixel)
@@ -3104,200 +3478,10 @@ export class KartGame {
         rowH[next] = lastH;
       }
     }
-    const types = this.types, TH = this.track.size / 2, grain = this.grain;
-    if (this.pads && !terrain) this.runPads(G, this.pads, performance.now() / 1000);
-    const mask = this.mask, seed = this.seedMap;
-    const outside = this.track.outside ?? 0; // what's past the edge of the map: more field (0) or the void (3)
-    // far away the ground fades into the haze: pink over the field, deep purple in the void
-    const FOG_R = Math.round(pal.fog[0] + (pal.vfog[0] - pal.fog[0]) * zf), FOG_G = Math.round(pal.fog[1] + (pal.vfog[1] - pal.fog[1]) * zf), FOG_B = Math.round(pal.fog[2] + (pal.vfog[2] - pal.fog[2]) * zf);
-    const water = !!this.track.water, seaT = performance.now() / 1000, seaSplit = this.track.seaSplit ?? 0;
-    // SMOKE OCEAN: how high the smoke stands at each pixel (filled in below, used for the smoke waves)
-    if (water && this.seaHt.length !== out.length) this.seaHt = new Uint8Array(out.length);
-    const seaHt = this.seaHt;
-    if (water) seaHt.fill(0);
-    let seaLast = -2, seaC = 0;
-    if (water && this.seaCol.length !== out.length) this.seaCol = new Uint32Array(out.length);
-    const seaCol = this.seaCol;
-    const [fogAt, fogLen] = this.track.fog ?? [500, 2600]; // (HOTBOX HIGHWAY: thick smoke, so the haze starts close)
-    for (let r = 0; r < (terrain ? 0 : rows); r++) {
-      const z = rowZ[r];
-      const stepX = (rx * z) / F, stepY = (ry * z) / F;
-      // far rows read the smaller ground pictures (otherwise the road sparkles and crawls in the distance)
-      const fuzz = (z / F) * gs * Math.sqrt(Math.max(1, z / camH));
-      const L = fuzz < 1.6 ? 0 : fuzz < 3.2 ? 1 : fuzz < 6.4 ? 2 : 3, GL = this.mips[L] ?? G, SL = S >> L;
-      const nearK = Math.max(0, 1.15 * (1 - z / 170)); // (the grain fades out with the distance)
-      const close = R > 1 && z < 170; // (near the camera: smooth edges)
-      let wx = camX + dx * z - stepX * (RW / 2), wy = camY + dy * z - stepY * (RW / 2);
-      const fog = z > fogAt ? Math.min(0.85, (z - fogAt) / fogLen) : 0;
-      const f256 = (fog * 256) | 0, inv = 256 - f256;
-      // THE VOID has no ground: it's the haze at the horizon, getting darker towards your feet
-      const vd = Math.min(1, r / (70 * R));
-      const voidC = 0xff000000 | (Math.round(FOG_B + (pal.vdeep[2] - FOG_B) * vd) << 16) | (Math.round(FOG_G + (pal.vdeep[1] - FOG_G) * vd) << 8) | Math.round(FOG_R + (pal.vdeep[0] - FOG_R) * vd);
-      let o = r * RW;
-      for (let x = 0; x < RW; x++, o++) {
-        const ix = (wx * gs) | 0, iy = (wy * gs) | 0;
-        let c: number;
-        let field = 1;
-        let t = outside;
-        const inside = ix >= 0 && iy >= 0 && ix < S && iy < S;
-        if (inside) {
-          t = types[((wy | 0) >> 1) * TH + ((wx | 0) >> 1)];
-          if (close) {
-            // the edge of the road: rounded between the squares of the surface map, so curves are curves
-            const ax = wx * 0.5 - 0.5, ay = wy * 0.5 - 0.5, jx = ax | 0, jy = ay | 0;
-            if (ax >= 0 && ay >= 0 && jx < TH - 1 && jy < TH - 1) {
-              const q0 = jy * TH + jx, t0 = types[q0], t1 = types[q0 + 1], t2 = types[q0 + TH], t3 = types[q0 + TH + 1];
-              if (t0 !== t1 || t0 !== t2 || t0 !== t3) {
-                const gx = ax - jx, gy = ay - jy, w3 = gx * gy, w1 = gx - w3, w2 = gy - w3, w0 = 1 - w1 - w2 - w3;
-                const wv = (t0 === 3 ? w0 : 0) + (t1 === 3 ? w1 : 0) + (t2 === 3 ? w2 : 0) + (t3 === 3 ? w3 : 0);
-                const wf = (t0 === 0 ? w0 : 0) + (t1 === 0 ? w1 : 0) + (t2 === 0 ? w2 : 0) + (t3 === 0 ? w3 : 0);
-                t = wv > 0.5 ? 3 : wf > 1 - wv - wf ? 0 : 1;
-              }
-            }
-          }
-        }
-        if (t === 3) {
-          field = 2;
-          if (water) {
-            // the sea: moving waves, fading into the haze far away
-            // west: water, east: smoke (mixed pixel by pixel over a wide band, so the change is soft)
-            // (worked out on every other pixel only: the one in between copies its neighbour, half the work, same look)
-            if (x & 1 && seaLast === o - 1) {
-              c = seaC;
-              seaHt[o] = seaHt[o - 1];
-            } else if (r & 1 && r > 0 && mask[o - RW] === 2 && seaHt[o - RW]) {
-              // (and every other row copies the row above, haze and all: a quarter of the work in all)
-              out[o] = seaCol[o] = seaCol[o - RW];
-              seaHt[o] = seaHt[o - RW];
-              mask[o] = field;
-              seed[o] = 0;
-              seaLast = -2;
-              wx += stepX;
-              wy += stepY;
-              continue;
-            } else {
-              const sm = seaSplit ? (wx - seaSplit) / 420 + 0.5 : 1;
-              c = seaC = waterPixel(wx, wy, seaT, sm >= 1 || (sm > 0 && ((((wx | 0) * 73856093) ^ ((wy | 0) * 19349663)) & 1023) < sm * 1024));
-              seaHt[o] = (seaHeight() * 255) | 0;
-            }
-            seaLast = o;
-            if (f256) {
-              const cr = ((c & 255) * inv + FOG_R * f256) >> 8;
-              const cg = (((c >> 8) & 255) * inv + FOG_G * f256) >> 8;
-              const cb = (((c >> 16) & 255) * inv + FOG_B * f256) >> 8;
-              c = 0xff000000 | (cb << 16) | (cg << 8) | cr;
-            }
-            out[o] = c;
-            seaCol[o] = c;
-            mask[o] = field;
-            seed[o] = 0;
-            wx += stepX;
-            wy += stepY;
-            continue;
-          }
-          // void: far-away stars that turn with you but never come closer
-          let h = Math.imul(((x / R) | 0) + (off | 0), 374761393) + Math.imul((r / R) | 0, 668265263);
-          h = Math.imul(h ^ (h >>> 13), 1274126177);
-          c = r > 6 * R && ((h ^ (h >>> 16)) & 1023) === 0 ? ((h >>> 20) & 1 ? 0xffdc96ff : 0xffb4ffaa) : voidC;
-        } else {
-          if (inside) {
-            if (close) {
-              const gx = wx * gs - 0.5, gy = wy * gs - 0.5, jx = Math.floor(gx), jy = Math.floor(gy);
-              c = blend4(G, S, jx, jy, gx - jx, gy - jy);
-              if (t !== 2) {
-                const m = 256 + (((grain[(((wy * 4) & 255) << 8) + ((wx * 4) & 255)] - 128) * nearK) | 0);
-                const r0 = ((c & 255) * m) >> 8, g0 = (((c >> 8) & 255) * m) >> 8, b0 = (((c >> 16) & 255) * m) >> 8;
-                c = 0xff000000 | ((b0 > 255 ? 255 : b0) << 16) | ((g0 > 255 ? 255 : g0) << 8) | (r0 > 255 ? 255 : r0);
-              }
-            } else c = GL[(iy >> L) * SL + (ix >> L)];
-            if (t) field = 0;
-          } else c = ((ix % 96) + 96) % 96 < 3 || ((iy % 96) + 96) % 96 < 3 ? pal.farLine : pal.farDark; // past the map: more dark field
-          if (f256) {
-            const cr = ((c & 255) * inv + FOG_R * f256) >> 8;
-            const cg = (((c >> 8) & 255) * inv + FOG_G * f256) >> 8;
-            const cb = (((c >> 16) & 255) * inv + FOG_B * f256) >> 8;
-            c = 0xff000000 | (cb << 16) | (cg << 8) | cr;
-          }
-        }
-        out[o] = c;
-        mask[o] = field;
-        seed[o] = ((ix >> 2) * 7 + (iy >> 2) * 13) & 255; // which clump of grass this spot belongs to
-        wx += stepX;
-        wy += stepY;
-      }
-      // HILLS: slopes facing you are lit, slopes facing away are in shade
-      if (hills && r > 0) {
-        const sl = (rowH[r - 1] - rowH[r]) / Math.max(1, rowZ[r - 1] - rowZ[r]);
-        const f = Math.round(clamp(1 + sl * 2.4, 0.6, 1.35) * 256);
-        if (f !== 256)
-          for (let o2 = r * RW, end = o2 + RW; o2 < end; o2++) {
-            const c = out[o2];
-            out[o2] = 0xff000000 | (Math.min(255, (((c >> 16) & 255) * f) >> 8) << 16) | (Math.min(255, (((c >> 8) & 255) * f) >> 8) << 8) | Math.min(255, ((c & 255) * f) >> 8);
-          }
-      }
-    }
-    // ---- EDGES. The field sits higher than the road: a fringe of dark grass with pink tips stands up along the edge and sways.
-    // Over the void the road (and the field) is a floating slab: you see its dark side wherever it ends towards you.
-    const sway = performance.now() / 1000;
-    for (let r = 2; r < (terrain ? 0 : rows); r++) {
-      const z = rowZ[r];
-      const tall = (GRASS_TALL * F) / z; // how tall a blade is on screen at this distance
-      const thick = Math.max(1, Math.round((SLAB_THICK * F) / z)); // how thick the slab looks at this distance
-      const row = r * RW;
-      for (let x = 0; x < RW; x++) {
-        const o = row + x;
-        const here = mask[o], above = mask[o - RW];
-        if (here === above) continue;
-        if (here === 2 || above === 2) {
-          if (here === 2)
-            for (let k = 0; k < thick && r + k < rows; k++) out[o + k * RW] = k < R ? pal.lip : (seed[o - RW] & 3) === 0 ? pal.rib : pal.side;
-          continue;
-        }
-        if (z > 620) continue; // too far away to see blades
-        // the field pixel right at the edge decides how its clump looks
-        const sd = here ? seed[o] : seed[o - RW];
-        const wave = 0.75 + 0.25 * Math.sin(sway * 4 + sd * 0.7 + (x / R) * 0.05);
-        const h = Math.max(1, Math.round(tall * (0.45 + (sd & 7) / 9) * wave));
-        if (!here) {
-          // field behind the road: a dark bank facing you, grass on top of it
-          const bank = Math.max(1, Math.round(tall * 0.35));
-          for (let k = 0; k < bank && r + k < rows; k++) out[o + k * RW] = pal.gBank;
-        }
-        for (let k = 1; k <= h && r - k >= 0; k++) out[o - k * RW] = k > h - R ? pal.gTip : k > h - 2 * R && h > 3 ? pal.gMid : pal.gDark;
-      }
-    }
-    // ---- SMOKE WAVES (SMOKE OCEAN): every bit of smoke stands up out of the sea by its height, far rows first, so nearer
-    // waves hide the ones (and the road) behind them. Its top edge catches the light.
-    // (nearest rows first: each column remembers how high the nearer waves already reach, so every pixel is painted once)
-    if (water) {
-      const colTop = this.seaTop;
-      colTop.fill(rows);
-      for (let r = rows - 1; r >= 1; r--) {
-        const z = rowZ[r];
-        const scale = (SMOKE_TALL * F) / z;
-        if (scale < 0.6) break;
-        const row = r * RW;
-        for (let x = 0; x < RW; x++) {
-          const o = row + x;
-          const h = seaHt[o];
-          if (!h) continue;
-          const up = Math.min(20 * R, Math.round((h / 255) * scale));
-          if (up < 1) continue;
-          const top = r - up, upto = Math.min(r, colTop[x]);
-          if (top >= upto) continue;
-          const c = seaCol[o];
-          const cr = c & 255, cg = (c >> 8) & 255, cb = (c >> 16) & 255;
-          // the side of the wave is in shadow at the bottom and lights up towards its rounded top
-          for (let yy = Math.max(0, top); yy < upto; yy++) {
-            const k = r - yy;
-            const f = k > up - R ? 1.18 : 0.72 + 0.3 * (k / up);
-            out[yy * RW + x] = 0xff000000 | (Math.min(255, (cb * f) | 0) << 16) | (Math.min(255, (cg * f) | 0) << 8) | Math.min(255, (cr * f) | 0);
-            mask[yy * RW + x] = 2;
-          }
-          colTop[x] = top < 0 ? 0 : top;
-        }
-      }
-    }
+    const water = !!this.track.water, mask = this.mask;
+    const [FOG_R, FOG_G, FOG_B] = [0, 1, 2].map((i) => Math.round(pal.fog[i] + (pal.vfog[i] - pal.fog[i]) * zf));
+    if (!terrain) this.flatGround({ camX, camY, camZ, camH, dx, dy, rx, ry, F, zf, off, rows, hills });
+    const side = this.sideMap;
     if (!terrain) b.putImageData(this.frame, 0, HZ, 0, 0, RW, rows);
     if (!terrain && !(this.track.tunnel?.[me.idx])) {
       // the horizon: a soft band of haze, so the land melts into the sky instead of ending in a hard line
@@ -3461,6 +3645,12 @@ export class KartGame {
         glowK: tn > 0 ? 0.3 + tn * 0.4 : Math.min(1, k.boost * 3) * (0.85 + 0.15 * Math.sin(now / 30)),
       });
     }
+    // MUTED: the eye sits over their head, looking around, until it wears off (yours covers your own screen)
+    for (const k of this.karts)
+      if (k.blind > 0 && k !== me && !k.left && k.fall <= 0) {
+        const pop = Math.min(1, (3.5 - k.blind) / 0.18), go = Math.min(1, k.blind / 0.3);
+        list.push({ img: this.img["item-mute"], sx: 0, sw: 48, sh: 48, x: k.x, y: k.y, k: 0.4 * go * (1 + 0.35 * Math.sin(pop * Math.PI)), lift: k.alt + 15 + Math.sin(now / 260 + k.skin) * 1.6, flip: false, shadow: false, rot: Math.sin(now / 330 + k.skin) * 0.14, kart: true });
+      }
     for (const bx of this.boxes)
       if (bx.back <= 0) {
         const im = this.img["itembox"];
@@ -3471,97 +3661,7 @@ export class KartGame {
     // where we are in the beat: 0 = right on it .. 1 = just before the next one (follows the song when it's playing)
     const bt = this.track.beat, mt = this.snd.musicTime();
     const beat = bt ? (((((mt >= 0 ? mt : now / 1000) - bt.at) * bt.bpm) / 60) % 1 + 1) % 1 : 0;
-    // big things standing around: ghost ships and tentacles (SMOKE OCEAN), speakers and equalizer towers (808 TEMPLE)
-    for (const d of this.track.decor ?? []) {
-      if (d[2] === "ship") list.push({ img: this.img["ghostship"], sx: 0, sw: 72, sh: 46, x: d[0], y: d[1], k: d[3], lift: -5 + Math.sin(now / 700 + d[0]) * 3, flip: d[0] % 2 === 0, shadow: false });
-      else if (d[2] === "speaker") list.push({ img: this.img["speaker"], sx: beat < 0.2 ? 80 : 0, sw: 80, sh: 112, x: d[0], y: d[1], k: d[3] / 2, lift: 0, flip: false, shadow: true });
-      // (808 TEMPLE's speakers, towers, gates and pillars are 3D renders at double detail: public/kart/speaker.png etc.)
-      // TATRA TRIP: mountain goats up on the rock (now and then one looks up from grazing), a bear sitting at the forest edge
-      // (sniffing the air), and the log cabin with smoke coming out of its chimney
-      else if (d[2] === "goat" || d[2] === "bear") {
-        // they walk back and forth along the slope (d[3] = which way), slowing down at each end; a goat stops to graze
-        // there, a bear sits down for a rest before it walks back
-        const goat = d[2] === "goat";
-        const range = goat ? 55 : 85, speed = goat ? 0.13 : 0.09;
-        const ph = (now / 1000) * speed + d[0] * 0.013;
-        const off = Math.sin(ph) * range, vel = Math.cos(ph);
-        const wx = d[0] + Math.cos(d[3]) * off, wy = d[1] + Math.sin(d[3]) * off;
-        const walking = Math.abs(vel) > (goat ? 0.35 : 0.3);
-        // facing: which way it's going across the screen
-        const right = (Math.cos(d[3]) * rx + Math.sin(d[3]) * ry) * vel > 0;
-        const step = Math.floor(now / (goat ? 230 : 320)) % 2;
-        if (goat) {
-          const fr = walking ? 2 + step : Math.floor(now / 1800 + d[0]) % 3 === 0 ? 0 : 1;
-          list.push({ far: true, img: this.img["goat"], sx: fr * 24, sw: 24, sh: 20, x: wx, y: wy, k: 1.8, lift: -1, flip: right, shadow: false });
-        } else {
-          const fr = walking ? 2 + step : Math.floor(now / 900 + d[0]) % 4 === 0 ? 1 : 0;
-          list.push({ img: this.img["bear"], sx: fr * 40, sw: 40, sh: 30, x: wx, y: wy, k: 0.95, lift: -1, flip: walking ? !right : false, shadow: true });
-        }
-      }
-      else if (d[2] === "cabin") list.push({ far: true, img: this.img["cabin"], sx: Math.floor(now / 500) % 2 ? 120 : 0, sw: 120, sh: 100, x: d[0], y: d[1], k: d[3], lift: -3, flip: false, shadow: false });
-      // FROZEN FREQUENCY: they stand still and keep their colour (they used to jump from dark to bright on every beat);
-      // only the light of the frozen speakers and the gates breathes, slowly
-      else if (d[2] === "icecrystal") list.push({ img: this.img["icecrystal"], sx: ((d[0] * 7 + d[1] * 3) % 4) * 48, sw: 48, sh: 96, x: d[0], y: d[1], k: d[3] * 0.55, lift: -2, flip: d[1] % 2 === 0, shadow: false });
-      else if (d[2] === "snowpine") list.push({ img: this.img["snowpine"], sx: (d[0] % 2) * 48, sw: 48, sh: 80, x: d[0], y: d[1], k: d[3] * 0.72, lift: -2, flip: d[1] % 2 === 0, shadow: false });
-      else if (d[2] === "snowman") list.push({ img: this.img["snowman"], sx: 0, sw: 44, sh: 68, x: d[0], y: d[1], k: d[3] * 0.62, lift: -1, flip: false, shadow: false });
-      else if (d[2] === "icegate") list.push({ img: this.img["icegate"], sx: 0, sw: 240, sh: 150, x: d[0], y: d[1], k: d[3] * 0.78, lift: -3, flip: false, shadow: false, glow: "#5cd8ff", glowK: 0.3 + 0.08 * Math.sin(now / 900) });
-      else if (d[2] === "icespeaker") {
-        const hum = Math.sin((1 - beat) * Math.PI) ** 2; // (soft: it swells and fades with the beat)
-        list.push({ img: this.img["icespeaker"], sx: 0, sw: 56, sh: 84, x: d[0], y: d[1], k: d[3] * 0.62, lift: -2, flip: false, shadow: false, sy: 1 + hum * 0.025, squash: 1 + hum * 0.012, glow: "#ff5fd2", glowK: 0.22 + hum * 0.16 });
-      }
-      // ACID CANYON: the glowing cacti breathe in and out, the bleached skulls lie in the sand, the dust devils wander
-      else if (d[2] === "cactus") list.push({ img: this.img["cactus"], sx: Math.floor(now / 1100 + d[0] * 0.01) % 2 ? 40 : 0, sw: 40, sh: 72, x: d[0], y: d[1], k: d[3] * 0.5, lift: -2, flip: d[0] % 2 === 0, shadow: false });
-      else if (d[2] === "skull") list.push({ img: this.img["skull"], sx: 0, sw: 32, sh: 20, x: d[0], y: d[1], k: d[3] * 0.8, lift: -1, flip: d[1] % 2 === 0, shadow: false });
-      else if (d[2] === "devil") {
-        const ang = now / 5200 + d[3];
-        list.push({ img: this.img["devil"], sx: (Math.floor(now / 110) % 3) * 48, sw: 48, sh: 80, x: d[0] + Math.cos(ang) * 160, y: d[1] + Math.sin(ang * 1.3) * 110, k: 1.15, lift: 0, flip: false, shadow: false });
-      } else if (d[2] === "pine") list.push({ img: this.img["pine"], sx: 0, sw: 40, sh: 64, x: d[0], y: d[1], k: d[3] * 0.55, lift: -2, flip: d[0] % 2 === 0, shadow: false });
-      else if (d[2] === "alp") list.push({ far: true, img: this.img["alp"], sx: 0, sw: 240, sh: 200, x: d[0], y: d[1], k: d[3] / 2.6, lift: -10, flip: d[0] % 2 === 0, shadow: false });
-      else if (d[2] === "cave") list.push({ img: this.img["cave"], sx: beat < 0.2 ? 240 : 0, sw: 240, sh: 192, x: d[0], y: d[1], k: d[3] * 0.7, lift: 0, flip: false, shadow: false });
-      else if (d[2] === "crystal") list.push({ img: this.img["crystal"], sx: Math.floor(now / 400 + d[0]) % 3 === 0 ? 60 : 0, sw: 60, sh: 180, x: d[0], y: d[1], k: d[3] * 0.28, lift: 0, flip: d[1] % 2 === 0, shadow: false });
-      else if (d[2] === "puff") list.push({ img: this.img["puff"], sx: (Math.floor(now / 900 + d[0]) % 2) * 96, sw: 96, sh: 80, x: d[0], y: d[1], k: d[3] / 2, lift: 4 + Math.sin(now / 1100 + d[1]) * 4, flip: d[0] % 2 === 0, shadow: false });
-      else if (d[2] === "gate") list.push({ img: this.img["gate"], sx: beat < 0.2 ? 240 : 0, sw: 240, sh: 192, x: d[0], y: d[1], k: d[3] * 0.7, lift: 0, flip: false, shadow: false });
-      else if (d[2] === "pillar") list.push({ img: this.img["pillar"], sx: beat < 0.2 ? 60 : 0, sw: 60, sh: 180, x: d[0], y: d[1], k: d[3] * 0.38, lift: 0, flip: false, shadow: false });
-      else if (d[2] === "eq") {
-        // loud right on the beat, then dropping; every tower a little different
-        const lvl = Math.max(0, Math.min(7, Math.round(7 * Math.pow(1 - beat, 1.3)) - (d[0] % 3) + (beat > 0.5 && beat < 0.62 ? 2 : 0)));
-        list.push({ img: this.img["eq"], sx: lvl * 64, sw: 64, sh: 128, x: d[0], y: d[1], k: d[3] / 2, lift: 0, flip: d[1] % 2 === 0, shadow: true });
-      } else if (d[2] === "tentacle") list.push({ img: this.img["tentacle"], sx: (Math.floor(now / 380 + d[1]) % 2) * 24, sw: 24, sh: 64, x: d[0], y: d[1], k: d[3], lift: -6, flip: d[1] % 2 === 0, shadow: false });
-    }
-    // the smoke rings, floating over the road and slowly wobbling
-    for (const r of this.track.smokeRings ?? []) list.push({ img: this.img["smokering"], sx: (Math.floor(now / 500 + r[0]) % 2) * 96, sw: 96, sh: 96, x: r[0], y: r[1], k: 0.72, lift: 6 + Math.sin(now / 600 + r[1]) * 3, flip: false, shadow: false });
-    // the slapping tentacles
-    (this.track.slaps ?? []).forEach(([i, side], n) => {
-      const p = this.slapPhase(n);
-      const { ex, ey, fx, fy } = this.slapLine(i, side);
-      const wave = (Math.floor(now / 380 + n) % 2) * 24;
-      if (p < SLAP_RISE) list.push({ img: this.img["tentacle"], sx: wave, sw: 24, sh: 64, x: ex, y: ey, k: 2.1, lift: -6, flip: side < 0, shadow: false });
-      else if (p < SLAP_DOWN) {
-        // rearing up, taller and taller, while its shadow darkens across the road
-        const f = (p - SLAP_RISE) / (SLAP_DOWN - SLAP_RISE);
-        list.push({ img: this.img["tentacle"], sx: wave, sw: 24, sh: 64, x: ex, y: ey, k: 2.1 + f * 1.3, lift: -6 + f * 8, flip: side < 0, shadow: false });
-        for (let s = 0; s <= 1.001; s += 0.12) list.push({ img: this.slapShade, sx: f > 0.55 ? 18 : 0, sw: 18, sh: 6, x: ex + (fx - ex) * s, y: ey + (fy - ey) * s, k: 1.5, lift: -2, flip: false, shadow: false });
-      } else {
-        // down across the road, then sliding back into the water from the far end
-        const reach = p < SLAP_BACK ? 1 : 1 - (p - SLAP_BACK) / (SLAP_CYCLE - SLAP_BACK);
-        for (let s = 0; s <= reach + 0.001; s += 0.08) list.push({ img: this.slapSeg, sx: 0, sw: 18, sh: 12, x: ex + (fx - ex) * s, y: ey + (fy - ey) * s, k: 1.55 - s * 0.45, lift: -1, flip: false, shadow: false });
-      }
-    });
-    // the flying part: mountain tops standing in the hills, and rings hanging in the air
-    for (const pk of this.track.peaks ?? []) list.push({ img: this.img["peak"], sx: 0, sw: 64, sh: 100, x: pk[0], y: pk[1], k: 1.05, lift: 0, flip: false, shadow: false });
-    for (const rg of this.track.rings ?? []) list.push({ img: this.img["ring"], sx: (Math.floor(now / 200) % 2) * 48, sw: 48, sh: 48, x: rg[0], y: rg[1], k: 0.9, lift: rg[2] - 12, flip: false, shadow: false });
-    for (const t of this.things) {
-      if (t.kind === "wave") continue;
-      if (t.kind === "boom") {
-        // the blast: 6 frames, always the same size, sitting on the ground
-        const f = Math.min(5, Math.floor((t.t / t.life) * 6));
-        if (t.tune) list.push({ img: this.boom, sx: f * 64, sw: 64, sh: 64, x: t.x, y: t.y, k: 0.95 + f * 0.08, lift: t.alt - 6, flip: false, shadow: false, hue: 60 + f * 70, glow: "#ff5fd2", glowK: 1.3 * (1 - t.t / t.life) });
-        else list.push({ img: this.boom, sx: f * 64, sw: 64, sh: 64, x: t.x, y: t.y, k: 1.75, lift: t.alt - 16, flip: false, shadow: false, glow: "#ff9a28", glowK: 3.4 * (1 - t.t / t.life) });
-      } else {
-        const name = t.kind === "bomb" ? "item-bomb" : t.kind === "mic" ? "item-mic" : t.kind === "vinyl" ? "item-vinyl" : "item-wall";
-        list.push({ img: this.img[name], sx: 0, sw: 48, sh: 48, x: t.x, y: t.y, k: t.kind === "wall" ? 0.95 : 0.42, lift: t.z + t.alt + (t.kind === "mic" ? 4 : 0), flip: false, shadow: t.kind !== "wall" });
-      }
-    }
+    this.standing(list, now, beat, rx, ry);
     const proj: { s: Sprite; z: number; px: number; py: number; sc: number }[] = [];
     for (const s of list) {
       const ex = s.x - camX, ey = s.y - camY;
@@ -3572,7 +3672,7 @@ export class KartGame {
       const sc = FOCAL / z;
       const px = BW / 2 + side * sc;
       if (px < -200 || px > BW + 200) continue;
-      proj.push({ s, z, px, py: hz + (camZ - gh(s.x, s.y)) * sc, sc });
+      proj.push({ s, z, px, py: hz + (camZ - gh(s.x, s.y) + (s.sea ? SEA_DROP : 0)) * sc, sc });
     }
     proj.sort((a, c) => c.z - a.z);
     for (const p of proj) {
@@ -3642,15 +3742,35 @@ export class KartGame {
           b.clip();
         }
       }
+      if (s.sea) {
+        // STANDING IN THE SEA: cut off at the water, and hidden where the road (which is nearer and higher) is in front
+        clipped = true;
+        b.save();
+        b.beginPath();
+        const top0 = Math.max(HZ, Math.round((p.py - SEA_DROP * p.sc) * R)), low = Math.min(RH, Math.round(p.py * R)), pad = Math.ceil(w * 0.2 * R);
+        const xa = Math.max(0, Math.round(x * R) - pad), xb = Math.min(RW, Math.round((x + W) * R) + pad);
+        if (xb > xa) b.rect(xa / R, 0, (xb - xa) / R, Math.min(top0, low) / R);
+        for (let yy = top0; yy < low; yy++) {
+          const row = yy - HZ;
+          for (let xx = xa, from = -1; xx <= xb; xx++) {
+            const open = xx < xb && row < rows && mask[row * RW + xx] === 2 && !side[row * RW + xx];
+            if (open && from < 0) from = xx;
+            else if (!open && from >= 0) {
+              b.rect(from / R, yy / R, (xx - from) / R, 1 / R);
+              from = -1;
+            }
+          }
+        }
+        b.clip();
+      }
       if (s.sink && !terrain) {
         // FALLING: it drops behind the road (or under the waves), so only the parts nothing covers are painted
         clipped = true;
         b.save();
         b.beginPath();
-        if (water) b.rect(0, 0, BW, p.py + 1);
-        else {
+        {
           const pad = Math.ceil((w + h) * 0.3 * R), xa = Math.max(0, Math.round(x * R) - pad), xb = Math.min(RW, Math.round((x + W) * R) + pad);
-          const ya = Math.max(0, Math.round(y * R) - pad), yb = Math.min(RH, Math.round((y + H) * R) + pad);
+          const ya = Math.max(0, Math.round(y * R) - pad), yb = Math.min(RH, Math.round((y + H) * R) + pad, water ? Math.round((p.py + (SEA_DROP - 3) * p.sc) * R) : RH); // (over the sea: it goes under the waves)
           b.rect(xa / R, ya / R, (xb - xa) / R, Math.max(0, Math.min(yb, HZ) - ya) / R);
           for (let yy = Math.max(ya, HZ); yy < yb; yy++) {
             const row = yy - HZ;
@@ -3672,7 +3792,24 @@ export class KartGame {
       }
       const [fa, fl] = this.track.fog ?? [500, 2600];
       if (p.z > fa) b.globalAlpha = Math.max(0.2, 1 - (p.z - fa) / (fl / 2));
-      const fi = this.fineOf(s.img), si = fi ?? s.img, rs = resOf(s.img) * (fi ? 2 : 1), put = (px: number, py: number) => b.drawImage(si, s.sx * rs, 0, s.sw * rs, s.sh * rs, px, py, W, H);
+      // how many pixels of the picture end up in one pixel of the screen? More than one = take the smaller copy
+      let si: Img = s.img, rs = resOf(s.img), packed = (s.sw * rs) / Math.max(1, W * R);
+      const calm = !s.kart && packed > 1.05;
+      if (calm)
+        for (let i = 0; i < 3 && packed > 1.5; i++) {
+          si = this.halfOf(si);
+          rs /= 2;
+          packed /= 2;
+        }
+      else {
+        const fi = this.fineOf(s.img);
+        if (fi) {
+          si = fi;
+          rs *= 2;
+        }
+      }
+      b.imageSmoothingEnabled = calm;
+      const put = (px: number, py: number) => b.drawImage(si, s.sx * rs, 0, s.sw * rs, s.sh * rs, px, py, W, H);
       if (s.hue !== undefined) b.filter = `hue-rotate(${s.hue}deg) saturate(1.7) brightness(1.15)`;
       if (s.rot && Math.abs(s.rot) > 0.004) {
         // leaning in a curve, banking while flying, tumbling in a fall
@@ -3694,6 +3831,7 @@ export class KartGame {
         put(0, 0);
         b.restore();
       } else put(x, y);
+      b.imageSmoothingEnabled = false;
       if (s.hue !== undefined) b.filter = "none";
       b.globalAlpha = 1;
       if (clipped) b.restore();
@@ -3701,7 +3839,7 @@ export class KartGame {
     // ---- THE JUICE (game/kart/fx.ts): dust, sparks, the boost jet and the bursts, then the speed lines over everything
     const hiddenAt = (px: number, py: number, z: number) => {
       const c = Math.round(px * R), row = Math.round(py * R) - HZ;
-      return c >= 0 && c < RW && row >= 0 && row < rows && rowZ[row] < z * 0.985 && (water || mask[row * RW + c] !== 2);
+      return c >= 0 && c < RW && row >= 0 && row < rows && rowZ[row] < z * 0.985 && mask[row * RW + c] !== 2;
     };
     this.fx.fine = R;
     this.fx.draw(b, (x, y, h) => {

@@ -49,6 +49,7 @@ const css = (c: RGB, k = 1, add = 0) => `rgb(${Math.min(255, Math.round(c[0] * k
 const TURQ = ["#3cf0e0", "#b4fff6", "#ffffff", "#28b4dc"];
 const ORANGE = ["#ffb028", "#ffe23c", "#ffffff", "#ff5a1e"];
 const STARS = ["#ffffff", "#ffe23c", "#ff46c8"];
+const MUTE = ["#ff5fd2", "#c846ff", "#7a2cff", "#2a0a44", "#ffffff"];
 const RAINBOW = ["#ff5fd2", "#5cf6ff", "#b4ff6e", "#ffe23c", "#b77cff", "#ff7a5c"];
 const CONFETTI = ["#ff46c8", "#ffe23c", "#3cf0e0", "#ffffff", "#c846ff"];
 
@@ -57,6 +58,7 @@ export class KartFx {
   private rings: Ring[] = []; // rings of light racing outward over the ground
   private seen = new WeakMap<FxKart, Seen>();
   private things = new WeakSet<FxThing>();
+  private landed = new WeakSet<FxThing>();
   private bumpCool = 0;
   private shakeAmt = 0;
   private calm = typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -297,6 +299,23 @@ export class KartFx {
     for (const t of w.things) {
       if (t.kind === "bomb" && near(t.x, t.y, 500) && Math.random() < 40 * dt * FX.exhaust)
         this.add(t.x, t.y, t.alt + t.z + 4, rnd(-12, 12), rnd(-12, 12), rnd(8, 26), 0.35, rnd(1.6, 2.6), pick(["#ffb028", "#ffe23c", "#5a4660"]), { drag: 2, floor: false }); // the fuse trail
+      if (t.kind === "mute") {
+        // THE MUTE SPELL: a purple puff as it leaves the car, a trail behind every eye, a splash of ink where it lands
+        if (!(t.t >= 0)) continue;
+        const h = t.alt + t.z;
+        if (!this.things.has(t)) {
+          this.things.add(t);
+          this.burst(t.x, t.y, h, 9, MUTE, 70, 80, 0.5, 2.6);
+        }
+        if (near(t.x, t.y, 700)) for (let i = 0; i < 2; i++) this.add(t.x + rnd(-3, 3), t.y + rnd(-3, 3), h + rnd(-3, 3), rnd(-8, 8), rnd(-8, 8), rnd(-6, 14), rnd(0.35, 0.6), rnd(1.8, 3.4), pick(MUTE), { drag: 1.5, floor: false });
+        if (t.t > t.life - dt * 1.6 && !this.landed.has(t)) {
+          this.landed.add(t);
+          this.burst(t.x, t.y, h, 22, MUTE, 120, 120, 0.6, 3);
+          this.rings.push({ x: t.x, y: t.y, h: h - 6, t: 0, life: 0.35, from: 4, to: 30, cols: ["#ff5fd2", "#7a2cff", "#ffffff"], size: 3.4 });
+          if (Math.hypot(t.x - me.x, t.y - me.y) < 14) this.shake(3.5);
+        }
+        continue;
+      }
       if (this.things.has(t)) continue;
       if (t.kind === "boom" && t.tune) {
         this.things.add(t);
