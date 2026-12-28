@@ -6,6 +6,7 @@ import { isLook, paintedSheet, parseLook } from "./garage";
 import { KartSound } from "./sound";
 import { cobblePixel, fieldPixel, makeIceCave, makePsyProps, makePsySky, makeTempleWall, plankPixel, psyColours, seaHeight, tilePixel, waterPixel, type PsyTheme } from "./psy"; // the psychedelic look
 import { buzz } from "../buzz"; // the phone buzz on a hit (game/buzz.ts)
+import { finer } from "../dive/look"; // makes pixel art twice as fine without blurring it
 import { FX, KartFx } from "./fx"; // THE JUICE: dust, sparks, boost jet, bursts, speed lines, screen shake (all tunable in fx.ts)
 
 // THE MUSIC IN PINK KART: which of your beats plays where (files in public/music). Change a file name to change the song.
@@ -61,7 +62,20 @@ type TrackData = {
   peaks?: [number, number][]; // mountain tops to dodge while flying
   rings?: [number, number, number][]; // rings to fly through for a boost: x, y, height
 };
-type TrackPack = { mips?: Uint32Array[]; track: TrackData; ground: Uint32Array; gsize: number; gs: number; types: Uint8Array; mini: HTMLCanvasElement; pal?: Pal; hillGrid?: Float32Array; shade?: Float32Array };
+// THE BOOST PADS: each map has its own colours: [dark arrows, light arrows, edge]. Change them here.
+const PADS: Record<string, [string, string, string]> = {
+  track1: ["#7a1cff", "#ff7ae6", "#ffffff"], // NIGHT FIELD: purple and pink
+  track2: ["#1450ff", "#5cf6ff", "#ffffff"], // VOID HIGHWAY: electric blue
+  track3: ["#e0300c", "#ffc83c", "#fff4d0"], // HIGH HILLS: lava
+  track4: ["#0a7a8c", "#66ffdc", "#ffffff"], // SMOKE OCEAN: sea green
+  track5: ["#b01478", "#ff8ae0", "#fff0c0"], // 808 TEMPLE: the pink of the speakers
+  track6: ["#1f7a24", "#b4ff6e", "#f0ffe0"], // HOTBOX HIGHWAY: green
+  track7: ["#0c62d0", "#a8f0ff", "#ffffff"], // TATRA TRIP: mountain sky
+  track8: ["#5a9c00", "#e4ff46", "#fffff0"], // ACID CANYON: acid
+  track9: ["#5230d8", "#d0bcff", "#ffffff"], // FROZEN FREQUENCY: ice violet
+};
+type PadDot = { o: number; p: number }; // a pixel of a pad: where it is in the ground picture, and how far along the arrows
+type TrackPack = { pads?: { dots: PadDot[]; dark: number; light: number }; mips?: Uint32Array[]; track: TrackData; ground: Uint32Array; gsize: number; gs: number; types: Uint8Array; mini: HTMLCanvasElement; pal?: Pal; hillGrid?: Float32Array; shade?: Float32Array };
 // THE TRACKS: each is trackN.json + trackN-ground.png + trackN-map.png in public/kart/
 // (Next fills this in when it builds the site: "development" on your own computer, "production" on pinkmane.site)
 declare const process: { env: { NODE_ENV?: string } };
@@ -196,7 +210,8 @@ const BH = 270;
 const UW = 480; // the menus, numbers and buttons are laid out on a 480 x 270 grid, stretched over the same screen
 const UH = 270;
 // THE LOOK AND FEEL OF THE DRIVING. Change a number, 0 = off:
-const DETAIL = 2; // how fine the picture is on a computer: 1 = the old chunky 480 x 270, 2 = twice as fine (phones always use 1; a slow computer steps down by itself)
+const DETAIL = 3; // how fine the picture is on a computer: 1 = the old chunky 480 x 270, 3 = three times as fine
+const DETAIL_HILLS = 2; // ...and on the mountain maps, which are the most work (phones always use 1; a slow computer steps down by itself)
 const BANK = 0.032; // how far the whole view leans into a curve
 const LEAN = 0.075; // how far a kart leans into a curve
 const STEER_EASE = 11; // how softly the wheel turns with the keys (lower = softer, 0 = instant like before)
@@ -275,6 +290,8 @@ const GRASS_TALL = 4.5;
 const GRASS_DARK = 0xff180612, GRASS_MID = 0xff96288c, GRASS_TIP = 0xffc846ff, GRASS_BANK = 0xff10040c;
 const MENU_TOP = (UH - 160) / 2; // the pause menu sits in a 160-tall block in the middle of the screen
 const FX_BAR = [216, 80] as const; // the FX VOLUME slider in the pause menu: where its bar starts, how long it is
+const BOMB_SPLASH = 74; // THE 808 BOMB: how far its blast reaches (world units; it was 46, a kart is about 20 wide)
+const TUNE_TIME = 1.7; // AUTOTUNE: how long a hit kart keeps wobbling in rainbow colours (seconds)
 const SPIN_TIME = 1.0; // a spin-out: two full turns, always this long
 const GO_TIME = 3; // the countdown: 3 (0s) 2 (1s) 1 (2s) GO (3s)
 const REV_FROM = 1; // hold the gas from when the 2 shows = ROCKET START. Earlier = TOO EARLY, the engine chokes
@@ -373,6 +390,7 @@ type Kart = {
   prev?: number[]; // where it was one game step ago: the picture is drawn in between, so it's smooth on every screen
   fdx?: number; // falling: which way and how fast it went over the edge
   fdy?: number;
+  tuned?: number; // hit by AUTOTUNE: seconds of rainbow wobble left
   born?: number; // just put back on the road: seconds until it touches down
   landT?: number; // just landed: the squash
   wasUp?: boolean;
@@ -390,8 +408,31 @@ type Thing = {
   owner: Kart;
   idx: number;
   id: string; // online: the same item has the same id on every screen
+  tune?: boolean; // the boom of an AUTOTUNE hit (not the bomb's)
 };
-type Sprite = { sink?: boolean; sy?: number; low?: boolean; glow?: string; glowK?: number; shade?: number; sway?: number; far?: boolean; img: Img; sx: number; sw: number; sh: number; x: number; y: number; k: number; lift: number; flip: boolean; shadow: boolean; squash?: number; kart?: boolean; rot?: number };
+type Sprite = { hue?: number; sink?: boolean; sy?: number; low?: boolean; glow?: string; glowK?: number; shade?: number; sway?: number; far?: boolean; img: Img; sx: number; sw: number; sh: number; x: number; y: number; k: number; lift: number; flip: boolean; shadow: boolean; squash?: number; kart?: boolean; rot?: number };
+
+// THE GRAIN: fine texture on the ground right in front of you (little pits, scratches and grit, 4 to a game pixel), so the
+// road looks like a road up close. 128 = no change.
+function makeGrain(): Uint8Array {
+  const N = 256, g = new Uint8Array(N * N), soft = (x: number, y: number, k: number) => {
+    // smooth bumps that repeat without a seam
+    const cell = N / k, fx = x / cell, fy = y / cell, ix = Math.floor(fx), iy = Math.floor(fy);
+    const h = (a: number, b: number) => (hash2(((a % k) + k) % k + k * 31, ((b % k) + k) % k) & 255) / 255;
+    let u = fx - ix, v = fy - iy;
+    u = u * u * (3 - 2 * u);
+    v = v * v * (3 - 2 * v);
+    return (h(ix, iy) * (1 - u) + h(ix + 1, iy) * u) * (1 - v) + (h(ix, iy + 1) * (1 - u) + h(ix + 1, iy + 1) * u) * v;
+  };
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      let v = 128 + (soft(x, y, 16) - 0.5) * 34 + (soft(x, y, 64) - 0.5) * 46 + ((hash2(x, y) & 31) - 15) * 0.9;
+      if (Math.abs(soft(x + 40, y, 8) - 0.5) < 0.012) v -= 40; // thin cracks
+      if ((hash2(x >> 1, (y >> 1) + 999) & 255) < 3) v += 46; // grit that catches the light
+      g[y * N + x] = Math.max(40, Math.min(220, v));
+    }
+  return g;
+}
 
 // UP CLOSE the ground's pixels are big. This mixes neighbours a little at their borders, so painted lines and curbs run
 // smoothly instead of in steps, while the stones stay crisp. (ix, iy = the pixel up-left, fx, fy = how far into it)
@@ -449,6 +490,7 @@ export class KartGame {
   private zoneF = 0; // 0 = the field's sky and haze, 1 = the void's (it fades between them)
   private track!: TrackData;
   private ground!: Uint32Array;
+  private pads: TrackPack["pads"];
   private gsize = 0; // the ground picture's size in pixels
   private gs = 1; // ground pixels per world unit
   private q = 1; // how many picture pixels per game pixel right now (see DETAIL)
@@ -461,6 +503,26 @@ export class KartGame {
   private bloomA: HTMLCanvasElement | null = null;
   private bloomB: HTMLCanvasElement | null = null;
   private glows: Record<string, HTMLCanvasElement> = {};
+  private fines = new Map<Img, HTMLCanvasElement>(); // your pictures, made twice as fine (computers only)
+  private fineAt = -1;
+  private maxQ = 3; // the finest this computer has shown it can do
+  private grain = makeGrain();
+  // a picture twice as fine (made the first time it's needed, one a frame, so nothing ever stutters)
+  private fineOf(im: Img): HTMLCanvasElement | null {
+    if (this.q <= 1) return null;
+    const had = this.fines.get(im);
+    if (had) return had;
+    const now = this.last;
+    if (this.fineAt === now) return null;
+    this.fineAt = now;
+    try {
+      const c = finer(im, 1);
+      this.fines.set(im, c);
+      return c;
+    } catch {
+      return null;
+    }
+  }
   private mips: Uint32Array[] = []; // the ground picture at full, half, quarter and eighth size (far away uses the small ones: no flicker)
   private mask = new Uint8Array(BW * MAX_ROWS); // this frame: which screen pixels are field (1) and which are road (0)
   private seedMap = new Uint8Array(BW * MAX_ROWS);
@@ -520,6 +582,7 @@ export class KartGame {
   onGameMenu: () => void = () => {};
   private menuOpen = false;
   private menuRow = 0;
+  private freeze = 0; // the game holds its breath for a moment (a big hit)
   private fxDrag = -1; // the finger / mouse that is dragging the FX slider
   /** the page shows its own menu over the game, so the canvas doesn't draw a title screen */
   overlay = true;
@@ -613,7 +676,27 @@ export class KartGame {
     this.slowT = dt > 1 / 48 ? this.slowT + dt : Math.max(0, this.slowT - dt);
     if (this.slowT > 1.5) {
       this.slowT = 0;
-      this.setDetail(this.q > 1.5 ? 1.5 : 1);
+      this.maxQ = this.q > 2 ? 2 : this.q > 1.5 ? 1.5 : 1;
+      this.setDetail(this.maxQ);
+    }
+  }
+
+  // THE COUNTDOWN IS A TEST: if this computer needs too long for one picture, it gets a simpler one before GO,
+  // so the race itself never has to start with a stutter
+  private tried = { n: 0, ms: 0 };
+  private tryOut(ms: number) {
+    if (this.state !== "count" || this.stateT < 0.8 || this.q <= 1 || this.paused) {
+      this.tried.n = this.tried.ms = 0;
+      return;
+    }
+    this.tried.n++;
+    this.tried.ms += ms;
+    if (this.tried.n < 30) return;
+    const mean = this.tried.ms / this.tried.n;
+    this.tried.n = this.tried.ms = 0;
+    if (mean > 11.5) {
+      this.maxQ = this.q > 2 ? 2 : this.q > 1.5 ? 1.5 : 1;
+      this.setDetail(this.maxQ);
     }
   }
 
@@ -713,7 +796,8 @@ export class KartGame {
       .catch((e) => {
         this.loadError = String(e);
       });
-    this.setDetail(this.touch ? 1 : DETAIL);
+    this.maxQ = this.touch ? 1 : DETAIL;
+    this.setDetail(this.maxQ);
     this.last = performance.now();
     const loop = (now: number) => {
       if (this.dead) return;
@@ -721,7 +805,8 @@ export class KartGame {
       const dt = Math.min(0.1, (now - this.last) / 1000);
       this.last = now;
       if (this.ready && !this.paused) {
-        this.acc += dt;
+        if (this.freeze > 0) this.freeze -= dt;
+        else this.acc += dt;
         while (this.acc >= 1 / 60) {
           this.savePrev();
           this.step(1 / 60);
@@ -737,7 +822,9 @@ export class KartGame {
       }
       this.vdt = this.paused ? 0 : dt;
       this.watchSpeed(dt);
+      const t0 = performance.now();
       this.inBetween(() => this.draw());
+      this.tryOut(performance.now() - t0);
     };
     this.raf = requestAnimationFrame(loop);
   }
@@ -1218,7 +1305,7 @@ export class KartGame {
         }
       }
     nc.putImageData(nd, 0, 0);
-    // this map's own colours: turn the ground's colours (but not the boost pads: they stay light blue everywhere)
+    // this map's own colours: turn the ground's colours (the boost pads are painted separately, below)
     const info = TRACKS.find((t) => t.id === id) as { hue: number; road?: string; psy?: PsyTheme } | undefined;
     const hue = info?.hue ?? 0, style = info?.road ?? "", psy = info?.psy;
     if (hue || style || psy) {
@@ -1227,7 +1314,7 @@ export class KartGame {
         const row = Math.min(TH - 1, (y * k) | 0) * TH;
         for (let x = 0; x < GZ; x++) {
           const t = types[row + Math.min(TH - 1, (x * k) | 0)];
-          if (t === 2) continue; // boost pads stay light blue everywhere
+          if (t === 2) continue; // boost pads: see paintPads
           const o = y * GZ + x;
           if (psy && (t === 0 || (t === 5 && track.terrain)) && !track.painted) { // (on a mountain map the flying zone is land too)
             ground[o] = fieldPixel(psy, x * wk, y * wk); // the glowing marble beside the road
@@ -1244,8 +1331,61 @@ export class KartGame {
         }
       }
     }
-    return { track, ground, gsize: GZ, gs: GZ / S, types, mini, hillGrid: terrainGrid };
+    return { track, ground, gsize: GZ, gs: GZ / S, types, mini, hillGrid: terrainGrid, pads: this.paintPads(id, track, ground, GZ, types) };
   }
+
+  // THE BOOST PADS, painted over the ones in the ground picture: arrows that point the way you drive, in this map's
+  // colours. (Which way that is comes from the road itself.) The arrows run forward: see runPads.
+  private paintPads(id: string, track: TrackData, ground: Uint32Array, GZ: number, types: Uint8Array) {
+    const [dark, light, edge] = (PADS[id] ?? PADS.track1).map((h) => 0xff000000 | (parseInt(h.slice(5, 7), 16) << 16) | (parseInt(h.slice(3, 5), 16) << 8) | parseInt(h.slice(1, 3), 16));
+    const S = track.size, TH = S / 2, gs = GZ / S, C = track.center, dots: PadDot[] = [];
+    for (const b of track.boosts) {
+      let at = 0, bd = 1e18;
+      C.forEach(([x, y], i) => {
+        const d = (x - b.x) ** 2 + (y - b.y) ** 2;
+        if (d < bd) {
+          bd = d;
+          at = i;
+        }
+      });
+      const p = C[(at - 2 + C.length) % C.length], q = C[(at + 2) % C.length], a = Math.atan2(q[1] - p[1], q[0] - p[0]);
+      // (the pad was drawn along b.a: keep its own lines, but turn it round if that's against the traffic)
+      const dir = Math.cos(b.a - a) >= 0 ? b.a : b.a + Math.PI, ux = Math.cos(dir), uy = Math.sin(dir);
+      const own: { o: number; u: number; v: number }[] = [];
+      let um = 0, vm = 0;
+      for (let y = Math.floor((b.y - 45) * gs); y < (b.y + 45) * gs; y++)
+        for (let x = Math.floor((b.x - 45) * gs); x < (b.x + 45) * gs; x++) {
+          if (x < 0 || y < 0 || x >= GZ || y >= GZ) continue;
+          const wx = (x + 0.5) / gs, wy = (y + 0.5) / gs;
+          if (types[(wy >> 1) * TH + (wx >> 1)] !== 2) continue;
+          const u = (wx - b.x) * ux + (wy - b.y) * uy, v = (wy - b.y) * ux - (wx - b.x) * uy;
+          own.push({ o: y * GZ + x, u, v });
+          um = Math.max(um, Math.abs(u));
+          vm = Math.max(vm, Math.abs(v));
+        }
+      for (const d of own)
+        if (Math.abs(d.u) > um - 3 || Math.abs(d.v) > vm - 3) ground[d.o] = edge | 0;
+        else dots.push({ o: d.o, p: d.u + Math.abs(d.v) * 0.8 }); // (the tip of the arrow is ahead of its wings)
+    }
+    const pads = { dots, dark: dark >>> 0, light: light >>> 0 };
+    this.runPads(ground, pads, 0);
+    return pads;
+  }
+
+  // the arrows run forward along the pad, with a bright front
+  private runPads(ground: Uint32Array, pads: { dots: PadDot[]; dark: number; light: number }, t: number) {
+    const L = pads.light, D = pads.dark;
+    const mix = (a: number, b: number, k: number) => {
+      const m = (sh: number) => Math.round(((a >> sh) & 255) * (1 - k) + ((b >> sh) & 255) * k) << sh;
+      return (0xff000000 | m(16) | m(8) | m(0)) >>> 0;
+    };
+    const hot = mix(L, 0xffffffff, 0.6), mid = mix(D, L, 0.35);
+    for (const d of pads.dots) {
+      const f = (((d.p - t * 26) / 13) % 1 + 1) % 1; // 0..1 across one arrow, back to front
+      ground[d.o] = f > 0.86 ? hot : f > 0.46 ? L : f > 0.36 ? mid : D;
+    }
+  }
+
 
   /** the sky, haze and edge colours of one map, turned to that map's hue */
   private makePal(hue: number, greenPlants = false, psy?: PsyTheme, indoors = false): Pal {
@@ -1331,6 +1471,9 @@ export class KartGame {
     this.pitch = 0;
     this.slope = 0;
     this.ground = p.ground;
+    this.pads = p.pads;
+    const wantQ = Math.min(this.maxQ, p.track.terrain || p.track.hill ? DETAIL_HILLS : DETAIL);
+    if (wantQ !== this.q && this.buf) this.setDetail(wantQ);
     this.mips = p.mips ??= this.makeMips(p.ground, p.gsize);
     this.gsize = p.gsize;
     this.gs = p.gs;
@@ -1749,6 +1892,7 @@ export class KartGame {
       },
       colourOf: (k) => skinColor(k.skin),
       orangeFire: (k) => k.skin > 0 && BOTS[(k.skin - 1) % BOTS.length].fire === "orange",
+      splash: BOMB_SPLASH,
       fallAt: (k) => this.fallPose(k as Kart),
       sea: !this.track.water ? "" : this.me.x < (this.track.seaSplit ?? 0) ? "water" : "smoke",
       onIce: (k) => !!this.track.ice && this.track.ice.some(([a, b]) => (k as Kart).idx >= a && (k as Kart).idx <= b),
@@ -1776,14 +1920,15 @@ export class KartGame {
     return k.ctl !== "remote";
   }
 
-  private hit(k: Kart, secs: number) {
-    if (!this.mine(k) || k.left || k.safe > 0 || k.finished) return;
+  private hit(k: Kart, secs: number): boolean {
+    if (!this.mine(k) || k.left || k.safe > 0 || k.finished) return false;
     if (k.player) buzz();
     k.spin = SPIN_TIME;
     k.spinA = 0;
     k.boost = 0;
     k.safe = SPIN_TIME + secs;
     if (k.player) this.say("OUCH", 0.8);
+    return true;
   }
 
   private useItem(k: Kart) {
@@ -1882,7 +2027,16 @@ export class KartGame {
     });
   }
 
+  // AUTOTUNE HITS: a rainbow blast, the kart wobbles like a voice through the plugin, and everybody near hears it
+  private tuneBoom(k: Kart) {
+    k.tuned = TUNE_TIME;
+    this.things.push({ kind: "boom", tune: true, x: k.x, y: k.y, vx: 0, vy: 0, z: 0, alt: k.alt, t: 0, life: 0.5, owner: k, idx: k.idx, id: `tune-${++this.itemN}` });
+    if (this.me && Math.hypot(this.me.x - k.x, this.me.y - k.y) < 450) this.snd.play("tuned");
+    if (k === this.me && !this.online) this.freeze = 0.09; // (the world stops for a blink, so you feel it)
+  }
+
   private stepThings(dt: number) {
+    for (const k of this.karts) if ((k.tuned ?? 0) > 0) k.tuned = Math.max(0, k.tuned! - dt);
     this.stepSlaps();
     const C = this.track.center;
     const N = C.length;
@@ -1892,13 +2046,18 @@ export class KartGame {
         t.x += t.vx * dt;
         t.y += t.vy * dt;
         t.z = Math.sin((t.t / t.life) * Math.PI) * 26;
+        // coming down right onto somebody: it goes off straight away
+        if (t.t > 0.25 && t.z < 17 && this.karts.some((k) => k !== t.owner && !k.left && k.fall <= 0 && Math.abs(k.alt - t.alt) < 30 && Math.hypot(k.x - t.x, k.y - t.y) < 20)) t.t = t.life;
         if (t.t >= t.life) {
           t.kind = "boom";
           if (this.me && Math.hypot(this.me.x - t.x, this.me.y - t.y) < 450) this.snd.play("boom");
           t.t = 0;
-          t.life = 0.42;
+          t.life = 0.5;
           t.z = 0;
-          for (const k of this.karts) if (Math.abs(k.alt - t.alt) < 30 && Math.hypot(k.x - t.x, k.y - t.y) < 46) this.hit(k, 1.3);
+          for (const k of this.karts) if (Math.abs(k.alt - t.alt) < 30 && Math.hypot(k.x - t.x, k.y - t.y) < BOMB_SPLASH) {
+              const got = this.hit(k, 1.3);
+              if (got && t.owner === this.me && k !== this.me) this.say(`BOOM! ${k.name}`, 1);
+            }
         }
       } else if (t.kind === "mic") {
         // chase the kart in front, along the road
@@ -1929,8 +2088,13 @@ export class KartGame {
         t.y += t.vy * 430 * dt;
         for (const k of this.karts)
           if (k !== t.owner && this.mine(k) && !k.left && Math.abs(k.alt - t.alt) < 30 && Math.hypot(k.x - t.x, k.y - t.y) < 15) {
-            this.hit(k, 1.2);
+            const got = this.hit(k, 1.2);
             this.used(t);
+            if (got) {
+              this.tuneBoom(k);
+              if (k.player) this.say("AUTOTUNED!", 1.2);
+              else if (t.owner === this.me) this.say(`AUTOTUNED ${k.name}!`, 1.2);
+            }
             break;
           }
       } else if (t.kind === "vinyl") {
@@ -2125,7 +2289,15 @@ export class KartGame {
   }
 
   remoteGone(id: string) {
-    for (const t of this.things) if (t.id === id) t.t = t.life;
+    for (const t of this.things)
+      if (t.id === id) {
+        // their screen says an AUTOTUNE hit somebody: show the blast here too, on the kart it was at
+        if (t.kind === "mic") {
+          const k = this.karts.filter((o) => o !== t.owner && !o.left).sort((a, b) => Math.hypot(a.x - t.x, a.y - t.y) - Math.hypot(b.x - t.x, b.y - t.y))[0];
+          if (k && Math.hypot(k.x - t.x, k.y - t.y) < 90 && !(k.tuned ?? 0)) this.tuneBoom(k);
+        }
+        t.t = t.life;
+      }
   }
 
   remoteFinish(from: string, time: number) {
@@ -2301,7 +2473,19 @@ export class KartGame {
     ctx.translate(ox + (UW / 2 + sx) * u, oy + (UH / 2 + sy) * u);
     ctx.rotate(-lean);
     ctx.scale(zoom, zoom);
+    const myTune = live && this.me ? (this.me.tuned ?? 0) / TUNE_TIME : 0;
+    // (AUTOTUNED yourself: the whole picture slides ONCE through soft colours and back. No fast full-screen flashing: that can make people ill)
+    if (myTune > 0) ctx.filter = `hue-rotate(${Math.round(Math.sin(myTune * Math.PI) * 110)}deg) saturate(${(1 + myTune * 0.25).toFixed(2)})`;
     ctx.drawImage(this.buf, (-UW / 2) * u, (-UH / 2) * u, UW * u, UH * u);
+    if (myTune > 0) {
+      // two ghosts of the picture, slipping left and right
+      const slip = Math.sin(performance.now() / 38) * 7 * myTune * u;
+      ctx.globalAlpha = 0.17 * Math.min(1, myTune * 1.5);
+      ctx.drawImage(this.buf, (-UW / 2) * u + slip, (-UH / 2) * u, UW * u, UH * u);
+      ctx.drawImage(this.buf, (-UW / 2) * u - slip, (-UH / 2) * u, UW * u, UH * u);
+      ctx.globalAlpha = 1;
+      ctx.filter = "none";
+    }
     ctx.restore();
     // (the name tags follow the leaning picture)
     for (const tg of this.tags) {
@@ -2663,7 +2847,7 @@ export class KartGame {
     const G = this.ground, S = this.gsize, gs = this.gs;
     const fog = this.pal.fog;
     const [fogAt, fogLen] = this.track.fog ?? [900, 4200];
-    const occ = this.occ, shade = this.shade;
+    const occ = this.occ, shade = this.shade, grain = this.grain;
     // THE GRASS along the road's edges: where the line of sight crosses from road to grass (or back), a tuft of blades
     // stands up there, taller than the road, swaying in the wind
     const types = this.types, TH = this.track.size / 2, pal = this.pal, sway = performance.now() / 1000;
@@ -2704,6 +2888,11 @@ export class KartGame {
             gx = gx < 0 ? 0 : gx >= S ? S - 1 : gx;
             gy = gy < 0 ? 0 : gy >= S ? S - 1 : gy;
             let c = R > 1 && zr < 95 ? blend4(G, S, Math.floor(ux - 0.5), Math.floor(uy - 0.5), ux - 0.5 - Math.floor(ux - 0.5), uy - 0.5 - Math.floor(uy - 0.5)) : L ? mips[L][(gy >> L) * (S >> L) + (gx >> L)] : G[gy * S + gx];
+            if (R > 1 && zr < 130) {
+              const m2 = 256 + (((grain[((((uy / gs) * 4) & 255) << 8) + (((ux / gs) * 4) & 255)] - 128) * 1.1 * (1 - zr / 130)) | 0);
+              const r0 = ((c & 255) * m2) >> 8, g0 = (((c >> 8) & 255) * m2) >> 8, b0 = (((c >> 16) & 255) * m2) >> 8;
+              c = 0xff000000 | ((b0 > 255 ? 255 : b0) << 16) | ((g0 > 255 ? 255 : g0) << 8) | (r0 > 255 ? 255 : r0);
+            }
             if (m !== 256 || f256) {
               const i256 = 256 - f256;
               const cr = Math.min(255, ((c & 255) * m) >> 8) * i256 + fog[0] * f256, cg = Math.min(255, (((c >> 8) & 255) * m) >> 8) * i256 + fog[1] * f256, cb = Math.min(255, (((c >> 16) & 255) * m) >> 8) * i256 + fog[2] * f256;
@@ -2810,8 +2999,9 @@ export class KartGame {
     const skyY = hz + 4 - sky.height;
     b.fillStyle = zf > 0.5 ? "#060210" : "#100628";
     b.fillRect(0, 0, BW, hz);
-    b.drawImage(sky, -off, skyY);
-    b.drawImage(sky, sky.width - off, skyY);
+    const skyF = this.fineOf(sky) ?? sky; // (twice as fine)
+    b.drawImage(skyF, -off, skyY, sky.width, sky.height);
+    b.drawImage(skyF, sky.width - off, skyY, sky.width, sky.height);
     if (skyY > 0) {
       // HILLS: looking up a climb shows more sky than the picture has: fill it with the sky's own top colour
       b.fillStyle = pal.skyTop ?? "#100628";
@@ -2823,8 +3013,8 @@ export class KartGame {
       b.clip();
       b.translate(0, skyY);
       b.scale(1, -1);
-      b.drawImage(sky, -off, 0);
-      b.drawImage(sky, sky.width - off, 0);
+      b.drawImage(skyF, -off, 0, sky.width, sky.height);
+      b.drawImage(skyF, sky.width - off, 0, sky.width, sky.height);
       b.restore();
     }
     if (zf > 0) {
@@ -2852,14 +3042,16 @@ export class KartGame {
         }
         b.globalAlpha = zf;
       } else {
-        b.drawImage(vs, -off, skyY);
-        b.drawImage(vs, vs.width - off, skyY);
+        const vf = this.fineOf(vs) ?? vs;
+        b.drawImage(vf, -off, skyY, vs.width, vs.height);
+        b.drawImage(vf, vs.width - off, skyY, vs.width, vs.height);
       }
       b.globalAlpha = 1;
     }
 
     // ---- ground
     const terrain = !!this.track.terrain || !!this.track.hill; // (the old hill maps are drawn by the terrain renderer too)
+    if (terrain && this.pads) this.runPads(this.ground, this.pads, performance.now() / 1000);
     if (terrain) this.drawTerrain(camX, camY, camZ, dx, dy, rx, ry, HZ);
     const S = this.gsize;
     const gs = this.gs;
@@ -2893,7 +3085,8 @@ export class KartGame {
         rowH[next] = lastH;
       }
     }
-    const types = this.types, TH = this.track.size / 2;
+    const types = this.types, TH = this.track.size / 2, grain = this.grain;
+    if (this.pads && !terrain) this.runPads(G, this.pads, performance.now() / 1000);
     const mask = this.mask, seed = this.seedMap;
     const outside = this.track.outside ?? 0; // what's past the edge of the map: more field (0) or the void (3)
     // far away the ground fades into the haze: pink over the field, deep purple in the void
@@ -2911,8 +3104,9 @@ export class KartGame {
       const z = rowZ[r];
       const stepX = (rx * z) / F, stepY = (ry * z) / F;
       // far rows read the smaller ground pictures (otherwise the road sparkles and crawls in the distance)
-      const grain = (z / F) * gs * Math.sqrt(Math.max(1, z / camH));
-      const L = grain < 1.6 ? 0 : grain < 3.2 ? 1 : grain < 6.4 ? 2 : 3, GL = this.mips[L] ?? G, SL = S >> L;
+      const fuzz = (z / F) * gs * Math.sqrt(Math.max(1, z / camH));
+      const L = fuzz < 1.6 ? 0 : fuzz < 3.2 ? 1 : fuzz < 6.4 ? 2 : 3, GL = this.mips[L] ?? G, SL = S >> L;
+      const nearK = Math.max(0, 1.15 * (1 - z / 170)); // (the grain fades out with the distance)
       const close = R > 1 && z < 170; // (near the camera: smooth edges)
       let wx = camX + dx * z - stepX * (RW / 2), wy = camY + dy * z - stepY * (RW / 2);
       const fog = z > fogAt ? Math.min(0.85, (z - fogAt) / fogLen) : 0;
@@ -2991,6 +3185,11 @@ export class KartGame {
             if (close) {
               const gx = wx * gs - 0.5, gy = wy * gs - 0.5, jx = Math.floor(gx), jy = Math.floor(gy);
               c = blend4(G, S, jx, jy, gx - jx, gy - jy);
+              if (t !== 2) {
+                const m = 256 + (((grain[(((wy * 4) & 255) << 8) + ((wx * 4) & 255)] - 128) * nearK) | 0);
+                const r0 = ((c & 255) * m) >> 8, g0 = (((c >> 8) & 255) * m) >> 8, b0 = (((c >> 16) & 255) * m) >> 8;
+                c = 0xff000000 | ((b0 > 255 ? 255 : b0) << 16) | ((g0 > 255 ? 255 : g0) << 8) | (r0 > 255 ? 255 : r0);
+              }
             } else c = GL[(iy >> L) * SL + (ix >> L)];
             if (t) field = 0;
           } else c = ((ix % 96) + 96) % 96 < 3 || ((iy % 96) + 96) % 96 < 3 ? pal.farLine : pal.farDark; // past the map: more dark field
@@ -3216,6 +3415,9 @@ export class KartGame {
       const lt = k.landT ? 1 - k.landT / 0.42 : 1;
       let sy = lt < 1 ? 1 - 0.26 * Math.cos(lt * Math.PI * 2.5) * (1 - lt) * (1 - lt) : 1;
       if (k.air > 0) sy = 1 + 0.07 * Math.cos((1 - k.air / AIR_TIME) * Math.PI); // stretched on the way up, a bit flat on the way down
+      // AUTOTUNED: it wobbles like a pitched voice, tall and thin, flat and wide, in all the colours
+      const tn = (k.tuned ?? 0) / TUNE_TIME;
+      if (tn > 0) sy *= 1 + 0.3 * tn * Math.sign(Math.sin(now / 45)) * Math.abs(Math.sin(now / 45)) ** 0.5;
       const wide = 1 / Math.sqrt(sy);
       // the suspension: it trembles a little with speed
       const bob = k.fall > 0 || up ? 0 : Math.sin(now / 38 + k.skin * 2) * 0.22 * clamp(k.speed / MAX_SPEED, 0, 1.3);
@@ -3233,10 +3435,11 @@ export class KartGame {
         lift: hop + shake + bob + high + k.alt + (fp ? fp.h : 0), flip: false, squash: squash * wide, sy, kart: true,
         shadow: k.fall <= 0 && k.alt <= 6 && !overVoid, shade: 1 - Math.min(0.6, high / 45), // (in the air its shadow stays on the road, smaller)
         rot: k.alt > 2 ? k.tilt : fp ? Math.pow(fp.p, 1.4) * 4.4 * (k.skin % 2 ? 1 : -1) : (k.lean ?? 0) * LEAN + (k.air > 0 ? (k.lean ?? 0) * 0.08 : 0),
+        hue: tn > 0.04 ? (Math.floor(now / 170) * 77) % 360 : undefined,
         sink: !!fp,
         low: k.alt <= 2 && !fp, // (on the road it leans over its wheels, in the air it turns around its middle)
-        glow: k.boost > 0 && k.fall <= 0 ? (k.skin > 0 && BOTS[(k.skin - 1) % BOTS.length].fire ? "#ff9a28" : "#38e6ff") : undefined,
-        glowK: Math.min(1, k.boost * 3) * (0.85 + 0.15 * Math.sin(now / 30)),
+        glow: tn > 0 ? ["#ff5fd2", "#5cf6ff", "#b4ff6e", "#ffe23c"][Math.floor(now / 340) % 4] : k.boost > 0 && k.fall <= 0 ? (k.skin > 0 && BOTS[(k.skin - 1) % BOTS.length].fire ? "#ff9a28" : "#38e6ff") : undefined,
+        glowK: tn > 0 ? 0.3 + tn * 0.4 : Math.min(1, k.boost * 3) * (0.85 + 0.15 * Math.sin(now / 30)),
       });
     }
     for (const bx of this.boxes)
@@ -3328,7 +3531,8 @@ export class KartGame {
       if (t.kind === "boom") {
         // the blast: 6 frames, always the same size, sitting on the ground
         const f = Math.min(5, Math.floor((t.t / t.life) * 6));
-        list.push({ img: this.boom, sx: f * 64, sw: 64, sh: 64, x: t.x, y: t.y, k: 1.08, lift: t.alt - 12, flip: false, shadow: false, glow: "#ff9a28", glowK: 2.4 * (1 - t.t / t.life) });
+        if (t.tune) list.push({ img: this.boom, sx: f * 64, sw: 64, sh: 64, x: t.x, y: t.y, k: 0.95 + f * 0.08, lift: t.alt - 6, flip: false, shadow: false, hue: 60 + f * 70, glow: "#ff5fd2", glowK: 1.3 * (1 - t.t / t.life) });
+        else list.push({ img: this.boom, sx: f * 64, sw: 64, sh: 64, x: t.x, y: t.y, k: 1.75, lift: t.alt - 16, flip: false, shadow: false, glow: "#ff9a28", glowK: 3.4 * (1 - t.t / t.life) });
       } else {
         const name = t.kind === "bomb" ? "item-bomb" : t.kind === "mic" ? "item-mic" : t.kind === "vinyl" ? "item-vinyl" : "item-wall";
         list.push({ img: this.img[name], sx: 0, sw: 48, sh: 48, x: t.x, y: t.y, k: t.kind === "wall" ? 0.95 : 0.42, lift: t.z + t.alt + (t.kind === "mic" ? 4 : 0), flip: false, shadow: t.kind !== "wall" });
@@ -3444,7 +3648,8 @@ export class KartGame {
       }
       const [fa, fl] = this.track.fog ?? [500, 2600];
       if (p.z > fa) b.globalAlpha = Math.max(0.2, 1 - (p.z - fa) / (fl / 2));
-      const rs = resOf(s.img), put = (px: number, py: number) => b.drawImage(s.img, s.sx * rs, 0, s.sw * rs, s.sh * rs, px, py, W, H);
+      const fi = this.fineOf(s.img), si = fi ?? s.img, rs = resOf(s.img) * (fi ? 2 : 1), put = (px: number, py: number) => b.drawImage(si, s.sx * rs, 0, s.sw * rs, s.sh * rs, px, py, W, H);
+      if (s.hue !== undefined) b.filter = `hue-rotate(${s.hue}deg) saturate(1.7) brightness(1.15)`;
       if (s.rot && Math.abs(s.rot) > 0.004) {
         // leaning in a curve, banking while flying, tumbling in a fall
         b.save();
@@ -3465,6 +3670,7 @@ export class KartGame {
         put(0, 0);
         b.restore();
       } else put(x, y);
+      if (s.hue !== undefined) b.filter = "none";
       b.globalAlpha = 1;
       if (clipped) b.restore();
     }

@@ -17,10 +17,13 @@
 
 import { EXTRA } from "./prompts-extra"; // the second big set of prompts (more questions, fewer repeats)
 import { NEW } from "./prompts-new"; // the third set: CITY LIFE, more EARTH and ANIMALS, OBJECTS (from DIVE #16 on)
+import { Q2027 } from "./prompts-2027"; // the fourth set: 75 more questions (28 Dec 2026)
+import { letterPrompts } from "./letters"; // the letter questions, made from all the answers in the game
 
 export type Cat = "ANIMALS" | "FOOD" | "MUSIC" | "EARTH" | "FILM & CARTOONS" | "SPORTS & GAMES" | "STUFF" | "CITY LIFE" | "OBJECTS";
 
-export type Prompt = { id: string; cat: Cat; q: string; t: [string, string, string, string, string] };
+export type Prompt = { id: string; cat: Cat; q: string; t: [string, string, string, string, string]; rule?: { starts?: string; ends?: string[]; max?: number } };
+// (rule: only on the letter questions (letters.ts): what an answer has to look like)
 
 export const TIERS = [
   { name: "PLANKTON", depth: 10, color: "#9fe8ff" },
@@ -680,6 +683,8 @@ export const PROMPTS: Prompt[] = [
   ...EXTRA,
   // + every prompt from prompts-new.ts (keep these LAST: daily.ts counts on it)
   ...NEW,
+  ...Q2027,
+  ...letterPrompts(() => PROMPTS),
 ];
 
 // RETIRED PROMPTS: taken out of the game. They stay in the list above (so the dives already played keep their
@@ -688,6 +693,8 @@ export const PROMPTS: Prompt[] = [
 export const RETIRED = new Set<string>(["travis"]);
 
 // how many prompts there were before prompts-extra.ts (DIVE #1 was made from these, see daily.ts)
-export const FIRST_SET = PROMPTS.length - EXTRA.length - NEW.length;
+// how many prompts there were before prompts-2027.ts and letters.ts (the dives up to FAIR_FROM - 1 were made from these)
+export const THIRD_SET = PROMPTS.findIndex((p) => p.id === Q2027[0].id);
+export const FIRST_SET = THIRD_SET - EXTRA.length - NEW.length;
 // how many prompts there were before prompts-new.ts (the dives up to NEW_FROM - 1 were made from these, see daily.ts)
-export const SECOND_SET = PROMPTS.length - NEW.length;
+export const SECOND_SET = THIRD_SET - NEW.length;

@@ -18,13 +18,14 @@ export const FX = {
 };
 
 type RGB = [number, number, number];
-type P = { x: number; y: number; h: number; vx: number; vy: number; vh: number; g: number; drag: number; t: number; life: number; size: number; grow: number; col: string; floor: boolean };
+type P = { x: number; y: number; h: number; vx: number; vy: number; vh: number; g: number; drag: number; t: number; life: number; size: number; grow: number; col: string; floor: boolean; note?: boolean };
+type Ring = { x: number; y: number; h: number; t: number; life: number; from: number; to: number; cols: string[]; size: number };
 // what the effects need to know about a kart (the game's own kart has all of these)
 export type FxKart = {
-  x: number; y: number; a: number; speed: number; boost: number; spin: number; air: number; fall: number; alt: number;
+  x: number; y: number; a: number; speed: number; boost: number; spin: number; air: number; fall: number; alt: number; tuned?: number;
   roulette: number; finished: boolean; player: boolean; left: boolean; rev: number; stall: number; skin: number; steerVis?: number; born?: number;
 };
-export type FxThing = { kind: string; x: number; y: number; alt: number; t: number; life: number; vx: number; vy: number; z: number };
+export type FxThing = { kind: string; x: number; y: number; alt: number; t: number; life: number; vx: number; vy: number; z: number; tune?: boolean };
 export type FxWorld = {
   karts: FxKart[];
   me: FxKart;
@@ -36,6 +37,7 @@ export type FxWorld = {
   orangeFire: (k: FxKart) => boolean; // orange exhaust (everyone else: turquoise)
   onIce: (k: FxKart) => boolean;
   fallAt: (k: FxKart) => { p: number; x: number; y: number; h: number }; // where a falling kart is
+  splash: number; // how far the bomb's blast reaches
   sea: string; // "water" / "smoke" when the void of this map is the sea
 };
 type Seen = { spin: number; air: number; boost: number; roulette: number; finished: boolean; acc: number; acc2: number; fall: number; born: number };
@@ -47,10 +49,12 @@ const css = (c: RGB, k = 1, add = 0) => `rgb(${Math.min(255, Math.round(c[0] * k
 const TURQ = ["#3cf0e0", "#b4fff6", "#ffffff", "#28b4dc"];
 const ORANGE = ["#ffb028", "#ffe23c", "#ffffff", "#ff5a1e"];
 const STARS = ["#ffffff", "#ffe23c", "#ff46c8"];
+const RAINBOW = ["#ff5fd2", "#5cf6ff", "#b4ff6e", "#ffe23c", "#b77cff", "#ff7a5c"];
 const CONFETTI = ["#ff46c8", "#ffe23c", "#3cf0e0", "#ffffff", "#c846ff"];
 
 export class KartFx {
   private ps: P[] = [];
+  private rings: Ring[] = []; // rings of light racing outward over the ground
   private seen = new WeakMap<FxKart, Seen>();
   private things = new WeakSet<FxThing>();
   private bumpCool = 0;
@@ -72,6 +76,7 @@ export class KartFx {
 
   reset() {
     this.ps.length = 0;
+    this.rings.length = 0;
     this.seen = new WeakMap();
     this.things = new WeakSet();
     this.shakeAmt = this.shakeX = this.shakeY = this.kick = this.shakeRoom = 0;
@@ -97,6 +102,12 @@ export class KartFx {
     }
   }
 
+  /** a music note flying up */
+  private note(x: number, y: number, h: number, vx: number, vy: number, vh: number, life: number) {
+    this.add(x, y, h, vx, vy, vh, life, 6, pick(RAINBOW), { g: 40, drag: 0.8, floor: false });
+    this.ps[this.ps.length - 1].note = true;
+  }
+
   update(dt: number, w: FxWorld) {
     // ---- the squares already flying
     const ps = this.ps;
@@ -119,6 +130,7 @@ export class KartFx {
         p.vh *= -0.35; // a little bounce
       }
     }
+    for (let i = this.rings.length - 1; i >= 0; i--) if ((this.rings[i].t += dt) >= this.rings[i].life) this.rings.splice(i, 1);
     // ---- the shake dies away fast; it jumps in whole pixels (chunky, like the rest)
     this.shakeAmt *= Math.pow(0.0009, dt);
     if (this.shakeAmt < 0.35) this.shakeAmt = 0;
@@ -193,6 +205,12 @@ export class KartFx {
         // PUT BACK: touches down in a ring of light
         if (close) this.burst(k.x, k.y, 0.5, 22, [css(w.colourOf(k), 1, 60), "#ffffff"], 95, 16, 0.55, 2.8, true);
         if (k === me) this.shake(2.2);
+      }
+      if ((k.tuned ?? 0) > 0 && close) {
+        // AUTOTUNED: notes keep flying off it, and little squares in every colour
+        const n = k.tuned! / 1.7;
+        if (Math.random() < 22 * dt * FX.bursts * n) this.note(k.x + rnd(-8, 8), k.y + rnd(-8, 8), h0 + rnd(8, 20), rnd(-30, 30), rnd(-30, 30), rnd(40, 90), 0.9);
+        if (Math.random() < 60 * dt * FX.bursts * n) this.add(k.x + rnd(-8, 8), k.y + rnd(-8, 8), h0 + rnd(0, 18), rnd(-20, 20), rnd(-20, 20), rnd(20, 60), rnd(0.3, 0.6), rnd(1.4, 2.6), pick(RAINBOW), { drag: 1, floor: false });
       }
       s.fall = k.fall;
       s.born = k.born ?? 0;
@@ -280,10 +298,23 @@ export class KartFx {
       if (t.kind === "bomb" && near(t.x, t.y, 500) && Math.random() < 40 * dt * FX.exhaust)
         this.add(t.x, t.y, t.alt + t.z + 4, rnd(-12, 12), rnd(-12, 12), rnd(8, 26), 0.35, rnd(1.6, 2.6), pick(["#ffb028", "#ffe23c", "#5a4660"]), { drag: 2, floor: false }); // the fuse trail
       if (this.things.has(t)) continue;
-      if (t.kind === "boom") {
+      if (t.kind === "boom" && t.tune) {
         this.things.add(t);
+        // AUTOTUNE HITS: three rings of colour, notes and sparks everywhere, a big shake
+        for (let i = 0; i < 3; i++) this.rings.push({ x: t.x, y: t.y, h: t.alt + 2 + i * 7, t: -i * 0.09, life: 0.55, from: 6, to: 78 - i * 12, cols: [RAINBOW[i * 2], "#ffffff", RAINBOW[i * 2 + 1]], size: 4.4 });
+        this.burst(t.x, t.y, t.alt + 10, 54, RAINBOW, 150, 210, 0.95, 3);
+        for (let i = 0; i < Math.round(14 * FX.bursts); i++) {
+          const a = (i / 14) * Math.PI * 2;
+          this.note(t.x, t.y, t.alt + 12, Math.cos(a) * 70, Math.sin(a) * 70, rnd(70, 150), rnd(0.8, 1.3));
+        }
+        if (me) this.shake(8 * Math.max(0, 1 - Math.hypot(t.x - me.x, t.y - me.y) / 300));
+      } else if (t.kind === "boom") {
+        this.things.add(t);
+        // (the ring shows how far the blast reaches)
+        this.rings.push({ x: t.x, y: t.y, h: t.alt + 1, t: 0, life: 0.38, from: 10, to: w.splash, cols: ["#ffffff", "#ffe23c", "#ff9628"], size: 6 });
+        this.rings.push({ x: t.x, y: t.y, h: t.alt + 1, t: -0.07, life: 0.45, from: 6, to: w.splash * 0.8, cols: ["#ff5a1e", "#ffb028"], size: 4 });
         // THE 808 BOMB GOES OFF: bits fly, smoke rises, and the nearer you are the harder the screen shakes
-        this.burst(t.x, t.y, t.alt + 6, 30, ["#ffb028", "#ffe23c", "#ffffff", "#ff5a1e", "#2a2030"], 170, 210, 0.9, 3.2);
+        this.burst(t.x, t.y, t.alt + 6, 52, ["#ffb028", "#ffe23c", "#ffffff", "#ff5a1e", "#2a2030"], 230, 240, 1, 3.6);
         for (let i = 0; i < Math.round(10 * FX.bursts); i++) this.add(t.x + rnd(-14, 14), t.y + rnd(-14, 14), t.alt + rnd(4, 14), rnd(-14, 14), rnd(-14, 14), rnd(20, 50), rnd(0.7, 1.2), rnd(4, 7), pick(["#2a2030", "#463a50", "#5a4660"]), { drag: 1.2, grow: 0.7, floor: false });
         if (me) this.shake(8 * Math.max(0, 1 - Math.hypot(t.x - me.x, t.y - me.y) / 420));
       } else if (t.kind === "wave") {
@@ -301,6 +332,19 @@ export class KartFx {
 
   /** the squares, drawn into the race picture. at(x, y, h) says where a spot in the world is on screen (null = not in view) */
   draw(b: CanvasRenderingContext2D, at: (x: number, y: number, h: number) => { px: number; py: number; sc: number } | null) {
+    for (const r of this.rings) {
+      if (r.t < 0) continue;
+      const f = r.t / r.life, rad = r.from + (r.to - r.from) * (1 - (1 - f) * (1 - f)), n = 72;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2, q = at(r.x + Math.cos(a) * rad, r.y + Math.sin(a) * rad, r.h);
+        if (!q) continue;
+        const s = Math.max(0.7, Math.min(9, r.size * (1 - f * 0.8) * q.sc * 0.62));
+        b.fillStyle = r.cols[i % r.cols.length];
+        b.globalAlpha = 1 - f * f;
+        b.fillRect(Math.round((q.px - s / 2) * this.fine) / this.fine, Math.round((q.py - s / 2) * this.fine) / this.fine, s, s);
+      }
+      b.globalAlpha = 1;
+    }
     for (const p of this.ps) {
       const q = at(p.x, p.y, p.h);
       if (!q) continue;
@@ -310,6 +354,18 @@ export class KartFx {
       // (kept small even right in front of the camera: a few chunky pixels, never a block that hides your kart)
       const s = Math.max(1, Math.min(p.grow > 0 ? 8 : 5, Math.round(size * q.sc * FX.size)));
       b.fillStyle = p.col;
+      if (p.note) {
+        // a note: head, stem and flag
+        const u = Math.max(0.5, Math.min(2.4, q.sc * 0.55)) * (f > 0.7 ? 1 - (f - 0.7) * 2 : 1), x = q.px + Math.sin(p.t * 9 + p.life * 20) * 2, y = q.py;
+        b.fillStyle = "#12041c";
+        b.fillRect(x - u * 1.5, y - u * 0.5, u * 4, u * 3);
+        b.fillRect(x + u * 0.6, y - u * 5.5, u * 2.9, u * 6);
+        b.fillStyle = p.col;
+        b.fillRect(x - u, y, u * 3, u * 2);
+        b.fillRect(x + u * 1.1, y - u * 5, u * 0.9, u * 5.4);
+        b.fillRect(x + u * 1.1, y - u * 5, u * 1.9, u * 1.4);
+        continue;
+      }
       const n = this.fine;
       b.fillRect(Math.round((q.px - s / 2) * n) / n, Math.round((q.py - s / 2) * n) / n, s, s);
     }

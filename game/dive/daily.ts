@@ -1,7 +1,7 @@
 // PINK DIVE: which prompts today, and whether an answer counts. Used by the game page AND the server (app/api/dive),
 // so both always agree.
 
-import { FIRST_SET, PROMPTS, RETIRED, SECOND_SET, TIERS, type Prompt } from "./prompts";
+import { FIRST_SET, PROMPTS, RETIRED, SECOND_SET, THIRD_SET, TIERS, type Prompt } from "./prompts";
 import { MORE } from "./more";
 import { MORE2 } from "./more2";
 import { MORE3 } from "./more3";
@@ -90,13 +90,13 @@ const midDive = (dive: number) => {
   const at = ((n - 1) % allSet.perRound) * PER_DAY;
   return allSet.get(round).slice(at, at + PER_DAY);
 };
-const newSet = makeRounds(PROMPTS.filter((p) => !RETIRED.has(p.id)), Array.from({ length: 6 }, (_, i) => NEW_FROM - 6 + i).filter((d) => d > OLD_DIVES).flatMap((d) => midDive(d).map((p) => p.id)));
+const newSet = makeRounds(PROMPTS.slice(0, THIRD_SET).filter((p) => !RETIRED.has(p.id)), Array.from({ length: 6 }, (_, i) => NEW_FROM - 6 + i).filter((d) => d > OLD_DIVES).flatMap((d) => midDive(d).map((p) => p.id)));
 
 // MUSIC FRIDAY: every Friday (from 4 Dec 2026, DIVE #9) the 7 prompts are all MUSIC ones, and the dive pays double
 // weed leaves (PinkDive.tsx). The music prompts take turns in their own shuffled order, skipping any from the days around it.
 const FIRST_MUSIC_FRIDAY = 9;
 export const isMusicFriday = (dive: number) => dive >= FIRST_MUSIC_FRIDAY && (dive - FIRST_MUSIC_FRIDAY) % 7 === 0;
-const musicSet = makeRounds(PROMPTS.filter((p) => p.cat === "MUSIC" && !RETIRED.has(p.id)));
+const musicSet = makeRounds(PROMPTS.slice(0, THIRD_SET).filter((p) => p.cat === "MUSIC" && !RETIRED.has(p.id)));
 
 function normalDive(dive: number): Prompt[] {
   if (dive <= OLD_DIVES) return oldDive(dive);
@@ -107,8 +107,81 @@ function normalDive(dive: number): Prompt[] {
   return newSet.get(round).slice(at, at + PER_DAY);
 }
 
+// ------------------------------------------------------------------ THE FAIR PICKER (from DIVE #34, 29 Dec 2026)
+// The old way reshuffled the whole list every round, so a question could come back after a week while another one waited
+// for two months. Now every day looks back at ALL the days before it and takes what hasn't been asked for the longest:
+// first everything that was never asked, then the oldest. On top of that:
+//   - no more than 2 of the same category in a day, and music mostly waits for MUSIC FRIDAY
+//   - no two questions that feel alike in one day (FISH and SHARK, say), and alike ones keep a few days apart
+//   - at most one letter question ("starts with B") a day
+export const FAIR_FROM = 34;
+const ALIKE: string[][] = [
+  "fish sea shark whale deepsea".split(" "), "bird raptor".split(" "), "mammal africa-animal jungle aussie cold night farm bigcat primate horns petkind animalpart".split(" "),
+  "reptile snake dino extinct venom amphibian".split(" "), "dog catbreed horse famouspet baby sound groupname".split(" "), "pasta italian pizza".split(" "),
+  "dessert cake icecream candy".split(" "), "drink beer spirit soda coffee".split(" "), "asia-dish sushi indian french mexican".split(" "), "fruit veg nut spice".split(" "), "meatcut potatofood sandwich fastfood cooking".split(" "),
+  "europe africa-country asia-country latam landlocked islandnation".split(" "), "capital eucity uscity asiacity svkcity ukcity germancity dutchcity italyspain metro hood".split(" "),
+  "mountain volcano wonder landform desert".split(" "), "river water island".split(" "), "gem rockkind element".split(" "), "landmark museum building".split(" "),
+  "rapper underground collective album carti kendrick eminem uzi drake juice xxx peep lean ghostemane suicideboys bladee".split(" "), "band metal nirvana beatles".split(" "), "singer kpop group billie mj weeknd".split(" "),
+  "producer dj synth daw studio fxmusic daftpunk".split(" "), "instrument drumkit musicterm composer".split(" "),
+  "superhero marvel villain superpower".split(" "), "anime naruto onepiece dbz jjk ghibli".split(" "), "simpsons southpark familyguy futurama rickmorty toon classic-toon spongebob".split(" "), "disney shrek".split(" "), "horror scifi tarantino actor actress".split(" "), "show breakingbad gotchar lotr potter".split(" "),
+  "game gamechar mario nintendo console pokemon mcmob mcblock".split(" "), "sport gym martial fighter trick".split(" "), "club footballer nba f1".split(" "),
+  "clothing brand sneaker shoekind hatkind jewel pocket".split(" "), "furniture bedroom bathroom kitchen makeup home hotelthing".split(" "), "vehicle transport car wheels road".split(" "), "street publicplace airport clubthing partything beachthing".split(" "), "shop market".split(" "), "tool gadget toy weapon".split(" "), "feeling phobia".split(" "),
+];
+const FAMILY = new Map<string, string>();
+ALIKE.forEach((ids, i) => ids.forEach((id) => FAMILY.set(id, `f${i}`)));
+const isLetter = (p: Prompt) => !!p.rule;
+const familyOf = (p: Prompt) => (isLetter(p) ? `letters-${p.id.split("-")[0]}` : (FAMILY.get(p.id) ?? p.id));
+
+const fair: Prompt[][] = []; // fair[0] = DIVE #34
+let fairSeen: Map<string, number> | null = null; // the last dive each prompt was in
+function fairDive(dive: number): Prompt[] {
+  if (!fairSeen) {
+    fairSeen = new Map();
+    for (let d = 1; d < FAIR_FROM; d++) for (const p of oldWay(d)) fairSeen.set(p.id, d);
+  }
+  const pool = PROMPTS.filter((p) => !RETIRED.has(p.id));
+  for (let d = FAIR_FROM + fair.length; d <= dive; d++) {
+    const friday = isMusicFriday(d);
+    const luck = new Map(shuffled(pool, 9000 + d).map((p, i) => [p.id, i]));
+    const near = new Map<string, number>(); // how many days ago each kind of question was last asked
+    for (let b = 1; b <= 4; b++) for (const p of fair[d - b - FAIR_FROM] ?? []) if (!near.has(familyOf(p))) near.set(familyOf(p), b);
+    // the longest ago first (never = 0), and by luck among equals
+    const line = pool.slice().sort((a, b) => (fairSeen!.get(a.id) ?? 0) - (fairSeen!.get(b.id) ?? 0) || luck.get(a.id)! - luck.get(b.id)!);
+    const day: Prompt[] = [];
+    // the rules are loosened one by one if a day can't be filled
+    for (let loose = 0; loose < 4 && day.length < PER_DAY; loose++)
+      for (const p of line) {
+        if (day.length >= PER_DAY) break;
+        if (day.includes(p)) continue;
+        if (friday !== (p.cat === "MUSIC") && loose < 3) {
+          // (one music question on tuesdays and sundays, the rest wait for friday)
+          if (friday || !(d % 7 === (FIRST_MUSIC_FRIDAY + 4) % 7 || d % 7 === (FIRST_MUSIC_FRIDAY + 2) % 7) || day.some((x) => x.cat === "MUSIC")) continue;
+        }
+        if (day.some((x) => familyOf(x) === familyOf(p)) && loose < (friday ? 1 : 2)) continue;
+        if (isLetter(p) && day.filter(isLetter).length >= 1 && loose < 3) continue;
+        if (!friday && day.filter((x) => x.cat === p.cat).length >= 2 && loose < 2) continue;
+        if (!friday && near.has(familyOf(p)) && loose < 1) continue;
+        day.push(p);
+      }
+    // mix the day, so two of a kind don't sit next to each other
+    const mixed = shuffled(day, 400 + d), out: Prompt[] = [];
+    while (mixed.length) {
+      const last = out[out.length - 1]?.cat, i = mixed.findIndex((p) => p.cat !== last);
+      out.push(mixed.splice(i < 0 ? 0 : i, 1)[0]);
+    }
+    for (const p of out) fairSeen.set(p.id, d);
+    fair.push(out);
+  }
+  return fair[dive - FAIR_FROM];
+}
+
 /** the 7 prompts of a dive (the same for everyone) */
 export function promptsForDive(dive: number): Prompt[] {
+  return dive >= FAIR_FROM ? fairDive(dive) : oldWay(dive);
+}
+
+// the dives before #34 stay exactly as they were
+function oldWay(dive: number): Prompt[] {
   if (!isMusicFriday(dive)) return normalDive(dive);
   const k = (dive - FIRST_MUSIC_FRIDAY) / 7; // the how-manyth MUSIC FRIDAY this is
   const recent = new Set<string>();
@@ -140,14 +213,20 @@ export function promptsForDive(dive: number): Prompt[] {
  */
 export function practicePrompts(notThese: Prompt[], seen: string[] = [], seed = Date.now()): Prompt[] {
   const skip = new Set(notThese.map((p) => p.id));
+  // (the questions of the next 10 daily dives stay out as long as there's enough else: practice shouldn't use up tomorrow)
+  const today = diveNumber(), soon = new Set<string>();
+  for (let d = today + 1; d <= today + 10; d++) for (const p of promptsForDive(d)) soon.add(p.id);
   const pool = shuffled(PROMPTS.filter((p) => !skip.has(p.id) && !RETIRED.has(p.id)), seed);
   const when = new Map(seen.map((id, i) => [id, i])); // (later = seen more recently)
-  pool.sort((a, b) => (when.get(a.id) ?? -1) - (when.get(b.id) ?? -1)); // never seen first, then the longest ago
+  // never seen first, then the longest ago; the ones coming up soon only once the last 100 are all that's left
+  const place = (p: Prompt) => (when.get(p.id) ?? -1) + (soon.has(p.id) ? Math.max(1, seen.length - 100) : 0);
+  pool.sort((a, b) => place(a) - place(b));
   const out: Prompt[] = [];
-  const left = pool.slice(0, PER_DAY * 2);
+  const left = pool.slice(0, PER_DAY * 4);
   while (out.length < PER_DAY && left.length) {
     const last = out[out.length - 1]?.cat;
-    const i = left.findIndex((p) => p.cat !== last);
+    let i = left.findIndex((p) => p.cat !== last && !out.some((o) => familyOf(o) === familyOf(p)) && !(isLetter(p) && out.some(isLetter)));
+    if (i < 0) i = left.findIndex((p) => p.cat !== last);
     out.push(left.splice(i < 0 ? 0 : i, 1)[0]);
   }
   return out;
@@ -156,13 +235,17 @@ export function practicePrompts(notThese: Prompt[], seen: string[] = [], seed = 
 // ------------------------------------------------------------------ HEAD TO HEAD
 /** HEAD TO HEAD: 5 prompts, 20 seconds each, 5 seconds to look at both answers in between, a 5 second countdown first */
 export const DUEL = { rounds: 5, seconds: 20, gap: 5, countdown: 5 } as const;
-/** the 5 prompts of a head to head round (5 different categories; never today's daily ones, so nothing is spoiled) */
-export function duelPrompts(seed: number, notThese: string[] = []): Prompt[] {
-  const skip = new Set(notThese);
+/**
+ * the 5 prompts of a head to head round (5 different categories; never today's daily ones, so nothing is spoiled).
+ * `had` = the ones the two divers have had lately: they only come if there's nothing else.
+ */
+export function duelPrompts(seed: number, notThese: string[] = [], had: string[] = []): Prompt[] {
+  const skip = new Set(notThese), old = new Set(had);
   const out: Prompt[] = [];
-  for (const p of shuffled(PROMPTS.filter((q) => !RETIRED.has(q.id) && !skip.has(q.id)), seed)) {
+  const mixed = shuffled(PROMPTS.slice(0).filter((q) => !RETIRED.has(q.id) && !skip.has(q.id)), seed);
+  for (const p of [...mixed.filter((q) => !old.has(q.id)), ...mixed.filter((q) => old.has(q.id))]) {
     if (out.length >= DUEL.rounds) break;
-    if (!out.some((o) => o.cat === p.cat)) out.push(p);
+    if (!out.some((o) => o.cat === p.cat) && !(isLetter(p) && out.some(isLetter))) out.push(p);
   }
   return out;
 }
@@ -286,6 +369,8 @@ function near(p: Prompt, typed: string, extra: number): { hit: Hit; d: number }[
 
 /** does this count for this prompt? Forgives plurals, "the", spaces and typos. null = not on the list */
 export function check(p: Prompt, typed: string): Hit | null {
+  // a letter question: what you typed has to fit it too ("atlantic salmon" isn't an animal with S)
+  if (p.rule?.starts && !norm(typed).startsWith(p.rule.starts)) return null;
   const m = indexOf(p);
   for (const t of variants(typed)) {
     const hit = m.get(t);
@@ -339,6 +424,22 @@ export function suggest(p: Prompt, typed: string): Hit[] {
   if (k.length >= 4)
     for (const [key, hit] of indexOf(p)) if (key.includes(" ") && key.split(" ").some((w) => w === k || (k.length >= 5 && w.startsWith(k)))) add(hit);
   return [...out, ...hints].slice(0, 3);
+}
+
+/**
+ * WHAT YOU COULD HAVE SAID: the answers of one tier, for the results screen (4 = ONE IN A MILLION, 3 = DEEP CUT).
+ * The ones from the question's own list come first (you can know those), then the really far-out extra ones.
+ */
+export function answersOf(p: Prompt, tier: number): string[] {
+  const out: string[] = [], had = new Set<string>();
+  for (const t of [p.t, MORE[p.id], MORE2[p.id], MORE3[p.id]])
+    for (const entry of (t?.[tier] ?? "").split(",")) {
+      const name = entry.split("|")[0].trim(), k = norm(name);
+      if (!k || had.has(k) || indexOf(p).get(k)?.tier !== tier) continue; // (listed twice: only where it counts)
+      had.add(k);
+      out.push(name.toUpperCase());
+    }
+  return out;
 }
 
 /** the answer by its exact name (what the page sends to the server) */

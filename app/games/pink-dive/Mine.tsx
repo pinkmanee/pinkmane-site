@@ -5,11 +5,12 @@
 // in his hands once he's deep enough, the big DRILL RIG he sits in for the last two layers, through layers like in a block game (soil, clay, stone, coal, iron, crystals, fossils, gold,
 // deepslate, obsidian, magma) all the way down to the LAVA at the core.
 //
-// It is drawn the same way as the sea (PinkDive.tsx, "Sea"): 480 x 270 big pixels, 1 point of depth = 3 pixels = 10 m,
+// It is drawn the same way as the sea (PinkDive.tsx, "Sea"): laid out on 480 x 270 (how fine: game/dive/look.ts), 1 point of depth = 3 pixels = 10 m,
 // and it takes the same things (how deep you are, the other players of today, your skin's colours).
 
 import { useEffect, useRef } from "react";
 import { buzz } from "../../../game/buzz";
+import { Finish, Glide, Watch, detailFor, light } from "../../../game/dive/look"; // the graphics toolkit (shared with the sea)
 
 // ---------- THE LAYERS (from = where it starts, in points: 1 point = 10 m) ----------
 // base / dark / light = the rock's three colours. bits = what's stuck in it.
@@ -62,20 +63,28 @@ export default function Mine({
     const cv = ref.current;
     if (!cv) return;
     const W = 480, H = 270;
-    cv.width = W * 2;
-    cv.height = H * 2;
     const c = cv.getContext("2d")!;
-    c.imageSmoothingEnabled = false;
-    c.setTransform(2, 0, 0, 2, 0, 0);
+    let R = 2;
+    const setR = (r: number) => {
+      R = r;
+      cv.width = W * R;
+      cv.height = H * R;
+      c.setTransform(R, 0, 0, R, 0, 0);
+      c.imageSmoothingEnabled = false;
+    };
+    setR(detailFor());
+    const finish = new Finish(), watch = new Watch();
+    const snap = (v: number) => Math.round(v * R) / R;
     const rect = (x: number, y: number, w: number, h: number, col: string) => {
       c.fillStyle = col;
-      c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+      c.fillRect(snap(x), snap(y), snap(w), snap(h));
     };
     // the same "random" number for the same spot every frame (so the rocks don't flicker)
     const rnd = (a: number, b = 0) => {
       const x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
       return x - Math.floor(x);
     };
+    const r2a = (a: number, b: number) => 0.2 + rnd(a + 12, b + 4) * 0.6;
     const layerAt = (pts: number) => {
       let L = MINE_LAYERS[0];
       for (const l of MINE_LAYERS) if (pts >= l.from) L = l;
@@ -83,6 +92,47 @@ export default function Mine({
     };
 
     let raf = 0;
+    // a stone: a rounded lump with a lit top and a dark foot
+    const stone = (x: number, y: number, w: number, h: number, L: Layer, seed: number) => {
+      const k = Math.min(w, h) * 0.34;
+      const shape = () => {
+        c.beginPath();
+        c.moveTo(x + k, y + seed * 1.4);
+        c.lineTo(x + w - k * (0.6 + seed), y);
+        c.lineTo(x + w, y + k * (0.5 + seed));
+        c.lineTo(x + w - seed * 1.6, y + h - k);
+        c.lineTo(x + w - k, y + h);
+        c.lineTo(x + k * (1.2 - seed * 0.6), y + h - seed);
+        c.lineTo(x, y + h - k);
+        c.lineTo(x + seed, y + k);
+        c.closePath();
+      };
+      c.fillStyle = L.dark;
+      c.globalAlpha = 0.55;
+      c.save();
+      c.translate(0.5, 0.9);
+      shape();
+      c.fill();
+      c.restore();
+      c.globalAlpha = 0.5;
+      c.fillStyle = seed > 0.5 ? L.light : L.base;
+      shape();
+      c.fill();
+      c.globalAlpha = 0.5;
+      c.strokeStyle = L.light;
+      c.lineWidth = 0.5;
+      c.beginPath();
+      c.moveTo(x + seed, y + k);
+      c.lineTo(x + k, y + seed * 1.4);
+      c.lineTo(x + w - k * (0.6 + seed), y);
+      c.stroke();
+      c.globalAlpha = 1;
+    };
+    // the colours of the lights in the rock
+    const GEM: [number, number, number][] = [[255, 95, 210], [86, 240, 255], [183, 124, 255], [140, 255, 154]];
+    const lamps: [number, number, number, [number, number, number], number][] = []; // lights to put in after the dark: x, y, size, colour, power
+
+    const glide = new Glide(target.current);
     let cam = target.current;
     const start = performance.now();
     let lastNow = 0;
@@ -91,8 +141,26 @@ export default function Mine({
     let hadDrill = cam >= DRILL_FROM;
     let hadRig = cam >= RIG_FROM;
     // bits of rock flying up from where you dig
-    const chips: { x: number; y: number; vx: number; vy: number; life: number; col: string }[] = [];
+    const chips: { x: number; y: number; vx: number; vy: number; life: number; col: string; s: number; spin: number; hot?: boolean }[] = [];
+    const dust: { x: number; y: number; vx: number; vy: number; life: number; r: number }[] = [];
 
+    // a lump of ore: an uneven little nugget with a lit side, a dark side and a shine
+    const nugget = (x: number, y: number, s: number, col: string, lit: string, dark: string, k: number) => {
+      const pt = (i: number, m: number) => {
+        const a = (i / 7) * Math.PI * 2 + k * 6, q = s * m * (0.72 + rnd(i + k * 50, 9) * 0.42);
+        return [x + Math.cos(a) * q, y + Math.sin(a) * q * 0.82] as const;
+      };
+      for (const [m, c2, ox, oy] of [[1.12, dark, 0.3, 0.5], [1, col, 0, 0], [0.55, lit, -s * 0.2, -s * 0.24]] as const) {
+        c.fillStyle = c2;
+        c.beginPath();
+        for (let i = 0; i < 7; i++) {
+          const [a, b] = pt(i, m);
+          if (i) c.lineTo(a + ox, b + oy);
+          else c.moveTo(a + ox, b + oy);
+        }
+        c.fill();
+      }
+    };
     // ---------- what's stuck in the rock ----------
     const drawBit = (kind: Bits, x: number, y: number, r: number, t: number) => {
       if (kind === "roots") {
@@ -105,34 +173,46 @@ export default function Mine({
           rect(x + 7, y + (Math.sin(t * 3 + x) > 0 ? 0 : 2), 1, 1, "#ff9ab0");
         }
       } else if (kind === "pebbles") {
-        rect(x, y, 3, 2, "#d8c0a8");
-        rect(x, y + 1, 3, 1, "#a88c74");
+        nugget(x + 1.5, y + 1, 1.2 + r * 1.3, "#c8ac92", "#ead8c4", "#8a6a54", r);
       } else if (kind === "coal") {
-        rect(x, y, 5, 4, "#14141a");
-        rect(x + 1, y - 1, 3, 1, "#14141a");
-        rect(x + 1, y + 1, 1, 1, "#5a5a6a");
+        nugget(x + 2, y + 2, 2.2 + r * 1.8, "#16161e", "#3a3a4a", "#08080c", r);
+        nugget(x + 5, y + 3.4, 1 + r, "#1c1c26", "#44445a", "#08080c", r + 0.3);
       } else if (kind === "iron") {
-        rect(x, y, 2, 2, "#e0a070");
-        rect(x + 3, y + 1, 2, 2, "#c8824c");
-        rect(x + 1, y + 3, 2, 2, "#f0c0a0");
+        nugget(x + 1, y + 1, 1.3 + r, "#cf8a58", "#f6cba6", "#6e4428", r);
+        nugget(x + 4, y + 2.4, 1 + r * 0.8, "#b87444", "#f0b888", "#5c3820", r + 0.4);
+        nugget(x + 1.6, y + 4.2, 0.8 + r * 0.6, "#d89c70", "#ffdcc0", "#6e4428", r + 0.7);
       } else if (kind === "crystal") {
         // a pointed gem (bright edge on the left, dark on the right) with a soft round glow, no box around it
         const n = Math.floor(r * 4) % 4;
         const col = ["#ff5fd2", "#56f0ff", "#b77cff", "#8cff9a"][n];
         const deep = ["#a02a88", "#1c8aa8", "#6a3cb0", "#3a9a52"][n];
         const pulse = (Math.sin(t * 2 + x * 0.3 + y * 0.2) + 1) / 2;
-        c.globalAlpha = 0.07 + pulse * 0.06;
-        rect(x - 1, y - 4, 5, 13, col);
-        rect(x - 3, y - 2, 9, 9, col);
-        rect(x - 2, y - 3, 7, 11, col);
-        c.globalAlpha = 1;
-        rect(x + 1, y - 2, 1, 1, col); // the tip
-        rect(x, y - 1, 3, 1, col);
-        rect(x, y, 3, 4, col);
-        rect(x + 2, y, 1, 4, deep);
-        rect(x, y - 1, 1, 4, "#ffffff");
-        rect(x, y + 4, 3, 1, deep);
-        rect(x + 1, y + 5, 1, 1, deep);
+        lamps.push([x + 1.5, y + 1, 17, GEM[n], 0.3 + pulse * 0.3]);
+        // a cluster: one tall crystal and two small ones leaning away, each with a lit and a dark side
+        for (const [dx, h, w, lean] of [[-2.2, 5, 2, -1.6], [4, 4.4, 1.8, 1.8], [1.4, 9, 3.2, 0.3]] as const) {
+          const bx = x + dx, by = y + 6;
+          c.fillStyle = col;
+          c.beginPath();
+          c.moveTo(bx - w / 2, by);
+          c.lineTo(bx - w / 2 + lean * 0.7, by - h * 0.7);
+          c.lineTo(bx + lean, by - h);
+          c.lineTo(bx + lean * 0.8, by);
+          c.fill();
+          c.fillStyle = deep;
+          c.beginPath();
+          c.moveTo(bx + lean * 0.8, by);
+          c.lineTo(bx + lean, by - h);
+          c.lineTo(bx + w / 2 + lean * 0.7, by - h * 0.66);
+          c.lineTo(bx + w / 2, by);
+          c.fill();
+          c.strokeStyle = "rgba(255,255,255,0.85)";
+          c.lineWidth = 0.4;
+          c.beginPath();
+          c.moveTo(bx - w / 2 + lean * 0.7, by - h * 0.7);
+          c.lineTo(bx + lean, by - h);
+          c.lineTo(bx + lean * 0.85, by - h * 0.3);
+          c.stroke();
+        }
         if (pulse > 0.93) rect(x - 1, y - 2, 1, 1, "#ffffff"); // a twinkle
       } else if (kind === "bones") {
         if (r > 0.5) {
@@ -147,10 +227,16 @@ export default function Mine({
           rect(x + 8, y, 1, 3, "#efe6cf");
         }
       } else if (kind === "gold") {
-        rect(x, y, 3, 2, "#ffd84a");
-        rect(x + 2, y + 2, 3, 2, "#f0a81c");
-        rect(x + 4, y, 2, 2, "#ffd84a");
-        if (Math.sin(t * 4 + x + y) > 0.85) rect(x + 1, y, 1, 1, "#ffffff");
+        nugget(x + 1.4, y + 1, 1.5 + r * 1.1, "#f4bc2c", "#fff0a0", "#8c5c0c", r);
+        nugget(x + 4.4, y + 2.6, 1 + r * 0.9, "#e8a41c", "#ffe27a", "#7c4c08", r + 0.5);
+        const tw = Math.max(0, Math.sin(t * 1.7 + r * 40));
+        if (tw > 0.8) {
+          // a glint: a little cross of light
+          const g2 = (tw - 0.8) * 5;
+          rect(x + 1.5 - g2 * 2, y + 0.7, g2 * 4, 0.4, "#ffffff");
+          rect(x + 1.3, y + 0.9 - g2 * 2, 0.4, g2 * 4, "#ffffff");
+          lamps.push([x + 1.5, y + 1, 9, [255, 220, 110], g2 * 0.6]);
+        }
       } else if (kind === "slate") {
         rect(x, y, 8, 1, "#0e0e14");
         rect(x + 2, y + 2, 5, 1, "#0e0e14");
@@ -160,14 +246,8 @@ export default function Mine({
         if (Math.sin(t * 3 + x) > 0.8) rect(x, y, 1, 1, "#ffffff");
       } else if (kind === "magma") {
         const hot = (Math.sin(t * 2.5 + x * 0.4 + y * 0.3) + 1) / 2;
-        // (a soft round glow, no box)
-        c.globalAlpha = 0.1 + hot * 0.1;
-        rect(x - 1, y - 2, 9, 8, "#ff5a1c");
-        rect(x - 3, y, 13, 4, "#ff5a1c");
-        rect(x - 2, y - 1, 11, 6, "#ff5a1c");
-        c.globalAlpha = 1;
-        rect(x, y, 7, 4, "#ff8a1c");
-        rect(x + 1, y + 1, 4, 2, hot > 0.5 ? "#ffe04a" : "#ffb02c");
+        lamps.push([x + 3.5, y + 2, 20, [255, 90, 28], 0.4 + hot * 0.35]);
+        nugget(x + 3.5, y + 2, 2.6 + r * 1.6, hot > 0.5 ? "#ff9a24" : "#ff7a1c", hot > 0.5 ? "#fff0a0" : "#ffc04a", "#8c1c08", r);
       }
     };
 
@@ -176,8 +256,8 @@ export default function Mine({
       const k = skinRef.current;
       // (holding the drill he shakes with it, and stands a little to the left so the bit is in the middle of the shaft)
       const shakes = tool === "drill" && busy;
-      const x = x0 - (tool === "drill" ? 3 : 0) + (shakes ? Math.round(Math.sin(t * 46)) : 0);
-      const y = y0 - (shakes && Math.sin(t * 38) > 0 ? 1 : 0);
+      const x = x0 - (tool === "drill" ? 3 : 0) + (shakes ? Math.sin(t * 46) * 0.6 : 0);
+      const y = y0 - (shakes ? 0.4 + Math.sin(t * 38) * 0.4 : 0);
       c.globalAlpha = alpha;
       // helmet (your skin's colour) with a lamp
       rect(x - 4, y - 15, 8, 3, k.hull);
@@ -219,7 +299,8 @@ export default function Mine({
         return;
       }
       // the pickaxe: swings while digging, rests on the shoulder otherwise
-      const a = busy ? Math.sin(t * 16) * 0.9 - 0.2 : -0.9;
+      // (it goes up slowly and comes down fast)
+      const sw = (t * 2.6) % 1, a = busy ? (sw < 0.62 ? 0.75 - 1.9 * Math.sin((sw / 0.62) * Math.PI * 0.5) : -1.15 + 1.9 * Math.pow((sw - 0.62) / 0.38, 2)) : -0.9 + Math.sin(t * 1.3) * 0.04;
       c.save();
       c.translate(x + 3, y - 7);
       c.rotate(a);
@@ -235,13 +316,21 @@ export default function Mine({
     // ---------- the drill rig (the last two layers) ----------
     const drawDrill = (x: number, y: number, t: number, busy: boolean) => {
       const k = skinRef.current;
-      const jit = busy ? Math.round(Math.sin(t * 40)) : 0;
+      const jit = busy ? Math.sin(t * 40) * 0.6 : 0;
       const bx = x - 11 + jit, by = y - 24;
       // the body (your skin's colours)
       rect(bx - 1, by - 1, 24, 16, "#0b0614");
-      rect(bx, by, 22, 14, k.hull);
-      rect(bx, by, 22, 3, k.light);
-      rect(bx, by + 11, 22, 3, k.dark);
+      {
+        const g = c.createLinearGradient(0, by, 0, by + 14);
+        g.addColorStop(0, k.light);
+        g.addColorStop(0.3, k.hull);
+        g.addColorStop(0.7, k.hull);
+        g.addColorStop(1, k.dark);
+        c.fillStyle = g;
+        c.fillRect(snap(bx), snap(by), 22, 14);
+        for (let i = 0; i < 6; i++) rect(bx + 1.5 + i * 3.8, by + 12.4, 0.6, 0.6, "rgba(255,255,255,0.5)"); // rivets
+        for (let i = 0; i < 5; i++) rect(bx + 1 + i * 0.9, by + 5, 0.4, 5, k.dark); // a grille
+      }
       // the cab window with the miner's head in it
       rect(bx + 5, by + 3, 12, 7, "#0b0614");
       rect(bx + 6, by + 4, 10, 5, "#9fe8ff");
@@ -259,10 +348,15 @@ export default function Mine({
       c.globalAlpha = 1;
       // the drill bit: a cone of stripes that run down it while it spins
       const spin = busy ? t * 26 : t * 3;
-      for (let i = 0; i < 11; i++) {
-        const w = Math.max(1, 18 - i * 1.7);
-        const stripe = Math.floor(i + spin) % 3 === 0;
-        rect(x - w / 2 + jit, y - 10 + i, w, 1, stripe ? "#f4f6fa" : i % 2 ? "#8a90a0" : "#b4bac8");
+      for (let i = 0; i < 11; i += 0.5) {
+        const w = Math.max(0.8, 18 - i * 1.7), turn = (i * 0.9 + spin) % 3;
+        const g = c.createLinearGradient(x - w / 2, 0, x + w / 2, 0);
+        const lit = turn < 1 ? ["#c8ccd8", "#ffffff", "#8a90a0"] : ["#5a6070", "#b4bac8", "#4a5060"];
+        g.addColorStop(0, lit[0]);
+        g.addColorStop(0.35, lit[1]);
+        g.addColorStop(1, lit[2]);
+        c.fillStyle = g;
+        c.fillRect(x - w / 2 + jit, y - 10 + i, w, 0.55);
       }
       rect(x - 10 + jit, y - 11, 20, 1, "#0b0614");
       // sparks
@@ -279,7 +373,9 @@ export default function Mine({
       lastNow = now;
       // (nobody digs into the lava: the deepest anyone gets is just above it)
       const goal = Math.min(target.current, CORE_AT - 5);
-      cam += (goal - cam) * 0.045;
+      if (lastNow && watch.tick(dt) && R > 2) setR(R - 1);
+      cam = glide.to(goal, dt);
+      lamps.length = 0;
       const fall = goal - cam;
       if (!digging && fall > 4) {
         digging = true;
@@ -309,11 +405,11 @@ export default function Mine({
       const seenX = (W - seenW) / 2;
       const camY = cam * 3;
       const meY = upright ? 200 : 118;
-      const meX = Math.round(upright ? W / 2 : seenX + seenW * 0.08 + 21);
+      const meX = upright ? W / 2 : seenX + seenW * 0.08 + 21;
       const at = (worldY: number) => worldY - camY + meY;
       const ground = at(0); // where the grass is on screen
-      cv.dataset.subx = String(meX * 2);
-      cv.dataset.suby = String((meY - 8) * 2);
+      cv.dataset.subx = String(meX * R);
+      cv.dataset.suby = String((meY - 8) * R);
       const drill = cam >= DRILL_FROM; // the drill in his hands
       const rig = cam >= RIG_FROM; // sitting in the big one
 
@@ -327,18 +423,41 @@ export default function Mine({
         c.fillStyle = g;
         c.fillRect(0, 0, W, Math.ceil(ground));
         // the sun going down
-        for (let i = 0; i < 14; i++) rect(W * 0.72 - Math.sqrt(196 - (i - 7) * (i - 7) * 4) , ground - 44 + i * 2, Math.sqrt(196 - (i - 7) * (i - 7) * 4) * 2, 2, i % 4 === 3 ? "#ffd0a0" : "#ffe9b0");
-        // far hills, then pine trees
-        for (let x = 0; x < W; x += 2) {
-          const h = 10 + Math.sin(x * 0.021) * 6 + Math.sin(x * 0.057 + 2) * 3;
-          rect(x, ground - h, 2, h, "#5a2c5c");
+        light(c, W * 0.72, ground - 30, 90, [255, 190, 120], 0.6);
+        c.fillStyle = "#fff0c0";
+        c.beginPath();
+        c.arc(W * 0.72, ground - 30, 15, 0, Math.PI * 2);
+        c.fill();
+        for (let i = 0; i < 4; i++) rect(W * 0.72 - 16, ground - 30 + i * 4, 32, 0.6 + i * 0.4, "rgba(255,140,110,0.75)"); // the haze across it
+        for (let i = 0; i < 24; i++) {
+          c.globalAlpha = 0.35 + 0.3 * Math.sin(t * (1 + rnd(i, 81) * 2) + i);
+          rect(rnd(i, 82) * W, ground - 90 - rnd(i, 83) * 60, 0.75, 0.75, "#ffffff");
         }
-        for (let i = 0; i < 16; i++) {
-          const tx = Math.round(rnd(i, 7) * W);
+        c.globalAlpha = 1;
+        // three rows of hills, the far ones paler
+        for (const [h0, f, col, seed] of [[26, 0.013, "#a04c78", 0], [17, 0.021, "#7a3868", 2], [9, 0.034, "#4c2452", 5]] as const) {
+          c.fillStyle = col;
+          c.beginPath();
+          c.moveTo(0, ground);
+          for (let x = 0; x <= W; x += 4) c.lineTo(x, ground - h0 - Math.sin(x * f + seed) * h0 * 0.42 - Math.sin(x * f * 2.7 + seed) * h0 * 0.2);
+          c.lineTo(W, ground);
+          c.fill();
+        }
+        // pine trees, moving a little in the wind
+        for (let i = 0; i < 26; i++) {
+          const tx = rnd(i, 7) * W;
           if (Math.abs(tx - meX) < 34) continue;
-          const th = 10 + Math.round(rnd(i, 9) * 9);
-          rect(tx, ground - 3, 1, 3, "#2a1410");
-          for (let j = 0; j < th; j += 2) rect(tx - j / 4 - 1, ground - 3 - th + j, j / 2 + 3, 2, j % 4 ? "#1c4a34" : "#246044");
+          const th = 10 + rnd(i, 9) * 11, sway = Math.sin(t * 0.9 + i) * 0.5;
+          rect(tx - 0.5, ground - 4, 1, 4, "#2a1410");
+          for (let j = 0; j < 4; j++) {
+            const y = ground - 3 - (j * th) / 4.6, w = (4.6 - j) * 1.5;
+            c.fillStyle = j % 2 ? "#2a6a4c" : "#1c4a38";
+            c.beginPath();
+            c.moveTo(tx - w, y);
+            c.lineTo(tx + (sway * (j + 1)) / 2, y - th / 2.6);
+            c.lineTo(tx + w, y);
+            c.fill();
+          }
         }
         // the mine's head frame: two legs, a wheel, the rope going down the shaft
         rect(meX - 15, ground - 30, 2, 30, "#3a2412");
@@ -346,7 +465,7 @@ export default function Mine({
         rect(meX - 16, ground - 31, 32, 2, "#5a3a1c");
         rect(meX - 9, ground - 20, 18, 1, "#5a3a1c");
         for (let i = 0; i < 8; i++) {
-          const a = (i / 8) * Math.PI * 2 + (digging ? t * 6 : 0);
+          const a = (i / 8) * Math.PI * 2 + (digging ? t * 6 : t * 0.15);
           rect(meX + Math.cos(a) * 4, ground - 36 + Math.sin(a) * 4, 1, 1, "#c8ccd8");
         }
         rect(meX - 1, ground - 37, 2, 2, "#8a90a0");
@@ -368,13 +487,52 @@ export default function Mine({
         if (next < topPts || L.from > botPts) return;
         const y0 = Math.max(0, Math.floor(at(L.from * 3)));
         const y1 = Math.min(H, Math.ceil(at(next * 3)));
-        if (y1 > y0) rect(0, y0, W, y1 - y0, L.base);
+        if (y1 > y0) {
+          // (each layer slowly turns into the next one's colour)
+          const g = c.createLinearGradient(0, at(L.from * 3), 0, at(next * 3)), N = MINE_LAYERS[i + 1];
+          g.addColorStop(0, L.base);
+          g.addColorStop(0.7, L.base);
+          g.addColorStop(1, N ? L.dark : L.base);
+          c.fillStyle = next > 9000 ? L.base : g;
+          c.fillRect(0, y0, W, y1 - y0);
+        }
       });
       // the grass on top
       if (ground > -4 && ground < H) {
-        rect(0, ground, W, 3, "#3c8a3c");
-        for (let x = 0; x < W; x += 3) if (rnd(x, 1) > 0.5) rect(x, ground - 1 - Math.round(rnd(x, 2) * 2), 1, 2, "#56b04a");
+        c.fillStyle = "#2f7436";
+        c.fillRect(0, ground, W, 3.4);
+        c.fillStyle = "#5cc054";
+        c.fillRect(0, ground, W, 1);
+        c.lineWidth = 0.6;
+        for (let x = 0; x < W; x += 1.6) {
+          const h = 1.5 + rnd(x, 2) * 3.4, bend = Math.sin(t * 1.6 + x * 0.09) * 0.9;
+          c.strokeStyle = rnd(x, 1) > 0.5 ? "#6cd060" : "#3f9a44";
+          c.beginPath();
+          c.moveTo(x, ground + 1);
+          c.quadraticCurveTo(x, ground - h * 0.5, x + bend, ground - h);
+          c.stroke();
+        }
       }
+      // ---------- STONES in the rock: big lumps, lit from above, in a brick-like pattern that never repeats ----------
+      const BIG = 22;
+      for (let gy = Math.floor(Math.max(0, camY - meY) / BIG); gy <= (camY - meY + H) / BIG; gy++)
+        for (let gx = -1; gx < W / BIG + 1; gx++) {
+          const r = rnd(gx + 300, gy + 70);
+          if (r < 0.24) continue;
+          const y = at(gy * BIG) + rnd(gx + 5, gy + 9) * 5, L = layerAt((gy * BIG + BIG * 0.5) / 3);
+          if (y < ground + 5) continue;
+          stone(gx * BIG + (gy % 2) * BIG * 0.5 + r * 5, y, BIG * (0.55 + r * 0.42), BIG * (0.42 + rnd(gx + 31, gy) * 0.34), L, rnd(gx + 77, gy + 3));
+          // a crack running through some of them
+          if (r > 0.83) {
+            c.strokeStyle = L.dark;
+            c.lineWidth = 0.6;
+            c.beginPath();
+            let px2 = gx * BIG + r * 9, py2 = y + 2;
+            c.moveTo(px2, py2);
+            for (let k = 0; k < 5; k++) c.lineTo((px2 += (rnd(gx + k, gy + 50) - 0.4) * 7), (py2 += 2 + rnd(gx + k, gy + 51) * 4));
+            c.stroke();
+          }
+        }
       // grain: little dark and light flecks, in a fixed grid that moves with the rock
       const CELL = 8;
       const gy0 = Math.floor(Math.max(0, camY - meY) / CELL);
@@ -387,12 +545,18 @@ export default function Mine({
         for (let gx = 0; gx < W / CELL; gx++) {
           const r = rnd(gx, gy);
           const x = gx * CELL, y = at(wy);
-          if (up !== L && r > 0.45) rect(x, y, CELL, Math.round(2 + r * 4), up.base);
-          if (r < 0.2) rect(x + Math.round(r * 30) % 5, y + Math.round(r * 70) % 5, 3, 2, L.dark);
-          else if (r > 0.84) rect(x + Math.round(r * 50) % 5, y + Math.round(r * 90) % 5, 2, 1, L.light);
+          if (up !== L && r > 0.3) {
+            c.fillStyle = up.dark;
+            c.beginPath();
+            c.moveTo(x - 1, y - 1);
+            c.quadraticCurveTo(x + CELL * r2a(gx, gy), y + 3 + r * 7, x + CELL + 1, y - 1);
+            c.fill();
+          }
+          if (r < 0.2) rect(x + Math.round(r * 30) % 5, y + Math.round(r * 70) % 5, 1 + r * 8, 0.75, L.dark);
+          else if (r > 0.84) rect(x + Math.round(r * 50) % 5, y + Math.round(r * 90) % 5, 1.25, 0.5, L.light);
           const r2 = rnd(gx + 91, gy + 37);
           const often = L.bits === "none" ? 0 : L.bits === "crystal" || L.bits === "magma" ? 0.045 : 0.06;
-          if (r2 < often && y > ground + 6) drawBit(L.bits, x + 1, y + 1, r2 / often, t);
+          if (r2 < often && y > ground + 6) drawBit(L.bits, x + 1 + (rnd(gx + 7, gy + 19) - 0.5) * 7, y + 1 + (rnd(gx + 23, gy + 5) - 0.5) * 7, r2 / often, t);
         }
       }
 
@@ -400,17 +564,32 @@ export default function Mine({
       const lavaY = at(CORE_AT * 3);
       if (lavaY < H + 40) {
         // its glow reaches up into the rock
-        for (let i = 0; i < 60; i += 3) {
-          c.globalAlpha = 0.3 * (1 - i / 60);
-          rect(0, lavaY - 3 - i, W, 3, "#ff5a1c");
+        const lg = c.createLinearGradient(0, lavaY - 90, 0, lavaY);
+        lg.addColorStop(0, "rgba(255,90,28,0)");
+        lg.addColorStop(1, `rgba(255,100,30,${0.5 + Math.sin(t * 1.3) * 0.08})`);
+        c.fillStyle = lg;
+        c.fillRect(0, lavaY - 90, W, 92);
+        const wave = (x: number, k: number) => Math.sin(x * 0.06 + t * (1.4 + k * 0.3)) * 2 + Math.sin(x * 0.15 - t * 1.1 + k) * 1.4;
+        ([[0, "#ff9a24"], [2.4, "#ff6a14"], [9, "#d8380c"], [20, "#8c1c08"]] as const).forEach(([dy, col], k) => {
+          c.fillStyle = col;
+          c.beginPath();
+          c.moveTo(0, H + 40);
+          for (let x = 0; x <= W; x += 4) c.lineTo(x, lavaY + dy + wave(x, k) * (1 + k * 0.5));
+          c.lineTo(W, H + 40);
+          c.fill();
+        });
+        c.strokeStyle = "#fff0a0";
+        c.lineWidth = 0.9;
+        c.beginPath();
+        for (let x = 0; x <= W; x += 4) c.lineTo(x, lavaY + wave(x, 0));
+        c.stroke();
+        for (let i = 0; i < 22; i++) {
+          // sparks rising off it
+          const st = (t * (0.16 + rnd(i, 90) * 0.2) + rnd(i, 91)) % 1;
+          c.globalAlpha = 1 - st;
+          rect(rnd(i, 92) * W + Math.sin(t * 2 + i) * 6, lavaY - st * 100, 0.8, 0.8, st < 0.4 ? "#fff0a0" : "#ff7a24");
         }
         c.globalAlpha = 1;
-        for (let x = 0; x < W; x += 2) {
-          const wave = Math.sin(x * 0.08 + t * 2) * 2 + Math.sin(x * 0.19 - t * 1.4) * 1.5;
-          rect(x, lavaY + wave, 2, H, "#ff6a14");
-          rect(x, lavaY + wave, 2, 2, "#ffe04a");
-          if (rnd(x, Math.floor(t * 2)) > 0.97) rect(x, lavaY + wave + 6 + rnd(x, 3) * 30, 2, 2, "#ffb02c");
-        }
         // bubbles popping
         for (let i = 0; i < 6; i++) {
           const bt = (t * 0.6 + i / 6) % 1;
@@ -448,9 +627,7 @@ export default function Mine({
             rect(meX - half, y + 2, 2, 4, "#3a2412");
             rect(meX + half - 2, y + 2, 2, 4, "#3a2412");
             if (wy % 144 === 0) {
-              c.globalAlpha = 0.18 + Math.sin(t * 5 + wy) * 0.04;
-              rect(meX + half - 12, y - 4, 14, 14, "#ffd84a");
-              c.globalAlpha = 1;
+              lamps.push([meX + half - 4.5, y + 4, 34, [255, 190, 90], 0.62 + Math.sin(t * 5 + wy) * 0.06 + Math.sin(t * 13 + wy) * 0.03]);
               rect(meX + half - 6, y + 2, 3, 4, "#ffe9a0");
               rect(meX + half - 6, y + 2, 3, 1, "#3a2412");
             }
@@ -480,10 +657,28 @@ export default function Mine({
       });
 
       // ---------- chips of rock flying up while you dig ----------
-      if (digging && chips.length < 60) {
+      if (digging && chips.length < 90) {
         const L = layerAt(cam);
-        for (let i = 0; i < 2; i++)
-          chips.push({ x: meX + (Math.random() - 0.5) * (SW - 6), y: meY - 2, vx: (Math.random() - 0.5) * 60, vy: -40 - Math.random() * 70, life: 0.5 + Math.random() * 0.4, col: Math.random() < 0.5 ? L.light : L.dark });
+        for (let n = dt * 120 * (rig ? 1.4 : 1); n > 0; n--)
+          if (Math.random() < n)
+            chips.push({ x: meX + (Math.random() - 0.5) * (SW - 6), y: meY - 2, vx: (Math.random() - 0.5) * 80, vy: -40 - Math.random() * 80, life: 0.5 + Math.random() * 0.5, col: Math.random() < 0.5 ? L.light : L.dark, s: 0.8 + Math.random() * 1.8, spin: Math.random() * 9, hot: drill && Math.random() < 0.3 });
+        if (Math.random() < dt * 22) dust.push({ x: meX + (Math.random() - 0.5) * SW, y: meY - 3, vx: (Math.random() - 0.5) * 10, vy: -8 - Math.random() * 16, life: 1, r: 3 + Math.random() * 4 });
+      }
+      for (let i = dust.length - 1; i >= 0; i--) {
+        const p = dust[i];
+        p.life -= dt * 0.8;
+        if (p.life <= 0) {
+          dust.splice(i, 1);
+          continue;
+        }
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        c.globalAlpha = p.life * 0.16;
+        c.fillStyle = "#d8c8c0";
+        c.beginPath();
+        c.arc(p.x, p.y, p.r * (2 - p.life), 0, Math.PI * 2);
+        c.fill();
+        c.globalAlpha = 1;
       }
       for (let i = chips.length - 1; i >= 0; i--) {
         const p = chips[i];
@@ -495,7 +690,24 @@ export default function Mine({
         p.vy += 260 * dt;
         p.x += p.vx * dt;
         p.y += p.vy * dt;
-        rect(p.x, p.y, 2, 2, p.col);
+        // (they bounce off the walls of the shaft)
+        if (Math.abs(p.x - meX) > SW / 2 - 1 && p.y > shaftTop) p.vx *= -0.6;
+        if (p.hot) {
+          // sparks from the drill: thin streaks of light
+          c.strokeStyle = p.life > 0.3 ? "#fff0a0" : "#ff8a2c";
+          c.lineWidth = 0.6;
+          c.beginPath();
+          c.moveTo(p.x, p.y);
+          c.lineTo(p.x - p.vx * 0.03, p.y - p.vy * 0.03);
+          c.stroke();
+          continue;
+        }
+        c.save();
+        c.translate(p.x, p.y);
+        c.rotate(p.spin * p.life * 3);
+        c.fillStyle = p.col;
+        c.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.8);
+        c.restore();
       }
 
       // ---------- you ----------
@@ -516,13 +728,27 @@ export default function Mine({
         const y1 = Math.min(H, Math.floor(lavaY) - 4);
         if (y1 > y0) c.fillRect(0, y0, W, y1 - y0);
       }
+      // ---------- THE LIGHTS: crystals, magma, gold and lanterns shine through the dark; your own lamp is warm ----------
+      for (const [x, y, r, col, power] of lamps) light(c, x, y, r, col, power * (0.35 + dark));
+      if (dark > 0.05) {
+        light(c, meX + 4, meY - 12, 78 + Math.sin(t * 7) * 1.5, [255, 214, 150], dark * 0.42);
+        light(c, meX + 4, meY - 13, 12, [255, 240, 200], dark * 0.7);
+        // dust hanging in the light
+        for (let i = 0; i < 26; i++) {
+          const a = rnd(i, 60) * Math.PI * 2 + t * 0.05, d = 10 + rnd(i, 61) * 66, x = meX + Math.cos(a) * d + Math.sin(t * 0.7 + i) * 3, y = meY - 10 + Math.sin(a) * d * 0.8 - ((t * 3 + i * 5) % 12);
+          c.globalAlpha = dark * 0.5 * (1 - d / 80) * (0.6 + 0.4 * Math.sin(t * 2 + i));
+          rect(x, y, 0.6, 0.6, "#ffeac0");
+        }
+        c.globalAlpha = 1;
+      }
+      if (digging && drill) light(c, meX, meY, 26, [255, 180, 80], 0.5 + Math.sin(t * 50) * 0.15);
 
       // ---------- depth lines and the layers' names ----------
       c.font = `4px ${font}, monospace`;
       c.textBaseline = "bottom";
       for (let pts = Math.ceil(topPts / 10) * 10; pts <= Math.min(CORE_AT, botPts); pts += 10) {
         if (pts <= 0) continue;
-        const ly = Math.round(at(pts * 3));
+        const ly = snap(at(pts * 3));
         if (ly < 3 || ly > H - 1) continue;
         for (let x = Math.round(seenX) + 2; x < seenX + seenW - 2; x += 6) rect(x, ly, 2, 1, "rgba(255,255,255,0.12)");
         c.textAlign = "left";
@@ -531,7 +757,7 @@ export default function Mine({
       }
       [...MINE_LAYERS, { from: CORE_AT, name: "THE CORE" }].forEach((L, i) => {
         if (i === 0) return;
-        const ly = Math.round(at(L.from * 3));
+        const ly = snap(at(L.from * 3));
         if (ly < 4 || ly > H - 1) return;
         const col = ["#ffd84a", "#ff5fd2", "#56f0ff", "#b77cff", "#8cff9a"][i % 5];
         for (let x = Math.round(seenX) + 4; x < seenX + seenW - 4; x += 5) rect(x, ly, 3, 1, "rgba(255,255,255,0.4)");
@@ -579,6 +805,7 @@ export default function Mine({
         c.fillText(flashSub, seenX + seenW / 2, 18);
         c.globalAlpha = 1;
       }
+      finish.draw(c, cv, W, H, seenX, seenW);
       raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);

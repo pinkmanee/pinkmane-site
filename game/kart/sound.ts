@@ -23,6 +23,7 @@ export type Sfx =
   | "lap"
   | "finish"
   | "muted"
+  | "tuned"
   | "stall";
 
 // how loud the effects are with the FX slider all the way up (0 - 1)
@@ -243,6 +244,15 @@ export class KartSound {
           break;
         case "finish":
           [523, 659, 784, 1046].forEach((f, i) => this.tone(f, f, i === 3 ? 0.5 : 0.13, "square", 0.17, i * 0.12));
+          break;
+        case "tuned":
+          // AUTOTUNE hit: a bang, then a robot voice jumping down a C minor scale
+          this.noise(0.3, 1600, 90, 0.4, "lowpass");
+          this.tone(110, 45, 0.4, "sine", 0.35);
+          [1047, 784, 932, 622, 784, 523, 622, 392].forEach((f, i) => {
+            this.tone(f, f, 0.085, "sawtooth", 0.1, i * 0.075);
+            this.tone(f * 1.5, f * 1.5, 0.085, "square", 0.035, i * 0.075);
+          });
           break;
         case "muted":
           this.tone(220, 90, 0.45, "sawtooth", 0.16);

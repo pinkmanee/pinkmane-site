@@ -4489,9 +4489,9 @@ activeGame === "rush" ? (
       />
       {/* THE GUN (computers only): the mouse is an aim, clicks are shots. Off inside the games and on phones. */}
       <GunCursor active={!playing && !isTouch && !fsc.isFullscreen && !dropOpen && !arcadeMode} muted={isMuted} font={pixelFont.style.fontFamily} />
-      {/* DAILY REWARD: a card once a day after CLICK TO START (components/DailyReward.tsx) */}
+      {/* DAILY REWARD: a card once a day, the first time you open the GAMES menu (never over the iPod itself) (components/DailyReward.tsx) */}
       <DailyReward
-        show={entered && !playing && !handheld}
+        show={entered && gamePicker}
         font={pixelFont.style.fontFamily}
         beats={[]}
         onBeat={(file) => {

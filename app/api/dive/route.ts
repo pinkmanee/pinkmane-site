@@ -25,6 +25,9 @@ import { RULES, wikidataLookup } from "../../../game/dive/lookup";
 //   GET  /api/dive?dive=12&board=1&me=<device> -> { players, hist, top, ghosts }
 //        top = today's board (top 10 names), ghosts = up to 10 other divers' 7 depths (named ones show their name),
 //        drawn as GHOST SUBS sinking next to yours.
+//   GET  /api/dive?dive=12&said=<device> -> { players, said: [7 lists of { a, n }] }
+//        WHAT EVERYBODY SAID: every answer given to each of the day's 7 prompts and by how many divers (the rarest first).
+//        Only for someone who has already dived that day, so nobody can peek before playing.
 //   POST /api/dive  { act: "week", dive, device, owner? } -> { week, top, daysLeft, last, wins, need }
 //        THE WEEKLY BOARD: every day you put your name on today's board, that day's depth is added to your name's total
 //        for the week (Monday to Sunday). top = the 10 deepest of this week, last = last week's winner, wins = how many
@@ -153,6 +156,23 @@ export async function GET(req: Request) {
   if (!redis) return fail("offline", 503);
   const dive = Number(params.get("dive")) || diveNumber();
   try {
+    const said = params.get("said");
+    if (said) {
+      const mine = said.length >= 8 && said.length <= 100 ? await redis.get<Stored>(`dive:${dive}:dev:${hash(said).slice(0, 32)}`) : null;
+      if (!mine) return fail("dive first", 403);
+      const [n, ...lists] = await Promise.all([
+        redis.get<number>(`dive:${dive}:n`),
+        ...Array.from({ length: PER_DAY }, (_, i) => redis.hgetall<Record<string, number>>(`dive:${dive}:a:${i}`)),
+      ]);
+      const out = lists.map((l) =>
+        Object.entries((l ?? {}) as Record<string, number>)
+          .map(([a, c]) => ({ a, n: Number(c) || 0 }))
+          .filter((x) => x.n > 0)
+          .sort((x, y) => x.n - y.n)
+          .slice(0, 60),
+      );
+      return NextResponse.json({ players: Number(n) || 0, said: out });
+    }
     if (params.get("board")) {
       const me = params.get("me") ?? "";
       const [c, top, g] = await Promise.all([curve(redis, dive), board(redis, dive), ghosts(redis, dive, me.length >= 8 ? short(me) : "")]);
@@ -352,7 +372,9 @@ async function weekBoard(redis: Redis, device: string, ownerCode: unknown) {
 const DUEL_KEEP = 3600;
 const DUEL_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 type DuelWho = { k: string; name: string };
-type DuelMeta = { seed: number; host: DuelWho };
+type DuelMeta = { seed: number; host: DuelWho; had?: string[] };
+// the prompts a diver has had lately (sent by their own browser), so a head to head doesn't ask the same ones again
+const hadList = (raw: unknown): string[] => (Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string" && /^[a-z0-9-]{2,24}$/.test(x)).slice(-150) : []);
 type DuelAnswer = { a: string; d: number; t: number };
 const duelKey = (code: string) => `dive:duel:${code}`;
 function duelName(raw: unknown, ownerCode: unknown): string | null {
@@ -371,7 +393,14 @@ async function duelState(redis: Redis, code: string, k: string) {
   const round = Number(await redis.get<number>(`${base}:r`)) || 0;
   const start = Number(await redis.get<number>(`${base}:s:${round}`)) || 0;
   const seat = meta.host.k === k ? 0 : p2 && p2.k === k ? 1 : -1;
-  const prompts = duelPrompts(meta.seed + round * 7919, promptsForDive(diveNumber()).map((p) => p.id));
+  // (what either diver had lately, and what this room already asked in the rounds before, comes last)
+  const had = [...(meta.had ?? []), ...hadList(await redis.get<string[]>(`${base}:had2`))];
+  const daily = promptsForDive(diveNumber()).map((p) => p.id);
+  let prompts = duelPrompts(meta.seed, daily, had);
+  for (let r = 1; r <= round; r++) {
+    had.push(...prompts.map((p) => p.id));
+    prompts = duelPrompts(meta.seed + r * 7919, daily, had);
+  }
   const a0 = (await redis.hgetall<Record<string, DuelAnswer>>(`${base}:a:${round}:0`)) ?? {};
   const a1 = (await redis.hgetall<Record<string, DuelAnswer>>(`${base}:a:${round}:1`)) ?? {};
   const skips = (await redis.hgetall<Record<string, number>>(`${base}:sk:${round}`)) ?? {};
@@ -426,7 +455,7 @@ async function duel(redis: Redis, device: string, body: Record<string, unknown>)
       for (let tries = 0; tries < 6; tries++) {
         let code = "";
         for (let i = 0; i < 4; i++) code += DUEL_LETTERS[Math.floor(Math.random() * DUEL_LETTERS.length)];
-        const meta: DuelMeta = { seed: Math.floor(Math.random() * 1e9), host: { k, name } };
+        const meta: DuelMeta = { seed: Math.floor(Math.random() * 1e9), host: { k, name }, had: hadList(body.had) };
         const made = await redis.set(duelKey(code), meta, { nx: true, ex: DUEL_KEEP });
         if (made) return send(code);
       }
@@ -442,6 +471,8 @@ async function duel(redis: Redis, device: string, body: Record<string, unknown>)
         const name = duelName(body.name, body.owner);
         if (!name) return fail("pick another name");
         const me: DuelWho = { k, name };
+        // (before the second diver is in, so the prompts never change once the round has started)
+        await redis.set(`${base}:had2`, hadList(body.had), { nx: true, ex: DUEL_KEEP });
         await redis.set(`${base}:p2`, me, { nx: true, ex: DUEL_KEEP });
         const p2 = await redis.get<DuelWho>(`${base}:p2`);
         if (!p2 || p2.k !== k) return fail("room is full");
@@ -483,7 +514,7 @@ async function duel(redis: Redis, device: string, body: Record<string, unknown>)
         const first = await redis.set(`${base}:s:${next}`, Date.now() + DUEL.countdown * 1000, { nx: true, ex: DUEL_KEEP });
         if (first) {
           await redis.set(`${base}:r`, next, { ex: DUEL_KEEP });
-          await Promise.all([redis.expire(base, DUEL_KEEP), redis.expire(`${base}:p2`, DUEL_KEEP)]);
+          await Promise.all([redis.expire(base, DUEL_KEEP), redis.expire(`${base}:p2`, DUEL_KEEP), redis.expire(`${base}:had2`, DUEL_KEEP)]);
         }
       }
       return send(code);

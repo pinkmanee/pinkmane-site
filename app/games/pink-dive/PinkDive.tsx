@@ -8,7 +8,7 @@
 //   which prompts today, checking . game/dive/daily.ts
 //   today's players (live rarity) . app/api/dive/route.ts  (same database as the scoreboards)
 //
-// The sea behind the cards is drawn on a small canvas (chunky pixels), everything you read and tap is normal page text.
+// The sea behind the cards is drawn on a canvas (how fine it is: game/dive/look.ts), everything you read and tap is normal page text.
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -16,6 +16,8 @@ import { PROMPTS, TIERS, type Prompt } from "../../../game/dive/prompts";
 import { BANDS, DUEL, PER_DAY, SECONDS, bandOf, check, diveNumber, isMusicFriday, norm, practicePrompts, promptsForDive, suggest, type Hit } from "../../../game/dive/daily";
 import BackToWorld from "../../components/BackToWorld";
 import { FullscreenBlinkButton } from "../../components/Fullscreen";
+import { Finish, Glide, Watch, artOf, detailFor, ease, finer, light } from "../../../game/dive/look"; // the graphics toolkit
+import Answers from "./Answers"; // the rarest answers, after the game
 import Mine from "./Mine"; // PINK MINE: the other look of the dive (digging into the earth instead of sinking into the sea)
 import { buzz } from "../../../game/buzz"; // the phone buzz on a hit (game/buzz.ts)
 
@@ -459,16 +461,28 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
   useEffect(() => {
     const cv = ref.current;
     if (!cv) return;
-    // drawn at 480 x 270 "big pixels" (zoomed out: a lot of sea on screen); the canvas itself is twice that, so the game
-    // sprites keep their own detail
+    // laid out on 480 x 270; the canvas itself is R times finer (game/dive/look.ts), so everything moves smoothly
     const W = 480, H = 270;
-    cv.width = W * 2;
-    cv.height = H * 2;
     const c = cv.getContext("2d")!;
-    c.imageSmoothingEnabled = false;
-    c.setTransform(2, 0, 0, 2, 0, 0);
+    let R = 2;
+    const setR = (r: number) => {
+      R = r;
+      cv.width = W * R;
+      cv.height = H * R;
+      c.setTransform(R, 0, 0, R, 0, 0);
+      c.imageSmoothingEnabled = false;
+    };
+    setR(detailFor());
+    const finish = new Finish(), watch = new Watch();
+    const snap = (v: number) => Math.round(v * R) / R; // to the nearest fine pixel
+    // (every picture is made twice as fine once it's loaded, so it fits the finer sea)
     const load = (src: string) => {
-      const im = new Image();
+      const im = new Image() as HTMLImageElement & { fine?: HTMLCanvasElement };
+      im.onload = () => {
+        try {
+          im.fine = finer(im, 1);
+        } catch {}
+      };
       im.src = src;
       return im;
     };
@@ -479,20 +493,56 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
     const JUNK = ["bomb", "bolt", "mute", "vinyl"].map((n) => load(`/kart/item-${n}.png`)); // skull bomb, lightning, the eye, a sigil
     const ready = (im: HTMLImageElement) => im.complete && im.naturalWidth > 0;
     // a picture from a sheet: (sx, sy, sw, sh) on the sheet -> (x, y, w, h) on screen, optionally mirrored
-    const spr = (im: HTMLImageElement, sx: number, sy: number, sw: number, sh: number, x: number, y: number, w: number, h: number, flip = false) => {
+    const spr = (im: HTMLImageElement & { fine?: HTMLCanvasElement }, sx: number, sy: number, sw: number, sh: number, x: number, y: number, w: number, h: number, flip = false) => {
       if (!ready(im)) return;
+      const src = im.fine ?? im, k = im.fine ? 2 : 1;
       if (!flip) {
-        c.drawImage(im, sx, sy, sw, sh, Math.round(x), Math.round(y), w, h);
+        c.drawImage(src, sx * k, sy * k, sw * k, sh * k, snap(x), snap(y), w, h);
         return;
       }
       c.save();
-      c.translate(Math.round(x) + w, Math.round(y));
+      c.translate(snap(x) + w, snap(y));
       c.scale(-1, 1);
-      c.drawImage(im, sx, sy, sw, sh, 0, 0, w, h);
+      c.drawImage(src, sx * k, sy * k, sw * k, sh * k, 0, 0, w, h);
       c.restore();
     };
+    // the drawings made of letters, as fine pictures
+    const pic = (im: HTMLCanvasElement, x: number, y: number, w: number, h: number, flip = false) => {
+      if (!flip) {
+        c.drawImage(im, snap(x), snap(y), w, h);
+        return;
+      }
+      c.save();
+      c.translate(snap(x) + w, snap(y));
+      c.scale(-1, 1);
+      c.drawImage(im, 0, 0, w, h);
+      c.restore();
+    };
+    // the fish: darker on the back, lighter on the belly (up high: dusk colours, down deep: glowing pink)
+    const FISH_COLS = [["#2a1040", "#5c2c74", "#a060a8"], ["#123048", "#2c6480", "#7cc4d4"], ["#40102c", "#8c2c5c", "#e07ca8"], ["#7a1c68", "#ff5fd2", "#ffc4f0"]];
+    const FISH_PIC = FISH_COLS.map((cols) => FISH.map((rows) => artOf(rows, (ch, _x, y) => (ch === "o" ? "#ffffff" : cols[Math.min(2, Math.floor((y / rows.length) * 3))]))));
+    const SKEL_PIC = SKELETON.map((rows) => artOf(rows, (ch) => (ch === "w" ? "#efe6f4" : "#14061f")));
+    const SCUBA_PIC = artOf(SCUBA, (ch) => DIVER_COL[ch] ?? "#fff"), ARMOR_PIC = artOf(ARMOR, (ch) => DIVER_COL[ch] ?? "#fff");
+    const SOUL_PIC = artOf(["....wwwwww....", "..wwwwwwwwww..", ".wwwwwwwwwwww.", ".wwkkwwwwkkww.", ".wwkkwwwwkkww.", "wwwwwwwwwwwwww", "wwwwwwkkwwwwww", "wwwwwwkkwwwwww", "wwwwwwwwwwwwww", "wwwwwwwwwwwwww", "wwwwwwwwwwwwww"], (ch) => (ch === "k" ? "#2a1a40" : "#f2eaff"));
+    // EVERY ZONE HAS ITS OWN WATER: the colour at each depth (in points), blended in between
+    const WATER: [number, number[]][] = [
+      [0, [222, 82, 184]], [40, [186, 70, 186]], [80, [120, 66, 192]], [125, [38, 116, 128]], [168, [16, 52, 62]], [215, [44, 104, 60]],
+      [258, [44, 58, 146]], [320, [26, 74, 122]], [390, [84, 34, 118]], [460, [22, 26, 86]], [530, [20, 10, 54]], [600, [44, 6, 44]], [680, [18, 2, 16]], [760, [6, 1, 8]],
+    ];
+    const waterAt = (pts: number): number[] => {
+      for (let i = 1; i < WATER.length; i++)
+        if (pts < WATER[i][0]) {
+          const [a, ca] = WATER[i - 1], [b, cb] = WATER[i], k = Math.max(0, (pts - a) / (b - a));
+          return ca.map((v, j) => v + (cb[j] - v) * k);
+        }
+      return WATER[WATER.length - 1][1];
+    };
+    const rgb = (v: number[], k = 1, a = 1) => `rgba(${v.map((n) => Math.round(n * k)).join(",")},${a})`;
+    // the rock walls far behind you: bumps that are always the same at the same depth
+    const bumps = (y: number, seed: number) => Math.sin(y * 0.031 + seed) * 9 + Math.sin(y * 0.083 + seed * 2.3) * 5 + Math.sin(y * 0.21 + seed * 5.1) * 2;
     let raf = 0;
-    let cam = target.current;
+    const glide = new Glide(target.current);
+    let cam = target.current, tilt = 0, spinA = 0;
     const start = performance.now();
     // fixed "random" things in the water, so they don't jump around between frames
     const rnd = (n: number) => {
@@ -523,15 +573,7 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
     const junk = Array.from({ length: 6 }, (_, i) => ({ y: 1150 + i * 85, x: 0.15 + rnd(i + 800) * 0.7, pic: i % 4 }));
     const scubas = Array.from({ length: 6 }, (_, i) => ({ y: 650 + i * 130 + rnd(i + 900) * 50, x: rnd(i + 910), v: 2 + rnd(i + 920) * 3, s: i % 2 ? 1 : -1 }));
     const armors = Array.from({ length: 5 }, (_, i) => ({ y: 1500 + i * 130 + rnd(i + 930) * 40, x: 0.15 + rnd(i + 940) * 0.7, flip: i % 2 === 1 }));
-    // draw a diver from its letters (1 letter = 1 pixel), mirrored when going left
-    const diver = (rows: string[], x: number, y: number, flip: boolean) => {
-      rows.forEach((row, ry) => {
-        for (let rx = 0; rx < row.length; rx++) {
-          const ch = row[flip ? row.length - 1 - rx : rx];
-          if (ch !== ".") rect(x + rx, y + ry, 1, 1, DIVER_COL[ch] ?? "#fff");
-        }
-      });
-    };
+    const diver = (rows: string[], x: number, y: number, flip: boolean) => pic(rows === SCUBA ? SCUBA_PIC : ARMOR_PIC, x, y, 13 + (rows === SCUBA ? 0 : 2), rows.length, flip);
     let lastZone = -1, flashName = "", flashAt = -10;
     // THE DIVE FEEL: while the sub sinks to its new depth it rumbles (the picture shakes a little, bubbles stream up, the
     // phone buzzes), and when it gets there it lands with a bump: it dips and bounces back, a ring of bubbles bursts
@@ -540,21 +582,29 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
     const bubbles: { x: number; y: number; vx: number; vy: number; life: number; r: number; k?: string }[] = [];
     const rect = (x: number, y: number, w: number, h: number, col: string) => {
       c.fillStyle = col;
-      c.fillRect(Math.round(x), Math.round(y), w, h);
+      c.fillRect(snap(x), snap(y), w, h);
     };
     const lerp = (a: number[], b: number[], t: number) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",")})`;
-    // a filled circle (in big pixels)
+    // a filled circle
     const disk = (cx: number, cy: number, r: number, col: string) => {
-      for (let yy = -r; yy <= r; yy++) {
-        const hw = Math.round(Math.sqrt(r * r - yy * yy));
-        rect(cx - hw, cy + yy, hw * 2, 1, col);
-      }
+      c.fillStyle = col;
+      c.beginPath();
+      c.arc(cx, cy, Math.max(0.1, r), 0, Math.PI * 2);
+      c.fill();
+    };
+    // a filled oval, optionally only its lower part (for bellies)
+    const oval = (cx: number, cy: number, rx: number, ry: number, col: string | CanvasGradient) => {
+      c.fillStyle = col;
+      c.beginPath();
+      c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+      c.fill();
     };
     const draw = (now: number) => {
       const t = (now - start) / 1000;
       const dt = Math.min(0.05, lastNow ? (now - lastNow) / 1000 : 0.016);
       lastNow = now;
-      cam += (target.current - cam) * 0.045;
+      if (lastNow && watch.tick(dt) && R > 2) setR(R - 1);
+      cam = glide.to(target.current, dt);
       const fall = target.current - cam; // how far the sub still has to sink
       if (!sinking && fall > 4) {
         sinking = true;
@@ -594,40 +644,118 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
       c.clearRect(0, 0, W, H);
       // ---- sky (dusk pink), the sun and the ghost ship ----
       if (surface > 0) {
-        for (let y = 0; y < Math.min(H, surface); y++) rect(0, y, W, 1, lerp([54, 18, 74], [255, 122, 200], Math.max(0, Math.min(1, y / 60))));
-        const sunX = seenX + seenW * (upright ? 0.18 : 0.93);
-        for (let dy = 0; dy < 13; dy++) {
-          const hw = Math.round(Math.sqrt(13 * 13 - dy * dy));
-          rect(sunX - hw, surface - 1 - dy, hw * 2, 1, dy < 4 ? "#ffd0ee" : "#ffeaf8");
+        const sk2 = c.createLinearGradient(0, surface - 130, 0, surface);
+        sk2.addColorStop(0, "#2a1050");
+        sk2.addColorStop(0.45, "#8c2c84");
+        sk2.addColorStop(0.8, "#ff7ac8");
+        sk2.addColorStop(1, "#ffc29a");
+        c.fillStyle = sk2;
+        c.fillRect(0, 0, W, Math.min(H, surface));
+        for (let i = 0; i < 26; i++) {
+          c.globalAlpha = 0.35 + 0.35 * Math.sin(t * (1 + rnd(i) * 2) + i);
+          rect(rnd(i + 60) * W, surface - 60 - rnd(i + 61) * 70, 0.75, 0.75, "#ffffff"); // the first stars
         }
+        c.globalAlpha = 1;
+        const sunX = seenX + seenW * (upright ? 0.18 : 0.93);
+        light(c, sunX, surface - 3, 70, [255, 170, 190], 0.55);
+        c.save();
+        c.beginPath();
+        c.rect(0, 0, W, surface);
+        c.clip();
+        disk(sunX, surface - 1, 13, "#ffeaf8");
+        for (let i = 0; i < 3; i++) rect(sunX - 14, surface - 4 - i * 3, 28, 0.6 - i * 0.12, "rgba(255,150,190,0.8)"); // the haze across it
+        c.restore();
         for (let i = 0; i < 4; i++) {
           const cx = ((i * 73 + t * (3 + i)) % (W + 60)) - 30, cy = 10 + i * 9 + surface - 60;
-          rect(cx, cy, 26, 4, "rgba(255,255,255,0.22)");
-          rect(cx + 6, cy - 3, 14, 3, "rgba(255,255,255,0.22)");
+          oval(cx + 13, cy + 2, 15, 2.6, "rgba(255,255,255,0.2)");
+          oval(cx + 11, cy, 8, 3, "rgba(255,255,255,0.2)");
+          oval(cx + 18, cy + 0.6, 6, 2.4, "rgba(255,225,240,0.24)");
         }
         // the VOID ghost ship, rocking on the waves (only the ship: the cloud it sails on in VOID is left off)
         // (upright, the sub is in the middle: the ship stays out at the right edge, partly cut off)
         const shipX = upright ? seenX + seenW - 8 + Math.sin(t * 0.15) * 3 : seenX + seenW * 0.8 + Math.sin(t * 0.15) * 6;
-        const rock = Math.round(Math.sin(t * 1.3) * 0.8);
+        const rock = Math.sin(t * 1.3) * 0.8;
         spr(SHIP, 0, 0, 72, 46, shipX - 18, surface - 20 + rock, 36, 23);
       }
       // ---- water: darker the deeper you are ----
-      const from = Math.max(0, Math.ceil(surface));
-      for (let y = from; y < H; y += 3) {
-        const k = Math.min(1, Math.max(0, (y - surface) / 3) / 700 + (y / H) * 0.1);
-        rect(0, y, W, 3, k < 0.3 ? lerp([214, 74, 178], [98, 38, 140], k / 0.3) : lerp([98, 38, 140], [8, 4, 18], Math.min(1, (k - 0.3) / 0.5)));
+      {
+        const top = Math.max(0, surface), g = c.createLinearGradient(0, top, 0, H);
+        for (let i = 0; i <= 6; i++) {
+          const y = top + ((H - top) * i) / 6;
+          g.addColorStop(i / 6, rgb(waterAt(Math.max(0, (y - surface) / 3)), 1.06 - (y / H) * 0.34));
+        }
+        c.fillStyle = g;
+        if (top < H) c.fillRect(0, top, W, H - top);
       }
-      if (surface > -4 && surface < H) for (let x = 0; x < W; x += 4) rect(x, surface + Math.round(Math.sin(x * 0.2 + t * 2)), 4, 2, "#ffc4ee");
-      if (camY < 500) {
-        c.globalAlpha = Math.max(0, 0.07 - camY / 7000);
-        for (let i = 0; i < 9; i++) rect(8 + i * 27 + Math.sin(t * 0.4 + i) * 5, Math.max(0, surface + 2), 3 + (i % 3) * 2, H, "#ffe6f7");
-        c.globalAlpha = 1;
+      // ---- THE CANYON: two rows of rock walls far behind you. The further one moves slower, so the sea feels deep
+      if (cam > 14)
+        for (const [far, inX, dark, seed] of [[0.45, 0.16, 0.7, 3], [0.7, 0.09, 0.46, 8]] as const) {
+          const deepIn = Math.min(1, (cam - 14) / 50), wall = waterAt(cam + 12);
+          c.fillStyle = rgb(wall, dark);
+          for (const side of [-1, 1]) {
+            c.beginPath();
+            const edge = side < 0 ? seenX : seenX + seenW;
+            c.moveTo(edge, Math.max(0, surface));
+            for (let y = Math.max(0, surface); y <= H + 6; y += 5) {
+              const wy = y + camY * far;
+              c.lineTo(edge - side * Math.max(0, (seenW * inX + bumps(wy, seed + side)) * deepIn), y);
+            }
+            c.lineTo(edge, H + 6);
+            c.fill();
+          }
+          // weeds and ledges on the nearer wall
+          if (far > 0.6)
+            for (let k = Math.floor((camY * far) / 34); k * 34 - camY * far < H; k++) {
+              const y = k * 34 + rnd(k + 40) * 20 - camY * far, side = rnd(k + 41) < 0.5 ? -1 : 1;
+              if (y < surface + 20) continue;
+              const x = (side < 0 ? seenX : seenX + seenW) - side * (seenW * inX + bumps(y + camY * far, seed + side)) * deepIn;
+              c.strokeStyle = rgb(wall, dark);
+              c.lineWidth = 0.9;
+              for (let b = 0; b < 3; b++) {
+                c.beginPath();
+                c.moveTo(x + side * 2, y);
+                c.quadraticCurveTo(x - side * (4 + b * 2), y - 6 - b * 3, x - side * (3 + b * 3) + Math.sin(t * 0.9 + k + b) * 1.6, y - 10 - b * 5);
+                c.stroke();
+              }
+            }
+        }
+      // the surface: two rows of waves, with the light on their tops
+      if (surface > -6 && surface < H)
+        for (const [a, sp, col, dy] of [[1.6, 1.3, "rgba(255,150,214,0.75)", 1.6], [1.1, 2, "#ffd6f2", 0]] as const) {
+          c.fillStyle = col;
+          c.beginPath();
+          c.moveTo(0, surface + 5);
+          for (let x = 0; x <= W; x += 3) c.lineTo(x, surface + dy + Math.sin(x * 0.11 + t * sp) * a + Math.sin(x * 0.043 - t * 0.8) * a);
+          for (let x = W; x >= 0; x -= 3) c.lineTo(x, surface + dy + 1.4 + Math.sin(x * 0.11 + t * sp) * a + Math.sin(x * 0.043 - t * 0.8) * a);
+          c.fill();
+        }
+      // GOD RAYS: slanted beams of light from the surface, fading out as you go down
+      const rays = Math.max(0, 1 - cam / 135);
+      if (rays > 0.01) {
+        c.save();
+        c.globalCompositeOperation = "lighter";
+        const g = c.createLinearGradient(0, Math.max(0, surface), 0, Math.max(0, surface) + 210);
+        g.addColorStop(0, `rgba(255,214,240,${0.2 * rays})`);
+        g.addColorStop(1, "rgba(255,190,240,0)");
+        c.fillStyle = g;
+        for (let i = 0; i < 9; i++) {
+          const x = seenX + ((i + 0.5) / 9) * seenW + Math.sin(t * 0.23 + i * 1.9) * 16, w = 5 + (i % 3) * 6 + Math.sin(t * 0.5 + i) * 2, y = Math.max(0, surface + 2);
+          c.beginPath();
+          c.moveTo(x, y);
+          c.lineTo(x + w, y);
+          c.lineTo(x + w * 2.4 - 40, y + 210);
+          c.lineTo(x - 52, y + 210);
+          c.fill();
+        }
+        c.restore();
       }
       const wet = (y: number, h: number) => y + h > Math.max(0, surface + 3) && y < H; // on screen and under water
+      // the dust in the water: near specks move faster and are bigger than far ones; while you sink they streak
+      const rush = Math.min(1, Math.abs(glide.v) / 60);
       for (const sp of specks) {
-        const y = (((sp.y - t * 6 * sp.v) % 2400) + 2400) % 2400;
-        const sy = at(y);
-        if (wet(sy, 1)) rect(sp.x, sy, 1, 1, "rgba(255,220,250,0.35)");
+        const near = 0.5 + (sp.v - 0.5) * 0.9, y = (((sp.y - t * 6 * sp.v - camY * (near - 1)) % 2400) + 2400) % 2400;
+        const sy = at(y), len = 0.75 + rush * 11 * near;
+        if (wet(sy, 1)) rect(sp.x + Math.sin(t * 0.6 + sp.y) * 1.5, sy - len / 2, 0.5 + near * 0.5, len, `rgba(255,230,250,${0.2 + near * 0.25})`);
       }
       // ---- the weed forest (back row first, dimmer) ----
       const weed = (back: boolean) => {
@@ -640,7 +768,10 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
           c.globalAlpha = back ? 0.45 : 1;
           spr(PROPS, w.pic * 80, 0, 80, 128, x + sway, base - 32, 20, 32, !w.left);
           c.globalAlpha = 1;
-          if (!back) rect(x - 2, base - 1, 24, 3, "#14061f"); // the rock it grows on
+          if (!back) {
+            oval(x + 10, base + 1.4, 13, 3, "#14061f"); // the rock it grows on
+            oval(x + 8, base + 0.4, 9, 1.4, "rgba(120,200,190,0.16)");
+          }
         }
       };
       weed(true);
@@ -651,15 +782,35 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
           const ph = (t % 46) / 46; // one pass every 46 seconds, left to right
           const wx = seenX - 130 + ph * (seenW + 260);
           c.globalAlpha = 0.6;
-          for (let yy = -13; yy <= 13; yy++) {
-            const hw = Math.round(Math.sqrt(Math.max(0, 1 - (yy / 13.5) ** 2)) * 58);
-            rect(wx - hw, wy + yy, hw * 2, 1, yy > 4 ? "#4a3470" : "#2c1a4c"); // (a paler belly)
+          const wag = Math.sin(t * 1.4) * 4, wg = c.createLinearGradient(0, wy - 14, 0, wy + 14);
+          wg.addColorStop(0, "#3a2466");
+          wg.addColorStop(0.55, "#2c1a4c");
+          wg.addColorStop(1, "#6a50a0"); // (a paler belly)
+          c.fillStyle = wg;
+          c.beginPath();
+          c.moveTo(wx + 58, wy + 1);
+          c.bezierCurveTo(wx + 54, wy - 12, wx + 20, wy - 15, wx - 6, wy - 13);
+          c.bezierCurveTo(wx - 34, wy - 11, wx - 62, wy - 5 + wag * 0.4, wx - 84, wy - 1 + wag);
+          c.bezierCurveTo(wx - 90, wy - 8 + wag, wx - 98, wy - 12 + wag, wx - 104, wy - 11 + wag); // the flukes
+          c.quadraticCurveTo(wx - 96, wy + wag, wx - 103, wy + 10 + wag);
+          c.bezierCurveTo(wx - 96, wy + 10 + wag, wx - 90, wy + 5 + wag, wx - 84, wy + 3 + wag);
+          c.bezierCurveTo(wx - 60, wy + 6 + wag * 0.4, wx - 30, wy + 14, wx + 6, wy + 14);
+          c.bezierCurveTo(wx + 36, wy + 14, wx + 56, wy + 10, wx + 58, wy + 1);
+          c.fill();
+          c.strokeStyle = "rgba(180,150,230,0.35)";
+          c.lineWidth = 0.6;
+          for (let i = 0; i < 6; i++) { // throat grooves
+            c.beginPath();
+            c.moveTo(wx + 50 - i * 2, wy + 5 + i * 1.3);
+            c.quadraticCurveTo(wx + 26, wy + 8 + i * 1.2, wx + 4, wy + 7 + i * 1.2);
+            c.stroke();
           }
-          const wag = Math.round(Math.sin(t * 1.4) * 3);
-          for (let i = 0; i < 26; i++) rect(wx - 58 - i, wy - 3 + Math.round((i / 26) * wag) + Math.round(i / 6), 1, Math.max(2, 9 - Math.round(i / 3.5)), "#2c1a4c"); // the tail stock
-          for (let i = 0; i < 9; i++) rect(wx - 84 - i, wy + wag - 6 - i, 2, 12 + i * 2 - 6, "#2c1a4c"); // the flukes
-          for (let i = 0; i < 12; i++) rect(wx + 4 - i, wy + 12 + i, 12 - i, 1, "#24143e"); // a flipper
-          for (let i = 0; i < 6; i++) rect(wx + 16 + i * 5, wy + 7 + (i % 2), 4, 1, "#5c4686"); // throat grooves
+          c.fillStyle = "#24143e"; // a flipper, paddling slowly
+          c.beginPath();
+          c.moveTo(wx + 14, wy + 8);
+          c.quadraticCurveTo(wx + 4, wy + 16 + Math.sin(t) * 3, wx - 12, wy + 24 + Math.sin(t) * 5);
+          c.quadraticCurveTo(wx - 4, wy + 12, wx + 2, wy + 9);
+          c.fill();
           rect(wx + 40, wy - 3, 2, 2, "#e8e0f0"); // its eye
           c.globalAlpha = 1;
         }
@@ -669,7 +820,11 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
           const tw = 0.5 + Math.sin(t * (1.5 + pk.v) + pk.ph) * 0.5;
           if (tw < 0.25) continue;
           c.globalAlpha = tw * 0.9;
-          rect((((pk.x + t * pk.v * 2) % W) + W) % W, py, 1, 1, "#9ff4ff");
+          {
+            const kx = (((pk.x + t * pk.v * 2) % W) + W) % W;
+            rect(kx, py, 0.75, 0.75, "#d8fcff");
+            light(c, kx + 0.4, py + 0.4, 3.4, [110, 230, 255], tw * 0.6);
+          }
         }
         c.globalAlpha = 1;
       }
@@ -679,19 +834,32 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
         if (!wet(jy - 8, 26)) continue;
         const jx = seenX + ((((j.x * seenW + t * j.v * j.s) % (seenW + 30)) + seenW + 30) % (seenW + 30)) - 15;
         const beat = Math.sin(t * 2.2 + j.ph); // squeezing in and out
-        const bw = (j.big ? 7 : 5) + Math.round(beat), bh = (j.big ? 6 : 4) - Math.round(beat * 0.6);
-        const col = ["#ff9be8", "#9fe8ff", "#d6b0ff"][j.col];
-        c.globalAlpha = 0.1;
-        disk(jx, jy, bw + 5, col);
-        c.globalAlpha = 0.8;
-        for (let yy = 0; yy < bh; yy++) {
-          const hw = Math.round(Math.sqrt(Math.max(0, 1 - ((bh - 1 - yy) / bh) ** 2)) * bw);
-          rect(jx - hw, jy + yy - bh, hw * 2, 1, col);
+        const bw = (j.big ? 8 : 5.5) + beat * 0.9, bh = (j.big ? 7 : 5) - beat * 0.7;
+        const jc = ([[255, 130, 226], [130, 220, 255], [200, 160, 255]] as [number, number, number][])[j.col], js = jc.join(",");
+        light(c, jx, jy - 1, bw * 3.4, jc, 0.42 + beat * 0.08);
+        // the tentacles, trailing and waving
+        c.lineWidth = 0.55;
+        for (let k = -2; k <= 2; k++) {
+          c.strokeStyle = `rgba(${js},${0.6 - Math.abs(k) * 0.1})`;
+          c.beginPath();
+          c.moveTo(jx + k * bw * 0.36, jy);
+          for (let i = 1; i <= (j.big ? 9 : 6); i++) c.lineTo(jx + k * bw * 0.36 + Math.sin(t * 2.4 - i * 0.7 + k + j.ph) * (0.4 + i * 0.18), jy + i * 1.7);
+          c.stroke();
         }
-        rect(jx - bw + 1, jy - 1, bw * 2 - 2, 1, "#ffffff"); // the rim of the bell
-        c.globalAlpha = 0.55;
-        for (let k = -1; k <= 1; k++)
-          for (let i = 0; i < (j.big ? 11 : 7); i++) rect(jx + k * Math.max(2, bw - 2) + Math.round(Math.sin(t * 3 + i * 0.7 + k + j.ph) * 1.2), jy + i, 1, 1, col); // tentacles
+        // the bell: see-through, bright at the rim, a shine on top
+        const jg = c.createLinearGradient(0, jy - bh, 0, jy + 1);
+        jg.addColorStop(0, `rgba(${js},0.9)`);
+        jg.addColorStop(1, `rgba(${js},0.35)`);
+        c.fillStyle = jg;
+        c.beginPath();
+        c.moveTo(jx - bw, jy);
+        c.bezierCurveTo(jx - bw, jy - bh * 1.35, jx + bw, jy - bh * 1.35, jx + bw, jy);
+        for (let k = 3; k >= 0; k--) c.quadraticCurveTo(jx - bw + (k + 0.5) * bw * 0.5, jy + 1.6, jx - bw + k * bw * 0.5, jy);
+        c.fill();
+        c.strokeStyle = "rgba(255,255,255,0.75)";
+        c.lineWidth = 0.4;
+        c.stroke();
+        oval(jx - bw * 0.3, jy - bh * 0.62, bw * 0.24, bh * 0.14, "rgba(255,255,255,0.75)");
         c.globalAlpha = 1;
       }
       // ---- fish ----
@@ -702,16 +870,17 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
         if (ph < 0.75) {
           const lx = -240 + (ph / 0.75) * (W + 480), ly = subY + 44 + Math.sin(t * 0.6) * 8;
           c.globalAlpha = 0.85;
-          for (let yy = -26; yy <= 26; yy++) {
-            const hw = Math.round(Math.sqrt(Math.max(0, 1 - (yy / 26) ** 2)) * 92);
-            rect(lx - hw, ly + yy, hw * 2, 1, yy > 6 ? "#1e0a2c" : "#2c1240");
-            if (yy < 0) rect(lx - hw, ly + yy, 2, 1, "#7a3a8c"); // a faint pink rim, so you can make out its shape
-            if (yy < 0) rect(lx + hw - 2, ly + yy, 2, 1, "#7a3a8c");
-          }
-          for (let xx = -88; xx < 88; xx += 2) {
-            const yy = -Math.round(Math.sqrt(Math.max(0, 1 - (xx / 92) ** 2)) * 26);
-            rect(lx + xx, ly + yy, 2, 1, "#8a4a9c");
-          }
+          const lg2 = c.createLinearGradient(0, ly - 26, 0, ly + 26);
+          lg2.addColorStop(0, "#54286a");
+          lg2.addColorStop(0.35, "#2c1240");
+          lg2.addColorStop(1, "#160620");
+          oval(lx, ly, 92, 26, lg2);
+          c.strokeStyle = "rgba(190,110,215,0.55)"; // a faint pink rim, so you can make out its shape
+          c.lineWidth = 0.8;
+          c.beginPath();
+          c.ellipse(lx, ly, 92, 26, 0, Math.PI * 1.03, Math.PI * 1.97);
+          c.stroke();
+          for (let i = 0; i < 30; i++) oval(lx - 60 + rnd(i + 70) * 100, ly - 14 + rnd(i + 71) * 26, 1 + rnd(i + 72) * 2, 0.8, "rgba(120,60,150,0.4)"); // its spots
           for (let i = 0; i < 9; i++) rect(lx + 54 + i * 4, ly + 4 + (i % 2), 2, 6, "#e8e0f0"); // teeth
           rect(lx + 50, ly + 10, 40, 2, "#05020a"); // the jaw
           rect(lx + 60, ly - 10, 5, 5, "#ff5fd2"); // its eye
@@ -719,9 +888,9 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
           for (let i = 0; i < 14; i++) rect(lx + 62 + i * 2, ly - 26 - Math.round(Math.sin(i / 4) * 10), 1, 1, "#3a1a4a"); // the lure's stalk
           const glow = 0.6 + Math.sin(t * 4) * 0.25;
           c.globalAlpha = glow * 0.35;
-          rect(lx + 84, ly - 34, 14, 14, "#ff5fd2");
+          light(c, lx + 91, ly - 27, 44, [255, 95, 210], glow);
           c.globalAlpha = glow;
-          rect(lx + 88, ly - 30, 6, 6, "#ffd0f2");
+          disk(lx + 91, ly - 27, 3.4, "#ffe4f8");
           // the fins and the tail
           c.globalAlpha = 0.85;
           for (let i = 0; i < 24; i++) rect(lx - 92 - i, ly - i / 2, 1, i + 1, "#12061c");
@@ -743,31 +912,26 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
           f.fl = 1;
           f.dir = x + f.fo >= subCX ? 1 : -1;
         }
-        f.fo = (f.fo + f.dir * 170 * f.fl * dt) * 0.995;
-        f.fl *= 0.95;
+        f.fo = (f.fo + f.dir * 170 * f.fl * dt) * Math.pow(0.995, dt * 60);
+        f.fl *= Math.pow(0.95, dt * 60);
         x += f.fo;
-        const col = f.y > 1200 ? "rgba(255,95,210,0.5)" : "rgba(20,6,32,0.55)";
-        const rows = FISH[f.kind];
-        rows.forEach((row, ry) => {
-          for (let rx = 0; rx < row.length; rx++) {
-            const ch = row[f.s > 0 ? rx : row.length - 1 - rx];
-            if (ch === "x") rect(x + rx, sy + ry - 2, 1, 1, col);
-            else if (ch === "o") rect(x + rx, sy + ry - 2, 1, 1, f.y > 1200 ? "#fff" : "rgba(255,230,250,0.6)");
-          }
-        });
+        // it swims: the picture is drawn in thin slices, and a wave runs from the head to the tail
+        const im = FISH_PIC[f.y > 1200 ? 3 : Math.floor(f.y / 7) % 3][f.kind], fw = FISH[f.kind][0].length, fh = FISH[f.kind].length;
+        const face = f.fl > 0.15 ? f.dir : f.s, wild = 1 + f.fl * 2.5;
+        c.globalAlpha = f.y > 1200 ? 0.85 : 0.8;
+        for (let k = 0; k < fw; k++) {
+          const tail = 1 - k / fw, dy = Math.sin(t * 7 * wild + k * 0.75 + f.x) * tail * tail * 1.3;
+          c.drawImage(im, k * 4, 0, 4, fh * 4, snap(face > 0 ? x + k : x + fw - 1 - k), snap(sy - 2 + dy), 1 + 1 / R, fh);
+        }
+        c.globalAlpha = 1;
+        if (f.y > 1200) light(c, x + fw / 2, sy, 9, [255, 95, 210], 0.22);
       }
       // ---- the ship's crew: skeletons swimming ----
       for (const k of skels) {
         const sy = at(k.y) + Math.sin(t * 1.5 + k.x * 9) * 2;
         if (!wet(sy, 10)) continue;
         const x = seenX + ((((k.x * seenW + t * k.v * k.s) % (seenW + 20)) + seenW + 20) % (seenW + 20)) - 10;
-        const rows = SKELETON[Math.floor(t * 2 + k.x * 5) % 2];
-        rows.forEach((row, ry) => {
-          for (let rx = 0; rx < row.length; rx++) {
-            const ch = row[k.s > 0 ? rx : row.length - 1 - rx];
-            if (ch !== ".") rect(x + rx, sy + ry, 1, 1, ch === "w" ? "#efe6f4" : "#14061f");
-          }
-        });
+        pic(SKEL_PIC[Math.floor(t * 2 + k.x * 5) % 2], x, sy, 7, 10, k.s < 0);
       }
       // ---- lost Pink Kart items drifting down ----
       for (const j of junk) {
@@ -802,13 +966,9 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
         const hy = at(pf.y) + Math.sin(t * 0.3 + pf.ph) * 4;
         if (!wet(hy - 30, 60)) continue;
         const hx = seenX + ((((pf.x * seenW + t * pf.v) % (seenW + 120)) + seenW + 120) % (seenW + 120)) - 60;
-        const swell = Math.round(Math.sin(t * 0.6 + pf.ph) * 2);
-        c.globalAlpha = 0.15;
-        disk(hx, hy, pf.r + swell, "#5fe04a");
-        disk(hx + pf.r * 0.9, hy - 4, Math.round(pf.r * 0.75) + swell, "#9cf08a");
-        disk(hx - pf.r * 0.8, hy + 3, Math.round(pf.r * 0.8), "#5ab850");
-        c.globalAlpha = 0.07;
-        disk(hx + 4, hy - pf.r * 0.6, Math.round(pf.r * 0.6), "#d8ffc8");
+        const swell = Math.sin(t * 0.6 + pf.ph) * 2;
+        for (const [dx, dy, k, col, a] of [[0, 0, 2.1, [80, 190, 70], 0.34], [0.9, -4, 1.6, [140, 220, 120], 0.3], [-0.8, 3, 1.7, [70, 150, 70], 0.3], [0.2, -8, 1.1, [210, 255, 190], 0.16]] as [number, number, number, [number, number, number], number][])
+          light(c, hx + dx * pf.r, hy + dy, pf.r * k + swell, col, a, 0.8);
       }
       c.globalAlpha = 1;
       // ---- THE BLACKOUT: the water goes black (it fades in and out at the edges of the zone); only the lights show
@@ -819,10 +979,7 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
         rect(0, 0, W, H, "#020106");
         // the sub's own lamps: a faint pool of light around it
         const lampX = (upright ? W / 2 - 21 : seenX + seenW * 0.08) + 20;
-        c.globalAlpha = dk * 0.05;
-        disk(lampX, subY + 6, 46, "#ffd0f2");
-        c.globalAlpha = dk * 0.06;
-        disk(lampX, subY + 6, 27, "#ffd0f2");
+        light(c, lampX, subY + 6, 74, [255, 170, 226], dk * 0.3);
         for (const a of anglers) {
           const sway = t * 0.22 + a.ph;
           const d = Math.cos(sway) >= 0 ? 1 : -1; // which way it faces (the way it's drifting)
@@ -869,10 +1026,10 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
           const open = lunge > 0 ? 0 : near < 16 ? 1 : 0.45 + Math.sin(t * 1.3 + a.ph) * 0.15; // wide open as a fish comes in
           const gape = Math.round(open * 4);
           c.globalAlpha = dk;
-          for (let yy = -6; yy <= 6; yy++) {
-            const hw = Math.round(Math.sqrt(Math.max(0, 1 - (yy / 6.5) ** 2)) * 9);
-            px(-hw, yy, hw * 2, 1, yy < -1 ? "#2a1640" : "#190c28");
-            if (yy < 0) px(-hw, yy, 1, 1, "#553074");
+          for (let yy = -6; yy <= 6; yy += 0.5) {
+            const hw = Math.sqrt(Math.max(0, 1 - (yy / 6.5) ** 2)) * 9;
+            px(-hw, yy, hw * 2, 0.5, yy < -1 ? "#2a1640" : "#190c28");
+            if (yy < 0) px(-hw, yy, 0.6, 0.5, "#7a48a0");
           }
           for (let i = 0; i < 6; i++) px(-10 - i, -1 - (i >> 1), 1, i + 3, "#1e1030"); // the tail
           px(-4, -8, 5, 2, "#1e1030"); // the fin on its back
@@ -886,14 +1043,10 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
           for (let i = 0; i <= 12; i++) px(1 + i, -7 - Math.round(Math.sin((i / 12) * Math.PI) * 3.4), 1, 1, "#4a2a66"); // the stalk
           // the lure: a little light bulb, pulsing
           const pulse = 0.78 + Math.sin(t * 5 + a.ph) * 0.22;
-          c.globalAlpha = dk * 0.06 * pulse;
-          disk(lx, ly, 15, "#fff0a8");
-          c.globalAlpha = dk * 0.12 * pulse;
-          disk(lx, ly, 9, "#fff0a8");
-          c.globalAlpha = dk * 0.3 * pulse;
-          disk(lx, ly, 4, "#fff0a8");
+          light(c, lx, ly, 30, [255, 226, 130], dk * 0.55 * pulse);
+          light(c, lx, ly, 9, [255, 246, 200], dk * 0.8 * pulse);
           c.globalAlpha = dk;
-          rect(lx - 1, ly - 1, 2, 2, "#fffbe0");
+          disk(lx, ly, 1.3, "#fffbe0");
         }
         c.globalAlpha = 1;
       }
@@ -904,7 +1057,7 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
       const fromPts = Math.max(1, Math.floor((camY - subY) / 3)), toPts = Math.ceil((camY - subY + H) / 3);
       for (let pts = fromPts; pts <= Math.min(720, toPts); pts++) {
         if (pts % 10) continue;
-        const ly = Math.round(at(pts * 3));
+        const ly = snap(at(pts * 3));
         if (ly < 3 || ly > H - 1 || ly < surface + 4) continue;
         for (let x = Math.round(seenX) + 2; x < seenX + seenW - 2; x += 6) rect(x, ly, 2, 1, "rgba(255,255,255,0.13)");
         c.textAlign = "left";
@@ -912,7 +1065,7 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
         c.fillText(`-${(pts * 10).toLocaleString("en-US")} m`, seenX + 3, ly - 1);
       }
       ZONES.forEach(([pts, name], i) => {
-        const ly = Math.round(at(pts * 3));
+        const ly = snap(at(pts * 3));
         if (ly < 4 || ly > H - 1 || ly < surface + 4) return;
         const col = ["#9fe8ff", "#56c8ff", "#ff5fd2", "#b77cff", "#ffd84a"][i % 5];
         for (let x = Math.round(seenX) + 4; x < seenX + seenW - 4; x += 5) rect(x, ly, 3, 1, "rgba(255,255,255,0.38)");
@@ -949,19 +1102,28 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
       const floor = at(700 * 3 + 40);
       if (floor < H) {
         rect(0, floor, W, H - floor, "#05020a");
-        for (let x = 0; x < W; x += 9) rect(x, floor - ((rnd(x) * 5) | 0), 5, 6, "#0c0518");
+        for (let x = 0; x < W; x += 9) oval(x, floor + 1, 6 + rnd(x + 5) * 6, 2 + rnd(x) * 5, "#0c0518");
         spr(KART, 2, 0, 116, 67, seenX + seenW * 0.55, floor - 14, 29, 17);
         for (let i = 0; i < 3; i++) spr(PROPS, (3 + i) * 80, 0, 80, 128, seenX + seenW * (0.08 + i * 0.3), floor - 30, 18, 29, i === 1);
       }
       // ---- PINKMANE in the pink sub ----
-      const bob = Math.round(Math.sin(t * 2) * 1.5);
+      const bob = Math.sin(t * 2) * 1.5;
+      // (the nose goes down while it sinks, and comes back up when it lands)
+      tilt += (Math.min(0.2, Math.max(-0.12, glide.v * 0.0034)) - tilt) * ease(0.09, dt);
       // (sinking: a little jitter; landing: it dips down and bounces back)
       const sinceLand = t - landT;
       const dip = sinceLand < 1 ? landPow * 5 * Math.exp(-sinceLand * 5.5) * Math.sin(sinceLand * 8) : 0; // one soft dip, then it settles
       const jit = 0;
-      const sx = Math.round(upright ? W / 2 - 21 : seenX + seenW * 0.08) + jit, sy2 = subY - 6 + bob + Math.round(dip);
+      const sx = (upright ? W / 2 - 21 : seenX + seenW * 0.08) + jit, sy2 = subY - 6 + bob + dip;
+      const tilted = (on: boolean) => {
+        if (!on) return c.restore();
+        c.save();
+        c.translate(sx + 20, sy2 + 13);
+        c.rotate(tilt + Math.sin(t * 1.1) * 0.014);
+        c.translate(-sx - 20, -sy2 - 13);
+      };
       // the bubbles: a stream from the sub while it sinks, and the ring that bursts out when it lands
-      if (sinking && Math.random() < 0.9)
+      if (sinking && Math.random() < dt * 54)
         for (let k = 0; k < 2; k++) bubbles.push({ x: sx + 6 + Math.random() * 30, y: camY + sy2 - subY + 4, vx: (Math.random() - 0.5) * 6, vy: -(10 + Math.random() * 20), life: 1, r: Math.random() < 0.3 ? 2 : 1, k: gearRef.current.trail });
       if (sinceLand < dt * 1.5 && landT > 0)
         for (let k = 0; k < 26; k++) {
@@ -992,24 +1154,29 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
         c.globalAlpha = 0.5;
         for (let x = -10; x < 24; x += 4) rect(gx2 + x, lineY, 2, 1, "#e6dcff");
         // the soul: a little ghost, bobbing and wiggling side to side, one arm waving
-        const wx = Math.round(gx2 + Math.sin(t * 2.6 + i * 1.3) * 2);
-        const wy = Math.round(lineY - 17 + Math.sin(t * 1.9 + i) * 2);
+        const wx = gx2 + Math.sin(t * 2.6 + i * 1.3) * 2;
+        const wy = lineY - 17 + Math.sin(t * 1.9 + i) * 2;
+        light(c, wx + 7, wy + 6, 20, [200, 180, 255], 0.3);
         c.globalAlpha = 0.72;
-        const SOUL = ["....wwwwww....", "..wwwwwwwwww..", ".wwwwwwwwwwww.", ".wwkkwwwwkkww.", ".wwkkwwwwkkww.", "wwwwwwwwwwwwww", "wwwwwwkkwwwwww", "wwwwwwkkwwwwww", "wwwwwwwwwwwwww", "wwwwwwwwwwwwww", "wwwwwwwwwwwwww"];
-        SOUL.forEach((row, ry) => {
-          for (let rx = 0; rx < row.length; rx++) if (row[rx] !== ".") rect(wx + rx, wy + ry, 1, 1, row[rx] === "k" ? "#2a1a40" : "#f2eaff");
-        });
-        const hem = Math.floor(t * 5 + i) % 2 ? "w.ww.ww.ww.ww." : ".ww.ww.ww.ww.w";
-        for (let rx = 0; rx < hem.length; rx++) if (hem[rx] !== ".") rect(wx + rx, wy + 11, 1, 1, "#f2eaff");
+        pic(SOUL_PIC, wx, wy, 14, 11);
+        c.fillStyle = "#f2eaff"; // the hem, rippling
+        for (let k = 0; k < 5; k++) {
+          const hx = wx + 1.4 + k * 2.8, hl = 2 + Math.sin(t * 5 + i + k * 1.4) * 1.3;
+          c.beginPath();
+          c.moveTo(hx - 1.4, wy + 10.8);
+          c.quadraticCurveTo(hx, wy + 11 + hl * 1.6, hx + 1.4, wy + 10.8);
+          c.fill();
+        }
         // the waving arm (up, down, up...)
-        if (Math.floor(t * 3.2 + i) % 2) {
-          rect(wx + 14, wy + 4, 1, 1, "#f2eaff");
-          rect(wx + 15, wy + 3, 1, 1, "#f2eaff");
-          rect(wx + 15, wy + 1, 2, 2, "#f2eaff");
-        } else {
-          rect(wx + 14, wy + 6, 1, 1, "#f2eaff");
-          rect(wx + 15, wy + 6, 2, 1, "#f2eaff");
-          rect(wx + 16, wy + 4, 2, 2, "#f2eaff");
+        {
+          const wv = Math.sin(t * 6 + i) * 0.7;
+          c.strokeStyle = "#f2eaff";
+          c.lineWidth = 1.4;
+          c.lineCap = "round";
+          c.beginPath();
+          c.moveTo(wx + 13.4, wy + 6);
+          c.quadraticCurveTo(wx + 16, wy + 6, wx + 16 + Math.sin(wv) * 2.4, wy + 2.4 - Math.cos(wv) * 1.4);
+          c.stroke();
         }
         rect(wx - 1, wy + 6, 1, 2, "#f2eaff"); // the other arm, hanging
         c.globalAlpha = 0.8;
@@ -1024,20 +1191,34 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
       }
       if (cam > 250) {
         // the headlight once it's dark
-        c.globalAlpha = 0.14;
         const lg = gearRef.current.light;
-        const lc = lg === "l-pink" ? "#ff8ce0" : lg === "l-uv" ? "#b48cff" : "#fff0a8";
-        for (let i = 0; i < 28; i++) rect(sx + 44 + i * 3, sy2 + 11 - i * 0.5, 3, 4 + i, lg === "l-rainbow" ? `hsl(${(i * 13 + t * 90) % 360}, 90%, 70%)` : lc);
-        c.globalAlpha = 1;
+        const lc = lg === "l-pink" ? "255,140,224" : lg === "l-uv" ? "170,120,255" : "255,240,168";
+        tilted(true);
+        c.globalCompositeOperation = "lighter";
+        const on = Math.min(1, (cam - 250) / 30), beam = c.createLinearGradient(sx + 43, 0, sx + 150, 0);
+        if (lg === "l-rainbow") for (let i = 0; i <= 6; i++) beam.addColorStop(i / 6, `hsla(${(i * 60 + t * 90) % 360}, 90%, 65%, ${0.4 * on * (1 - i / 6)})`);
+        else {
+          beam.addColorStop(0, `rgba(${lc},${0.42 * on})`);
+          beam.addColorStop(1, `rgba(${lc},0)`);
+        }
+        c.fillStyle = beam;
+        for (const wide of [1, 0.55]) {
+          c.beginPath();
+          c.moveTo(sx + 43, sy2 + 12.5);
+          c.lineTo(sx + 150, sy2 + 13 - 26 * wide);
+          c.lineTo(sx + 150, sy2 + 15 + 30 * wide);
+          c.lineTo(sx + 43, sy2 + 15.5);
+          c.fill();
+        }
+        tilted(false);
       }
       // the glass dome: a half circle (radius 11) sitting on the hull. Everything inside it is cut to its exact shape.
       const gx = sx + 18, gy = sy2 + 8;
+      tilted(true);
       const dome = () => {
         c.beginPath();
-        for (let dy = 0; dy <= 10; dy++) {
-          const hw = Math.round(Math.sqrt(10.5 * 10.5 - dy * dy));
-          c.rect(gx - hw, gy - dy - 1, hw * 2, 1);
-        }
+        c.arc(gx, gy, 10.6, Math.PI, 0);
+        c.closePath();
       };
       c.save();
       dome();
@@ -1056,45 +1237,113 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
         const py = gy - 4 - ((i * 2.3 + t * 1.2) % 7);
         const size = 4 + (i % 3);
         c.fillStyle = `rgba(238, 234, 246, ${(0.3 + fill * 0.4) * (0.6 + 0.4 * Math.sin(ph * 2))})`;
-        c.fillRect(Math.round(px - size / 2), Math.round(py - size / 2), size, size - 1);
-        c.fillRect(Math.round(px - size / 2) + 1, Math.round(py - size / 2) - 1, size - 2, 1);
+        c.beginPath();
+        c.arc(px, py, size * 0.62, 0, Math.PI * 2);
+        c.fill();
       }
       c.restore();
       // the glass on top: a faint tint, a bright rim and a shine
-      for (let dy = 0; dy <= 11; dy++) {
-        const hw = Math.round(Math.sqrt(11 * 11 - dy * dy));
-        rect(gx - hw, gy - dy, hw * 2, 1, "rgba(170,240,255,0.1)");
-        rect(gx - hw, gy - dy, 1, 1, "rgba(220,250,255,0.8)");
-        rect(gx + hw - 1, gy - dy, 1, 1, "rgba(220,250,255,0.8)");
-      }
-      rect(gx - 6, gy - 8, 2, 1, "#ffffff"); // a shine on the glass
-      rect(gx - 7, gy - 7, 1, 2, "#ffffff");
+      const glass = c.createLinearGradient(gx - 11, gy - 11, gx + 11, gy);
+      glass.addColorStop(0, "rgba(220,250,255,0.32)");
+      glass.addColorStop(0.5, "rgba(170,240,255,0.05)");
+      glass.addColorStop(1, "rgba(255,150,230,0.2)");
+      c.fillStyle = glass;
+      c.beginPath();
+      c.arc(gx, gy, 11, Math.PI, 0);
+      c.fill();
+      c.strokeStyle = "rgba(225,250,255,0.9)";
+      c.lineWidth = 0.7;
+      c.beginPath();
+      c.arc(gx, gy, 11, Math.PI, 0);
+      c.stroke();
+      c.strokeStyle = "rgba(255,255,255,0.95)"; // the shine
+      c.lineWidth = 1.1;
+      c.lineCap = "round";
+      c.beginPath();
+      c.arc(gx, gy, 8.6, Math.PI * 1.14, Math.PI * 1.36);
+      c.stroke();
       // (where the sub is, for the SHARE TO INSTAGRAM picture: it frames the sea around your sub)
-      cv.dataset.subx = String((sx + 20) * 2);
-      cv.dataset.suby = String((sy2 + 12) * 2);
+      cv.dataset.subx = String((sx + 20) * R);
+      cv.dataset.suby = String((sy2 + 12) * R);
       // the hull (in the skin from the SUB SHOP)
       const sk = skinRef.current;
       if (sk.ghost) c.globalAlpha = 0.6;
-      rect(sx + 3, sy2 + 8, 36, 12, sk.hull);
-      rect(sx + 1, sy2 + 10, 40, 8, sk.hull);
-      if (sk.rainbow) for (let x = 0; x < 40; x += 4) rect(sx + 1 + x, sy2 + (x < 2 || x > 37 ? 10 : 8), 4, x < 2 || x > 37 ? 8 : 12, `hsl(${(x * 9 + t * 80) % 360}, 90%, 62%)`);
-      rect(sx + 3, sy2 + 8, 36, 2, sk.light);
-      rect(sx + 3, sy2 + 18, 36, 2, sk.dark);
-      rect(sx + 41, sy2 + 12, 2, 4, sk.hull); // nose
-      rect(sx + 30, sy2 + 12, 4, 4, "#12041c"); // porthole
-      rect(sx + 31, sy2 + 13, 2, 1, "#9fe8ff");
-      rect(sx + 8, sy2 + 13, 3, 3, "#12041c");
-      rect(sx + 9, sy2 + 13, 1, 1, "#9fe8ff");
-      rect(sx - 2, sy2 + 10, 4, 8, sk.dark); // tail
-      const spin = Math.floor(t * 12) % 2;
-      rect(sx - 5, sy2 + (spin ? 9 : 12), 3, spin ? 10 : 4, sk.prop); // propeller
+      // the propeller: three blades going round (faster while you sink)
+      spinA += dt * (7 + Math.min(22, Math.abs(glide.v) * 0.5));
+      for (let b = 0; b < 3; b++) {
+        const a = spinA + (b * Math.PI * 2) / 3, len = Math.sin(a) * 6.4;
+        c.globalAlpha = (sk.ghost ? 0.6 : 1) * (0.55 + 0.45 * Math.abs(Math.cos(a)));
+        oval(sx - 3.6, sy2 + 14 + len / 2, 1.1 + Math.abs(Math.cos(a)) * 0.8, Math.abs(len) / 2 + 0.6, sk.prop);
+      }
+      c.globalAlpha = sk.ghost ? 0.6 : 1;
+      rect(sx - 4, sy2 + 13, 5, 2, sk.dark); // the shaft
+      // the fins at the back
+      c.fillStyle = sk.dark;
+      for (const d of [-1, 1]) {
+        c.beginPath();
+        c.moveTo(sx + 7, sy2 + 14 + d * 4);
+        c.lineTo(sx - 2.5, sy2 + 14 + d * 9.5);
+        c.lineTo(sx + 1, sy2 + 14 + d * 3);
+        c.fill();
+      }
+      // the hull: one smooth body, lit from above
+      const body = () => {
+        c.beginPath();
+        c.moveTo(sx + 1, sy2 + 11);
+        c.bezierCurveTo(sx + 3, sy2 + 7.6, sx + 8, sy2 + 7.6, sx + 14, sy2 + 7.6);
+        c.lineTo(sx + 32, sy2 + 7.6);
+        c.bezierCurveTo(sx + 39, sy2 + 7.8, sx + 43.4, sy2 + 11, sx + 43.4, sy2 + 14);
+        c.bezierCurveTo(sx + 43.4, sy2 + 17.4, sx + 39, sy2 + 20.6, sx + 32, sy2 + 20.6);
+        c.lineTo(sx + 12, sy2 + 20.6);
+        c.bezierCurveTo(sx + 5, sy2 + 20.6, sx + 2, sy2 + 19, sx + 0.4, sy2 + 16.6);
+        c.closePath();
+      };
+      const hull = c.createLinearGradient(0, sy2 + 7, 0, sy2 + 21);
+      hull.addColorStop(0, sk.light);
+      hull.addColorStop(0.24, sk.hull);
+      hull.addColorStop(0.68, sk.hull);
+      hull.addColorStop(1, sk.dark);
+      c.fillStyle = hull;
+      body();
+      c.fill();
+      c.save();
+      body();
+      c.clip();
+      if (sk.rainbow) {
+        const rb = c.createLinearGradient(sx, 0, sx + 43, 0);
+        for (let i = 0; i <= 6; i++) rb.addColorStop(i / 6, `hsl(${(i * 60 + t * 80) % 360}, 90%, 62%)`);
+        c.fillStyle = rb;
+        c.fillRect(sx - 2, sy2 + 6, 48, 16);
+        c.fillStyle = "rgba(255,255,255,0.35)";
+        c.fillRect(sx, sy2 + 8, 44, 1.6);
+        c.fillStyle = "rgba(20,0,40,0.3)";
+        c.fillRect(sx, sy2 + 18, 44, 3);
+      }
+      rect(sx + 2, sy2 + 15.6, 42, 0.5, "rgba(255,255,255,0.35)"); // a thin stripe along the side
+      rect(sx + 13, sy2 + 7, 0.4, 14, "rgba(0,0,0,0.25)"); // the plates it's made of, with their rivets
+      rect(sx + 27, sy2 + 7, 0.4, 14, "rgba(0,0,0,0.25)");
+      for (let i = 0; i < 5; i++) for (const x of [13.9, 26, 27.9]) rect(sx + x, sy2 + 9 + i * 2.4, 0.5, 0.5, "rgba(255,255,255,0.45)");
+      // light from the water moving over it
+      if (rays > 0.01) for (let i = 0; i < 4; i++) rect(sx + ((i * 13 + t * 5) % 46), sy2 + 8, 2.4, 6, `rgba(255,240,250,${0.2 * rays})`);
+      c.restore();
+      rect(sx + 7, sy2 + 7.2, 23, 0.8, sk.light); // the ring the dome sits on
+      // the portholes: warm light inside, a metal ring around
+      for (const [px2, r2] of [[32.4, 2.7], [9, 1.9], [20, 1.9]] as const) {
+        disk(sx + px2, sy2 + 13.4, r2 + 0.7, sk.dark);
+        disk(sx + px2, sy2 + 13.4, r2, "#12041c");
+        disk(sx + px2, sy2 + 13.4, r2 - 0.4, cam > 120 ? "#ffe6a0" : "#7ed0f0");
+        disk(sx + px2 - r2 * 0.3, sy2 + 13.4 - r2 * 0.3, r2 * 0.3, "#ffffff");
+        if (cam > 120) light(c, sx + px2, sy2 + 13.4, r2 * 4, [255, 220, 140], 0.4);
+      }
+      disk(sx + 43, sy2 + 14, 1.5, sk.light); // the lamp in the nose
+      tilted(false);
       c.globalAlpha = 1;
       // the bubbles (in the sea, so they stream up past you as you sink)
       for (let i = bubbles.length - 1; i >= 0; i--) {
         const q = bubbles[i];
         q.x += q.vx * dt;
         q.y += q.vy * dt;
-        q.vx *= 0.96;
+        q.vx *= Math.pow(0.96, dt * 60);
         q.vy -= 14 * dt;
         q.life -= dt * 0.9;
         const by = q.y - camY + subY;
@@ -1118,12 +1367,21 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
           rect(bx + 2, by, 1, 1, "#ff5f9a");
           rect(bx, by + 1, 3, 1, "#ff5f9a");
           rect(bx + 1, by + 2, 1, 1, "#ff5f9a");
-        } else rect(bx, by, q.r, q.r, "#e6faff");
+        } else {
+          // a real little bubble: a thin ring with a shine
+          c.strokeStyle = "#e6faff";
+          c.lineWidth = 0.4;
+          c.beginPath();
+          c.arc(bx, by, q.r * 0.9, 0, Math.PI * 2);
+          c.stroke();
+          rect(bx - q.r * 0.4, by - q.r * 0.4, 0.5, 0.5, "#ffffff");
+        }
         c.globalAlpha = 1;
       }
       if (bubbles.length > 220) bubbles.splice(0, bubbles.length - 220);
       // the TOPPER from the shop, on top of the dome
       const tp = gearRef.current.top, tx = sx + 18, ty = sy2 - 3;
+      tilted(true);
       if (tp === "x-horns")
         for (let i = 0; i < 4; i++) {
           rect(tx - 8 + i, ty - 1 - i, 2, 1, "#e8202c");
@@ -1141,6 +1399,7 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
         rect(tx - 6, ty - 4, 13, 1, "#fff26a");
         c.globalAlpha = 1;
       }
+      tilted(false);
       // the landing flash: a quick bright ring round the sub
       if (sinceLand < 0.3 && landT > 0) {
         const rr = 10 + sinceLand * 120 * landPow;
@@ -1154,13 +1413,18 @@ function Sea({ depth, font, ghosts = [], skin = SKINS[0], vibe = true, gear = GE
       }
       for (let i = 0; i < 5; i++) {
         const bt = (t * 1.2 + i * 0.2) % 1;
-        rect(sx - 8 - bt * 14, sy2 + 13 - bt * 16 + Math.sin(i + t * 3) * 2, 2, 2, `rgba(255,255,255,${0.7 * (1 - bt)})`);
+        c.strokeStyle = `rgba(255,255,255,${0.75 * (1 - bt)})`;
+        c.lineWidth = 0.4;
+        c.beginPath();
+        c.arc(sx - 8 - bt * 16, sy2 + 13 - bt * 18 + Math.sin(i + t * 3) * 2, 0.6 + bt * 1.3, 0, Math.PI * 2);
+        c.stroke();
       }
       // a little smoke leaking out of the top of the dome
       for (let i = 0; i < 3; i++) {
         const bt = (t * 0.5 + i / 3) % 1;
-        if (surface < sy2 - 4 - bt * 30) rect(gx + 2 + Math.sin(t * 2 + i * 2) * 2, sy2 - 4 - bt * 30, 2, 2, `rgba(230,220,240,${0.6 * (1 - bt)})`);
+        if (surface < sy2 - 4 - bt * 30) disk(gx + 2 + Math.sin(t * 2 + i * 2) * (1 + bt * 3), sy2 - 4 - bt * 30, 1 + bt * 2.4, `rgba(230,220,240,${0.4 * (1 - bt)})`);
       }
+      finish.draw(c, cv, W, H, seenX, seenW, Math.min(1, 0.3 + cam / 90)); // (less glow up at the bright surface)
       raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
@@ -1292,6 +1556,8 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
   const [reveal, setReveal] = useState<Hit | "none" | null>(null); // the answer card between two prompts
   const [result, setResult] = useState<Result | null>(null);
   const [copied, setCopied] = useState(false);
+  const [answersOn, setAnswersOn] = useState(false); // THE RAREST ANSWERS panel is open
+  const closeAnswers = useCallback(() => setAnswersOn(false), []);
   const [nextIn, setNextIn] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const deadline = useRef(0);
@@ -1361,6 +1627,24 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
     setShop(false);
     setScreen("duel");
   };
+  // the prompts you've had lately, in any way of playing (daily, practice, head to head)
+  const seenList = (): string[] => {
+    try {
+      const l = JSON.parse(localStorage.getItem(SEEN_KEY) || "[]");
+      return Array.isArray(l) ? l.filter((x) => typeof x === "string") : [];
+    } catch {
+      return [];
+    }
+  };
+  // HEAD TO HEAD questions count as "had" too
+  const duelIds = duel?.prompts.map((q) => q.id).join(",") ?? "";
+  useEffect(() => {
+    if (!duelIds) return;
+    const ids = duelIds.split(",");
+    try {
+      localStorage.setItem(SEEN_KEY, JSON.stringify([...seenList().filter((id) => !ids.includes(id)), ...ids].slice(-500)));
+    } catch {}
+  }, [duelIds]);
   const duelStart = async (op: "make" | "join") => {
     if (duelBusy) return;
     if (op === "join" && duelCode.length !== 4) {
@@ -1372,7 +1656,7 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
     try {
       if (myName.trim().length >= 2) localStorage.setItem(NAME_KEY, myName.trim());
     } catch {}
-    await duelCall(op, op === "join" ? { code: duelCode } : {});
+    await duelCall(op, { ...(op === "join" ? { code: duelCode } : {}), had: seenList().slice(-150) });
     setDuelBusy(false);
   };
   const duelAnswer = async () => {
@@ -1620,6 +1904,7 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
     setReveal(null);
     setResult(null);
     setCopied(false);
+    setAnswersOn(false);
     setEarned(0);
     setShareMsg("");
     setEarnNotes([]);
@@ -2113,6 +2398,12 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
   // UP / DOWN pick, ENTER / SPACE press, LEFT / RIGHT change a setting
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && answersOn) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setAnswersOn(false);
+        return;
+      }
       if (e.key === "Escape" && shop) {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -2152,7 +2443,7 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
     window.addEventListener("keydown", key, { capture: true });
     return () => window.removeEventListener("keydown", key, { capture: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [menu, shop, screen, reveal, practice, slots, dive, beep]);
+  }, [menu, shop, answersOn, screen, reveal, practice, slots, dive, beep]);
 
   // ---------------- THE SUB SHOP
   const ownsCount = (list: string[]) => list.filter((id) => SKINS.some((k) => k.id === id && k.price > 0) || GEAR.some((g) => g.id === id && g.price > 0)).length;
@@ -2459,6 +2750,18 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
         </div>
       )}
 
+      {answersOn && screen === "results" && result && (
+        <Answers prompts={prompts} mine={result.slots} dive={(!practice || replay) && result.dive === diveNumber() ? result.dive : null} device={deviceId()} onClose={closeAnswers} />
+      )}
+      {answersOn && screen === "duel" && duel && duelView && (
+        <Answers
+          prompts={duel.prompts.map((q) => PROMPTS.find((x) => x.id === q.id)).filter((x): x is Prompt => !!x)}
+          mine={duel.prompts.map((_, i) => ({ answer: duelView.me?.rounds[i]?.a ?? null, tier: duelView.me?.rounds[i]?.done ? duelView.me.rounds[i].t : -1 }))}
+          dive={null}
+          device=""
+          onClose={closeAnswers}
+        />
+      )}
       {shop && (
         <div className="pd-menu-wrap" onClick={(e) => e.target === e.currentTarget && setShop(false)}>
           <div className="pd-panel pd-menu pd-shop" role="dialog" aria-label={mine ? "Miner shop" : "Sub shop"}>
@@ -2814,6 +3117,9 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
                       );
                     })}
                   </div>
+                  <button className="pd-btn pd-rare-btn" onClick={() => setAnswersOn(true)}>
+                    ★ SEE THE ONE IN A MILLION ANSWERS
+                  </button>
                   <button className="pd-btn pd-big" onClick={() => void duelCall("again", { code: duel.code })}>
                     REMATCH
                   </button>
@@ -2943,6 +3249,9 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
           <div className="pd-band" style={{ color: TIERS[band].color }}>
             {BANDS[band].name}. <span>{BANDS[band].line}</span>
           </div>
+          <button className="pd-btn pd-rare-btn" onClick={() => setAnswersOn(true)}>
+            ★ SEE THE ONE IN A MILLION ANSWERS
+          </button>
 
           {!practice && result.live && result.players > 1 && (
             <>
@@ -3191,6 +3500,7 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
           padding: 18px 16px 16px; text-shadow: 1px 1px 0 #000;
         }
         .pd-intro { margin-top: 20vh; }
+        .pd-intro::before { content: ""; position: absolute; inset: -14% -18%; z-index: -1; background: radial-gradient(closest-side, rgba(20, 4, 34, 0.72), rgba(20, 4, 34, 0.45) 55%, rgba(20, 4, 34, 0)); }
         .pd-play { margin-top: max(64px, 14vh); background: rgba(11, 6, 20, 0.78); border: 3px solid ${PINK}; box-shadow: 6px 6px 0 #000; }
         .pd-results { margin: 58px auto 40px; background: rgba(11, 6, 20, 0.82); border: 3px solid ${PINK}; box-shadow: 6px 6px 0 #000; }
         .pd-title { margin: 0; font-size: clamp(30px, 9vw, 56px); color: ${PINK}; text-shadow: 4px 4px 0 #12041c; letter-spacing: 2px; }
@@ -3252,6 +3562,7 @@ export default function PinkDive({ pixelFont }: { pixelFont: string }) {
         .pd-shop-btn { font-size: 9px; padding: 8px 12px; }
         .pd-earned { margin: 10px 0 2px; font-size: 8px; color: #b4ff8c; text-align: left; line-height: 2; }
         .pd-link { font-family: inherit; font-size: 8px; color: #ffd84a; background: none; border: none; text-decoration: underline; cursor: pointer; padding: 0; }
+        .pd-rare-btn { display: block; width: 100%; margin: 4px 0 12px; padding: 12px 8px; background: #3a2a08; border-color: #ffd84a; color: #ffd84a; }
         .pd-insta { background: linear-gradient(45deg, #f9a43a, #e4405f 45%, #b02cc0); }
         .pd-shop { width: min(520px, 94vw); }
         .pd-shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-top: 14px; }

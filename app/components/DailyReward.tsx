@@ -84,7 +84,7 @@ function giveSkin() {
 }
 
 type Props = {
-  show: boolean; // the start screen is done and no game is open
+  show: boolean; // the Games menu is open (the game list), no game playing
   font: string;
   beats: { file: string; title: string }[]; // the beats that can be unlocked, in order
   onBeat: (file: string) => void; // a beat was unlocked (the page adds it to the songs and plays it)
