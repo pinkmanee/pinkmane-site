@@ -12,7 +12,12 @@
 //   on a phone         = drag anywhere to walk, the DASH button (bottom right) to hop
 //   start screen       = LEFT / RIGHT pick a skin, B buys it with the BUDS you collected
 // THE JOINT at the top fills up green, one piece for every bud. Full = you get HIGHER and pick 1 of 3 upgrades.
-// Every 4 joints you float up into the next ZONE (new look, new monsters). Every 5 joints the ring turns into a better TOOL.
+// THE STAGES: every stage has the same shape, so you always know what's coming (the little joints under the clock count it):
+//   a quiet start -> one more kind of monster with every joint -> a RUSH from all sides -> THE BOSS.
+// Beat the boss and you float up into the next stage: all hearts back, a better TOOL in your ring, new monsters.
+// After stage 5 it goes round again in other colours, meaner every time. It never ends.
+// ELITES (big, glowing) drop a gift: a heart, a magnet (all buds fly to you) or the bong (clears the screen).
+// THE DRAWINGS are in art.ts. The light, the glow and how fine the pixels are: game/dive/look.ts.
 // THE BOARD: the Top 10 is how long you survived (board "high" in app/api/scores/shared.ts).
 // THE SHOP: only skins, bought with buds. No upgrades to buy, everybody starts the same.
 // HEAD TO HEAD: a room with a code, 2 to 8 players, everybody starts together, the last one alive wins (app/api/high).
@@ -20,6 +25,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ScorePanel, type ScoreApi } from "../../components/Scoreboard";
 import { buzz } from "../../../game/buzz";
+import { Finish, Watch, light } from "../../../game/dive/look";
+import { BOSS_BOX, Floor, MOB_BOX, MOB_FRAMES, PLAYER_BOX, PROPS, TILE, TOOL_BOX, WALK_FRAMES, drawBoss, drawBudPic, drawGift, drawMob, drawPlayer, drawProp, drawTool, drawUpgrade, hash2, tinted, type Pic, type Rgb } from "./art";
 import { FullscreenBlinkButton } from "../../components/Fullscreen";
 // the pause menu and the shop every PINKMANE game shares (RESUME / RESTART / SHOP / GAME MENU)
 import { PAUSE_ROWS, drawPauseMenu, drawPinkShop, makeShop, newShopUi, pauseKey, pauseTapRow, shopKey, shopTap, type ShopHooks, type ShopRow } from "../../components/PinkShop";
@@ -36,7 +43,13 @@ const DASH_WAIT = 0.6; // ...and how long before you can hop again
 const SHOT_RANGE = 170; // THE HOP SHOT: how far away a monster can be and still get shot when you hop
 const SHOT_SPEED = 210; // how fast the shot flies
 const TOUGHER_EVERY = 80; // monsters get one "starting health" tougher every this many seconds (it was 55: smaller = harder sooner)
-const LEVELS_PER_ZONE = 4; // every this many joints you float up into the next zone
+const JOINTS = [3, 4]; // how many joints until the boss comes: in stage 1, and in every stage after it
+const RUSH_AT = 2; // the RUSH comes after this many joints of a stage
+const ELITE_EVERY = 24; // seconds between two elites
+const HEAT_STEP = 34; // how much harder every next stage starts (bigger = harder)
+const JOINT_TIME = 20; // seconds: if you fill no joint for this long, the stage moves on by itself (so nobody gets stuck in stage 1)
+const BOSS_TIRED = 40; // seconds: a boss that is still there after this slowly runs out of breath
+const BOSS_TOUGH = 18; // about how many hits a boss takes in stage 1 (every next one: 5 more)
 const MUSIC_VOLUME = 0.45;
 
 const PINK = "#ff5fd2";
@@ -45,7 +58,7 @@ const RED = "#ff2a2a";
 const GREEN = "#7dff6a";
 const ICE = "#9fe8ff";
 const GREY = "#8a7a9a";
-const SHARP = 2; // the canvas has this many real pixels for every game pixel, so the corner texts can be drawn smaller than the game's pixels
+let SHARP = 2; // the canvas has this many real pixels for every game pixel: 4 on a computer, 3 on a phone (a slow device steps down by itself)
 let W = 320; // (wider on a sideways phone, so the game fills the whole screen: see fit())
 // normally 320 pixels wide. // the game is always 320 pixels wide. Its height follows the screen (180 on a computer, taller on a phone held upright)
 
@@ -71,6 +84,9 @@ const ZONES = [
   { name: "OUTER SPACE", a: "#07060f", b: "#0b0916", deco: "#ffffff", mobs: ["alien", "ufo", "eye"] },
   { name: "THE PINK VOID", a: "#2a0730", b: "#360a3e", deco: "#ff5fd2", mobs: ["skull", "ufo", "alien", "eye"] },
 ];
+const BOSSES = ["KING SLIME", "THUNDERHEAD", "THE ALL-SEER", "THE MOTHERSHIP", "THE BAD TRIP"];
+const BOSS_COL = ["#46c84e", "#8cf4ff", "#ff3a4e", "#b4bcd4", "#ff5fd2"];
+const GIFTS = ["HEART BACK!", "ALL BUDS TO YOU!", "SMOKED THEM OUT!"];
 const TOOLS = ["SPIKES", "SAW BLADES", "FIRE BALLS", "LIGHTNING", "PINK SUNS"];
 
 // ---------- skins (the shop: only looks, bought with buds) ----------
@@ -81,26 +97,20 @@ const SKINS: { id: string; name: string; price: number; pal: Record<string, stri
   { id: "ghost", name: "GHOST", price: 600, pal: { B: "#ffffff", D: "#c8c8d8", F: "#e8f4ff", A: "#4a4a5a", T: "#9a9aae", J: "#f2f2f2", E: "#9fe8ff" } },
 ];
 // THE SHOP's rows (the shared PINK SHOP draws them): only skins, no upgrades
-const HIGH_SHOP_ROWS: ShopRow[] = [{ kind: "head", label: "SKINS" }, ...SKINS.map((k): ShopRow => ({ kind: "item", id: `skin:${k.id}`, name: `${k.name} PINKMANE`, prices: [k.price], wear: true, info: [`THE ${k.name} LOOK`, "ONLY A LOOK, NO EXTRA POWERS"] }))];
-const P_BODY = [".BBBBB...", "BBBDBBB..", "BBBBBBB..", "BFFFFFB..", "BFAFAFB..", ".FFFFFJJE", ".TTTTT...", "FTTTTTF..", ".TTTTT..."];
-const P_FRAMES = [
-  [...P_BODY, ".A...A...", ".A...A..."],
-  [...P_BODY, ".A..A....", "..A..A..."],
-];
-
+const HIGH_SHOP_ROWS: ShopRow[] = [{ kind: "head", label: "SKINS" }, ...SKINS.map((k): ShopRow => ({ kind: "item", id: `skin:${k.id}`, name: `${k.name} PINKMANE`, prices: [k.price], wear: true, info: [`THE ${k.name} LOOK`, "ONLY A NO EXTRA POWERS"] }))];
 // ---------- monsters ----------
 type Ai = "chase" | "dash" | "shoot" | "ring" | "aim" | "spiral" | "home";
-type MobDef = { hp: number; sp: number; r: number; xp: number; ai: Ai; rows: string[]; pal: Record<string, string> };
+type MobDef = { hp: number; sp: number; r: number; xp: number; ai: Ai; col: string };
 const MOBS: Record<string, MobDef> = {
   //        hp  speed  size  buds  how it fights
-  slime: { hp: 2, sp: 22, r: 4, xp: 1, ai: "chase", rows: ["........", "..GGGG..", ".GGGGGG.", "GGWGGWGG", "GGAGGAGG", "GGGGGGGG", "GGGGGGGG", ".G.GG.G."], pal: { G: "#4ad04a", W: "#fff", A: "#111" } },
-  rat: { hp: 2, sp: 48, r: 4, xp: 1, ai: "chase", rows: ["........", "R.....R.", "RR...RR.", ".RRRRRR.", ".RARRAR.", ".RRRRRRP", "..RRRR.P", "..R..R.."], pal: { R: "#8a8a96", A: "#ff2a2a", P: "#ff9ac8" } },
-  bird: { hp: 3, sp: 30, r: 4, xp: 2, ai: "dash", rows: ["........", "W......W", "WW....WW", ".WWBBWW.", "..BABA..", "..BYYB..", "...BB...", "........"], pal: { W: "#ffffff", B: "#ff9a1a", A: "#111", Y: "#ffd400" } },
-  cloud: { hp: 6, sp: 18, r: 5, xp: 2, ai: "shoot", rows: ["..CCCC..", ".CCCCCC.", "CCACCACC", "CCCCCCCC", ".CCCCCC.", "..L..L..", ".L..L...", "........"], pal: { C: "#b4bccc", A: "#ff2a2a", L: "#9fe8ff" } },
-  eye: { hp: 9, sp: 16, r: 5, xp: 3, ai: "ring", rows: ["..WWWW..", ".WWWWWW.", "WWRRRRWW", "WWRAARWW", "WWRAARWW", "WWRRRRWW", ".WWWWWW.", "..WWWW.."], pal: { W: "#f2f2f2", R: "#ff2a2a", A: "#111" } },
-  alien: { hp: 8, sp: 40, r: 4, xp: 3, ai: "aim", rows: ["..NNNN..", ".NNNNNN.", "NAANNAAN", "NAANNAAN", ".NNNNNN.", "..NNNN..", "...NN...", "..N..N.."], pal: { N: "#7dff6a", A: "#111" } },
-  ufo: { hp: 14, sp: 14, r: 6, xp: 4, ai: "spiral", rows: ["........", "...UU...", "..UWWU..", ".UUUUUU.", "UUYUUYUU", ".UUUUUU.", "........", "........"], pal: { U: "#b0b6c8", W: "#9fe8ff", Y: "#ffd400" } },
-  skull: { hp: 7, sp: 52, r: 4, xp: 3, ai: "home", rows: [".VVVVVV.", "VVVVVVVV", "VAAVVAAV", "VAAVVAAV", "VVVAAVVV", ".VVVVVV.", ".VAVAVV.", "........"], pal: { V: "#ff9af0", A: "#2a0730" } },
+  slime: { hp: 2, sp: 22, r: 4, xp: 1, ai: "chase", col: "#4ad04a" },
+  rat: { hp: 2, sp: 48, r: 4, xp: 1, ai: "chase", col: "#8a8a96" },
+  bird: { hp: 3, sp: 30, r: 4, xp: 2, ai: "dash", col: "#ffffff" },
+  cloud: { hp: 6, sp: 18, r: 5, xp: 2, ai: "shoot", col: "#b4bccc" },
+  eye: { hp: 9, sp: 16, r: 5, xp: 3, ai: "ring", col: "#f2f2f2" },
+  alien: { hp: 8, sp: 40, r: 4, xp: 3, ai: "aim", col: "#7dff6a" },
+  ufo: { hp: 14, sp: 14, r: 6, xp: 4, ai: "spiral", col: "#b0b6c8" },
+  skull: { hp: 7, sp: 52, r: 4, xp: 3, ai: "home", col: "#ff9af0" },
 };
 
 // ---------- upgrades (you pick one every time a joint is full; they last for the run) ----------
@@ -119,7 +129,7 @@ const UPS: { id: string; name: [string, string]; info: string; max: number; colo
 const DMG_UPS = ["spike", "spin", "sharp", "ring2", "multi"]; // the cards that make you hit harder
 const CARD_W = 92;
 const CARD_H = 70;
-const cardX = (i: number) => 14 + i * 100;
+const cardX = (i: number) => Math.round((W - 292) / 2) + i * 100;
 
 // ---------- little helpers ----------
 const read = (k: string) => {
@@ -142,50 +152,24 @@ function deviceId() {
   }
   return id;
 }
-const hash = (a: number, b: number) => {
-  let h = (Math.imul(a, 374761393) + Math.imul(b, 668265263)) >>> 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-};
 // a time in tenths of a second, written 3:35.2
 const fmtTime = (tenths: number) => {
   const t = Math.max(0, Math.floor(tenths));
   const sec = Math.floor(t / 10);
   return `${Math.floor(sec / 60)}:${sec % 60 < 10 ? "0" : ""}${sec % 60}.${t % 10}`;
 };
-function sprite(rows: string[], pal: Record<string, string>) {
-  const cv = document.createElement("canvas");
-  cv.width = rows[0].length;
-  cv.height = rows.length;
-  const g = cv.getContext("2d")!;
-  rows.forEach((r, y) =>
-    r.split("").forEach((ch, x) => {
-      if (pal[ch]) {
-        g.fillStyle = pal[ch];
-        g.fillRect(x, y, 1, 1);
-      }
-    })
-  );
-  return cv;
-}
-function whiteCopy(src: HTMLCanvasElement) {
-  const cv = document.createElement("canvas");
-  cv.width = src.width;
-  cv.height = src.height;
-  const g = cv.getContext("2d")!;
-  g.drawImage(src, 0, 0);
-  g.globalCompositeOperation = "source-in";
-  g.fillStyle = "#fff";
-  g.fillRect(0, 0, cv.width, cv.height);
-  return cv;
-}
-
 // ---------- types ----------
-type Mob = { kind: string; x: number; y: number; hp: number; r: number; hit: number; flash: number; kx: number; ky: number; atk: number; wind: number; dx: number; dy: number; n: number; side: number; t: number };
+type Mob = { boss: number; elite: boolean; z: number; mode: number; mt: number; full: number; face: number; kind: string; x: number; y: number; hp: number; r: number; hit: number; flash: number; kx: number; ky: number; atk: number; wind: number; dx: number; dy: number; n: number; side: number; t: number };
 type Shot = { x: number; y: number; vx: number; vy: number; life: number; col: string; r: number };
 type Part = { x: number; y: number; vx: number; vy: number; life: number; col: string; size: number };
 type Pop = { x: number; y: number; text: string; col: string; life: number };
 type Orb = { x: number; y: number };
+const RISE = 2; // seconds it takes to float up into the next stage
+const BOSS_DEF: MobDef = { hp: 1, sp: 20, r: 11, xp: 0, ai: "chase", col: PINK };
+type Zap = { x: number; y: number; r: number; warn: number; life: number }; // a lightning strike: a circle warns you first
+type Gift = { x: number; y: number; k: number; t: number };
+type Ghost = { x: number; y: number; face: number; roll: number; life: number }; // the trail of your hop
+type Wave = { x: number; y: number; t: number; life: number; to: number; col: string }; // a ring of light running outward
 type Dart = { x: number; y: number; vx: number; vy: number; life: number }; // a spike you shot with a hop
 // HEAD TO HEAD: the room as the server tells it (app/api/high)
 type Room = { code: string; round: number; start: number; now: number; win: number; seat: number; players: { name: string; t: number; dead: boolean }[] };
@@ -329,6 +313,10 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
     if (!c) return;
     let H = 180;
     let hudK = 2; // how big the corner things are drawn: 2 = the game's own pixel size, 1 = half of that
+    const slowPhone = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+    SHARP = slowPhone ? 3 : 4;
+    let finish = new Finish();
+    const watch = new Watch();
     const fit = () => {
       // 320 wide always; as tall as the screen's shape (a phone held upright gets a tall playfield)
       const r = box.getBoundingClientRect();
@@ -336,13 +324,14 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       // empty strips left and right. You see a bit more of the world to the sides.
       const shape = r.width / Math.max(1, r.height);
       W = shape > 320 / 180 ? Math.min(480, Math.round((180 * shape) / 2) * 2) : 320;
-      H = Math.max(180, Math.min(640, Math.round((W * r.height) / Math.max(1, r.width))));
+      H = Math.max(180, Math.min(720, Math.round((W * r.height) / Math.max(1, r.width))));
+      if (cv.width !== W * SHARP || cv.height !== H * SHARP) finish = new Finish();
       if (cv.width !== W * SHARP) cv.width = W * SHARP;
       if (cv.height !== H * SHARP) cv.height = H * SHARP;
       c.imageSmoothingEnabled = false;
       // THE CORNERS (hearts, the joint, the clock, the map, kills, your tool): half size on a big screen so the game gets
       // the attention. On a phone they stay as they were, or they'd be too small to read.
-      hudK = r.width >= 900 ? 1 : 2;
+      hudK = r.width >= 900 ? SHARP / 2 : SHARP;
     };
     fit();
     // TURNING THE PHONE: a phone says "I turned" a moment BEFORE its screen has its new shape, so one measurement
@@ -361,12 +350,35 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
     const top0 = () => Math.floor((H - 180) / 2); // the menus are 180 tall: on a tall screen they sit in the middle
 
     // ---------- pictures ----------
-    const players = SKINS.map((sk) => P_FRAMES.map((rows) => sprite(rows, sk.pal)));
-    const mobImg: Record<string, { img: HTMLCanvasElement; white: HTMLCanvasElement }> = {};
-    for (const k of Object.keys(MOBS)) {
-      const img = sprite(MOBS[k].rows, MOBS[k].pal);
-      mobImg[k] = { img, white: whiteCopy(img) };
-    }
+    // every drawing is made the first time it's needed and kept
+    const pics = new Map<string, Pic>();
+    const pic = (key: string, make: () => Pic) => {
+      let v = pics.get(key);
+      if (!v) pics.set(key, (v = make()));
+      return v;
+    };
+    const man = (skin: number, phase: number, moving: boolean, roll = false) => {
+      const f = moving ? Math.floor((((phase % 1) + 1) % 1) * WALK_FRAMES) : 0;
+      return pic(`man${skin}-${moving ? f : roll ? "roll" : "still"}`, () => drawPlayer(SKINS[skin].pal, f / WALK_FRAMES, moving, SHARP, roll));
+    };
+    const mobPic = (kind: string, boss: number, t: number) => {
+      const f = Math.floor((((t % 1) + 1) % 1) * MOB_FRAMES);
+      return boss >= 0 ? pic(`boss${boss}-${f}`, () => drawBoss(boss, f / MOB_FRAMES, SHARP)) : pic(`${kind}-${f}`, () => drawMob(kind, f / MOB_FRAMES, SHARP));
+    };
+    const whitePics = new WeakMap<Pic, Pic>();
+    const whiteOf = (p: Pic) => {
+      let v = whitePics.get(p);
+      if (!v) whitePics.set(p, (v = tinted(p, "#ffffff")));
+      return v;
+    };
+    // the floors: the one you're on, and the next one being painted while you play
+    const floors = new Map<number, Floor>();
+    const hueOf = (stage: number) => (Math.floor(stage / ZONES.length) * 100) % 360; // (the second time round: other colours)
+    const floorFor = (stage: number) => {
+      let f = floors.get(stage);
+      if (!f) floors.set(stage, (f = new Floor(stage % ZONES.length, hueOf(stage), Math.min(4, SHARP))));
+      return f;
+    };
 
     // ---------- the shop: buds + skins (the same PINK SHOP as the other games) ----------
     const shop = makeShop(SHOP_KEY, HIGH_SHOP_ROWS);
@@ -443,9 +455,9 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       wear: shop.wear,
       preview: (g, id, box, t) => {
         const i = Math.max(0, SKINS.findIndex((k) => `skin:${k.id}` === (id ?? shop.wearing("skin"))));
-        const img = players[i][Math.floor(Math.max(0, t) * 4) % 2];
-        const w = Math.min(54, Math.floor(box.w * 0.6));
-        g.drawImage(img, Math.round(box.x + box.w / 2 - w / 2), Math.round(box.y + box.h / 2 - (w * 11) / 18), w, Math.round((w * 11) / 9));
+        const img = man(i, Math.max(0, t) * 1.3, true);
+        const w = Math.min(84, Math.floor(box.w * 0.95));
+        g.drawImage(img, Math.round(box.x + box.w / 2 - w / 2), Math.round(box.y + box.h / 2 - w / 2), w, w);
       },
       sound: (w) => {
         if (w === "buy") {
@@ -547,8 +559,29 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       got: 0, // buds picked up this run
       kills: 0,
       high: 0,
-      zone: 0,
+      stage: 0, // 0 = the first one, and on and on
+      zone: 0, // which place that is (the five places repeat)
       tool: 0,
+      joints: 0, // joints filled in this stage
+      stageT: 0, // seconds in this stage
+      stepT: 0, // seconds since the stage last moved on
+      calm: 2, // seconds of quiet left (at the start of a stage)
+      boss: null as Mob | null,
+      bossT: 0, // the boss is on its way
+      down: 0, // the boss just went down: a moment to breathe before you float up
+      rise: 0, // floating up into the next stage
+      rose: true, // (the new place has already come into view)
+      rushT: 0,
+      eliteT: 12,
+      pull: 0, // every bud flies to you
+      slow: 0,
+      camX: 0,
+      camY: 0,
+      moving: false,
+      zaps: [] as Zap[],
+      gifts: [] as Gift[],
+      ghosts: [] as Ghost[],
+      waves: [] as Wave[],
       ups: {} as Record<string, number>,
       mobs: [] as Mob[],
       shots: [] as Shot[],
@@ -567,7 +600,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       banner: "",
       bannerT: 0,
       bannerC: PINK,
-      pick: null as null | { opts: number[]; row: number; t: number },
+      pick: null as null | { opts: number[]; row: number; t: number; title: string },
       paused: false,
       newBest: false,
       versus: false, // this run is a HEAD TO HEAD round
@@ -580,10 +613,11 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
     const spikes = () => START_SPIKES + up("spike");
     const radius = () => RING_RADIUS + up("range") * 5;
     const spin = () => RING_SPIN * (1 + up("spin") * 0.2);
-    const dmg = () => (1 + up("sharp")) * (1 + s.tool * 0.6);
+    const dmg = () => (1 + up("sharp")) * (1 + s.tool * 0.6 + Math.max(0, s.stage - 4) * 0.4);
+    const jointsHere = () => JOINTS[Math.min(s.stage, JOINTS.length - 1)];
     const orbR = () => 2.5 + s.tool * 0.8;
     const edge = () => Math.hypot(W, H) / 2 + 24; // just off the screen: where monsters come from
-    const maxShots = () => 45 + s.zone * 15; // never more shots in the air than this, so there is always a way through
+    const maxShots = () => 45 + Math.min(5, s.stage) * 15; // never more shots in the air than this, so there is always a way through
 
     // ---------- input ----------
     const keys = new Set<string>();
@@ -617,6 +651,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       s.dash = DASH_TIME;
       s.dashCd = DASH_WAIT;
       tone(500, 1100, 0.1, "square", 0.03);
+      s.waves.push({ x: s.px, y: s.py + 5, t: 0, life: 0.3, to: 13, col: "#ffffff" });
       // THE HOP SHOT: a spike at the closest monster (MULTI SHOT: one more for each of the next closest)
       const near = s.mobs
         .filter((m) => m.hp > 0)
@@ -637,7 +672,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       s = fresh();
       s.mode = "play";
       s.versus = versus;
-      banner(versus ? "LAST ONE ALIVE WINS" : ZONES[0].name, versus ? YELLOW : PINK);
+      banner(versus ? "LAST ONE ALIVE WINS" : "STAGE 1: " + ZONES[0].name, versus ? YELLOW : PINK);
       tone(300, 900, 0.25);
       keepSong();
     };
@@ -854,16 +889,242 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
     const shot = (x: number, y: number, a: number, v: number, col: string, r = 2) => {
       if (s.shots.length < maxShots()) s.shots.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 4.5, col, r });
     };
-    const spawn = () => {
-      const z = ZONES[s.zone];
-      const kind = z.mobs[Math.random() < 0.55 ? 0 : (1 + Math.random() * (z.mobs.length - 1)) | 0];
-      const d = MOBS[kind];
+    const spawn = (elite = false) => {
+      // ONE MORE KIND OF MONSTER WITH EVERY JOINT of a stage
+      const all = ZONES[s.zone].mobs;
+      const mobs = all.slice(0, Math.min(all.length, 1 + s.joints + (s.stage > 4 ? 2 : 0)));
+      const kind = mobs[mobs.length < 2 || Math.random() < 0.55 ? 0 : (1 + Math.random() * (mobs.length - 1)) | 0];
       // when you keep running one way, most of them come from where you're HEADING (so you can't just outrun everything)
       const going = Math.hypot(s.hx, s.hy);
       const a = going > 0.5 && Math.random() < 0.75 ? Math.atan2(s.hy, s.hx) + (Math.random() - 0.5) * 2.2 : Math.random() * 6.283;
       const R = edge() + Math.random() * 30;
-      const tough = 1 + s.time / TOUGHER_EVERY + s.zone * 0.5; // they get tougher the longer you last
-      s.mobs.push({ kind, x: s.px + Math.cos(a) * R, y: s.py + Math.sin(a) * R, hp: d.hp * tough, r: d.r, hit: 0, flash: 0, kx: 0, ky: 0, atk: 1 + Math.random() * 2, wind: 0, dx: 0, dy: 0, n: 0, side: Math.random() < 0.5 ? 1 : -1, t: Math.random() * 9 });
+      addMob(kind, s.px + Math.cos(a) * R, s.py + Math.sin(a) * R, elite);
+    };
+    // HOW HOT IT IS: rises inside a stage, and every new stage starts a step higher. (It used to be only the clock, so
+    // anybody who was a bit behind got run over.) It counts in "seconds": stage 1 goes 0 to 75, stage 2 goes 34 to 109...
+    const heat = () => s.stage * HEAT_STEP + Math.min(75, s.stageT);
+    const tough = () => 1 + heat() / TOUGHER_EVERY + s.stage * 0.2; // they get tougher the longer you last
+    const addMob = (kind: string, x: number, y: number, elite = false, hpK = 1) => {
+      const d = MOBS[kind];
+      const hp = d.hp * tough() * hpK * (elite ? 4 : 1);
+      const m: Mob = { boss: -1, elite, z: 0, mode: 0, mt: 0, full: hp, face: 1, kind, x, y, hp, r: d.r * (elite ? 1.5 : 1), hit: 0, flash: 0, kx: 0, ky: 0, atk: 1 + Math.random() * 2, wind: 0, dx: 0, dy: 0, n: 0, side: Math.random() < 0.5 ? 1 : -1, t: Math.random() * 9 };
+      s.mobs.push(m);
+      return m;
+    };
+
+    // ---------- THE STAGES ----------
+    // THE RUSH: a circle of them closes in from all sides, with one way out
+    const rush = () => {
+      s.rushT = 2.5;
+      banner("RUSH!", RED, 1.8);
+      tone(220, 440, 0.18, "sawtooth", 0.05);
+      tone(220, 440, 0.18, "sawtooth", 0.05, 0.22);
+      const kind = ["slime", "rat", "bird", "alien", "skull"][s.zone], n = s.zone === 3 ? 9 + Math.min(8, s.stage) : 12 + Math.min(8, s.stage), out = Math.random() * 6.283, R = Math.min(edge(), 190);
+      for (let i = 0; i < n; i++) {
+        const a = out + 0.8 + (i / (n - 1)) * 4.68;
+        addMob(kind, s.px + Math.cos(a) * R, s.py + Math.sin(a) * R, false, 0.6);
+      }
+    };
+    const callBoss = () => {
+      const b = s.stage % BOSSES.length;
+      const a = Math.random() * 6.283, R = Math.min(edge() - 10, 150);
+      const m = addMob("slime", s.px + Math.cos(a) * R, s.py + Math.sin(a) * R);
+      m.kind = `boss${b}`;
+      m.boss = b;
+      m.r = 11;
+      // (somewhere between "a fixed amount of health" and "a fixed number of hits": hitting hard helps, but he's never gone in a blink)
+      m.hp = m.full = (BOSS_TOUGH + s.stage * 9) * Math.sqrt(dmg() * (1 + s.stage * 1.1));
+      m.atk = 1.4;
+      m.mt = 1;
+      s.boss = m;
+      s.stepT = 0;
+    };
+    const bossDown = (m: Mob) => {
+      s.boss = null;
+      s.down = 1.5;
+      s.slow = s.versus ? 0 : 0.7;
+      s.shake = 0.6;
+      s.pull = 3;
+      s.shots = [];
+      s.zaps = [];
+      s.comets = [];
+      for (let i = 0; i < 3; i++) s.waves.push({ x: m.x, y: m.y, t: -i * 0.12, life: 0.7, to: 150 - i * 30, col: i % 2 ? "#ffffff" : BOSS_COL[m.boss] });
+      burst(m.x, m.y, 90, [BOSS_COL[m.boss], "#fff", PINK], 150, 2);
+      const n = 10 + s.stage * 2;
+      for (let i = 0; i < n; i++) s.buds.push({ x: m.x + (Math.random() - 0.5) * 40, y: m.y + (Math.random() - 0.5) * 40, t: Math.random() * 6 });
+      // everybody else runs out of steam with him
+      for (const o of s.mobs)
+        if (o !== m && o.hp > 0) {
+          o.hp = 0;
+          burst(o.x, o.y, 8, [MOBS[o.kind]?.col ?? PINK, "#fff"], 60);
+          s.buds.push({ x: o.x, y: o.y, t: 0 });
+        }
+      banner(`${BOSSES[m.boss]} IS DOWN!`, GREEN, 1.6);
+      tone(300, 60, 0.7, "sawtooth", 0.08);
+      [523, 659, 784, 1046].forEach((f, i) => tone(f, f, 0.12, "square", 0.045, 0.3 + i * 0.1));
+      buzz();
+    };
+    // the new place comes into view
+    const arrive = () => {
+      s.stage++;
+      s.zone = s.stage % ZONES.length;
+      s.joints = 0;
+      s.stepT = 0;
+      s.stageT = 0;
+      s.calm = 7;
+      s.eliteT = ELITE_EVERY;
+      const tool = Math.min(TOOLS.length - 1, s.stage);
+      if (s.hp < s.maxHp) pop(s.px, s.py - 24, "HEARTS FULL!", "#ff4a6a");
+      s.hp = s.maxHp; // a new stage is a jump in how hard it is, so you arrive with ALL YOUR HEARTS FULL
+      const lap = Math.floor(s.stage / ZONES.length);
+      banner(`STAGE ${s.stage + 1}: ${ZONES[s.zone].name}${lap ? " " + "+".repeat(Math.min(3, lap)) : ""}`, YELLOW, 3);
+      if (tool !== s.tool) {
+        s.tool = tool;
+        pop(s.px, s.py - 36, `NEW: ${TOOLS[tool]}`, ICE);
+      }
+      nextSong();
+      floors.forEach((_, k) => {
+        if (k !== 0 && k < s.stage) floors.delete(k);
+      });
+      pics.forEach((_, k) => {
+        if (k.startsWith("prop") || k.startsWith("boss")) pics.delete(k);
+      });
+    };
+    const zap = (x: number, y: number, warn: number, r = 13) => s.zaps.push({ x, y, r, warn, life: 0.28 });
+
+    // THE BOSSES. Every attack shows itself first (a flash, a circle on the floor), then it comes. Gives back which way he wants to go.
+    const bossStep = (m: Mob, dt: number, dist: number, ux: number, uy: number): { wx: number; wy: number; sp: number } => {
+      const lap = Math.floor(s.stage / BOSSES.length), mad = m.hp < m.full * 0.4 ? 0.7 : 1, fast = 1 + lap * 0.12, aim = Math.atan2(uy, ux);
+      let wx = ux, wy = uy, sp = 0;
+      m.mt -= dt;
+      const ring = (n: number, v: number, col: string, gap = -1, turnBy = 0) => {
+        for (let i = 0; i < n; i++) if (gap < 0 || (i - gap + n) % n > 2) shot(m.x, m.y, turnBy + (i / n) * 6.283, v * fast, col);
+      };
+      if (m.boss === 0) {
+        // KING SLIME: squats, then jumps to where you stand. The circle shows where he lands
+        if (m.mode === 0) {
+          if (m.mt <= 0) {
+            m.mode = 1;
+            m.mt = 0.8;
+            const l = Math.min(1, 120 / dist);
+            m.dx = (s.px - m.x) * l;
+            m.dy = (s.py - m.y) * l;
+            tone(180, 520, 0.3, "square", 0.03);
+          }
+        } else {
+          m.z = Math.sin(Math.max(0, Math.min(1, 1 - m.mt / 0.8)) * Math.PI) * 34;
+          m.x += (m.dx / 0.8) * dt;
+          m.y += (m.dy / 0.8) * dt;
+          if (m.mt <= 0) {
+            m.mode = 0;
+            m.mt = 1.1 * mad;
+            m.z = 0;
+            m.n++;
+            s.shake = Math.max(s.shake, 0.25);
+            s.waves.push({ x: m.x, y: m.y + 8, t: 0, life: 0.4, to: 38, col: GREEN });
+            ring(8 + lap * 3, 46, GREEN, -1, m.n * 0.4);
+            tone(120, 40, 0.25, "sawtooth", 0.06);
+            if (m.n % 3 === 0 && s.mobs.length < 30) for (const k of [-1, 1]) addMob("slime", m.x + k * 16, m.y + 6);
+          }
+        }
+      } else if (m.boss === 1) {
+        // THUNDERHEAD: keeps away, lightning on the floor where you are and where you're going, then rain
+        sp = 26 * fast;
+        if (dist < 78) wx = -ux - uy * 0.8 * m.side, (wy = -uy + ux * 0.8 * m.side);
+        if (m.mt <= 0) {
+          m.n++;
+          if (m.n % 3) {
+            zap(s.px, s.py, 0.85);
+            zap(s.px + s.hx * 46, s.py + s.hy * 46, 1.05);
+            for (let i = 0; i < 1 + lap + (mad < 1 ? 2 : 0); i++) zap(s.px + (Math.random() - 0.5) * 110, s.py + (Math.random() - 0.5) * 90, 0.9 + i * 0.12);
+            m.mt = 1.7 * mad;
+          } else {
+            for (let i = -3; i <= 3; i++) shot(m.x, m.y + 6, aim + i * 0.24, 62 * fast, ICE);
+            m.mt = 1.5 * mad;
+            m.side *= -1;
+          }
+        }
+      } else if (m.boss === 2) {
+        // THE ALL-SEER: rings with a hole to slip through, then he throws himself at you
+        sp = 15 * fast;
+        if (m.wind > 0) {
+          m.wind -= dt;
+          sp = 0;
+          if (m.wind <= 0) m.mode = 1, (m.mt = 0.9);
+        } else if (m.mode === 1) {
+          wx = m.dx;
+          wy = m.dy;
+          sp = 165 * fast;
+          if (m.mt <= 0) m.mode = 0, (m.mt = 1);
+        } else if (m.mt <= 0) {
+          m.n++;
+          if (m.n % 4) {
+            ring(18 + lap * 2, 50, RED, Math.floor(Math.random() * 18), m.t);
+            tone(160, 90, 0.2, "sawtooth", 0.035);
+            m.mt = 1.25 * mad;
+          } else {
+            m.wind = 0.65;
+            m.dx = ux;
+            m.dy = uy;
+            tone(300, 900, 0.5, "sawtooth", 0.03);
+          }
+        }
+      } else if (m.boss === 3) {
+        // THE MOTHERSHIP: circles you, sprays two arms, sends down aliens and calls comets
+        sp = 34 * fast;
+        const k = dist < 85 ? -0.5 : dist > 125 ? 0.7 : 0;
+        wx = -uy * m.side + ux * k;
+        wy = ux * m.side + uy * k;
+        m.atk -= dt; // (counts down twice as fast as for the others)
+        if (m.mode === 0 && m.atk <= 0) {
+          for (let i = 0; i < 2 + (mad < 1 ? 1 : 0); i++) shot(m.x, m.y + 6, m.t * 2.1 * m.side + (i / (mad < 1 ? 3 : 2)) * 6.283, 46 * fast, YELLOW);
+          m.atk = 0.26;
+        }
+        if (m.mt <= 0) {
+          m.mode = m.mode ? 0 : 1;
+          m.mt = m.mode ? 1.7 : 2.6;
+          if (m.mode) {
+            m.n++;
+            if (m.n % 2) for (const q of [-1, 1]) addMob("alien", m.x + q * 12, m.y + 10);
+            else s.cometT = 0;
+            m.side *= -1;
+          }
+        }
+      } else {
+        // THE BAD TRIP: three charges in a row, then a flower of shots and strikes all around you
+        sp = 20 * fast;
+        if (m.wind > 0) {
+          m.wind -= dt;
+          sp = 0;
+          if (m.wind <= 0) m.mode = 1, (m.mt = 0.55);
+        } else if (m.mode === 1) {
+          wx = m.dx;
+          wy = m.dy;
+          sp = 210 * fast;
+          if (m.mt <= 0) {
+            m.mode = 0;
+            m.n++;
+            m.mt = m.n % 3 ? 0.15 : 0.8;
+            if (m.n % 3 === 0) m.mode = 2;
+          }
+        } else if (m.mt <= 0) {
+          if (m.mode === 2) {
+            ring(16 + lap * 2, 40, PINK, -1, m.t);
+            ring(8, 62, "#5cf6ff", -1, m.t + 0.2);
+            const o = Math.random() * 6.283;
+            for (let i = 0; i < 4 + lap; i++) zap(s.px + Math.cos(o + i * 1.57) * 30, s.py + Math.sin(o + i * 1.57) * 30, 1);
+            if (s.mobs.length < 30) addMob("skull", m.x, m.y + 14);
+            m.mode = 0;
+            m.mt = 1.6 * mad;
+          } else {
+            m.wind = 0.45 * (mad < 1 ? 0.85 : 1);
+            m.dx = ux;
+            m.dy = uy;
+            tone(500, 1200, 0.25, "square", 0.025);
+          }
+        }
+      }
+      return { wx, wy, sp };
     };
     // the run is over (you ran out of hearts, or you won the HEAD TO HEAD round)
     const endRun = (won: boolean) => {
@@ -891,11 +1152,12 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       }
     };
     const hurt = () => {
-      if (s.inv > 0 || s.dash > 0 || s.mode !== "play") return;
+      if (s.inv > 0 || s.dash > 0 || s.down > 0 || s.rise > 0 || s.mode !== "play") return;
       s.hp--;
       s.inv = 1.1;
-      s.shake = 0.3;
+      s.shake = 0.35;
       s.flash = 0.25;
+      s.waves.push({ x: s.px, y: s.py, t: 0, life: 0.4, to: 40, col: RED });
       burst(s.px, s.py, 14, [RED, PINK, "#fff"], 70);
       tone(200, 60, 0.3, "sawtooth", 0.07);
       buzz();
@@ -906,12 +1168,32 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       }
     };
     const kill = (m: Mob) => {
-      const d = MOBS[m.kind];
       s.kills++;
-      burst(m.x, m.y, 10, [Object.values(d.pal)[0], "#fff"], 60);
+      if (m.boss >= 0) return bossDown(m);
+      const d = MOBS[m.kind];
+      burst(m.x, m.y, m.elite ? 40 : 12, [d.col, d.col, "#fff"], m.elite ? 110 : 70, m.elite ? 2 : 1.4);
+      s.waves.push({ x: m.x, y: m.y, t: 0, life: 0.25, to: m.elite ? 40 : 11, col: "#ffffff" });
+      if (m.elite) {
+        // a heart if you need one, otherwise the magnet or the bong
+        const k = s.hp < s.maxHp && Math.random() < 0.65 ? 0 : Math.random() < 0.5 ? 1 : 2;
+        s.gifts.push({ x: m.x, y: m.y, k, t: 0 });
+        tone(660, 1320, 0.2, "square", 0.04);
+      }
       for (let i = 0; i < d.xp; i++) s.buds.push({ x: m.x + (Math.random() - 0.5) * 8, y: m.y + (Math.random() - 0.5) * 8, t: Math.random() * 6 });
       if (m.kind === "skull") for (let i = 0; i < 6; i++) shot(m.x, m.y, i * 1.047, 45, PINK);
       tone(500 + Math.random() * 300, 150, 0.08, "square", 0.025);
+    };
+    // the stage goes one step further: with every joint you fill, or when JOINT_TIME has passed
+    const stageOn = () => {
+      if (s.boss || s.bossT > 0 || s.down > 0 || s.rise > 0) return;
+      s.stepT = 0;
+      s.joints++;
+      if (s.joints >= jointsHere()) {
+        s.bossT = 2.2;
+        banner(`BOSS: ${BOSSES[s.stage % BOSSES.length]}`, RED, 2.4);
+        tone(110, 82, 0.9, "sawtooth", 0.07);
+        tone(110, 65, 1.1, "sawtooth", 0.07, 0.7);
+      } else if (s.joints === RUSH_AT) rush();
     };
     const levelUp = () => {
       s.xp -= need();
@@ -919,25 +1201,11 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       tone(523, 523, 0.08);
       tone(659, 659, 0.08, "square", 0.04, 0.08);
       tone(784, 1046, 0.2, "square", 0.04, 0.16);
-      const zone = Math.min(ZONES.length - 1, Math.floor((s.lvl - 1) / LEVELS_PER_ZONE));
-      if (zone !== s.zone) {
-        s.zone = zone;
-        s.flash = 0.8;
-        banner(ZONES[zone].name, YELLOW, 3);
-        // a new zone is a jump in how hard it is, so you arrive with ALL YOUR HEARTS FULL
-        if (s.hp < s.maxHp) {
-          s.hp = s.maxHp;
-          pop(s.px, s.py - 24, "HEARTS FULL!", "#ff4a6a");
-        }
-        s.shots = [];
-        nextSong();
-      }
-      // A NEW TOOL WITH EVERY ZONE (it used to change every 5 joints, on its own clock): new place, new weapon
-      const tool = Math.min(TOOLS.length - 1, s.zone);
-      if (tool !== s.tool) {
-        s.tool = tool;
-        banner(`NEW: ${TOOLS[tool]}`, ICE, 3);
-      }
+      // the stage goes on: joint by joint to the RUSH, then to the boss
+      stageOn();
+      offer("YOU GOT HIGHER!");
+    };
+    const offer = (title: string) => {
       // three upgrades to pick from
       const free = UPS.map((u, i) => i).filter((i) => up(UPS[i].id) < UPS[i].max && !(UPS[i].id === "munch" && s.hp >= s.maxHp));
       const opts: number[] = [];
@@ -955,7 +1223,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         [opts[i], opts[j]] = [opts[j], opts[i]];
       }
       if (opts.length === 3) {
-        s.pick = { opts, row: 1, t: 0 };
+        s.pick = { opts, row: 1, t: 0, title };
         keys.clear();
         stick.on = false;
         stick.x = stick.y = 0;
@@ -965,6 +1233,11 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
     // ---------- update ----------
     const step = (dt: number) => {
       s.t += dt;
+      if (s.slow > 0 && !s.pick && !s.paused) {
+        // (the boss goes down in slow motion)
+        s.slow -= dt;
+        dt *= 0.35;
+      }
       shopMsgT = Math.max(0, shopMsgT - dt);
       // HEAD TO HEAD: the room started a round -> everybody's run begins at the same moment
       const net = netRef.current;
@@ -994,8 +1267,9 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       for (const p of s.parts) {
         p.x += p.vx * dt;
         p.y += p.vy * dt;
-        p.vx *= 0.92;
-        p.vy *= 0.92;
+        const drag = Math.pow(0.92, dt * 60); // (the same on a 60 and a 144 picture screen)
+        p.vx *= drag;
+        p.vy *= drag;
         p.life -= dt;
       }
       s.parts = s.parts.filter((p) => p.life > 0);
@@ -1004,6 +1278,16 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         p.life -= dt;
       }
       s.pops = s.pops.filter((p) => p.life > 0);
+      for (const w of s.waves) w.t += dt;
+      s.waves = s.waves.filter((w) => w.t < w.life);
+      for (const g of s.ghosts) g.life -= dt;
+      s.ghosts = s.ghosts.filter((g) => g.life > 0);
+      // THE CAMERA glides after you and looks a little ahead
+      {
+        const k = 1 - Math.exp(-dt * 9);
+        s.camX += (s.px + s.hx * 14 - s.camX) * k;
+        s.camY += (s.py + s.hy * 10 - s.camY) * k;
+      }
       if (s.mode !== "play") return;
       s.time += dt;
       if (s.versus) reportRef.current = { t: Math.floor(s.time * 10), dead: false, round: vsRound };
@@ -1019,15 +1303,16 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         s.px += s.ddx * DASH_SPEED * dt;
         s.py += s.ddy * DASH_SPEED * dt;
         if (Math.abs(s.ddx) > 0.1) s.face = s.ddx > 0 ? 1 : -1;
-        s.parts.push({ x: s.px, y: s.py, vx: 0, vy: 0, life: 0.25, col: Math.random() < 0.5 ? PINK : "#fff", size: 2 });
+        s.ghosts.push({ x: s.px, y: s.py - Math.sin((1 - s.dash / DASH_TIME) * Math.PI) * 9, face: s.face, roll: (1 - s.dash / DASH_TIME) * 6.283 * s.face, life: 0.22 });
         if (s.dash <= 0) s.inv = Math.max(s.inv, 0.08); // (a blink of safety when you land)
       } else if (il > 0) {
         const v = PLAYER_SPEED * (1 + up("feet") * 0.1) * Math.min(1, il) * dt;
         s.px += (ix / il) * v;
         s.py += (iy / il) * v;
-        s.walk += dt * 9;
+        s.walk += dt * 2.3 * (1 + up("feet") * 0.1);
         if (Math.abs(ix) > 0.1) s.face = ix > 0 ? 1 : -1;
       }
+      s.moving = il > 0;
       // (where you're heading: follows the way you actually moved this frame, slowly)
       {
         const mvx = s.dash > 0 ? s.ddx : il > 0 ? ix / il : 0;
@@ -1037,7 +1322,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         s.hy += (mvy - s.hy) * k;
       }
       // smoke from the joint
-      if (Math.random() < dt * 9) s.parts.push({ x: s.px + s.face * 5, y: s.py - 1, vx: (Math.random() - 0.5) * 8, vy: -14 - Math.random() * 8, life: 0.8, col: Math.random() < 0.5 ? "#d8d0e0" : "#a89ab8", size: 1 });
+      if (Math.random() < dt * 9) s.parts.push({ x: s.px + s.face * 7, y: s.py - 1, vx: (Math.random() - 0.5) * 8, vy: -14 - Math.random() * 8, life: 0.8, col: Math.random() < 0.5 ? "#d8d0e0" : "#a89ab8", size: 1 });
 
       // --- the ring ---
       s.ang += spin() * dt;
@@ -1060,7 +1345,9 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       // --- monsters ---
       const far = edge() + 140;
       for (const m of s.mobs) {
-        const d = MOBS[m.kind];
+        if (m.hp <= 0) continue;
+        const isBoss = m.boss >= 0;
+        const d = isBoss ? BOSS_DEF : MOBS[m.kind];
         const dx = s.px - m.x;
         const dy = s.py - m.y;
         const dist = Math.hypot(dx, dy) || 1;
@@ -1070,8 +1357,13 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         m.t += dt;
         let wx = dx / dist;
         let wy = dy / dist;
-        let sp = d.sp * (1 + Math.min(0.5, s.time / 300));
-        if (d.ai === "dash") {
+        let sp = d.sp * (1 + Math.min(0.5, heat() / 300));
+        if (isBoss) {
+          const b = bossStep(m, dt, dist, wx, wy);
+          wx = b.wx;
+          wy = b.wy;
+          sp = b.sp;
+        } else if (d.ai === "dash") {
           // flashes, then dashes in a straight line
           if (m.wind > 0) {
             m.wind -= dt;
@@ -1134,24 +1426,26 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         }
         m.x += (wx * sp + m.kx) * dt;
         m.y += (wy * sp + m.ky) * dt;
-        m.kx *= 0.86;
-        m.ky *= 0.86;
+        const slip = Math.pow(0.86, dt * 60);
+        m.kx *= slip;
+        m.ky *= slip;
+        if (Math.abs(wx) > 0.15) m.face = wx > 0 ? 1 : -1;
         // the ring hits it
-        if (m.hit <= 0)
+        if (m.hit <= 0 && m.z < 12)
           for (const o of orbs) {
             if (Math.hypot(o.x - m.x, o.y - m.y) < orbR() + m.r) {
               m.hp -= dmg();
               m.hit = 0.22;
               m.flash = 0.08;
               const l = Math.hypot(m.x - s.px, m.y - s.py) || 1;
-              m.kx = ((m.x - s.px) / l) * 90;
-              m.ky = ((m.y - s.py) / l) * 90;
+              m.kx = ((m.x - s.px) / l) * (isBoss ? 14 : m.elite ? 45 : 90);
+              m.ky = ((m.y - s.py) / l) * (isBoss ? 14 : m.elite ? 45 : 90);
               burst(o.x, o.y, 3, ["#fff", YELLOW], 40);
               if (m.hp <= 0) kill(m);
               break;
             }
           }
-        if (m.hp > 0 && dist < m.r + 3) hurt();
+        if (m.hp > 0 && m.z < 9 && dist < m.r + 3) hurt();
         if (dist > far) {
           // left too far behind: it doesn't disappear, it comes back in from the edge you're heading for
           const a2 = Math.hypot(s.hx, s.hy) > 0.3 ? Math.atan2(s.hy, s.hx) + (Math.random() - 0.5) * 1.8 : Math.random() * 6.283;
@@ -1169,7 +1463,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
           const dy = b.y - a.y;
           const d = Math.hypot(dx, dy);
           const min = a.r + b.r;
-          if (d > 0 && d < min) {
+          if (d > 0 && d < min && a.boss < 0 && b.boss < 0) {
             const k = ((min - d) / d) * 0.5;
             a.x -= dx * k;
             a.y -= dy * k;
@@ -1187,8 +1481,8 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
           b.life = 0;
           m.hp -= dmg();
           m.flash = 0.08;
-          m.kx += b.vx * 0.3;
-          m.ky += b.vy * 0.3;
+          m.kx += b.vx * (m.boss >= 0 ? 0.04 : 0.3);
+          m.ky += b.vy * (m.boss >= 0 ? 0.04 : 0.3);
           burst(b.x, b.y, 4, ["#fff", PINK], 45);
           if (m.hp <= 0) kill(m);
           break;
@@ -1219,10 +1513,23 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       s.shots = s.shots.filter((b) => b.life > 0);
 
       // --- comets (from the stratosphere up): a line warns you, then it tears across ---
-      if (s.zone >= 2) {
+      // --- lightning strikes: the circle fills up, then it hits ---
+      for (const z of s.zaps) {
+        if (z.warn > 0) {
+          z.warn -= dt;
+          if (z.warn <= 0) {
+            tone(1400, 90, 0.22, "sawtooth", 0.04);
+            burst(z.x, z.y, 10, ["#fff", ICE], 80);
+            if (Math.hypot(z.x - s.px, z.y - s.py) < z.r + 1) hurt();
+          }
+        } else z.life -= dt;
+      }
+      s.zaps = s.zaps.filter((z) => z.life > 0);
+      if (s.mode !== "play") return;
+      if (s.stage >= 2 && s.down <= 0 && s.rise <= 0) {
         s.cometT -= dt;
         if (s.cometT <= 0) {
-          s.cometT = Math.max(1.2, 5 - s.time / 80);
+          s.cometT = Math.max(1.2, 5 - heat() / 80);
           const a = Math.random() * 6.283;
           const R2 = edge() + 30;
           s.comets.push({ x: s.px - Math.cos(a) * R2, y: s.py - Math.sin(a) * R2, a: a + (Math.random() - 0.5) * 0.3, warn: 0.9, life: (R2 * 2 + 60) / 260 });
@@ -1244,12 +1551,38 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       if (s.mode !== "play") return;
 
       // --- buds: every bud fills the joint a bit more ---
-      const reach = 16 + up("magnet") * 10;
+      s.pull = Math.max(0, s.pull - dt);
+      for (const g of s.gifts) {
+        g.t += dt;
+        if (Math.hypot(g.x - s.px, g.y - s.py) > 11) continue;
+        g.t = 99;
+        pop(s.px, s.py - 18, GIFTS[g.k], g.k ? PINK : "#ff4a6a");
+        tone(784, 1568, 0.25, "square", 0.045);
+        if (g.k === 0) s.hp = Math.min(s.maxHp, s.hp + 1);
+        else if (g.k === 1) s.pull = 2.5;
+        else {
+          s.shots = [];
+          s.zaps = s.zaps.filter((z) => z.warn <= 0);
+          for (let i = 0; i < 3; i++) s.waves.push({ x: s.px, y: s.py, t: -i * 0.1, life: 0.7, to: 170 - i * 34, col: i % 2 ? GREEN : "#e8e0f0" });
+          for (const m of [...s.mobs]) {
+            const far2 = Math.hypot(m.x - s.px, m.y - s.py) || 1;
+            if (far2 > 190 || m.hp <= 0) continue;
+            m.hp -= dmg() * (m.boss >= 0 ? 4 : 7);
+            m.flash = 0.15;
+            m.kx += ((m.x - s.px) / far2) * 160;
+            m.ky += ((m.y - s.py) / far2) * 160;
+            if (m.hp <= 0) kill(m);
+          }
+          s.mobs = s.mobs.filter((m) => m.hp > 0);
+        }
+      }
+      s.gifts = s.gifts.filter((g) => g.t < 16);
+      const reach = s.pull > 0 ? 9999 : 16 + up("magnet") * 10;
       for (const b of s.buds) {
         b.t += dt;
         const d = Math.hypot(s.px - b.x, s.py - b.y) || 1;
         if (d < reach) {
-          const v = Math.min(d, 150 * dt);
+          const v = Math.min(d, (s.pull > 0 ? 260 : 150) * dt);
           b.x += ((s.px - b.x) / d) * v;
           b.y += ((s.py - b.y) / d) * v;
         }
@@ -1264,11 +1597,54 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       if (s.xp >= need()) levelUp();
 
       // --- more and more of them come ---
+      // THE BOSS is on his way / is down / you're floating up
+      if (s.bossT > 0) {
+        s.bossT -= dt;
+        if (s.bossT <= 0) callBoss();
+      }
+      if (s.down > 0) {
+        s.down -= dt;
+        if (s.down <= 0) {
+          s.rise = RISE;
+          s.rose = false;
+          tone(200, 900, 1.4, "triangle", 0.06);
+        }
+        return;
+      }
+      if (s.rise > 0) {
+        s.rise -= dt;
+        s.inv = Math.max(s.inv, 0.6);
+        if (s.rise <= 0) offer("BOSS DOWN! ONE FOR FREE"); // (beating a boss = an extra upgrade)
+        if (!s.rose && s.rise < RISE / 2) {
+          s.rose = true;
+          arrive();
+        }
+        return;
+      }
+      s.calm = Math.max(0, s.calm - dt);
+      s.stageT += dt;
+      if (!s.boss && s.bossT <= 0) {
+        s.stepT += dt;
+        if (s.stepT > JOINT_TIME) stageOn();
+      } else if (s.boss) {
+        s.stepT += dt;
+        if (s.stepT > BOSS_TIRED) s.boss.hp = Math.max(0.5, s.boss.hp - s.boss.full * 0.03 * dt);
+      }
+      s.rushT = Math.max(0, s.rushT - dt);
+      // an ELITE now and then (not in the first minute's first two joints, and never together with a boss)
+      if (!s.boss && s.bossT <= 0 && (s.stage > 0 || s.joints > 0)) {
+        s.eliteT -= dt;
+        if (s.eliteT <= 0) {
+          s.eliteT = ELITE_EVERY;
+          spawn(true);
+        }
+      }
       s.spawnT -= dt;
-      if (s.spawnT <= 0 && s.mobs.length < 40 + s.zone * 10) {
-        s.spawnT = Math.max(0.14, 0.95 * Math.pow(0.988, s.time));
-        const group = 1 + Math.floor(s.time / 45);
-        for (let i = 0; i < group; i++) spawn();
+      const room2 = s.boss ? 12 + s.stage * 3 : 40 + Math.min(5, s.stage) * 10;
+      if (s.spawnT <= 0 && s.bossT <= 0 && s.mobs.length < room2) {
+        s.spawnT = Math.max(0.14, 0.95 * Math.pow(0.988, heat())) * (s.boss ? 3 : s.calm > 0 ? 2.2 : 1.18);
+        const group = 1 + Math.floor(heat() / 45);
+        for (let i = 0; i < group && s.mobs.length < room2; i++) spawn();
       }
     };
 
@@ -1282,150 +1658,162 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       c.fillStyle = col;
       c.fillText(str, Math.round(x), Math.round(y));
     };
-    const drawGround = (cx: number, cy: number, clock: number) => {
-      const z = ZONES[s.zone];
-      const T = 16;
-      const x0 = Math.floor(cx / T);
-      const y0 = Math.floor(cy / T);
-      for (let ty = y0; ty <= y0 + Math.ceil(H / T); ty++)
-        for (let tx = x0; tx <= x0 + Math.ceil(W / T); tx++) {
-          const h = hash(tx, ty);
-          const X = tx * T - cx;
-          const Y = ty * T - cy;
-          c.fillStyle = (tx + ty) & 1 ? z.a : z.b;
-          c.fillRect(X, Y, T, T);
-          c.fillStyle = z.deco;
-          if (s.zone === 0) {
-            // cracks + drain covers
-            if (h < 0.12) {
-              c.fillRect(X + 3, Y + 5, 6, 1);
-              c.fillRect(X + 8, Y + 6, 3, 1);
-            } else if (h > 0.95) c.fillRect(X + 6, Y + 6, 4, 4);
-          } else if (s.zone === 1) {
-            // little clouds drifting
-            if (h < 0.1) {
-              const d = Math.round(Math.sin(clock * 0.6 + h * 60) * 3);
-              c.globalAlpha = 0.35;
-              c.fillRect(X + 2 + d, Y + 6, 12, 4);
-              c.fillRect(X + 5 + d, Y + 3, 6, 3);
-              c.globalAlpha = 1;
-            }
-          } else if (s.zone === 2) {
-            // THE STRATOSPHERE: northern lights wave across the floor in green and violet bands, thin streaks of wind,
-            // and now and then a pale moon (before, this zone looked like Cloud 9 in another blue)
-            const wave = Math.sin(tx * 0.35 + clock * 0.7 + Math.sin(ty * 0.22 + clock * 0.4) * 2.2);
-            if (wave > 0.55) {
-              c.globalAlpha = 0.1 + (wave - 0.55) * 0.5;
-              c.fillStyle = (ty + ((tx / 3) | 0)) % 5 < 3 ? "#5cff8a" : "#b48cff";
-              c.fillRect(X, Y, T, T);
-              c.globalAlpha = 1;
-              c.fillStyle = z.deco;
-            }
-            if (h < 0.2) {
-              const d = ((clock * 22 + h * 400) | 0) % T;
-              c.globalAlpha = 0.5;
-              c.fillRect(X + d, Y + (((h * 53) | 0) % T), 4, 1);
-              c.globalAlpha = 1;
-            }
-            if (h > 0.988) {
-              c.fillStyle = "#e8f0ff";
-              c.fillRect(X + 4, Y + 3, 8, 10);
-              c.fillRect(X + 3, Y + 5, 10, 6);
-              c.fillStyle = "#b6c4e6";
-              c.fillRect(X + 6, Y + 5, 2, 2);
-              c.fillRect(X + 9, Y + 9, 2, 2);
-            }
-          } else if (s.zone === 3) {
-            // stars that twinkle + a planet now and then
-            if (h < 0.3) {
-              c.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(clock * 2 + h * 50));
-              c.fillRect(X + (((h * 97) | 0) % T), Y + (((h * 53) | 0) % T), 1, 1);
-              c.globalAlpha = 1;
-            }
-            if (h > 0.985) {
-              c.fillStyle = "#b48cff";
-              c.fillRect(X + 4, Y + 4, 8, 8);
-              c.fillStyle = "#7a52c8";
-              c.fillRect(X + 6, Y + 8, 6, 4);
-            }
-          } else {
-            const v = Math.sin(tx * 0.7 + clock * 1.5) + Math.sin(ty * 0.8 - clock * 1.2);
-            if (v > 1.1) {
-              c.globalAlpha = 0.25;
-              c.fillRect(X, Y, T, T);
-              c.globalAlpha = 1;
-            }
-            if (h < 0.08) c.fillRect(X + 7, Y + 7, 2, 2);
+    const px = (v: number) => Math.round(v * SHARP) / SHARP; // to a real pixel (not a whole game pixel: that's what made it jump)
+    const rgb = (h: string): Rgb => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+    // a picture with its middle at x, y
+    const put = (im: Pic, x: number, y: number, size: number, o?: { flip?: number; kx?: number; ky?: number; rot?: number; a?: number }) => {
+      const h = (size * im.height) / im.width;
+      if (o?.a !== undefined) c.globalAlpha = o.a;
+      if (o && (o.flip === -1 || o.rot || o.kx || o.ky)) {
+        c.save();
+        c.translate(px(x), px(y));
+        if (o.rot) c.rotate(o.rot);
+        c.scale((o.flip ?? 1) * (o.kx ?? 1), o.ky ?? 1);
+        c.drawImage(im, -size / 2, -h / 2, size, h);
+        c.restore();
+      } else c.drawImage(im, px(x - size / 2), px(y - h / 2), size, h);
+      if (o?.a !== undefined) c.globalAlpha = 1;
+    };
+    const shade = (x: number, y: number, w: number, a = 0.38) => {
+      c.fillStyle = `rgba(6,2,14,${a})`;
+      c.beginPath();
+      c.ellipse(px(x), px(y), w, w * 0.36, 0, 0, 6.283);
+      c.fill();
+    };
+    const drawFloor = (stage: number, cx: number, cy: number, zoom = 1, a = 1) => {
+      const f = floorFor(stage);
+      if (!f.done) f.build(1e9);
+      const w = W / zoom, h = H / zoom, x0 = cx + W / 2 - w / 2, y0 = cy + H / 2 - h / 2;
+      c.save();
+      c.globalAlpha = a;
+      c.imageSmoothingEnabled = zoom !== 1;
+      c.scale(zoom, zoom);
+      for (let ty = Math.floor(y0 / TILE); ty * TILE < y0 + h; ty++) for (let tx = Math.floor(x0 / TILE); tx * TILE < x0 + w; tx++) c.drawImage(f.pic, px(tx * TILE - x0), px(ty * TILE - y0), TILE, TILE);
+      c.restore();
+    };
+    // what moves over the floor in every zone: rain, mist, northern lights, stars, slow pink light
+    const drawAir = (zone: number, cx: number, cy: number, clock: number, a: number) => {
+      if (zone === 0) {
+        c.strokeStyle = `rgba(170,190,255,${0.2 * a})`;
+        c.lineWidth = 0.5;
+        c.beginPath();
+        for (let i = 0; i < 46; i++) {
+          const v = 190 + hash2(i, 3) * 90, x = (((hash2(i, 1) * 700 - clock * 40 - cx) % (W + 40)) + W + 40) % (W + 40), y = (((hash2(i, 2) * 900 + clock * v - cy) % (H + 30)) + H + 30) % (H + 30);
+          c.moveTo(x, y - 14);
+          c.lineTo(x - 2.4, y - 5);
+        }
+        c.stroke();
+      } else if (zone === 1) {
+        for (let i = 0; i < 7; i++) {
+          const x = ((((hash2(i, 5) * 900 + clock * (6 + i * 2) - cx * 1.15) % (W + 200)) + W + 200) % (W + 200)) - 100, y = ((((hash2(i, 6) * 700 - cy * 1.15) % (H + 120)) + H + 120) % (H + 120)) - 60;
+          light(c, x, y, 62 + hash2(i, 7) * 40, [150, 215, 235], 0.13 * a, 0.42);
+        }
+      } else if (zone === 2) {
+        c.save();
+        c.globalCompositeOperation = "lighter";
+        for (let b = 0; b < 3; b++) {
+          const y0 = ((((b * 130 - cy * 0.5) % (H + 160)) + H + 160) % (H + 160)) - 70;
+          c.fillStyle = b === 1 ? "#8a5cff" : "#3cff9a";
+          for (let x = 0; x < W; x += 4) {
+            const u = (x + cx * 0.5) * 0.02, y = y0 + Math.sin(u + clock * 0.4 + b) * 22 + Math.sin(u * 2.3 - clock * 0.3) * 9, h = 30 + Math.sin(u * 3 + clock * 0.9 + b * 2) * 14;
+            c.globalAlpha = (0.05 + 0.045 * Math.sin(u * 5 + clock * 1.3 + b)) * a;
+            c.fillRect(x, y, 4, h);
+            c.globalAlpha *= 0.9;
+            c.fillRect(x, y + h * 0.55, 4, h * 0.45);
           }
         }
-    };
-    const drawOrb = (x: number, y: number, i: number, clock: number, o: Orb) => {
-      const X = Math.round(x);
-      const Y = Math.round(y);
-      const t = s.tool;
-      if (t === 0) {
-        c.fillStyle = "#111";
-        c.fillRect(X - 2, Y - 2, 5, 5);
-        c.fillStyle = "#e8e8f0";
-        c.fillRect(X - 1, Y - 2, 3, 5);
-        c.fillRect(X - 2, Y - 1, 5, 3);
-        c.fillStyle = "#8a8a96";
-        c.fillRect(X, Y, 1, 1);
-      } else if (t === 1) {
-        const f = Math.floor(clock * 20 + i) % 2;
-        c.fillStyle = "#c8ccd8";
-        c.fillRect(X - 3, Y - 2, 7, 5);
-        c.fillRect(X - 2, Y - 3, 5, 7);
-        c.fillStyle = "#fff";
-        if (f) {
-          c.fillRect(X - 4, Y, 1, 1);
-          c.fillRect(X + 4, Y, 1, 1);
-          c.fillRect(X, Y - 4, 1, 1);
-          c.fillRect(X, Y + 4, 1, 1);
-        } else {
-          c.fillRect(X - 3, Y - 3, 1, 1);
-          c.fillRect(X + 3, Y - 3, 1, 1);
-          c.fillRect(X - 3, Y + 3, 1, 1);
-          c.fillRect(X + 3, Y + 3, 1, 1);
+        c.restore();
+      } else if (zone === 3) {
+        for (let l = 0; l < 3; l++) {
+          const k = 0.25 + l * 0.3, n = 60 - l * 14;
+          for (let i = 0; i < n; i++) {
+            const x = (((hash2(i, 11 + l) * 1000 - cx * k) % W) + W) % W, y = (((hash2(i, 21 + l) * 1000 - cy * k) % H) + H) % H, tw = 0.45 + 0.55 * Math.abs(Math.sin(clock * (0.6 + hash2(i, 31)) + i)), z = 0.4 + l * 0.35;
+            c.globalAlpha = tw * a * (0.5 + l * 0.22);
+            c.fillStyle = i % 7 === 0 ? "#ff9ae0" : i % 5 === 0 ? "#9fe8ff" : "#ffffff";
+            c.fillRect(px(x), px(y), z, z);
+            if (l === 2 && i % 6 === 0) {
+              c.fillRect(px(x - 1.3), px(y + z / 3), 3.6, z / 3);
+              c.fillRect(px(x + z / 3), px(y - 1.3), z / 3, 3.6);
+            }
+          }
         }
-        c.fillStyle = "#5a5a66";
-        c.fillRect(X - 1, Y - 1, 3, 3);
-      } else if (t === 2) {
-        c.fillStyle = RED;
-        c.fillRect(X - 4, Y - 3, 9, 7);
-        c.fillRect(X - 3, Y - 4, 7, 9);
-        c.fillStyle = "#ff9a1a";
-        c.fillRect(X - 3, Y - 3, 7, 7);
-        c.fillStyle = "#fff6a0";
-        c.fillRect(X - 1, Y - 1, 3, 3);
-        if (Math.random() < 0.5) s.parts.push({ x: o.x, y: o.y, vx: 0, vy: -10, life: 0.25, col: "#ff7a1a", size: 1 });
-      } else if (t === 3) {
-        c.fillStyle = ICE;
-        c.fillRect(X - 4, Y - 1, 9, 3);
-        c.fillRect(X - 1, Y - 4, 3, 9);
-        c.fillRect(X - 3, Y - 3, 7, 7);
-        c.fillStyle = "#fff";
-        c.fillRect(X - 2, Y - 2, 5, 5);
-      } else {
-        c.globalAlpha = 0.35;
-        c.fillStyle = PINK;
-        c.fillRect(X - 7, Y - 5, 15, 11);
-        c.fillRect(X - 5, Y - 7, 11, 15);
         c.globalAlpha = 1;
-        c.fillRect(X - 5, Y - 4, 11, 9);
-        c.fillRect(X - 4, Y - 5, 9, 11);
-        c.fillStyle = "#fff";
-        c.fillRect(X - 2, Y - 2, 5, 5);
+      } else {
+        for (let i = 0; i < 6; i++) {
+          const x = ((((hash2(i, 41) * 800 + Math.sin(clock * 0.3 + i) * 40 - cx) % (W + 200)) + W + 200) % (W + 200)) - 100, y = ((((hash2(i, 42) * 700 + Math.cos(clock * 0.25 + i * 2) * 30 - cy) % (H + 200)) + H + 200) % (H + 200)) - 100;
+          light(c, x, y, 70, i % 2 ? [255, 60, 200] : [110, 60, 255], (0.14 + 0.05 * Math.sin(clock * 0.8 + i)) * a);
+        }
       }
     };
-    const drawBud = (X: number, Y: number) => {
-      c.fillStyle = "#1a5a1a";
-      c.fillRect(X - 2, Y - 1, 4, 3);
-      c.fillStyle = GREEN;
-      c.fillRect(X - 1, Y - 2, 2, 3);
-      c.fillRect(X - 2, Y - 1, 1, 1);
-      c.fillRect(X + 1, Y - 1, 1, 1);
+    // the things lying around: always the same ones in the same spots
+    const PROP_CELL = 78;
+    const propsAt = (cx: number, cy: number) => {
+      const out: { i: number; x: number; y: number }[] = [], list = PROPS[s.zone];
+      for (let gy = Math.floor((cy - 40) / PROP_CELL); gy * PROP_CELL < cy + H + 40; gy++)
+        for (let gx = Math.floor((cx - 40) / PROP_CELL); gx * PROP_CELL < cx + W + 40; gx++) {
+          const h = hash2(gx * 3 + s.stage * 91, gy * 5 + 17);
+          if (h > 0.5) continue;
+          out.push({ i: Math.floor(h * 2 * list.length) % list.length, x: gx * PROP_CELL + 12 + hash2(gx, gy + 71) * 54, y: gy * PROP_CELL + 12 + hash2(gx + 33, gy) * 54 });
+        }
+      return out;
     };
+    const drawProp1 = (q: { i: number; x: number; y: number }, cx: number, cy: number, clock: number, a: number) => {
+      const P = PROPS[s.zone][q.i], im = pic(`prop${s.stage}-${q.i}`, () => drawProp(P, SHARP, hueOf(s.stage)));
+      const bob = P.float ? Math.sin(clock * 1.1 + q.x) * 2.4 : 0, x = q.x - cx, y = q.y - cy;
+      if (!P.flat) shade(x, y + P.foot, P.w * 0.3, 0.3 * a);
+      put(im, x, y + bob, P.w, { a });
+      if (P.glow) light(c, x + (q.i === 0 && s.zone === 0 ? 5 : 0), y + (P.gy ?? 0) + bob, P.gr ?? 20, P.glow, (0.34 + 0.05 * Math.sin(clock * 3 + q.x)) * a);
+      if (P.glow && s.zone === 0) light(c, x + 5, y + P.foot, 30, P.glow, 0.24 * a, 0.45); // (the lamp's pool of light)
+    };
+    const TOOL_LIGHT: Rgb[] = [[190, 190, 255], [200, 220, 255], [255, 120, 30], [90, 210, 255], [255, 80, 210]];
+    const drawOrbs = (cx: number, cy: number, clock: number) => {
+      const t = s.tool, col = TOOL_LIGHT[t], n = spikes(), R = radius(), ox = s.px - cx, oy = s.py - cy, back = 0.24 + spin() * 0.035;
+      // every one drags a tail of light behind it
+      c.save();
+      c.globalCompositeOperation = "lighter";
+      c.lineCap = "round";
+      s.orbs.forEach((_, i) => {
+        const inner = i >= n, k = inner ? i - n : i, m = inner ? s.orbs.length - n : n, a = inner ? -s.ang * 1.3 + (k * 6.283) / m : s.ang + (k * 6.283) / m, r = inner ? R * 0.5 : R, dir = inner ? 1 : -1;
+        for (let q = 0; q < 5; q++) {
+          c.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},${(t < 2 ? 0.2 : 0.3) * (1 - q / 5)})`;
+          c.lineWidth = (t < 2 ? 1.6 : 2.6 + t * 0.4) * (1 - q / 6);
+          c.beginPath();
+          const a0 = a + dir * back * (q / 5), a1 = a + dir * back * ((q + 1) / 5);
+          c.arc(ox, oy, r, Math.min(a0, a1), Math.max(a0, a1));
+          c.stroke();
+        }
+      });
+      c.restore();
+      const f = Math.floor(clock * 16);
+      s.orbs.forEach((o, i) => {
+        const x = o.x - cx, y = o.y - cy;
+        if (t >= 2) light(c, x, y, 9 + t * 2.2, col, 0.5);
+        put(pic(`tool${t}-${(f + i * 3) % 8}`, () => drawTool(t, ((f + i * 3) % 8) / 8, SHARP)), x, y, TOOL_BOX);
+        if (t === 2 && Math.random() < 0.3) s.parts.push({ x: o.x, y: o.y, vx: 0, vy: -12, life: 0.35, col: Math.random() < 0.5 ? "#ff7a1a" : "#ffd050", size: 1 });
+      });
+    };
+    // a shot: a bright ball with a glow in its colour and a dark edge, so you see it on every floor
+    const shotPic = (col: string, r: number) =>
+      pic(`shot${col}${r}`, () => {
+        const cv2 = document.createElement("canvas"), n = 16 * SHARP;
+        cv2.width = cv2.height = n;
+        const g = cv2.getContext("2d")!, [R1, G1, B1] = rgb(col), gr = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+        gr.addColorStop(0, `rgba(${R1},${G1},${B1},0.75)`);
+        gr.addColorStop(0.45, `rgba(${R1},${G1},${B1},0.28)`);
+        gr.addColorStop(1, `rgba(${R1},${G1},${B1},0)`);
+        g.fillStyle = gr;
+        g.fillRect(0, 0, n, n);
+        for (const [q, k] of [["#14061c", r + 0.9], [col, r + 0.35], ["#ffffff", r * 0.55]] as [string, number][]) {
+          g.fillStyle = q;
+          const e = k * SHARP;
+          for (let y = -Math.ceil(e); y <= e; y++) {
+            const w = Math.sqrt(Math.max(0, e * e - y * y));
+            if (w > 0.5) g.fillRect(Math.round(n / 2 - w), Math.round(n / 2 + y), Math.round(w * 2), 1);
+          }
+        }
+        return cv2;
+      });
+    const drawBud = (X: number, Y: number) => put(pic("bud", () => drawBudPic(SHARP)), X, Y, 9);
     const drawJoint = (x: number, y: number, w: number, clock: number) => {
       // the joint at the top fills up GREEN, the same green as the buds: one piece for every bud. Full = you get HIGHER
       const n = need();
@@ -1478,7 +1866,8 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         c.fillRect(mx, my, (big ? 2 : 1) + fat, (big ? 2 : 1) + fat);
       };
       for (const b of s.buds) dot(b.x, b.y, GREEN);
-      for (const m of s.mobs) dot(m.x, m.y, RED, m.r > 4);
+      for (const m of s.mobs) dot(m.x, m.y, m.boss >= 0 ? (Math.floor(s.t * 6) % 2 ? "#fff" : RED) : m.elite ? YELLOW : RED, m.r > 4);
+      for (const g of s.gifts) dot(g.x, g.y, "#fff", true);
       for (const kk of s.comets) dot(kk.x, kk.y, "#ff9a1a", true);
       c.fillStyle = PINK;
       c.fillRect(x + S / 2 - 1 - fat, y + S / 2 - 1 - fat, 3 + fat * 2, 3 + fat * 2);
@@ -1488,23 +1877,40 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       c.setTransform(SHARP, 0, 0, SHARP, 0, 0);
       const net = netRef.current;
       const room = net.room;
-      let sx = 0;
-      let sy = 0;
-      if (s.shake > 0) {
-        sx = Math.round((Math.random() - 0.5) * 5);
-        sy = Math.round((Math.random() - 0.5) * 5);
+      c.imageSmoothingEnabled = false;
+      const k0 = Math.min(1, s.shake * 3) * 2.6; // (a soft shake that dies away)
+      const cx = px(s.camX - W / 2 + Math.sin(clock * 61) * k0);
+      const cy = px(s.camY - H / 2 + Math.cos(clock * 53) * k0);
+      // THE FLOOR. Floating up: the old place gets smaller below you, the new one comes down around you
+      const lift = s.rise > 0 ? 1 - s.rise / RISE : 0; // 0 .. 1
+      const seen = lift === 0 ? 1 : lift < 0.5 ? Math.max(0, 1 - lift * 3.4) : Math.min(1, (lift - 0.62) * 3); // (how much of the things on the floor you see)
+      if (lift === 0) drawFloor(s.stage, cx, cy);
+      else if (lift < 0.5) {
+        const e = lift * 2;
+        c.fillStyle = "#0a0418";
+        c.fillRect(0, 0, W, H);
+        drawFloor(s.stage, cx, cy, 1 - 0.62 * e * e, 1 - e * e);
+      } else {
+        const e = 1 - (lift - 0.5) * 2;
+        c.fillStyle = "#0a0418";
+        c.fillRect(0, 0, W, H);
+        drawFloor(s.stage, cx, cy, 1 + 1.6 * e * e, 1 - e * e);
       }
-      const cx = Math.round(s.px - W / 2) + sx;
-      const cy = Math.round(s.py - H / 2) + sy;
-      drawGround(cx, cy, clock);
+      drawAir(s.zone, cx, cy, clock, seen);
+      const props = propsAt(cx, cy);
+      for (const q of props) if (PROPS[s.zone][q.i].flat) drawProp1(q, cx, cy, clock, seen);
+      // light around you, so you always stand out
+      if (s.mode === "play") light(c, s.px - cx, s.py - cy, 74, [255, 190, 235], 0.15);
 
       // buds. Until you've picked up your first few, they blink in a white ring and the nearest one says GRAB IT
       const teach = s.mode === "play" && s.got < 3 && s.lvl === 1;
       let near = -1;
       let nearD = 1e9;
       s.buds.forEach((b, i) => {
-        const X = Math.round(b.x - cx);
-        const Y = Math.round(b.y - cy + Math.sin(b.t * 5));
+        const X = b.x - cx;
+        const Y = b.y - cy + Math.sin(b.t * 5);
+        if (X < -8 || Y < -8 || X > W + 8 || Y > H + 8) return;
+        shade(X, Y + 4, 2.6, 0.3);
         if (teach) {
           const d = Math.hypot(b.x - s.px, b.y - s.py);
           if (d < nearD) {
@@ -1514,11 +1920,11 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
           if (Math.floor(clock * 6) % 2) {
             c.strokeStyle = "#ffffff";
             c.lineWidth = 1;
-            c.strokeRect(X - 5.5, Y - 5.5, 11, 11);
+            c.strokeRect(X - 6.5, Y - 6.5, 13, 13);
           } else {
             c.strokeStyle = GREEN;
             c.lineWidth = 1;
-            c.strokeRect(X - 4.5, Y - 4.5, 9, 9);
+            c.strokeRect(X - 5.5, Y - 5.5, 11, 11);
           }
         }
         drawBud(X, Y);
@@ -1529,34 +1935,73 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         const Y = b.y - cy;
         if (X > 8 && X < W - 8 && Y > 30 && Y < H - 14) {
           const bob = Math.round(Math.abs(Math.sin(clock * 6)) * 3);
-          text("GRAB IT!", Math.max(34, Math.min(W - 34, X)), Y - 20 - bob, Math.floor(clock * 6) % 2 ? "#ffffff" : GREEN);
+          text("GRAB IT!", Math.max(34, Math.min(W - 34, X)), Y - 22 - bob, Math.floor(clock * 6) % 2 ? "#ffffff" : GREEN);
           c.fillStyle = "#ffffff";
-          c.fillRect(Math.round(X) - 2, Math.round(Y) - 10 - bob, 5, 1);
-          c.fillRect(Math.round(X) - 1, Math.round(Y) - 9 - bob, 3, 1);
-          c.fillRect(Math.round(X), Math.round(Y) - 8 - bob, 1, 1);
+          c.fillRect(Math.round(X) - 2, Math.round(Y) - 12 - bob, 5, 1);
+          c.fillRect(Math.round(X) - 1, Math.round(Y) - 11 - bob, 3, 1);
+          c.fillRect(Math.round(X), Math.round(Y) - 10 - bob, 1, 1);
         }
       }
 
       // comets: the warning line
       for (const k of s.comets)
         if (k.warn > 0) {
-          c.strokeStyle = `rgba(255,60,40,${0.25 + 0.4 * (Math.floor(clock * 12) % 2)})`;
-          c.lineWidth = 3;
+          c.strokeStyle = `rgba(255,70,40,${0.2 + 0.35 * (1 - k.warn / 0.9)})`;
+          c.lineWidth = 1 + 5 * (1 - k.warn / 0.9);
           c.beginPath();
           c.moveTo(k.x - cx, k.y - cy);
           c.lineTo(k.x - cx + Math.cos(k.a) * 900, k.y - cy + Math.sin(k.a) * 900);
           c.stroke();
         }
+      // strikes: the circle on the floor fills up, then the lightning is there
+      for (const z of s.zaps) {
+        const x = z.x - cx, y = z.y - cy;
+        if (z.warn > 0) {
+          const f = Math.max(0, 1 - z.warn);
+          c.fillStyle = `rgba(140,244,255,${0.12 + f * 0.2})`;
+          c.beginPath();
+          c.arc(x, y, z.r * Math.min(1, f + 0.1), 0, 6.283);
+          c.fill();
+          c.strokeStyle = "#8cf4ff";
+          c.lineWidth = 0.75;
+          c.beginPath();
+          c.arc(x, y, z.r, 0, 6.283);
+          c.stroke();
+        }
+      }
+      // where King Slime lands
+      if (s.boss && s.boss.boss === 0 && s.boss.mode === 1) {
+        const m = s.boss, k = Math.max(0, m.mt / 0.8), x = m.x + m.dx * k - cx, y = m.y + m.dy * k - cy + 8;
+        c.fillStyle = `rgba(255,50,70,${0.15 + 0.25 * (1 - k)})`;
+        c.strokeStyle = "#ff4a6a";
+        c.lineWidth = 0.75;
+        c.beginPath();
+        c.ellipse(x, y, 15, 7, 0, 0, 6.283);
+        c.fill();
+        c.stroke();
+      }
+      for (const w of s.waves) {
+        if (w.t < 0) continue;
+        const f = w.t / w.life;
+        c.globalAlpha = (1 - f) * 0.85;
+        c.strokeStyle = w.col;
+        c.lineWidth = 0.6 + (1 - f) * Math.min(5, w.to / 14);
+        c.beginPath();
+        c.arc(w.x - cx, w.y - cy, w.to * (1 - (1 - f) * (1 - f)), 0, 6.283);
+        c.stroke();
+        c.globalAlpha = 1;
+      }
       // the ring's circle + lightning between the stars
       if (s.mode === "play") {
         c.strokeStyle = "rgba(255,95,210,0.18)";
         c.lineWidth = 1;
         c.beginPath();
-        c.arc(Math.round(s.px - cx), Math.round(s.py - cy), radius(), 0, 6.283);
+        c.arc(s.px - cx, s.py - cy, radius(), 0, 6.283);
         c.stroke();
         const n = spikes();
         if (s.tool === 3 && s.orbs.length >= n) {
-          c.strokeStyle = Math.floor(clock * 20) % 2 ? "#fff" : ICE;
+          c.strokeStyle = ICE;
+          c.lineWidth = 0.8;
           c.beginPath();
           for (let i = 0; i <= n; i++) {
             const o = s.orbs[i % n];
@@ -1567,79 +2012,150 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
           c.stroke();
         }
       }
-      // monsters
+      // gifts
+      for (const g of s.gifts) {
+        if (g.t > 12 && Math.floor(clock * 5) % 2) continue;
+        const x = g.x - cx, y = g.y - cy + Math.sin(g.t * 4) * 1.6;
+        light(c, x, y, 20, g.k === 0 ? [255, 70, 100] : g.k === 1 ? [255, 95, 210] : [110, 255, 170], 0.55 + 0.12 * Math.sin(clock * 5));
+        shade(x, g.y - cy + 9, 4.5, 0.3);
+        put(pic(`gift${g.k}`, () => drawGift(g.k, SHARP)), x, y, 16);
+      }
+      // EVERYBODY AND EVERYTHING that stands: the lower on the screen, the closer
+      const stand: { y: number; f: () => void }[] = [];
+      for (const q of props) {
+        const P = PROPS[s.zone][q.i];
+        if (!P.flat) stand.push({ y: q.y + P.foot, f: () => drawProp1(q, cx, cy, clock, seen) });
+      }
       for (const m of s.mobs) {
-        const im = mobImg[m.kind];
-        const img = m.flash > 0 || (m.wind > 0 && Math.floor(clock * 16) % 2) ? im.white : im.img;
-        const X = Math.round(m.x - cx - img.width / 2);
-        const Y = Math.round(m.y - cy - img.height / 2 + Math.sin(m.t * 6));
-        c.fillStyle = "rgba(0,0,0,0.35)";
-        c.fillRect(X + 1, Y + img.height, img.width - 2, 2);
-        c.drawImage(img, X, Y);
+        const x = m.x - cx, y = m.y - cy, big = m.boss >= 0, size = big ? BOSS_BOX : MOB_BOX * (m.elite ? 1.6 : 1);
+        if (x < -size || y < -size || x > W + size || y > H + size) continue;
+        stand.push({
+          y: m.y + (big ? 10 : m.r),
+          f: () => {
+            let im = mobPic(m.kind, m.boss, m.t * (big ? 0.9 : 1.5));
+            const winding = m.wind > 0 && Math.floor(clock * 9) % 2 === 1;
+            const flies = big ? m.boss > 0 : m.kind !== "slime" && m.kind !== "rat" && m.kind !== "alien";
+            const bob = flies ? Math.sin(m.t * 3) * 1.4 - 2 : 0;
+            shade(x, y + (big ? 15 : m.r + 2.4), (big ? 12 : m.r * 0.95) * (1 - Math.min(0.5, m.z / 80)), 0.4);
+            if (m.elite) light(c, x, y, 22, [255, 220, 90], 0.42 + 0.1 * Math.sin(clock * 6));
+            if (big) light(c, x, y - m.z, 44, rgb(BOSS_COL[m.boss]), 0.3);
+            // (King Slime gets ready to jump: he squats)
+            const squat = m.boss === 0 && m.mode === 0 ? Math.max(0, 0.35 - m.mt) * 0.9 : 0;
+            const hop = m.boss === 0 && m.z > 0 ? 0.12 : 0;
+            const hitK = m.flash > 0 ? 0.12 : 0;
+            if (winding) im = whiteOf(im);
+            put(im, x, y - m.z + bob + squat * 16, size, { flip: m.face < 0 && (m.kind === "rat" || m.kind === "alien") ? -1 : 1, kx: 1 + squat - hop + hitK, ky: 1 - squat + hop - hitK });
+            if (m.flash > 0 && !winding) put(whiteOf(im), x, y - m.z + bob + squat * 16, size, { flip: m.face < 0 && (m.kind === "rat" || m.kind === "alien") ? -1 : 1, kx: 1 + squat - hop + hitK, ky: 1 - squat + hop - hitK, a: big ? 0.45 : 0.9 });
+            // (a big one shows how much it has left)
+            if (m.elite && m.hp < m.full) {
+              c.fillStyle = "#14061c";
+              c.fillRect(px(x - 8), px(y - 14), 16, 2.5);
+              c.fillStyle = YELLOW;
+              c.fillRect(px(x - 7.5), px(y - 13.5), 15 * Math.max(0, m.hp / m.full), 1.5);
+            }
+          },
+        });
       }
-      // Pinkmane
+      const skin = wornIx();
       if (s.mode === "play") {
-        const img = players[wornIx()][Math.floor(s.walk) % 2];
-        const X = Math.round(s.px - cx);
-        const Y = Math.round(s.py - cy);
-        c.fillStyle = "rgba(0,0,0,0.4)";
-        c.fillRect(X - 4, Y + 6, 8, 2);
-        if (s.dash > 0) {
-          // the hop: up in the air and rolling once round
-          const k = 1 - s.dash / DASH_TIME;
-          c.save();
-          c.translate(X, Y - Math.round(Math.sin(k * Math.PI) * 7));
-          c.rotate(k * 6.283 * s.face);
-          c.scale(s.face, 1);
-          c.drawImage(img, -4, -5);
-          c.restore();
-        } else if (!(s.inv > 0.1 && Math.floor(clock * 14) % 2)) {
-          c.save();
-          c.translate(X, Y - 5);
-          c.scale(s.face, 1);
-          c.drawImage(img, -4, 0);
-          c.restore();
-        }
-        // the little bar under you: when it's full you can hop again
-        if (s.dashCd > 0 && s.dash <= 0) {
-          c.fillStyle = "#111";
-          c.fillRect(X - 5, Y + 9, 10, 2);
-          c.fillStyle = PINK;
-          c.fillRect(X - 5, Y + 9, Math.round(10 * (1 - s.dashCd / DASH_WAIT)), 2);
-        }
-        s.orbs.forEach((o, i) => drawOrb(o.x - cx, o.y - cy, i, clock, o));
+        for (const g of s.ghosts) put(pic(`trail${skin}`, () => tinted(man(skin, 0, false, true), PINK)), g.x - cx, g.y - cy, PLAYER_BOX, { flip: g.face, rot: g.roll, a: g.life * 2.2 });
+        stand.push({
+          y: s.py + 6,
+          f: () => {
+            const x = s.px - cx, y = s.py - cy;
+            const hover = lift > 0 ? Math.sin(lift * Math.PI) * 16 : 0;
+            shade(x, y + 7, 5 * (1 - hover / 40), 0.42);
+            if (s.dash > 0) {
+              // the hop: up in the air and rolling once round
+              const k = 1 - s.dash / DASH_TIME;
+              put(man(skin, 0, false, true), x, y - Math.sin(k * Math.PI) * 9, PLAYER_BOX, { flip: s.face, rot: k * 6.283 * s.face });
+            } else {
+              const hurtBlink = s.inv > 0.1 && lift === 0 && s.down <= 0 && Math.floor(clock * 9) % 2;
+              const breathe = s.moving ? 0 : Math.sin(clock * 2.6) * 0.02;
+              put(man(skin, s.walk, s.moving && hover === 0), x, y - hover, PLAYER_BOX, { flip: s.face, ky: 1 + breathe, kx: 1 - breathe, a: hurtBlink ? 0.35 : 1 });
+              light(c, x + s.face * 7, y - 1 - hover, 5 + Math.sin(clock * 7) * 0.8, [255, 130, 40], 0.7);
+            }
+            // the little bar under you: when it's full you can hop again
+            if (s.dashCd > 0 && s.dash <= 0) {
+              c.fillStyle = "#14061c";
+              c.fillRect(px(x - 6), px(y + 11), 12, 2.5);
+              c.fillStyle = PINK;
+              c.fillRect(px(x - 5.5), px(y + 11.5), 11 * (1 - s.dashCd / DASH_WAIT), 1.5);
+            }
+          },
+        });
       }
+      stand.sort((a, b) => a.y - b.y);
+      for (const q of stand) q.f();
+      if (s.mode === "play" && lift === 0) drawOrbs(cx, cy, clock);
+      // the lightning itself
+      for (const z of s.zaps)
+        if (z.warn <= 0) {
+          const x = z.x - cx, y = z.y - cy, a = Math.max(0, z.life / 0.28);
+          light(c, x, y, z.r * 2.4, [120, 220, 255], a * 0.8);
+          for (const [w, col] of [[3.4, "#5cc8ff"], [1.3, "#ffffff"]] as [number, string][]) {
+            c.strokeStyle = col;
+            c.globalAlpha = a;
+            c.lineWidth = w * a + 0.3;
+            c.beginPath();
+            c.moveTo(x + 14, y - 150);
+            for (let i = 1; i < 9; i++) c.lineTo(x + (1 - i / 9) * 14 + (hash2(i, Math.floor(z.x * 7)) - 0.5) * 18, y - 150 * (1 - i / 9));
+            c.lineTo(x, y);
+            c.stroke();
+          }
+          c.globalAlpha = 1;
+        }
       for (const k of s.comets)
         if (k.warn <= 0) {
-          c.fillStyle = "#fff6a0";
-          c.fillRect(Math.round(k.x - cx) - 3, Math.round(k.y - cy) - 3, 7, 7);
+          const x = k.x - cx, y = k.y - cy;
+          light(c, x, y, 22, [255, 140, 40], 0.9);
+          c.save();
+          c.globalCompositeOperation = "lighter";
+          for (let i = 0; i < 7; i++) {
+            c.fillStyle = `rgba(255,${190 - i * 22},${70 - i * 8},${0.34 - i * 0.045})`;
+            c.beginPath();
+            c.arc(x - Math.cos(k.a) * i * 5, y - Math.sin(k.a) * i * 5, 4.6 - i * 0.5, 0, 6.283);
+            c.fill();
+          }
+          c.restore();
+          put(shotPic("#ff9a28", 4), x, y, 16);
         }
-      for (const b of s.shots) {
-        const X = Math.round(b.x - cx);
-        const Y = Math.round(b.y - cy);
-        c.fillStyle = b.col;
-        c.fillRect(X - b.r, Y - b.r + 1, b.r * 2 + 1, b.r * 2 - 1);
-        c.fillRect(X - b.r + 1, Y - b.r, b.r * 2 - 1, b.r * 2 + 1);
-        c.fillStyle = "#fff";
-        c.fillRect(X, Y, 1, 1);
-      }
+      for (const b of s.shots) put(shotPic(b.col, b.r), b.x - cx, b.y - cy, 16);
       // your hop shots: a white spike with a pink tail
       for (const b of s.darts) {
-        const X = Math.round(b.x - cx);
-        const Y = Math.round(b.y - cy);
-        const l = Math.hypot(b.vx, b.vy) || 1;
-        c.fillStyle = PINK;
-        c.fillRect(Math.round(X - (b.vx / l) * 4), Math.round(Y - (b.vy / l) * 4), 2, 2);
-        c.fillRect(Math.round(X - (b.vx / l) * 2), Math.round(Y - (b.vy / l) * 2), 2, 2);
-        c.fillStyle = "#111";
-        c.fillRect(X - 1, Y - 1, 4, 4);
-        c.fillStyle = "#fff";
-        c.fillRect(X, Y, 2, 2);
+        const x = b.x - cx, y = b.y - cy, l = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / l, uy = b.vy / l;
+        light(c, x, y, 9, [255, 95, 210], 0.6);
+        for (const [k, w, col] of [[11, 1.6, "rgba(255,95,210,0.7)"], [6, 3, "#14061c"], [5, 1.8, "#ffffff"]] as [number, number, string][]) {
+          c.strokeStyle = col;
+          c.lineWidth = w;
+          c.beginPath();
+          c.moveTo(x - ux * k, y - uy * k);
+          c.lineTo(x + ux * 2, y + uy * 2);
+          c.stroke();
+        }
       }
       for (const p of s.parts) {
+        const z = Math.max(1 / SHARP, p.size * Math.min(1, p.life * 3));
         c.fillStyle = p.col;
-        c.fillRect(Math.round(p.x - cx), Math.round(p.y - cy), p.size, p.size);
+        c.fillRect(px(p.x - cx - z / 2), px(p.y - cy - z / 2), px(z), px(z));
       }
+      // floating up: streaks of air rush down past you
+      if (lift > 0) {
+        c.strokeStyle = "#ffffff";
+        c.lineWidth = 0.8;
+        c.globalAlpha = Math.sin(lift * Math.PI) * 0.5;
+        c.beginPath();
+        for (let i = 0; i < 44; i++) {
+          const x = hash2(i, 61) * W, y = ((hash2(i, 62) * 400 + clock * (420 + hash2(i, 63) * 260)) % (H + 60)) - 30;
+          c.moveTo(x, y);
+          c.lineTo(x, y - 16 - hash2(i, 64) * 18);
+        }
+        c.stroke();
+        c.globalAlpha = 1;
+      }
+      finish.draw(c, cv, W, H, 0, W, 0.8);
+      c.setTransform(SHARP, 0, 0, SHARP, 0, 0);
+      c.imageSmoothingEnabled = false;
       for (const p of s.pops) text(p.text, p.x - cx, p.y - cy, p.col);
       // the phone joystick
       if (stick.on) {
@@ -1652,7 +2168,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         c.fillRect(Math.round(stick.ox + stick.x * 16) - 3, Math.round(stick.oy + stick.y * 16) - 3, 7, 7);
       }
       if (s.flash > 0) {
-        c.fillStyle = s.hp > 0 && s.flash > 0.3 ? `rgba(255,255,255,${s.flash})` : `rgba(255,0,40,${s.flash})`;
+        c.fillStyle = s.hp > 0 && s.flash > 0.3 ? `rgba(255,255,255,${s.flash * 0.6})` : `rgba(255,0,40,${s.flash * 0.9})`;
         c.fillRect(0, 0, W, H);
       }
 
@@ -1680,7 +2196,36 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
           c.fillRect(HW - 10, 4, 2, 7);
           c.fillRect(HW - 6, 4, 2, 7);
         }
-        text(`${Math.floor(s.high)}M HIGH`, HW / 2, 14, YELLOW);
+        // THE STAGE: a leaf for every joint of this stage, then the boss
+        {
+          const n = jointsHere(), w = n * 11 + 14, x0 = Math.round(HW / 2 - w / 2);
+          for (let i = 0; i < n; i++) {
+            const on = i < s.joints;
+            c.fillStyle = "#14061c";
+            c.fillRect(x0 + i * 11 - 1, 14, 11, 6);
+            c.fillStyle = on ? PINK : i === RUSH_AT - 1 ? "#7a2430" : "#3a2a48"; // (the red one brings the RUSH)
+            c.fillRect(x0 + i * 11, 15, 9, 4);
+          }
+          const bx = x0 + n * 11 + 2, hot = !!s.boss || s.bossT > 0;
+          c.fillStyle = hot && Math.floor(clock * 4) % 2 ? "#fff" : hot ? RED : "#8a7a9a"; // (a little skull)
+          c.fillRect(bx, 13, 9, 6);
+          c.fillRect(bx + 2, 19, 5, 2);
+          c.fillStyle = "#14061c";
+          c.fillRect(bx + 2, 15, 2, 2);
+          c.fillRect(bx + 5, 15, 2, 2);
+        }
+        if (s.boss) {
+          const bw = Math.min(170, HW * 0.5), f = Math.max(0, s.boss.hp / s.boss.full), x = Math.round(HW / 2 - bw / 2);
+          text(BOSSES[s.boss.boss], HW / 2, 24, "#fff");
+          c.fillStyle = "#14061c";
+          c.fillRect(x - 1, 34, bw + 2, 7);
+          c.fillStyle = "#3a1626";
+          c.fillRect(x, 35, bw, 5);
+          c.fillStyle = f < 0.4 ? RED : PINK;
+          c.fillRect(x, 35, Math.round(bw * f), 5);
+          c.fillStyle = "rgba(255,255,255,0.4)";
+          c.fillRect(x, 35, Math.round(bw * f), 1);
+        } else text(`STAGE ${s.stage + 1}   ${Math.floor(s.high)}M HIGH`, HW / 2, 24, YELLOW);
         const mapS = small ? 56 : 40;
         drawMap(HW - mapS - 4, 16, mapS);
         text(`${s.kills} KILLS`, touchSeen && !small ? HW - 62 : HW - 4, HH - 11, "#c8b8d8", "right");
@@ -1713,7 +2258,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       }
       if (s.bannerT > 0 && s.mode === "play" && !s.pick) {
         c.globalAlpha = Math.min(1, s.bannerT * 2);
-        text(s.banner, W / 2, Math.round(H * 0.25), s.bannerC, "center", s.banner.length > 18 ? 8 : 16);
+        text(s.banner, W / 2, Math.round(H * 0.27), s.bannerC, "center", s.banner.length * 16 > W - 20 ? (s.banner.length * 12 > W - 20 ? 8 : 12) : 16);
         c.globalAlpha = 1;
       }
 
@@ -1722,7 +2267,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       if (s.pick) {
         c.fillStyle = "rgba(10,2,16,0.8)";
         c.fillRect(0, 0, W, H);
-        text("YOU GOT HIGHER!", W / 2, y0 + 14, Math.floor(clock * 4) % 2 ? YELLOW : PINK);
+        text(s.pick.title, W / 2, y0 + 14, Math.floor(clock * 4) % 2 ? YELLOW : PINK);
         text("PICK ONE", W / 2, y0 + 28, "#fff");
         for (let i = 0; i < 3; i++) {
           const u = UPS[s.pick.opts[i]];
@@ -1733,15 +2278,11 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
           c.fillRect(x, y, CARD_W, CARD_H);
           c.fillStyle = on ? "#3a1a48" : "#1e0e28";
           c.fillRect(x + 1, y + 1, CARD_W - 2, CARD_H - 2);
-          c.fillStyle = u.color;
-          c.fillRect(x + CARD_W / 2 - 6, y + 9, 12, 12);
-          c.fillStyle = "#1e0e28";
-          c.fillRect(x + CARD_W / 2 - 3, y + 12, 6, 6);
-          c.fillStyle = "#fff";
-          c.fillRect(x + CARD_W / 2 - 1, y + 14, 2, 2);
-          text(u.name[0], x + CARD_W / 2, y + 28, "#fff");
-          text(u.name[1], x + CARD_W / 2, y + 38, "#fff");
-          if (u.max < 99) text(`${up(u.id) + 1} OF ${u.max}`, x + CARD_W / 2, y + 54, GREY);
+          if (on) light(c, x + CARD_W / 2, y + 15, 26, rgb(u.color), 0.4);
+          put(pic(`up-${u.id}`, () => drawUpgrade(u.id, u.color, SHARP)), x + CARD_W / 2, y + 14 + (on ? Math.sin(clock * 5) * 0.8 : 0), 26);
+          text(u.name[0], x + CARD_W / 2, y + 30, "#fff");
+          text(u.name[1], x + CARD_W / 2, y + 40, "#fff");
+          if (u.max < 99) text(`${up(u.id) + 1} OF ${u.max}`, x + CARD_W / 2, y + 56, GREY);
         }
         text(UPS[s.pick.opts[s.pick.row]].info, W / 2, y0 + 124, "#fff");
         text(touchSeen ? "TAP A CARD" : "CLICK A CARD   OR   1  2  3", W / 2, y0 + 142, GREY);
@@ -1779,13 +2320,13 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       }
 
       if (s.mode === "ready") {
-        c.fillStyle = "rgba(10,2,16,0.72)";
+        c.fillStyle = "rgba(10,2,16,0.55)";
         c.fillRect(0, 0, W, H);
         text("PINK HIGH", W / 2, y0 + 8, PINK, "center", 24);
         text("HOW HIGH CAN YOU GET?", W / 2, y0 + 36, YELLOW);
         // the skin picker: the skin itself, big, floating with its spikes going round (no box behind it)
         const sk = SKINS[skinSel];
-        const img = players[skinSel][Math.floor(clock * 4) % 2];
+        const img = man(skinSel, clock * 1.2, true);
         const mx = W / 2;
         const my = y0 + 70;
         const bob = Math.round(Math.sin(clock * 3) * 2);
@@ -1796,16 +2337,11 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         const spike = (i: number, front: boolean) => {
           const a = clock * 2.4 + (i * 6.283) / 3;
           if (Math.sin(a) > 0 !== front) return;
-          const X = Math.round(mx + Math.cos(a) * 26);
-          const Y = Math.round(my + 2 + Math.sin(a) * 7);
-          c.fillStyle = "#111";
-          c.fillRect(X - 2, Y - 2, 5, 5);
-          c.fillStyle = "#e8e8f0";
-          c.fillRect(X - 1, Y - 2, 3, 5);
-          c.fillRect(X - 2, Y - 1, 5, 3);
+          put(pic(`tool0-${(Math.floor(clock * 16) + i * 3) % 8}`, () => drawTool(0, ((Math.floor(clock * 16) + i * 3) % 8) / 8, SHARP)), mx + Math.cos(a) * 27, my + 4 + Math.sin(a) * 7, 24);
         };
         for (let i = 0; i < 3; i++) spike(i, false);
-        c.drawImage(img, mx - 18, my - 22 + bob, 36, 44);
+        light(c, mx, my, 48, [255, 95, 210], 0.35);
+        put(img, mx, my + 2 + bob, 46);
         for (let i = 0; i < 3; i++) spike(i, true);
         if (!has(skinSel)) {
           // not yours yet: a little lock next to him
@@ -1849,7 +2385,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
           text("YOU CAME DOWN", W / 2, y0 + 22, RED, "center", 16);
           text(`YOU LASTED ${fmtTime(s.time * 10)}`, W / 2, y0 + 52, "#fff");
           text(`${Math.floor(s.high)}M HIGH   ${s.kills} KILLS`, W / 2, y0 + 66, YELLOW);
-          text(`ZONE: ${ZONES[s.zone].name}`, W / 2, y0 + 80, "#c8b8d8");
+          text(`STAGE ${s.stage + 1}: ${ZONES[s.zone].name}`, W / 2, y0 + 80, "#c8b8d8");
           text(`+${s.got} BUDS FOR SKINS`, W / 2, y0 + 94, GREEN);
           text(s.newBest ? "NEW BEST!" : `BEST ${fmtTime(best)}`, W / 2, y0 + 110, s.newBest ? GREEN : GREY);
           if (s.t > 1.3 && !room && Math.floor(clock * 2) % 2) text(touchSeen ? "TAP = AGAIN" : "CLICK / SPACE = AGAIN", W / 2, y0 + 136, "#fff");
@@ -1869,6 +2405,22 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
       step(dt);
+      // the start screen: the block slides by behind the menu
+      if (s.mode === "ready") {
+        s.camX += dt * 14;
+        s.camY += dt * 5;
+      }
+      // the next stage's floor is painted while you play, a little every picture
+      if (s.mode === "play") {
+        const f = floorFor(s.rise > 0 && !s.rose ? s.stage : s.stage + 1);
+        if (!f.done) f.build(1.5);
+        // (too slow for this device: one step less fine)
+        if (!s.pick && !s.paused && watch.tick(dt) && SHARP > 2) {
+          SHARP--;
+          pics.clear();
+          fit();
+        }
+      }
       render(now / 1000);
       // the music follows the sound button
       if (lastMute !== mutedRef.current) {
@@ -1918,7 +2470,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
   return (
     <div className="ph-root" style={{ fontFamily: pixelFont }}>
       <div className="ph-box" ref={boxRef}>
-        <canvas ref={canvasRef} width={W * SHARP} height={180 * SHARP} className="ph-canvas" />
+        <canvas ref={canvasRef} width={640} height={360} className="ph-canvas" />
         <ScorePanel game="high" title="PINK HIGH" apiRef={boardRef} fontFamily={pixelFont} width={W} height={180} format={fmtTime} minScore={50} />
         {showBar && !lobby && (
           <div className="ph-bar">

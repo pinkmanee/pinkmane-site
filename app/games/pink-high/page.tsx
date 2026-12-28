@@ -13,7 +13,7 @@ const HIGH_PUBLIC = true;
 export const metadata: Metadata = {
   title: "PINK HIGH · PINKMANE",
   robots: HIGH_PUBLIC ? undefined : { index: false, follow: false },
-  description: "PINK HIGH by PINKMANE: a ring of spikes spins around you and kills the monsters, you just dodge. Smoke the joint to get higher, float up through five zones and see how long you can survive.",
+  description: "PINK HIGH by PINKMANE: a ring of spikes spins around you and kills the monsters, you just dodge. Smoke the joint to get higher, beat the boss of every stage and see how long you can survive.",
 };
 
 export default function PinkHighPage() {
