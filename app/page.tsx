@@ -4079,7 +4079,7 @@ activeGame === "rush" ? (
           </div>
 
           {/* BASS QUAKE: how hard the screen border shakes on the 808s (above the handheld) */}
-          <div className={`quake quake-top ${pixelFont.className}`}>
+          <div className={`quake quake-top ${!playing && !isTouch && !fsc.isFullscreen ? "quake-fx" : ""} ${pixelFont.className}`}>
             <span className="quake-dude quake-dude-trippy" aria-hidden="true" />
             <div className="quake-main">
               <label className="quake-title" htmlFor="quake-hh">
@@ -5798,6 +5798,11 @@ activeGame === "rush" ? (
         .quake-top {
           zoom: 0.5;
         }
+        /* The FX buttons are drawn right next to it (GunCursor.tsx). This keeps their place free, so BASS QUAKE + FX
+           together stand exactly in the middle under the MODE buttons */
+        .quake-top.quake-fx {
+          margin-right: 134px;
+        }
         /* a tiny hint at the top of the page (computers only): how to make the whole browser full screen */
         .fs-tip {
           position: fixed;
@@ -5821,6 +5826,15 @@ activeGame === "rush" ? (
         .quake-page {
           transform: scale(0.5);
           transform-origin: left bottom;
+        }
+        /* a bit bigger on a computer (the FX buttons follow: fxSmall in GunCursor.tsx) */
+        @media (min-width: 900px) and (min-height: 600px) {
+          .quake-top {
+            zoom: 0.72;
+          }
+          .quake-page {
+            transform: scale(0.72);
+          }
         }
         /* Upright phones: sit in the page flow instead of in the corner */
         @media (orientation: portrait) {

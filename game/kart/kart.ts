@@ -211,7 +211,10 @@ const UW = 480; // the menus, numbers and buttons are laid out on a 480 x 270 gr
 const UH = 270;
 // THE LOOK AND FEEL OF THE DRIVING. Change a number, 0 = off:
 const DETAIL = 3; // how fine the picture is on a computer: 1 = the old chunky 480 x 270, 3 = three times as fine
-const DETAIL_HILLS = 2; // ...and on the mountain maps and the sea, which are the most work (phones always use 1; a slow computer steps down by itself)
+const DETAIL_HILLS = 3; // ...and on the mountain maps (phones always use 1; a slow computer steps down by itself)
+const DETAIL_SEA = 2; // ...and on the sea of SMOKE OCEAN, which is the most work
+const LOWEST = 1.5; // the simplest picture a slow computer ever gets (it used to go down to 1 = big blocks)
+const SOFT = true; // computers: the picture is stretched over your screen softly, so you see no blocks. false = hard pixels
 const BANK = 0.032; // how far the whole view leans into a curve
 const LEAN = 0.075; // how far a kart leans into a curve
 const STEER_EASE = 11; // how softly the wheel turns with the keys (lower = softer, 0 = instant like before)
@@ -509,7 +512,8 @@ export class KartGame {
   private glows: Record<string, HTMLCanvasElement> = {};
   private fines = new Map<Img, HTMLCanvasElement>(); // your pictures, made twice as fine (computers only)
   private fineAt = -1;
-  private maxQ = 3; // the finest this computer has shown it can do
+  private maxQ = 3; // the finest this computer has shown it can do on this map
+  private mapQ: number[] = []; // ...and that for every map: a heavy map doesn't make the light ones blocky any more
   private halves = new Map<Img, HTMLCanvasElement>();
   // FAR AWAY THINGS are drawn from a smaller copy of their picture. (From the big one only every 3rd or 4th pixel would be
   // used, a different one every moment: that was the BLINKING snow on the trees.)
@@ -694,11 +698,11 @@ export class KartGame {
 
   // a slow computer: after 1.5 seconds of a stuttering picture, step the detail down (never back up during a visit)
   private watchSpeed(dt: number) {
-    if (this.q <= 1 || this.state !== "race" || this.paused || document.hidden) return;
+    if (this.q <= LOWEST || this.state !== "race" || this.paused || document.hidden) return;
     this.slowT = dt > 1 / 48 ? this.slowT + dt : Math.max(0, this.slowT - dt);
-    if (this.slowT > 1.5) {
+    if (this.slowT > 2.5) {
       this.slowT = 0;
-      this.maxQ = this.q > 2 ? 2 : this.q > 1.5 ? 1.5 : 1;
+      this.maxQ = this.mapQ[this.trackNo] = Math.max(LOWEST, this.q - 0.5);
       this.setDetail(this.maxQ);
     }
   }
@@ -707,17 +711,17 @@ export class KartGame {
   // so the race itself never has to start with a stutter
   private tried = { n: 0, ms: 0 };
   private tryOut(ms: number) {
-    if (this.state !== "count" || this.stateT < 0.8 || this.q <= 1 || this.paused) {
+    if (this.state !== "count" || this.stateT < 0.8 || this.q <= LOWEST || this.paused) {
       this.tried.n = this.tried.ms = 0;
       return;
     }
     this.tried.n++;
-    this.tried.ms += ms;
-    if (this.tried.n < 30) return;
+    this.tried.ms += Math.min(ms, 30); // (one hiccup may not decide it: that made the whole game blocky for the rest of the visit)
+    if (this.tried.n < 36) return;
     const mean = this.tried.ms / this.tried.n;
     this.tried.n = this.tried.ms = 0;
-    if (mean > 11.5) {
-      this.maxQ = this.q > 2 ? 2 : this.q > 1.5 ? 1.5 : 1;
+    if (mean > 14 && this.q > LOWEST) {
+      this.maxQ = this.mapQ[this.trackNo] = Math.max(LOWEST, this.q - 0.5);
       this.setDetail(this.maxQ);
     }
   }
@@ -1485,6 +1489,7 @@ export class KartGame {
   private useTrack(i: number) {
     const p = this.packs[clamp(Math.floor(i) || 0, 0, this.packs.length - 1)];
     this.trackNo = this.packs.indexOf(p);
+    this.maxQ = this.mapQ[this.trackNo] ?? (this.touch ? 1 : DETAIL);
     this.track = p.track;
     this.hillGrid = p.track.terrain ? p.hillGrid ?? null : p.track.hill ? (p.hillGrid ??= this.makeHillGrid(p.track)) : null;
     this.hgN = p.track.terrain ? p.track.tgrid ?? HG : HG;
@@ -1496,7 +1501,7 @@ export class KartGame {
     this.slope = 0;
     this.ground = p.ground;
     this.pads = p.pads;
-    const wantQ = Math.min(this.maxQ, p.track.terrain || p.track.hill || p.track.water ? DETAIL_HILLS : DETAIL);
+    const wantQ = Math.min(this.maxQ, p.track.water ? DETAIL_SEA : p.track.terrain || p.track.hill ? DETAIL_HILLS : DETAIL);
     if (wantQ !== this.q && this.buf) this.setDetail(wantQ);
     this.mips = p.mips ??= this.makeMips(p.ground, p.gsize);
     this.gsize = p.gsize;
@@ -2514,7 +2519,8 @@ export class KartGame {
       return;
     }
     this.drawWorld();
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = SOFT && this.q >= 1.5;
+    ctx.imageSmoothingQuality = "high";
     // THE LEAN and THE SHAKE: only the race picture moves; the numbers and buttons on top stay still. It's blown up a
     // hair while it leans or shakes, so no empty corners show.
     const live = this.state !== "title";
@@ -2541,6 +2547,7 @@ export class KartGame {
       ctx.filter = "none";
     }
     ctx.restore();
+    ctx.imageSmoothingEnabled = false; // (everything on top of the race picture stays sharp)
     // (the name tags follow the leaning picture)
     for (const tg of this.tags) {
       const tx = (tg.x - UW / 2) * zoom, ty = (tg.y - UH / 2) * zoom, c = Math.cos(-lean), n = Math.sin(-lean);
@@ -2917,7 +2924,7 @@ export class KartGame {
     const roadish = (t: number) => t === 1 || t === 2 || t === 4;
     const gc = this.track.grass, abgrOf = (c: number[]) => 0xff000000 | (c[2] << 16) | (c[1] << 8) | c[0];
     const gDark = gc ? abgrOf(gc[0]) : pal.gDark, gMid = gc ? abgrOf(gc[1]) : pal.gMid, gTip = gc ? abgrOf(gc[2]) : pal.gTip;
-    const wide = R > 1 ? 2 : 1; // (at double detail two columns share one walk over the land: half the work; each still gets its own ground)
+    const wide = R > 2.5 ? 3 : R > 1 ? 2 : 1; // (at double detail two, at triple detail three columns share one walk over the land: half the work; each still gets its own ground)
     for (let x = 0; x < RW; x += wide) { // (RW is always even)
       const k = (x - RW / 2) / F;
       const vx = dx + rx * k, vy = dy + ry * k;
@@ -2949,27 +2956,51 @@ export class KartGame {
             let f256 = 0;
             if (zr > fogAt) f256 = (Math.min(0.82, (zr - fogAt) / fogLen) * 256) | 0;
             const L = zr < far1 ? 0 : zr < far2 ? 1 : zr < far3 ? 2 : 3;
-            for (let e = 0; e < wide; e++) {
-            const ux = (camX + (vx + (rx * e) / F) * zr) * gs, uy = (camY + (vy + (ry * e) / F) * zr) * gs;
-            let gx = ux | 0, gy = uy | 0;
-            if (edge && (gx < 0 || gx >= S || gy < 0 || gy >= S)) {
-              gx = fold(gx, S, edge);
-              gy = fold(gy, S, edge);
-            }
-            gx = gx < 0 ? 0 : gx >= S ? S - 1 : gx;
-            gy = gy < 0 ? 0 : gy >= S ? S - 1 : gy;
-            let c = R > 1 && zr < 95 ? blend4(G, S, Math.floor(ux - 0.5), Math.floor(uy - 0.5), ux - 0.5 - Math.floor(ux - 0.5), uy - 0.5 - Math.floor(uy - 0.5)) : L ? mips[L][(gy >> L) * (S >> L) + (gx >> L)] : G[gy * S + gx];
-            if (R > 1 && zr < 130) {
-              const m2 = 256 + (((grain[((((uy / gs) * 4) & 255) << 8) + (((ux / gs) * 4) & 255)] - 128) * 1.1 * (1 - zr / 130)) | 0);
-              const r0 = ((c & 255) * m2) >> 8, g0 = (((c >> 8) & 255) * m2) >> 8, b0 = (((c >> 16) & 255) * m2) >> 8;
-              c = 0xff000000 | ((b0 > 255 ? 255 : b0) << 16) | ((g0 > 255 ? 255 : g0) << 8) | (r0 > 255 ? 255 : r0);
-            }
-            if (m !== 256 || f256) {
-              const i256 = 256 - f256;
-              const cr = Math.min(255, ((c & 255) * m) >> 8) * i256 + fog[0] * f256, cg = Math.min(255, (((c >> 8) & 255) * m) >> 8) * i256 + fog[1] * f256, cb = Math.min(255, (((c >> 16) & 255) * m) >> 8) * i256 + fog[2] * f256;
-              c = 0xff000000 | ((cb >> 8) << 16) | ((cg >> 8) << 8) | (cr >> 8);
-            }
-            out[y * RW + x + e] = c;
+            const far = L > 0, near = R > 1 && zr < 130, gk = near ? 1.1 * (1 - zr / 130) : 0, i256 = 256 - f256;
+            const fr = fog[0] * f256, fgr = fog[1] * f256, fb = fog[2] * f256;
+            const kx = (rx * zr * gs) / F, ky = (ry * zr * gs) / F, M = far ? mips[L] : G, SM = S >> L;
+            let ux = (camX + vx * zr) * gs, uy = (camY + vy * zr) * gs, o2 = y * RW + x;
+            for (let e = 0; e < wide; e++, ux += kx, uy += ky, o2++) {
+              let c: number;
+              if (R > 1 && !far && ux > 1 && uy > 1 && ux < S - 2 && uy < S - 2) {
+                // soft between the 4 nearest spots of the ground picture
+                const bx = ux - 0.5, by = uy - 0.5, jx = bx | 0, jy = by | 0, q = jy * S + jx;
+                c = G[q];
+                const c1 = G[q + 1], c2 = G[q + S], c3 = G[q + S + 1];
+                if (c !== c1 || c !== c2 || c !== c3) {
+                  let u = ((bx - jx) * 1.7 - 0.35) * 256, v = ((by - jy) * 1.7 - 0.35) * 256;
+                  u = u < 0 ? 0 : u > 256 ? 256 : u | 0;
+                  v = v < 0 ? 0 : v > 256 ? 256 : v | 0;
+                  const wd = (u * v) >> 8, wb = u - wd, wc = v - wd, wa = 256 - wb - wc - wd;
+                  // (red + blue together, then green: half the sums)
+                  const rb = (((c & 0xff00ff) * wa + (c1 & 0xff00ff) * wb + (c2 & 0xff00ff) * wc + (c3 & 0xff00ff) * wd) / 256) & 0xff00ff;
+                  const gg = (((c >> 8) & 255) * wa + ((c1 >> 8) & 255) * wb + ((c2 >> 8) & 255) * wc + ((c3 >> 8) & 255) * wd) & 0xff00;
+                  c = 0xff000000 | rb | gg;
+                }
+              } else {
+                let gx = ux | 0, gy = uy | 0;
+                if (edge && (gx < 0 || gx >= S || gy < 0 || gy >= S)) {
+                  gx = fold(gx, S, edge);
+                  gy = fold(gy, S, edge);
+                }
+                gx = gx < 0 ? 0 : gx >= S ? S - 1 : gx;
+                gy = gy < 0 ? 0 : gy >= S ? S - 1 : gy;
+                c = M[(gy >> L) * SM + (gx >> L)];
+              }
+              const mm = near ? (m * (256 + (grain[((((uy / gs) * 4) & 255) << 8) + (((ux / gs) * 4) & 255)] - 128) * gk)) >> 8 : m;
+              if (mm !== 256 || f256) {
+                let cr = ((c & 255) * mm) >> 8, cg = (((c >> 8) & 255) * mm) >> 8, cb = (((c >> 16) & 255) * mm) >> 8;
+                cr = cr > 255 ? 255 : cr;
+                cg = cg > 255 ? 255 : cg;
+                cb = cb > 255 ? 255 : cb;
+                if (f256) {
+                  cr = (cr * i256 + fr) >> 8;
+                  cg = (cg * i256 + fgr) >> 8;
+                  cb = (cb * i256 + fb) >> 8;
+                }
+                c = 0xff000000 | (cb << 16) | (cg << 8) | cr;
+              }
+              out[o2] = c;
             }
           }
           ybuf = yi;
@@ -2988,7 +3019,7 @@ export class KartGame {
             for (let k = 1; k <= tall; k++) {
               const yy = base - k;
               if (yy < 0) break;
-              out[yy * RW + x] = out[yy * RW + x + wide - 1] = k > tall - R ? gTip : k > tall - 3 * R && tall > 3 ? gMid : gDark;
+              out[yy * RW + x] = out[yy * RW + x + (wide >> 1)] = out[yy * RW + x + wide - 1] = k > tall - R ? gTip : k > tall - 3 * R && tall > 3 ? gMid : gDark;
             }
             ybuf = Math.max(0, Math.min(ybuf, base - tall));
           }
@@ -3001,7 +3032,7 @@ export class KartGame {
         z += z < 120 ? 1.5 : z * 0.0125;
       }
       while (lv < OCC_LEVELS) occ[x * OCC_LEVELS + lv++] = ybuf;
-      if (wide > 1) occ.copyWithin((x + 1) * OCC_LEVELS, x * OCC_LEVELS, (x + 1) * OCC_LEVELS);
+      for (let e = 1; e < wide; e++) occ.copyWithin((x + e) * OCC_LEVELS, x * OCC_LEVELS, (x + 1) * OCC_LEVELS);
     }
     if (!this.tcanvas) {
       this.tcanvas = document.createElement("canvas");
@@ -3276,8 +3307,8 @@ export class KartGame {
         const ang = now / 5200 + d[3];
         list.push({ img: this.img["devil"], sx: (Math.floor(now / 110) % 3) * 48, sw: 48, sh: 80, x: d[0] + Math.cos(ang) * 160, y: d[1] + Math.sin(ang * 1.3) * 110, k: 1.15, lift: 0, flip: false, shadow: false });
       } else if (d[2] === "pine") {
-        // TATRA TRIP: five kinds of tree (mostly the sharp ones). High up they have snow lying on them, low down none
-        const kind = [0, 1, 2, 0, 3, 1, 0, 4, 2, 1, 3][(d[0] * 7 + d[1] * 13) % 11], high = this.groundH(d[0], d[1]) + ((d[0] * 31 + d[1] * 17) % 120) > 330;
+        // TATRA TRIP: sharp trees only (picture 3, the round one, isn't used). High up they have snow lying on them, low down none
+        const kind = [0, 1, 2, 0, 1, 2, 0, 4, 2, 1, 0][(d[0] * 7 + d[1] * 13) % 11], high = this.groundH(d[0], d[1]) + ((d[0] * 31 + d[1] * 17) % 120) > 330;
         list.push({ img: this.img["pine"], sx: (kind + (high ? 5 : 0)) * 48, sw: 48, sh: 80, x: d[0], y: d[1], k: d[3] * 0.5, lift: -2, flip: d[0] % 2 === 0, shadow: false });
       }
       else if (d[2] === "alp") list.push({ far: true, img: this.img["alp"], sx: 0, sw: 240, sh: 200, x: d[0], y: d[1], k: d[3] / 2.6, lift: -10, flip: d[0] % 2 === 0, shadow: false });

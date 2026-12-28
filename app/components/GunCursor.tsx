@@ -696,13 +696,14 @@ export default function GunCursor({ active, muted, font }: Props) {
     const FXB = 24; // button size
     const METER_W = 52; // the volume bars between - and +
     // The BASS QUAKE slider is half size on the main page (see .quake-page / .quake-top in page.tsx), and so are the FX buttons
-    const FX_SMALL = 0.5;
+    // (on a big enough screen both are a bit bigger: the same rule stands next to .quake-top in page.tsx)
+    const fxSmall = () => (vw >= 900 && vh >= 600 ? 0.72 : 0.5);
     let fxK = 1; // how big the FX buttons are drawn right now (1 = full size)
     const fxSpot = () => {
       const el = document.querySelector(".quake");
       const q = el?.getBoundingClientRect();
-      fxK = q && q.width > 0 ? FX_SMALL : 1; // (half size next to the half-size slider, on the iPod view and the PSP view)
-      if (q && q.width > 0) return { x: Math.round(q.right + 22 * fxK), y: Math.round(q.bottom - FXB) };
+      fxK = q && q.width > 0 ? fxSmall() : 1; // (half size next to the half-size slider, on the iPod view and the PSP view)
+      if (q && q.width > 0) return { x: Math.round(q.right + 22 * fxK), y: Math.round(q.bottom + 5 * fxK) - FXB }; // (+ 5: the buttons sit level with the slider)
       return { x: 24, y: vh - FXB - 24 };
     };
     let fxAt = fxSpot();

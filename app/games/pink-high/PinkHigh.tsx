@@ -54,7 +54,8 @@ const MUSIC_VOLUME = 0.45;
 const PINK = "#ff5fd2";
 const YELLOW = "#ffd400";
 const RED = "#ff2a2a";
-const GREEN = "#7dff6a";
+const GREEN = "#7dff6a"; // green = good (buds). Nothing that hurts you is ever green
+const HOT = "#ff8a1a"; // the shots of King Slime and the aliens
 const ICE = "#9fe8ff";
 const GREY = "#8a7a9a";
 const SHARP = 2; // the canvas has this many real pixels for every game pixel, so the corner texts can be drawn smaller than the game's pixels
@@ -467,7 +468,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         const i = Math.max(0, SKINS.findIndex((k) => `skin:${k.id}` === (id ?? shop.wearing("skin"))));
         const img = players[i][Math.floor(Math.max(0, t) * 4) % 2];
         const w = Math.min(54, Math.floor(box.w * 0.6));
-        g.drawImage(img, Math.round(box.x + box.w / 2 - w / 2), Math.round(box.y + box.h / 2 - (w * 11) / 18), w, Math.round((w * 11) / 9));
+        g.drawImage(img, Math.round(box.x + box.w / 2 - w / 2), Math.round(box.y + box.h / 2 - (w * 14) / 22), w, Math.round((w * 14) / 11));
       },
       sound: (w) => {
         if (w === "buy") {
@@ -1023,8 +1024,8 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
             m.z = 0;
             m.n++;
             s.shake = Math.max(s.shake, 0.25);
-            s.waves.push({ x: m.x, y: m.y + 8, t: 0, life: 0.4, to: 38, col: GREEN });
-            ring(8 + lap * 3, 46, GREEN, -1, m.n * 0.4);
+            s.waves.push({ x: m.x, y: m.y + 8, t: 0, life: 0.4, to: 38, col: HOT });
+            if (m.n % 2) ring(6 + lap * 2, 46, HOT, -1, m.n * 0.4); // (only every second landing)
             tone(120, 40, 0.25, "sawtooth", 0.06);
             if (m.n % 3 === 0 && s.mobs.length < 30) for (const k of [-1, 1]) addMob("slime", m.x + k * 16, m.y + 6);
           }
@@ -1402,7 +1403,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
             wy = ty * 0.9 - wy * 0.2;
           }
           if (m.atk <= 0 && dist < 160) {
-            shot(m.x, m.y, Math.atan2(dy, dx), 80, GREEN);
+            shot(m.x, m.y, Math.atan2(dy, dx), 80, HOT);
             m.n++;
             m.atk = m.n % 3 === 0 ? 2.2 : 0.18;
           }
@@ -2047,13 +2048,13 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
           c.translate(X, Y - Math.round(Math.sin(k * Math.PI) * 7));
           c.rotate(k * 6.283 * s.face);
           c.scale(s.face, 1);
-          c.drawImage(img, -4, -5);
+          c.drawImage(img, -6, -8);
           c.restore();
         } else if (!(s.inv > 0.1 && lift === 0 && s.down <= 0 && Math.floor(clock * 14) % 2)) {
           c.save();
           c.translate(X, Y - 5);
           c.scale(s.face, 1);
-          c.drawImage(img, -4, 0);
+          c.drawImage(img, -6, -3); // (the spikes stick out above him)
           c.restore();
         }
         // the little bar under you: when it's full you can hop again
@@ -2301,7 +2302,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
           c.fillRect(X - 2, Y - 1, 5, 3);
         };
         for (let i = 0; i < 3; i++) spike(i, false);
-        c.drawImage(img, mx - 18, my - 22 + bob, 36, 44);
+        c.drawImage(img, mx - 17, my - 20 + bob, 33, 42);
         for (let i = 0; i < 3; i++) spike(i, true);
         if (!has(skinSel)) {
           // not yours yet: a little lock next to him

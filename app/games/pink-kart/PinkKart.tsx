@@ -8,7 +8,7 @@
 // To try online on one computer without Ably: pinkmane.site/games/pink-kart?local (then open a second tab).
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { DRIVERS, KartGame, TRACKS, isDriver, type Difficulty } from "../../../game/kart/kart";
 import GamepadBridge from "../../components/GamepadBridge"; // game controllers: A = gas, B = brake, X = item, START = pause
 import { Session, MAX_RACERS, type View } from "../../../game/kart/online";
@@ -116,6 +116,12 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
   const [track, setTrack] = useState(0); // which track: solo, and the lobby you host
   // Until the game has loaded all its maps the canvas is black: a picture of the picked map is shown instead.
   const [gameReady, setGameReady] = useState(false);
+  const [loadGone, setLoadGone] = useState(false); // (the loading picture has faded out)
+  useEffect(() => {
+    if (!gameReady) return;
+    const id = window.setTimeout(() => setLoadGone(true), 700);
+    return () => window.clearTimeout(id);
+  }, [gameReady]);
   const trackNow = useRef(0);
   trackNow.current = track;
   useEffect(() => {
@@ -608,23 +614,6 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
       )}
     </button>
   );
-  // a heading box over a group of buttons (not a button: you can't press it)
-  const group = (label: string) => (
-    <div
-      style={{
-        fontFamily: font,
-        fontSize: 9,
-        padding: "5px 10px",
-        textAlign: "center",
-        color: INK,
-        background: "#3ce8f0",
-        border: "2px solid #3ce8f0",
-        letterSpacing: 2,
-      }}
-    >
-      {label}
-    </div>
-  );
   const field = (label: string, value: string, set: (v: string) => void, opts: { place?: string; max?: number; upper?: boolean; type?: string } = {}) => (
     <label style={{ display: "block", marginTop: 12 }}>
       <div style={{ fontSize: 8, color: PALE, marginBottom: 6, opacity: 0.85 }}>{label}</div>
@@ -673,12 +662,12 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
         left: "50%",
         top: "50%",
         transform: "translate(-50%, -50%)",
-        width: wide ? "min(560px, 94vw)" : "min(380px, 92vw)",
+        width: wide ? "min(600px, 94vw)" : "min(380px, 92vw)",
         maxHeight: "90vh",
         overflowY: "auto",
         padding: 18,
         boxSizing: "border-box",
-        background: "rgba(14,4,26,0.88)",
+        background: "rgba(14,4,26,0.95)",
         border: `2px solid ${PINK}`,
         boxShadow: `0 0 0 2px ${INK}, 0 6px 0 ${INK}`,
         fontFamily: font,
@@ -744,76 +733,92 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
       true,
     );
 
-  if (screen === "racer")
+  // YOUR RACER. On top: what you drive (left the car, right the choices). Under the line: how you play.
+  // Only ONE button is solid pink here, the one that starts the race. What you picked has a pink edge.
+  if (screen === "racer") {
+    const label = (t: string) => <div style={{ fontSize: 7, letterSpacing: 1, color: "#3ce8f0", marginBottom: 6 }}>{t}</div>;
+    const pick = (on: boolean): CSSProperties => ({
+      fontFamily: font,
+      fontSize: 8,
+      minWidth: 0,
+      padding: "9px 2px",
+      whiteSpace: "nowrap",
+      color: on ? "#ffffff" : "rgba(236,230,255,0.7)",
+      background: on ? "rgba(255,70,200,0.28)" : "rgba(255,255,255,0.05)",
+      border: `2px solid ${on ? PINK : "rgba(236,230,255,0.22)"}`,
+      boxShadow: on ? `inset 0 -3px 0 ${PINK}` : "none",
+      cursor: "pointer",
+    });
+    const row = (n: number): CSSProperties => ({ display: "grid", gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`, gap: 6 });
+    const lobby = (t: string, go: () => void) => (
+      <button
+        onClick={go}
+        style={{ fontFamily: font, fontSize: 10, minWidth: 0, padding: "12px 8px", color: "#3ce8f0", background: "rgba(60,232,240,0.08)", border: "2px solid #3ce8f0", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 10, whiteSpace: "nowrap" }}
+      >
+        {t}
+      </button>
+    );
     overlay = panel(
       <>
-        {title("YOUR RACER", `MAP: ${TRACKS[track]?.name ?? ""}`)}
-        <div style={{ display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap", justifyContent: "center", marginBottom: 10 }}>
-          <div style={{ flex: "none" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", gap: 10, marginBottom: 14 }}>
+          <button onClick={() => setScreen("menu")} style={{ justifySelf: "start", fontFamily: font, fontSize: 8, padding: "7px 8px", color: PALE, background: "none", border: "2px solid rgba(236,230,255,0.35)", cursor: "pointer", whiteSpace: "nowrap" }}>
+            ← MAPS
+          </button>
+          <div style={{ fontSize: 16, color: PINK, textShadow: `2px 2px 0 ${INK}`, whiteSpace: "nowrap" }}>YOUR RACER</div>
+          <div style={{ justifySelf: "end", fontSize: 7, lineHeight: 1.6, textAlign: "right", opacity: 0.8 }}>{TRACKS[track]?.name ?? ""}</div>
+        </div>
+        <div className="pk-racer">
+          <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", background: "rgba(0,0,0,0.35)", border: "2px solid rgba(236,230,255,0.14)", padding: "8px 6px 10px" }}>
             <CarSpin look={look} scale={2.1} />
-            <div style={{ fontSize: 6, textAlign: "center", opacity: 0.6, marginTop: 4 }}>DRAG TO SPIN</div>
-          </div>
-          <div style={{ flex: "1 1 220px", minWidth: 200, display: "grid", gap: 8 }}>
-            <div style={{ fontSize: 8, opacity: 0.8 }}>DRIVER</div>
-        <div style={{ display: "grid", gridTemplateColumns: `repeat(${DRIVERS.length}, 1fr)`, gap: 6 }} aria-label="Driver">
-          {DRIVERS.map((d) => (
-            <button
-              key={d.id}
-              onClick={() => pickDriver(d.id)}
-              aria-pressed={driver === d.id}
-              style={{
-                fontFamily: font,
-                fontSize: 7,
-                padding: "4px 2px 6px",
-                letterSpacing: 0,
-                whiteSpace: "nowrap",
-                display: "flex",
-                flexDirection: "column",
-                justifyContent: "flex-end",
-                color: driver === d.id ? INK : PALE,
-                background: driver === d.id ? PINK : "transparent",
-                border: `2px solid ${driver === d.id ? PINK : PALE}`,
-                boxShadow: driver === d.id ? `0 3px 0 ${PALE}` : "none",
-                cursor: "pointer",
-              }}
-            >
-              {portrait(d.id)}
-              {d.name}
+            <button onClick={() => setScreen("garage")} style={{ ...pick(false), color: PALE, padding: "9px 14px", marginTop: 12 }}>
+              PAINT YOUR CAR
             </button>
-          ))}
-        </div>
-            <div style={{ fontSize: 8, opacity: 0.8 }}>CAR</div>
-            <div style={{ display: "grid", gridTemplateColumns: `repeat(${CAR_MODELS.length}, 1fr)`, gap: 6 }} aria-label="Car">
-              {CAR_MODELS.map((m) => (
-                <span key={m.id} style={{ display: "grid" }}>
-                  {btn(m.name, () => pickCar(m.id), { dim: car !== m.id })}
-                </span>
-              ))}
+          </div>
+          <div style={{ display: "grid", gap: 12, alignContent: "space-between", minWidth: 0 }}>
+            <div>
+              {label("DRIVER")}
+              <div style={row(DRIVERS.length)} aria-label="Driver">
+                {DRIVERS.map((d) => (
+                  <button key={d.id} onClick={() => pickDriver(d.id)} aria-pressed={driver === d.id} style={{ ...pick(driver === d.id), fontSize: 6, letterSpacing: 0, padding: "4px 0 8px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", overflow: "hidden" }}>
+                    {portrait(d.id)}
+                    {d.name}
+                  </button>
+                ))}
+              </div>
             </div>
-            {btn("GARAGE: PAINT YOUR CAR", () => setScreen("garage"), { big: true })}
+            <div>
+              {label("CAR")}
+              <div style={row(CAR_MODELS.length)} aria-label="Car">
+                {CAR_MODELS.map((m) => (
+                  <button key={m.id} onClick={() => pickCar(m.id)} aria-pressed={car === m.id} style={pick(car === m.id)}>
+                    {m.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              {/* how good the computer racers are (solo races) */}
+              {label("COMPUTER RACERS")}
+              <div style={row(3)} aria-label="Difficulty">
+                {(["EASY", "MEDIUM", "HARD"] as Difficulty[]).map((d) => (
+                  <button key={d} onClick={() => pickDiff(d)} aria-pressed={diff === d} style={pick(diff === d)}>
+                    {d}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
-        {/* how good the computer racers are (solo races) */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8, marginBottom: 10 }} aria-label="Difficulty">
-          {(["EASY", "MEDIUM", "HARD"] as Difficulty[]).map((d) => (
-            <span key={d} style={{ display: "grid" }}>
-              {btn(d, () => pickDiff(d), { dim: diff !== d })}
-            </span>
-          ))}
-        </div>
-        {/* SINGLE PLAYER and MULTIPLAYER: a turquoise heading over each group of buttons (half as high as a button) */}
-        <div className="pk-modes" style={{ display: "grid", gap: 10 }}>
-          {group("SINGLE PLAYER")}
-          {btn("SOLO RACE", solo, { big: true, icon: "solo" })}
-          <div style={{ height: 6 }} />
-          {group("MULTIPLAYER")}
-          {btn("CREATE LOBBY", () => (setError(""), setScreen("create")), { big: true, icon: "create" })}
-          {btn("JOIN LOBBY", () => (setError(""), setScreen("join")), { big: true, icon: "join" })}
-          {btn("← BACK TO MAPS", () => setScreen("menu"), { dim: true })}
+        <div style={{ height: 2, background: "rgba(236,230,255,0.16)", margin: "16px 0" }} />
+        {btn("SOLO RACE", solo, { big: true, icon: "solo" })}
+        <div className="pk-friends">
+          {lobby("CREATE LOBBY", () => (setError(""), setScreen("create")))}
+          {lobby("JOIN LOBBY", () => (setError(""), setScreen("join")))}
         </div>
       </>,
       true,
     );
+  }
 
   // THE GARAGE: pick a part, pick a colour; the car turns on the turntable (drag it to look round)
   if (screen === "garage") {
@@ -1058,13 +1063,23 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
   return (
     <div style={{ position: "fixed", inset: 0, background: "#07060c", overflow: "hidden", touchAction: "none", userSelect: "none", fontFamily: font }} className="pk-root">
       <canvas ref={canvasRef} style={{ display: "block", width: "100%", height: "100%", imageRendering: "pixelated" }} aria-label="PINK KART" />
-      {!gameReady && (
-        <img
-          src={`/kart/preview-${TRACKS[track]?.id ?? "track1"}.webp`}
-          alt=""
-          draggable={false}
-          style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", imageRendering: "pixelated", pointerEvents: "none" }}
-        />
+      {/* WHILE THE MAPS ARE LOADING: a soft, dark version of the picked map with a small bar at the bottom. It fades out
+          when the game is there. (The little preview picture used to be blown up to the whole screen: giant pixels.) */}
+      {!loadGone && (
+        <div className="pk-load" aria-hidden="true" style={{ position: "absolute", inset: 0, overflow: "hidden", background: "#12041c", pointerEvents: "none", opacity: gameReady ? 0 : 1 }}>
+          <img
+            src={`/kart/preview-${TRACKS[track]?.id ?? "track1"}.webp`}
+            alt=""
+            draggable={false}
+            style={{ position: "absolute", left: "-6%", top: "-6%", width: "112%", height: "112%", objectFit: "cover", filter: "blur(26px) brightness(0.55) saturate(1.15)" }}
+          />
+          <div style={{ position: "absolute", left: "50%", bottom: 22, width: 130, marginLeft: -65, textAlign: "center", fontSize: 7, color: PALE }}>
+            <div style={{ marginBottom: 7 }}>WARMING UP</div>
+            <div style={{ height: 5, background: "rgba(0,0,0,0.5)", border: `1px solid ${PALE}`, overflow: "hidden" }}>
+              <div className="pk-load-bar" style={{ width: "40%", height: "100%", background: PINK }} />
+            </div>
+          </div>
+        </div>
       )}
       <GamepadBridge mode={() => gameRef.current?.padMode() ?? "menu"} font={font} />
       <BackToWorld font={font} />
@@ -1086,6 +1101,12 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
 @media (hover: none) and (pointer: coarse) { .pk-keys { display: none; } .pk-thumbs { display: block; }  .pk-menu-btn { display: none !important; } }
 /* PHONES: every menu box is shrunk until ALL of it fits on the screen (see the "fit" effect), so nothing needs scrolling.
    Sideways the wide boxes may use more of the screen's width. And no moving map behind the menus: a plain dark backdrop. */
+.pk-racer { display: grid; grid-template-columns: 226px minmax(0, 1fr); gap: 14px; }
+.pk-friends { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+@media (max-width: 540px) { .pk-racer, .pk-friends { grid-template-columns: minmax(0, 1fr); } }
+.pk-load { transition: opacity 0.6s ease; }
+.pk-load-bar { animation: pk-load 1.1s steps(8, end) infinite; }
+@keyframes pk-load { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 .pk-backdrop { display: none; }
 @media (hover: none) and (pointer: coarse) {
   .pk-panel { max-height: none !important; overflow: visible !important; padding: 12px !important; }
@@ -1093,19 +1114,10 @@ export default function PinkKart({ pixelFont }: { pixelFont: string }) {
 }
 @media (hover: none) and (pointer: coarse) and (orientation: landscape) {
   .pk-panel[data-wide] { width: min(800px, 90vw) !important; }
-  /* SINGLE PLAYER on the left, MULTIPLAYER on the right (side by side = a lower box = bigger letters) */
-  .pk-modes { grid-template-columns: 1fr 1fr; column-gap: 12px !important; row-gap: 8px !important; align-items: stretch; }
-  .pk-modes > :nth-child(1) { grid-column: 1; grid-row: 1; }
-  .pk-modes > :nth-child(2) { grid-column: 1; grid-row: 2; }
-  .pk-modes > :nth-child(3) { display: none; }
-  .pk-modes > :nth-child(4) { grid-column: 2; grid-row: 1; }
-  .pk-modes > :nth-child(5) { grid-column: 2; grid-row: 2; }
-  .pk-modes > :nth-child(6) { grid-column: 2; grid-row: 3; }
-  .pk-modes > :nth-child(7) { grid-column: 1; grid-row: 3; }
 }
 /* a sideways phone: the maps in 5 columns, so NEXT is on the screen without scrolling */
 @media (orientation: landscape) and (max-height: 520px) { .pk-maps { grid-template-columns: repeat(5, 1fr) !important; gap: 5px !important; } }
-@media (prefers-reduced-motion: reduce) { .pk-smoke, .pk-ember { animation: none; } }`}</style>
+@media (prefers-reduced-motion: reduce) { .pk-smoke, .pk-ember, .pk-load-bar { animation: none; } }`}</style>
       {/* phones: a plain backdrop behind the menus instead of the moving map (the maps show in the little pictures) */}
       {overlay && screen !== "none" && !inRace && <div className="pk-backdrop" />}
       <div ref={navRef} className="pk-nav" style={{ touchAction: "auto", userSelect: "text" }}>{overlay}</div>

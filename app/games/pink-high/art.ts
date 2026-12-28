@@ -2,10 +2,24 @@
 // Change a letter = change a pixel.
 export type Drawing = { rows: string[]; pal: Record<string, string> };
 
-export const P_BODY = [".BBBBB...", "BBBDBBB..", "BBBBBBB..", "BFFFFFB..", "BFAFAFB..", ".FFFFFJJE", ".TTTTT...", "FTTTTTF..", ".TTTTT..."];
+// PINKMANE with his spikes (B = his hair, D = the dark tips)
+export const P_BODY = [
+  ".....D...D.",
+  ".D...B..BB.",
+  "..B.BB.BB.D",
+  "D.BBBBBBBB.",
+  ".DBBBBBBB..",
+  "..BBBBBBB..",
+  "..BFFFFFB..",
+  "..BFAFAFB..",
+  "...FFFFFJJE",
+  "...TTTTT...",
+  "..FTTTTTF..",
+  "...TTTTT...",
+];
 export const P_FRAMES = [
-  [...P_BODY, ".A...A...", ".A...A..."],
-  [...P_BODY, ".A..A....", "..A..A..."],
+  [...P_BODY, "...A...A...", "...A...A..."],
+  [...P_BODY, "...A..A....", "....A..A..."],
 ];
 
 export const MOB_PICS: Record<string, Drawing> = {
