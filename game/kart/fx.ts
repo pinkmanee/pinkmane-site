@@ -22,7 +22,7 @@ type P = { x: number; y: number; h: number; vx: number; vy: number; vh: number; 
 // what the effects need to know about a kart (the game's own kart has all of these)
 export type FxKart = {
   x: number; y: number; a: number; speed: number; boost: number; spin: number; air: number; fall: number; alt: number;
-  roulette: number; finished: boolean; player: boolean; left: boolean; rev: number; stall: number; skin: number; steerVis?: number;
+  roulette: number; finished: boolean; player: boolean; left: boolean; rev: number; stall: number; skin: number; steerVis?: number; born?: number;
 };
 export type FxThing = { kind: string; x: number; y: number; alt: number; t: number; life: number; vx: number; vy: number; z: number };
 export type FxWorld = {
@@ -35,8 +35,10 @@ export type FxWorld = {
   colourOf: (k: FxKart) => RGB; // the racer's colour
   orangeFire: (k: FxKart) => boolean; // orange exhaust (everyone else: turquoise)
   onIce: (k: FxKart) => boolean;
+  fallAt: (k: FxKart) => { p: number; x: number; y: number; h: number }; // where a falling kart is
+  sea: string; // "water" / "smoke" when the void of this map is the sea
 };
-type Seen = { spin: number; air: number; boost: number; roulette: number; finished: boolean; acc: number; acc2: number };
+type Seen = { spin: number; air: number; boost: number; roulette: number; finished: boolean; acc: number; acc2: number; fall: number; born: number };
 
 const MAX = 520; // never more squares than this at once (phones)
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -56,6 +58,14 @@ export class KartFx {
   private calm = typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   /** how far the picture is pushed this frame (in game pixels) */
   shakeX = 0;
+  /** the picture is blown up this much while it shakes, so no empty edge shows */
+  shakeRoom = 0;
+  /** squares may sit on this fraction of a game pixel (2 = half pixels) */
+  fine = 1;
+  /** the visitor asked their device for less motion */
+  get still() {
+    return this.calm;
+  }
   shakeY = 0;
   /** 0..1: how hard you're boosting right now (eased), for the speed lines and the camera */
   kick = 0;
@@ -64,7 +74,7 @@ export class KartFx {
     this.ps.length = 0;
     this.seen = new WeakMap();
     this.things = new WeakSet();
-    this.shakeAmt = this.shakeX = this.shakeY = this.kick = 0;
+    this.shakeAmt = this.shakeX = this.shakeY = this.kick = this.shakeRoom = 0;
   }
 
   /** shake the screen: 1 = a nudge, 4 = a hit, 8 = a bomb next to you */
@@ -114,6 +124,7 @@ export class KartFx {
     if (this.shakeAmt < 0.35) this.shakeAmt = 0;
     this.shakeX = this.shakeAmt ? Math.round(rnd(-1, 1) * this.shakeAmt) : 0;
     this.shakeY = this.shakeAmt ? Math.round(rnd(-1, 1) * this.shakeAmt * 0.7) : 0;
+    this.shakeRoom = this.shakeAmt * 0.0056;
     const me = w.me;
     const boosting = !!me && me.boost > 0 && me.fall <= 0 && (w.state === "race" || w.state === "done");
     this.kick += ((boosting ? 1 : 0) - this.kick) * Math.min(1, (boosting ? 9 : 3.5) * dt);
@@ -127,7 +138,7 @@ export class KartFx {
       let s = this.seen.get(k);
       if (!s) {
         // first time this kart is seen: remember how it is, fire nothing
-        this.seen.set(k, { spin: k.spin, air: k.air, boost: k.boost, roulette: k.roulette, finished: k.finished, acc: 0, acc2: 0 });
+        this.seen.set(k, { spin: k.spin, air: k.air, boost: k.boost, roulette: k.roulette, finished: k.finished, acc: 0, acc2: 0, fall: k.fall, born: k.born ?? 0 });
         continue;
       }
       const close = k === me || near(k.x, k.y, 520);
@@ -160,6 +171,31 @@ export class KartFx {
         if (k.roulette > 0 && s.roulette <= 0 && close) this.burst(k.x, k.y, h0 + 10, 18, CONFETTI, 70, 150, 0.8, 2.2); // ITEM BOX
         if (k.finished && !s.finished && close) this.burst(k.x, k.y, h0 + 12, k === me ? 60 : 24, CONFETTI, 130, 220, 1.5, 2.8); // THE FINISH
       }
+      if (k.fall > 0 && s.fall <= 0 && close) {
+        // OVER THE EDGE: bits of road break off; on the sea a big splash (or a puff of smoke)
+        if (w.sea) {
+          const cols = w.sea === "water" ? ["#ffffff", "#b4f0ff", "#46b4ff", "#1e64dc"] : ["#dcd2e6", "#a096b4", "#ffffff"];
+          this.burst(k.x + cx * 14, k.y + cy * 14, 0, 46, cols, 62, 190, 1, 3.4);
+          this.burst(k.x + cx * 14, k.y + cy * 14, 0, 22, cols, 120, 24, 0.7, 3, true);
+        } else for (let i = 0; i < Math.round(16 * FX.bursts); i++) this.add(k.x + sx * rnd(-9, 9), k.y + sy * rnd(-9, 9), 0, cx * rnd(20, 90) + sx * rnd(-40, 40), cy * rnd(20, 90) + sy * rnd(-40, 40), rnd(10, 60), rnd(0.7, 1.2), rnd(2, 4), pick([css(w.colourOf(k)), "#ff46c8", "#48143a", "#ffffff"]), { g: 170, floor: false });
+        if (k === me) this.shake(2);
+      }
+      if (k.fall > 0.9 && close) {
+        // FALLING: a trail of light in the racer's colour is left behind in the air
+        const f = w.fallAt(k);
+        s.acc += 70 * FX.exhaust * dt;
+        while (s.acc >= 1) {
+          s.acc--;
+          this.add(f.x + rnd(-5, 5), f.y + rnd(-5, 5), f.h + rnd(2, 14), rnd(-8, 8), rnd(-8, 8), rnd(6, 26), rnd(0.4, 0.8), rnd(1.6, 3), pick([css(w.colourOf(k)), css(w.colourOf(k), 1, 90), "#ffffff"]), { drag: 1, floor: false });
+        }
+      }
+      if ((k.born ?? 0) <= 0 && s.born > 0 && k.fall <= 0) {
+        // PUT BACK: touches down in a ring of light
+        if (close) this.burst(k.x, k.y, 0.5, 22, [css(w.colourOf(k), 1, 60), "#ffffff"], 95, 16, 0.55, 2.8, true);
+        if (k === me) this.shake(2.2);
+      }
+      s.fall = k.fall;
+      s.born = k.born ?? 0;
       s.spin = k.spin;
       s.air = k.air;
       s.boost = k.boost;
@@ -274,7 +310,8 @@ export class KartFx {
       // (kept small even right in front of the camera: a few chunky pixels, never a block that hides your kart)
       const s = Math.max(1, Math.min(p.grow > 0 ? 8 : 5, Math.round(size * q.sc * FX.size)));
       b.fillStyle = p.col;
-      b.fillRect(Math.round(q.px - s / 2), Math.round(q.py - s / 2), s, s);
+      const n = this.fine;
+      b.fillRect(Math.round((q.px - s / 2) * n) / n, Math.round((q.py - s / 2) * n) / n, s, s);
     }
   }
 

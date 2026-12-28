@@ -25,8 +25,10 @@ export type Sfx =
   | "muted"
   | "stall";
 
-// how loud the effects are next to the music (0 - 1)
+// how loud the effects are with the FX slider all the way up (0 - 1)
 const SFX_VOLUME = 0.55;
+// where the FX slider (pause menu) starts for somebody who never touched it: 0.4 = 40%
+const FX_START = 0.4;
 // how loud the music is (on top of the main page's volume)
 const MUSIC_VOLUME = 0.75;
 
@@ -41,10 +43,14 @@ export class KartSound {
   private duck = 1;
   private pageVolume = 0.5;
   muted = false;
+  /** the FX slider in the pause menu: 0 - 1, remembered on this device */
+  fx = FX_START;
 
   constructor() {
     try {
       this.muted = localStorage.getItem("pinkmane-kart-sound") === "off";
+      const f = localStorage.getItem("pinkmane-kart-fx");
+      if (f !== null && !Number.isNaN(Number(f))) this.fx = Math.max(0, Math.min(1, Number(f)));
       const v = localStorage.getItem("pinkmane-volume");
       if (v !== null && !Number.isNaN(Number(v))) this.pageVolume = Math.max(0, Math.min(1, Number(v)));
     } catch {}
@@ -58,7 +64,7 @@ export class KartSound {
         if (!AC) return;
         this.ctx = new AC();
         this.out = this.ctx.createGain();
-        this.out.gain.value = this.muted ? 0 : SFX_VOLUME;
+        this.out.gain.value = this.fxLevel();
         this.out.connect(this.ctx.destination);
         // one second of white noise, reused for whooshes and bangs
         const len = this.ctx.sampleRate;
@@ -71,12 +77,29 @@ export class KartSound {
     } catch {}
   }
 
+  // (the slider is squared, because ears hear loudness that way: 50% really sounds like half)
+  private fxLevel() {
+    return this.muted ? 0 : SFX_VOLUME * this.fx * this.fx;
+  }
+
+  /** move the FX slider (0 - 1, in steps of 10%). Says whether it changed. */
+  setFx(v: number) {
+    const to = Math.round(Math.max(0, Math.min(1, v)) * 10) / 10;
+    if (to === this.fx) return false;
+    this.fx = to;
+    try {
+      localStorage.setItem("pinkmane-kart-fx", String(to));
+    } catch {}
+    if (this.out && this.ctx) this.out.gain.setTargetAtTime(this.fxLevel(), this.ctx.currentTime, 0.02);
+    return true;
+  }
+
   toggleMute() {
     this.muted = !this.muted;
     try {
       localStorage.setItem("pinkmane-kart-sound", this.muted ? "off" : "on");
     } catch {}
-    if (this.out && this.ctx) this.out.gain.setTargetAtTime(this.muted ? 0 : SFX_VOLUME, this.ctx.currentTime, 0.02);
+    if (this.out && this.ctx) this.out.gain.setTargetAtTime(this.fxLevel(), this.ctx.currentTime, 0.02);
     this.applyMusicVolume();
     return this.muted;
   }
@@ -117,7 +140,7 @@ export class KartSound {
         this.music?.pause();
         if (this.out && this.ctx) this.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02);
       } else {
-        if (this.out && this.ctx) this.out.gain.setTargetAtTime(this.muted ? 0 : SFX_VOLUME, this.ctx.currentTime, 0.02);
+        if (this.out && this.ctx) this.out.gain.setTargetAtTime(this.fxLevel(), this.ctx.currentTime, 0.02);
         if (this.wantMusic && this.ctx) void this.music?.play().catch(() => {});
       }
     } catch {}
