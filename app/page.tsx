@@ -6119,6 +6119,13 @@ activeGame === "rush" ? (
           box-shadow: 0 0 calc(var(--kick, 0) * 14px) calc(var(--kick, 0) * 4px) rgba(var(--hh-glow, 215, 239, 188), calc(var(--kick, 0) * 0.55));
         }
         /* Invisible buttons over the drawn ones; they flash pink when pressed */
+        /* WITH A MOUSE the drawn buttons are only a drawing: you can't click them and they don't light up (you play with the
+           keyboard or the mouse). The small music buttons at the bottom of the screen still work. */
+        @media (hover: hover) and (pointer: fine) {
+          .hh-hit:not(.hh-bar) {
+            visibility: hidden;
+          }
+        }
         .hh-hit {
           position: absolute;
           z-index: 2;

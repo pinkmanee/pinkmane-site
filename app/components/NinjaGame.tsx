@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { ScorePanel, type ScoreApi } from "./Scoreboard";
-import { attackOn } from "./ScoreAttack"; // a SCORE ATTACK round: one life, no shop upgrades (the same chances for everyone)
+import { attackOn } from "./ScoreAttack"; // a SCORE ATTACK round: one life
 
 import {
   type ShopRow,
@@ -34,7 +34,7 @@ import { buzz } from "../../game/buzz"; // the phone buzz on a hit (game/buzz.ts
 //   SPACE / OK / tap                                            = start / play again
 //   ESC / P, the II button (top right) or PAUSE on phones       = the pause menu: RESUME / RESTART / SHOP / GAME MENU
 // KIEF: every nug you chop gives kief (a golden nug = 5). It's saved and spent in the PINK SHOP (the same shop screen as the
-//   other games, see PinkShop.ts) on blade trails and upgrades. S / DOWN or tap SHOP on the start / game over screen.
+//   other games, see PinkShop.ts) on blade trails (looks only, nothing you buy makes the game easier). S / DOWN or tap SHOP on the start / game over screen.
 //   M = game sounds on / off, - and = = quieter / louder, or the speaker + slider in the top left corner
 // Slice 3 or more in one swipe = COMBO (bonus points). A GOLDEN NUG is rare and worth 5.
 // Let a nug fall without slicing it = you lose a life (3 lives). Slice a BOMB = game over straight away.
@@ -110,19 +110,11 @@ const BLADES: { id: BladeId; name: string; price: number; info: [string, string]
 ];
 // how long each blade's trail stays (seconds)
 const BLADE_LIFE: Partial<Record<BladeId, number>> = { smoke: 0.25, lightning: 0.09 };
-// UPGRADES: one price per level
-type UpId = "life" | "guard" | "gold" | "reach";
-const UPGRADES: { id: UpId; name: string; prices: number[]; info: [string, string] }[] = [
-  { id: "life", name: "EXTRA LIFE", prices: [80, 250], info: ["DROP ONE MORE NUG", "BEFORE IT'S GAME OVER"] },
-  { id: "guard", name: "BOMB GUARD", prices: [300], info: ["THE FIRST BOMB YOU CUT", "EACH GAME DOESN'T END IT"] },
-  { id: "gold", name: "GOLD RUSH", prices: [100, 250], info: ["GOLDEN NUGS COME MORE OFTEN", "X2 AT LEVEL 1, X3 AT LEVEL 2"] },
-  { id: "reach", name: "BIG BLADE", prices: [80, 200], info: ["YOUR BLADE CUTS A BIT WIDER", "EASIER TO HIT EVERYTHING"] },
-];
+// The shop used to sell upgrades too. They're gone; whoever bought some gets that kief back once (what each level had cost):
+const OLD_UPGRADES: Record<string, number[]> = { life: [80, 250], guard: [300], gold: [100, 250], reach: [80, 200] };
 const SHOP_ROWS: ShopRow[] = [
-  { kind: "head", label: "BLADES" },
+  { kind: "head", label: "TRAILS" },
   ...BLADES.map((b): ShopRow => ({ kind: "item", id: `blade:${b.id}`, name: b.name, prices: [b.price], wear: true, info: b.info })),
-  { kind: "head", label: "UPGRADES" },
-  ...UPGRADES.map((u): ShopRow => ({ kind: "item", id: `up:${u.id}`, name: u.name, prices: u.prices, info: u.info })),
   { kind: "back" },
 ];
 
@@ -273,11 +265,9 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       if (bgImg.width > 0) bg = bgImg;
     };
     bgImg.src = BG_IMAGE;
-    // (the GOLD RUSH upgrade makes golden nugs come 2x / 3x as often)
-    // SCORE ATTACK: one life and no shop upgrades, the same for everyone (up(...) is the level that counts right now)
+    // SCORE ATTACK: one life
     let fair = false;
-    const up = (k: UpId) => (fair ? 0 : lv[k]);
-    const weightOf = (i: number) => ITEMS[i].weight * (ITEMS[i].shiny ? 1 + up("gold") : 1);
+    const weightOf = (i: number) => ITEMS[i].weight;
     const pickItem = () => {
       let total = 0;
       for (let i = 0; i < ITEMS.length; i++) total += weightOf(i);
@@ -416,10 +406,6 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
         tone(1040, 2080, 0.2, "square", 0.06, 0.2);
       },
       no: () => tone(200, 120, 0.18, "square", 0.06),
-      guard: () => {
-        tone(900, 300, 0.18, "triangle", 0.09);
-        tone(1400, 700, 0.1, "square", 0.04, 0.03);
-      },
     };
 
     // ---------- best score ----------
@@ -443,14 +429,17 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
     // ---------- saved kief + shop ----------
     let bank = 0;
     let owned: string[] = []; // the blades you bought
-    const lv: Record<UpId, number> = { life: 0, guard: 0, gold: 0, reach: 0 };
+    let giveBack = 0;
     let blade: BladeId = "classic";
     try {
       bank = Math.max(0, Math.floor(Number(localStorage.getItem(BANK_KEY)) || 0));
       const d = JSON.parse(localStorage.getItem(SHOP_KEY) || "null") as { owned?: string[]; lv?: Record<string, number>; blade?: string } | null;
       if (d) {
         if (Array.isArray(d.owned)) owned = d.owned.filter((x) => typeof x === "string");
-        for (const u of UPGRADES) lv[u.id] = Math.max(0, Math.min(u.prices.length, Math.floor(Number(d.lv?.[u.id]) || 0)));
+        for (const k of Object.keys(OLD_UPGRADES)) {
+          const n = Math.max(0, Math.floor(Number(d.lv?.[k]) || 0));
+          OLD_UPGRADES[k].slice(0, n).forEach((price) => (giveBack += price));
+        }
         const b = BLADES.find((x) => x.id === d.blade);
         if (b && (b.price === 0 || owned.includes(`blade:${b.id}`))) blade = b.id;
       }
@@ -458,10 +447,14 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
     const saveShop = () => {
       try {
         localStorage.setItem(BANK_KEY, String(bank));
-        localStorage.setItem(SHOP_KEY, JSON.stringify({ owned, lv, blade }));
+        localStorage.setItem(SHOP_KEY, JSON.stringify({ owned, blade }));
       } catch {}
     };
-    const maxLives = () => (fair ? 2 : START_LIVES + lv.life);
+    if (giveBack > 0) {
+      bank += giveBack;
+      saveShop(); // (saved without the old upgrades, so it happens only once)
+    }
+    const maxLives = () => (fair ? 2 : START_LIVES);
 
     // ---------- game state ----------
     const pause = { on: false, row: 0 };
@@ -487,7 +480,6 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       why: "",
       newBest: false,
       kiefRun: 0, // kief chopped this game (saved at the end)
-      guard: 0, // bombs the BOMB GUARD can still stop this game
       stop: 0, // the tiny freeze after a cut (seconds left)
       slashes: [] as { x: number; y: number; ang: number; len: number; life: number }[], // the bright line where you cut
       stains: [] as { x: number; y: number; pic: HTMLCanvasElement; life: number; flip: number }[], // splashes on the wall
@@ -513,7 +505,6 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       s.score = 0;
       s.lives = maxLives();
       s.kiefRun = 0;
-      s.guard = up("guard");
       s.wave = 0;
       s.waveT = 0.6;
       s.queue = [];
@@ -669,15 +660,6 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
     };
     const explode = (t: Thing) => {
       t.done = true;
-      // BOMB GUARD upgrade: this bomb just pops
-      if (s.guard > 0) {
-        s.guard--;
-        sfx.guard();
-        s.shake = 0.3;
-        burst(t.x, t.y, 20, ["#6ae0ff", "#ffffff", YELLOW, INK], 90);
-        s.pops.push({ x: t.x, y: t.y - 12, text: "GUARDED!", life: 1, color: "#6ae0ff" });
-        return;
-      }
       // everything stands still for a moment, light breaks out of the bomb... and then it blows (see step)
       s.boom = { x: t.x, y: t.y, t: 0 };
       s.queue = [];
@@ -784,7 +766,7 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       if (len < 1.5) return; // (holding still doesn't cut)
       // (no sound for just moving your finger any more: only an actual cut makes a sound)
       const ang = Math.atan2(by - ay, bx - ax);
-      const reach = (touchRef.current ? CUT_REACH_TOUCH : CUT_REACH) + up("reach") * 1.5; // (+ the BIG BLADE upgrade)
+      const reach = (touchRef.current ? CUT_REACH_TOUCH : CUT_REACH);
       for (const t of s.things) {
         if (t.done) continue;
         const r = t.bomb ? BOMB_R : ITEMS[t.item].r;
@@ -836,16 +818,14 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       moneyName: "KIEF",
       icon: (c, x, y) => kiefIcon(c, x, y),
       level: (id) => {
-        const [kind, key] = id.split(":");
-        if (kind === "up") return lv[key as UpId] ?? 0;
+        const key = id.split(":")[1];
         return BLADES.find((b) => b.id === key)?.price === 0 || owned.includes(id) ? 1 : 0;
       },
       worn: (id) => id === `blade:${blade}`,
       buy: (id, price) => {
         bank -= price;
         const [kind, key] = id.split(":");
-        if (kind === "up") lv[key as UpId]++;
-        else {
+        if (kind === "blade") {
           owned.push(id);
           blade = key as BladeId;
         }
@@ -1413,43 +1393,7 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
         nugAndSwipe(key as BladeId);
         return;
       }
-      c.font = `8px ${fontFamily}`;
-      c.textAlign = "center";
-      c.textBaseline = "top";
-      if (key === "life") {
-        const n = maxLives() + (lv.life < 2 ? 1 : 0);
-        for (let i = 0; i < n; i++) drawX(Math.round(cx - (n - 1) * 6 + i * 12), Math.round(cy - 10), i === n - 1 && lv.life < 2 ? GREEN : "#5a4a6a");
-        c.fillStyle = GREEN;
-        c.fillText(lv.life < 2 ? "+1 LIFE" : "MAXED", cx, cy + 8);
-      } else if (key === "guard") {
-        drawBomb(cx, cy + 2);
-        for (let k = 0; k < 24; k++) {
-          const a = (k / 24) * Math.PI * 2 + t * 2;
-          c.fillStyle = k % 2 ? "#6ae0ff" : "#ffffff";
-          c.fillRect(Math.round(cx + Math.cos(a) * 18), Math.round(cy + 2 + Math.sin(a) * 18), 2, 2);
-        }
-      } else if (key === "gold") {
-        drawPic(nugs[ITEMS.length - 1].pic, cx, cy - 6, Math.sin(t * 2) * 0.3);
-        if (Math.floor(t * 6) % 2 === 0) {
-          c.fillStyle = "#ffffff";
-          c.fillRect(Math.round(cx + Math.cos(t * 4) * 12), Math.round(cy - 6 + Math.sin(t * 4) * 12), 1, 1);
-        }
-        c.fillStyle = YELLOW;
-        c.fillText(`X${Math.min(lv.gold + 2, 3)}`, cx, cy + 14);
-      } else if (key === "reach") {
-        nugAndSwipe(blade);
-        c.strokeStyle = "rgba(255,255,255,0.25)";
-        c.lineWidth = 8 + lv.reach * 3;
-        const sw = demoSwipe(b.x + 6, b.y + 10, b.w - 12, b.h - 24, t);
-        if (sw.pts.length > 1) {
-          c.beginPath();
-          c.moveTo(sw.pts[0].x, sw.pts[0].y);
-          for (const p of sw.pts) c.lineTo(p.x, p.y);
-          c.stroke();
-        }
-      } else {
-        nugAndSwipe(blade);
-      }
+      nugAndSwipe(blade);
     };
 
     // ---------- the game loop ----------
@@ -1710,7 +1654,6 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
           text(`${left}S`, W - 6, 4, left <= 10 && Math.floor(clock * 4) % 2 === 0 ? RED : GREEN, 16, "right");
         } else {
           for (let i = 0; i < ml; i++) drawX(W - 10 - i * 12, 9, i < ml - s.lives ? RED : "#5a4a6a");
-          if (s.guard > 0) drawBomb(W - 18 - ml * 12 - 52, 11, 0.55, false); // the BOMB GUARD is still there
         }
         if (!pause.on) drawPauseBtn();
         // how to play, during the first seconds
