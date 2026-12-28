@@ -909,13 +909,13 @@ export class KartGame {
   }
 
   private async load() {
-    const names = ["sky", "sky-void", "props", "itembox", "peak", "ring", "wings", "kart3d-mane", "ghostship", "tentacle", "speaker", "eq", "gate", "pillar", "smokering", "puff", "alp", "cave", "crystal", "pine", "goat", "bear", "cabin", "kart3d-tomb", "kart3d-bmp", "kart3d-bobo", "cactus", "skull", "devil", "icecrystal", "icegate", "icespeaker", "snowpine", "snowman", ...ITEMS.map((i) => `item-${i}`)];
+    const names = ["sky", "sky-void", "props", "itembox", "peak", "ring", "wings", "kart3d-mane", "ghostship", "tentacle", "speaker", "eq", "gate", "pillar", "smokering", "puff", "alp", "cave", "crystal", "pine", "tatrapine", "goat", "bear", "cabin", "kart3d-tomb", "kart3d-bmp", "kart3d-bobo", "cactus", "skull", "devil", "icecrystal", "icegate", "icespeaker", "snowpine", "snowman", ...ITEMS.map((i) => `item-${i}`)];
     const [packs] = await Promise.all([Promise.all(TRACKS.map((t) => this.loadTrack(t.id))), ...names.map((n) => this.loadImg(n)), this.loadTrip()]);
     this.packs = packs;
     for (const it of ITEMS) (this.img[`item-${it}`] as { pkRes?: number }).pkRes = this.img[`item-${it}`].width / 48;
     (this.img["props"] as { pkRes?: number }).pkRes = this.img["props"].height / 64;
     // FROZEN FREQUENCY's things are drawn at triple detail
-    for (const [n, h] of [["icecrystal", 96], ["icegate", 150], ["icespeaker", 84], ["snowpine", 80], ["snowman", 68], ["pine", 80]] as [string, number][]) (this.img[n] as { pkRes?: number }).pkRes = this.img[n].height / h;
+    for (const [n, h] of [["icecrystal", 96], ["icegate", 150], ["icespeaker", 84], ["snowpine", 80], ["snowman", 68], ["pine", 80], ["tatrapine", 80]] as [string, number][]) (this.img[n] as { pkRes?: number }).pkRes = this.img[n].height / h;
     this.useTrack(0);
     // kart colours
     // skin 0 = the drawing as it is, skins 1 - 7 = the same kart in another colour
@@ -3307,9 +3307,11 @@ export class KartGame {
         const ang = now / 5200 + d[3];
         list.push({ img: this.img["devil"], sx: (Math.floor(now / 110) % 3) * 48, sw: 48, sh: 80, x: d[0] + Math.cos(ang) * 160, y: d[1] + Math.sin(ang * 1.3) * 110, k: 1.15, lift: 0, flip: false, shadow: false });
       } else if (d[2] === "pine") {
-        // TATRA TRIP: sharp trees only (picture 3, the round one, isn't used). High up they have snow lying on them, low down none
-        const kind = [0, 1, 2, 0, 1, 2, 0, 4, 2, 1, 0][(d[0] * 7 + d[1] * 13) % 11], high = this.groundH(d[0], d[1]) + ((d[0] * 31 + d[1] * 17) % 120) > 330;
-        list.push({ img: this.img["pine"], sx: (kind + (high ? 5 : 0)) * 48, sw: 48, sh: 80, x: d[0], y: d[1], k: d[3] * 0.5, lift: -2, flip: d[0] % 2 === 0, shadow: false });
+        // TATRA TRIP: most are the layered trees with a band of snow on every layer (3 shapes). About 1 in 4 is one of the plainer
+        // pointy trees in between (never the round one), with snow on them high up
+        const n = (d[0] * 7 + d[1] * 13) % 11, other = [2, 5, 9].indexOf(n), high = this.groundH(d[0], d[1]) + ((d[0] * 31 + d[1] * 17) % 120) > 330;
+        if (other < 0) list.push({ img: this.img["tatrapine"], sx: [0, 1, 2, 0, 1][n % 5] * 48, sw: 48, sh: 80, x: d[0], y: d[1], k: d[3] * 0.5, lift: -2, flip: d[0] % 2 === 0, shadow: false });
+        else list.push({ img: this.img["pine"], sx: ([0, 1, 4][other] + (high ? 5 : 0)) * 48, sw: 48, sh: 80, x: d[0], y: d[1], k: d[3] * 0.5, lift: -2, flip: d[0] % 2 === 0, shadow: false });
       }
       else if (d[2] === "alp") list.push({ far: true, img: this.img["alp"], sx: 0, sw: 240, sh: 200, x: d[0], y: d[1], k: d[3] / 2.6, lift: -10, flip: d[0] % 2 === 0, shadow: false });
       else if (d[2] === "cave") list.push({ img: this.img["cave"], sx: beat < 0.2 ? 240 : 0, sw: 240, sh: 192, x: d[0], y: d[1], k: d[3] * 0.7, lift: 0, flip: false, shadow: false });
