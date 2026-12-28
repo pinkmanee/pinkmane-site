@@ -16,7 +16,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FullscreenBlinkButton } from "../../components/Fullscreen";
 import { GROUPS, PRACTICE, RADAR_LAUNCH, dailyPuzzle, groupOf, knownWord, radarDay, radarPoints, rankList, type Puzzle } from "../../../game/radar/words";
-import { finer } from "../../../game/dive/look"; // makes pixel art finer without blurring it
 import { Scope, angleOf } from "./scope"; // THE RADAR SCREEN
 
 const PINK = "#ff5fd2";
@@ -541,7 +540,7 @@ function drawDog(d: CanvasRenderingContext2D, t: number, mood: number, chill: bo
     }
   d.globalAlpha = 1;
 }
-// THE DOG, 4 TIMES AS FINE: drawn small like always, then every pixel is cut into smaller ones with round corners
+// THE DOG: drawn small, then blown up to fat pixels
 let smallDog: HTMLCanvasElement | null = null;
 function paintDog(d: CanvasRenderingContext2D, t: number, mood: number, chill: boolean, kind: number, coat: Coat) {
   if (!smallDog) {
@@ -554,7 +553,7 @@ function paintDog(d: CanvasRenderingContext2D, t: number, mood: number, chill: b
   drawDog(c, t, mood, chill, kind, coat);
   d.clearRect(0, 0, 336, 192);
   d.imageSmoothingEnabled = false;
-  d.drawImage(finer(smallDog, 2), 0, 0);
+  d.drawImage(smallDog, 0, 0, d.canvas.width, d.canvas.height); // (fat pixels, straight from the drawing)
 }
 // a still picture of a dog in a coat (for the shop)
 function DogPic({ coat, kind }: { coat: Coat; kind: number }) {
@@ -1009,7 +1008,7 @@ export default function PinkRadar({ pixelFont }: { pixelFont: string }) {
       const touch = live.current.phone;
       if (rc && c && rc.clientWidth > 0 && !document.hidden && (!touch || now - radarAt > 30)) {
         radarAt = now; // (a phone gets 30 pictures a second at double sharpness, a computer everything)
-        const Z = Math.min(touch ? 540 : 840, Math.round(rc.clientWidth * Math.min(touch ? 2 : 3, window.devicePixelRatio || 1)));
+        const Z = 126 * Math.max(2, Math.min(touch ? 5 : 7, Math.ceil((rc.clientWidth * Math.min(touch ? 2 : 3, window.devicePixelRatio || 1)) / 126))); // (whole fat pixels)
         if (rc.width !== Z) rc.width = rc.height = Z;
         (scope.current ??= new Scope()).draw(c, Z, t, { guesses: S.guesses, last: S.last, over: S.over, won: S.won, sel: S.sel, total: S.total, font: S.font, foes: S.foes, foeColors: FOE_COLORS, picked: S.picked, still });
       }

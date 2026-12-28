@@ -24,11 +24,13 @@ import {
   drawPauseMenu,
   pauseTapRow,
 } from "./PinkShop";
+import { Nug, Q, bombPicture, halo, splash } from "../../game/ninja/art"; // the nugs, the bomb and the splashes (all drawn by the game)
 import { buzz } from "../../game/buzz"; // the phone buzz on a hit (game/buzz.ts)
 
 // WEED NINJA: a weed slicing game. Weed nugs in all kinds of colours fly up from the bottom of the screen, you chop them in half
 // (and the kief falls out).
-//   DRAG the mouse (button held down) / SWIPE with your finger  = slice
+//   DRAG the mouse (button held down) / SWIPE with your fingers = slice (on phones every finger is its own blade, so use two!)
+// THE GIANT NUG: every now and then one huge nug floats up and time slows down. Cut it as often as you can: every cut = 1 point.
 //   SPACE / OK / tap                                            = start / play again
 //   ESC / P, the II button (top right) or PAUSE on phones       = the pause menu: RESUME / RESTART / SHOP / GAME MENU
 // KIEF: every nug you chop gives kief (a golden nug = 5). It's saved and spent in the PINK SHOP (the same shop screen as the
@@ -77,13 +79,22 @@ const BG_WOBBLE = 3; // how far the picture wobbles sideways (pixels, 0 = still)
 const START_LIVES = 3; // things you can drop before it's game over
 const GRAVITY = 150; // how fast things fall back down (bigger = faster game)
 const WAVE_GAP_START = 2.6; // seconds between two throws at the start (bigger = easier)
-const WAVE_GAP_MIN = 1.2; // ...and the shortest it ever gets
-const MAX_PER_WAVE = 6; // most things thrown up at once
+const WAVE_GAP_MIN = 1.1; // ...and the shortest it ever gets
+const MAX_PER_WAVE = 7; // most things thrown up at once
 const BOMB_FROM_WAVE = 4; // bombs start coming from this throw on
 const BOMB_CHANCE_MAX = 0.3; // the highest chance that a thrown thing is a bomb (0-1)
 const COMBO_MIN = 3; // slices in one swipe that count as a combo
 const CUT_REACH = 2; // how many pixels next to something still count as hitting it (bigger = easier)
 const CUT_REACH_TOUCH = 4; // ...on phones (a finger is less exact than a mouse)
+
+const HIT_STOP = 0.045; // the tiny freeze on every cut, in seconds (0 = off)
+// THE GIANT NUG
+const GIANT_FIRST = 7; // it comes after this many throws...
+const GIANT_EVERY = 11; // ...and then again after about this many
+const GIANT_TIME = 4; // seconds you get to cut it
+const GIANT_MAX = 60; // the most cuts that count
+const GIANT_R = 42; // how big it is
+const GIANT_SLOW = 0.25; // how slow everything else goes meanwhile
 
 // ---------- PINK SHOP ----------
 // BLADES: the trail your swipe leaves (price 0 = free)
@@ -119,7 +130,7 @@ const SHOP_ROWS: ShopRow[] = [
 // wide picture, the same shape as the other PSP games, so it fills the PINKMANE handheld screen
 const W = 320;
 const H = 150;
-const BOMB_R = 8; // how big the bomb counts as when you hit it
+const BOMB_R = 10; // how big the bomb counts as when you hit it
 
 // ---------- Colours ----------
 const PINK = "#ff5fd2";
@@ -139,7 +150,7 @@ type BudColors = { base: string; dark: string; light: string; hair: string; fros
 const ITEMS: { id: string; r: number; points: number; weight: number; colors: BudColors; inside: string; kief: string[]; shiny?: boolean }[] = [
   {
     id: "kush",
-    r: 8,
+    r: 10,
     points: 1,
     weight: 3,
     colors: { base: "#3ea83a", dark: "#1d6b2a", light: "#7dff6a", hair: "#ff8a1a", frost: "#e8ffe0" },
@@ -148,7 +159,7 @@ const ITEMS: { id: string; r: number; points: number; weight: number; colors: Bu
   },
   {
     id: "purple",
-    r: 8,
+    r: 10,
     points: 1,
     weight: 2,
     colors: { base: "#9a4cf0", dark: "#5a1fa0", light: "#d8a8ff", hair: "#ff8a1a", frost: "#f4e8ff" },
@@ -157,7 +168,7 @@ const ITEMS: { id: string; r: number; points: number; weight: number; colors: Bu
   },
   {
     id: "frost",
-    r: 7,
+    r: 9,
     points: 1,
     weight: 2,
     colors: { base: "#8fd88a", dark: "#3a8a3a", light: "#e8ffe0", hair: "#ffa23a", frost: "#ffffff" },
@@ -166,7 +177,7 @@ const ITEMS: { id: string; r: number; points: number; weight: number; colors: Bu
   },
   {
     id: "tangie",
-    r: 8,
+    r: 10,
     points: 1,
     weight: 2,
     colors: { base: "#e07a1a", dark: "#8a3a0c", light: "#ffc070", hair: "#ffe34a", frost: "#fff0d8" },
@@ -175,7 +186,7 @@ const ITEMS: { id: string; r: number; points: number; weight: number; colors: Bu
   },
   {
     id: "blueberry",
-    r: 7,
+    r: 9,
     points: 1,
     weight: 2,
     colors: { base: "#3a6ad8", dark: "#1a3a8a", light: "#8ab8ff", hair: "#ff8a1a", frost: "#e8f2ff" },
@@ -184,7 +195,7 @@ const ITEMS: { id: string; r: number; points: number; weight: number; colors: Bu
   },
   {
     id: "pinkkush",
-    r: 8,
+    r: 10,
     points: 1,
     weight: 2,
     colors: { base: "#e04ab8", dark: "#8a1f6a", light: "#ffa8e8", hair: "#ffe34a", frost: "#ffe8f8" },
@@ -193,7 +204,7 @@ const ITEMS: { id: string; r: number; points: number; weight: number; colors: Bu
   },
   {
     id: "gold",
-    r: 8,
+    r: 10,
     points: 5,
     weight: 0.25,
     colors: { base: "#ffd24a", dark: "#b8860b", light: "#fff3b0", hair: "#ff5fd2", frost: "#ffffff" },
@@ -203,119 +214,17 @@ const ITEMS: { id: string; r: number; points: number; weight: number; colors: Bu
   },
 ];
 
-// ---------- Pixel pictures (made once when the game opens, so drawing them is quick on phones) ----------
-function makeCanvas(w: number, h: number) {
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  return { c, g: c.getContext("2d")! };
-}
-// A small seeded random, so the pictures look the same every time
-function seeded(seed: number) {
-  let s = seed >>> 0;
-  return () => {
-    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-}
-// a 1 pixel black outline around everything drawn on the canvas
-function outline(c: HTMLCanvasElement) {
-  const g = c.getContext("2d")!;
-  const { width: w, height: h } = c;
-  const a = g.getImageData(0, 0, w, h).data;
-  const solid = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && a[(y * w + x) * 4 + 3] > 0;
-  g.fillStyle = INK;
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++)
-      if (!solid(x, y) && (solid(x - 1, y) || solid(x + 1, y) || solid(x, y - 1) || solid(x, y + 1))) g.fillRect(x, y, 1, 1);
-}
-// a bud: a lumpy ball made of small round lumps, with orange hairs and white crystals
-function buildBud(r: number, col: BudColors, seed: number) {
-  const S = r * 2 + 6;
-  const { c, g } = makeCanvas(S, S);
-  const rnd = seeded(seed);
-  const lumps: [number, number, number][] = [[0, 0, r * 0.72]];
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + rnd() * 0.5;
-    lumps.push([Math.cos(a) * r * 0.42, Math.sin(a) * r * 0.48, r * 0.48 + rnd() * r * 0.14]);
-  }
-  for (let y = 0; y < S; y++)
-    for (let x = 0; x < S; x++) {
-      const px = x + 0.5 - S / 2;
-      const py = y + 0.5 - S / 2;
-      if (!lumps.some(([lx, ly, lr]) => (px - lx) ** 2 + (py - ly) ** 2 <= lr * lr)) continue;
-      let color = px + py > r * 0.5 ? col.dark : px + py < -r * 0.6 ? col.light : col.base;
-      const n = rnd();
-      if (n < 0.07) color = col.hair;
-      else if (n < 0.15) color = col.frost;
-      else if (n < 0.25) color = col.light;
-      g.fillStyle = color;
-      g.fillRect(x, y, 1, 1);
-    }
-  outline(c);
-  return c;
-}
-// the bomb (don't cut it!): a black ball with a shine and a pink skull (the fuse + spark are drawn moving, in the game)
-function buildBomb() {
-  const r = 8;
-  const S = r * 2 + 4;
-  const { c, g } = makeCanvas(S, S);
-  for (let y = 0; y < S; y++)
-    for (let x = 0; x < S; x++) {
-      const px = x + 0.5 - S / 2;
-      const py = y + 0.5 - S / 2;
-      if (px * px + py * py > r * r) continue;
-      g.fillStyle = px + py > r * 0.5 ? "#0a0a10" : "#2a2a36";
-      g.fillRect(x, y, 1, 1);
-    }
-  const m = S / 2;
-  g.fillStyle = "#9a9ab0"; // the shine
-  g.fillRect(m - 4, m - 4, 2, 1);
-  g.fillRect(m - 4, m - 3, 1, 1);
-  g.fillStyle = "#ff5fd2"; // the skull
-  g.fillRect(m - 2, m - 3, 5, 3);
-  g.fillRect(m - 1, m, 3, 1);
-  g.fillStyle = "#2a2a36";
-  g.fillRect(m - 1, m - 2, 1, 1);
-  g.fillRect(m + 1, m - 2, 1, 1);
-  outline(c);
-  return c;
-}
-// cut a picture in two (top + bottom half, or left + right half when across = true), with the inside colour along the cut
-function splitPicture(img: HTMLCanvasElement, inside: string, across = false) {
-  const halves: HTMLCanvasElement[] = [];
-  const w = img.width;
-  const h = img.height;
-  const mid = Math.floor((across ? w : h) / 2);
-  for (const first of [true, false]) {
-    const { c, g } = makeCanvas(w, h);
-    g.drawImage(img, 0, 0);
-    if (across) {
-      if (first) g.clearRect(mid, 0, w - mid, h);
-      else g.clearRect(0, 0, mid, h);
-    } else if (first) g.clearRect(0, mid, w, h - mid);
-    else g.clearRect(0, 0, w, mid);
-    // the cut face: paint the line along the cut in the inside colour (only where there is something, not on the outline)
-    const line = first ? mid - 1 : mid;
-    const a = across ? g.getImageData(line, 0, 1, h).data : g.getImageData(0, line, w, 1).data;
-    const n = across ? h : w;
-    g.fillStyle = inside;
-    for (let i = 1; i < n - 1; i++)
-      if (a[i * 4 + 3] > 0 && a[(i - 1) * 4 + 3] > 0 && a[(i + 1) * 4 + 3] > 0) {
-        if (across) g.fillRect(line, i, 1, 1);
-        else g.fillRect(i, line, 1, 1);
-      }
-    halves.push(c);
-  }
-  return halves as [HTMLCanvasElement, HTMLCanvasElement];
-}
-
-type Thing = { x: number; y: number; vx: number; vy: number; rot: number; vr: number; item: number; bomb: boolean; done: boolean };
+type Thing = { x: number; y: number; vx: number; vy: number; rot: number; vr: number; item: number; bomb: boolean; done: boolean; puff: number };
 // kief: tiny dust that falls slowly out of a chopped nug and sparkles
 type Kief = { x: number; y: number; vx: number; vy: number; life: number; color: string };
-type Half = { x: number; y: number; vx: number; vy: number; rot: number; vr: number; item: number; side: 0 | 1 };
-type Particle = { x: number; y: number; vx: number; vy: number; life: number; color: string };
-type Popup = { x: number; y: number; text: string; life: number; color: string };
+// a piece of a cut nug: its own picture, cut exactly where your blade went through
+type Half = { x: number; y: number; vx: number; vy: number; rot: number; vr: number; item: number; side: 0 | 1; pic: HTMLCanvasElement; ang: number; off: number; age: number };
+type Pt = { x: number; y: number; t: number };
+// one finger (or the mouse) = one blade
+type Blade = { down: boolean; pts: Pt[]; ax: number; ay: number; inside: number; was: boolean; dx: number; dy: number; hitT: number };
+type Giant = { x: number; y: number; rot: number; hits: number; t: number; open: boolean; punch: number; item: number; marks: { x: number; y: number; ang: number; len: number; t: number }[] };
+type Particle = { x: number; y: number; vx: number; vy: number; life: number; color: string; size?: number };
+type Popup = { x: number; y: number; text: string; life: number; color: string; size?: number };
 type Mode = "ready" | "running" | "over";
 
 export default function NinjaGame({ actionSignal, fontFamily, muted, touch = false, beatRef }: Props) {
@@ -331,9 +240,9 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
   // what the pointer handlers below ask the game loop to do (x, y in game pixels)
   const api = useRef<{
     press: () => void;
-    down: (x: number, y: number) => void;
-    move: (x: number, y: number) => void;
-    up: () => void;
+    down: (id: number, x: number, y: number, first: boolean) => void;
+    move: (id: number, x: number, y: number) => void;
+    up: (id: number) => void;
   } | null>(null);
 
   // OK / A / Space from the page = start / play again
@@ -347,12 +256,16 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d")!;
+    ctx.setTransform(Q, 0, 0, Q, 0, 0); // everything below counts in game pixels, the real picture is Q times finer
     ctx.imageSmoothingEnabled = false;
 
     // ---------- pictures ----------
-    const pics = ITEMS.map((it, i) => buildBud(it.r, it.colors, 11 + i * 17));
-    const halfPics = pics.map((p, i) => splitPicture(p, ITEMS[i].inside));
-    const bombPic = buildBomb();
+    const nugs = ITEMS.map((it, i) => new Nug(it.r, it.colors, it.inside, 11 + i * 17));
+    const giants = [0, 1].map((i) => new Nug(GIANT_R, ITEMS[i].colors, ITEMS[i].inside, 11 + i * 17, 2));
+    const splashes = ITEMS.map((it, i) => [splash(46, it.colors.base, 3 + i * 7), splash(38, it.colors.light, 9 + i * 5)]);
+    const bombPic = bombPicture(BOMB_R);
+    const bombGlow = halo(46, "#ff1e46");
+    const giantGlow = halo(150, "#b6ff9e");
     // the background picture
     let bg: HTMLImageElement | null = null;
     const bgImg = new Image();
@@ -462,9 +375,32 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       },
       launch: () => tone(160, 260, 0.08, "triangle", 0.03),
       swish: () => noise(0.12, 0.22, 3200, 700),
-      chop: () => {
-        noise(0.09, 0.3, 1600, 400);
-        tone(320, 120, 0.1, "triangle", 0.06);
+      // a cut: the blade, a wet crunch, and a low thump. It goes up in pitch with every nug in the same combo
+      chop: (n = 0) => {
+        const up = Math.pow(1.09, Math.min(8, n));
+        noise(0.05, 0.42, 6200 * up, 2400);
+        noise(0.13, 0.42, 1500 * up, 260);
+        tone(210 * up, 62, 0.13, "sine", 0.2);
+        tone(1250 * up, 2300 * up, 0.045, "triangle", 0.03);
+      },
+      giantUp: () => {
+        tone(70, 240, 0.7, "sawtooth", 0.06);
+        noise(0.7, 0.25, 200, 1800);
+      },
+      giantCut: (n: number) => {
+        noise(0.07, 0.4, 3600, 700);
+        tone(150 + n * 6, 60, 0.12, "sine", 0.2);
+        tone(330 + n * 14, 340 + n * 14, 0.05, "square", 0.025);
+      },
+      giantPop: () => {
+        noise(0.6, 0.65, 2200, 90);
+        tone(140, 34, 0.5, "sine", 0.3);
+        [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f, 0.1, "square", 0.045, 0.08 + i * 0.06));
+      },
+      bombUp: () => noise(0.5, 0.14, 5200, 2600), // the fuse
+      fuse: () => {
+        tone(180, 1500, 0.7, "sawtooth", 0.05);
+        noise(0.7, 0.3, 400, 5000);
       },
       gold: () => [880, 1320, 1760].forEach((f, i) => tone(f, f, 0.07, "square", 0.05, i * 0.05)),
       combo: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.08, "square", 0.05, i * 0.06)),
@@ -539,7 +475,7 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       lives: START_LIVES,
       wave: 0, // how many throws so far
       waveT: 0, // seconds until the next throw
-      queue: [] as { at: number; bomb: boolean }[], // things waiting to be thrown up
+      queue: [] as { at: number; bomb: boolean; x: number }[], // things waiting to be thrown up
       things: [] as Thing[],
       halves: [] as Half[],
       parts: [] as Particle[],
@@ -552,9 +488,18 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       newBest: false,
       kiefRun: 0, // kief chopped this game (saved at the end)
       guard: 0, // bombs the BOMB GUARD can still stop this game
+      stop: 0, // the tiny freeze after a cut (seconds left)
+      slashes: [] as { x: number; y: number; ang: number; len: number; life: number }[], // the bright line where you cut
+      stains: [] as { x: number; y: number; pic: HTMLCanvasElement; life: number; flip: number }[], // splashes on the wall
+      warns: [] as { x: number; life: number }[], // the red ! where a bomb is about to come up
+      boom: null as null | { x: number; y: number; t: number }, // a bomb you cut, just before it blows
+      giant: null as null | Giant,
+      nextGiant: GIANT_FIRST,
     };
     // the blade: where the finger / mouse has been in the last moment (that's the trail you see)
-    const cut = { down: false, pts: [] as { x: number; y: number; t: number }[], swishT: 0, cut: 0, cutT: 0, cutX: 0, cutY: 0, ax: 0, ay: 0 };
+    const blades = new Map<number, Blade>(); // one per finger
+    const dropBlades = () => blades.clear();
+    const cut = { cut: 0, cutT: 0, cutX: 0, cutY: 0 }; // the combo you're in
     let clock = 0;
     let pauseClock = 0;
 
@@ -578,6 +523,13 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       s.kief = [];
       s.pops = [];
       s.misses = [];
+      s.stop = 0;
+      s.slashes = [];
+      s.stains = [];
+      s.warns = [];
+      s.boom = null;
+      s.giant = null;
+      s.nextGiant = zen ? 5 : GIANT_FIRST;
       s.why = "";
       s.newBest = false;
       cut.cut = 0;
@@ -589,7 +541,7 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       s.t = 0;
       s.why = why;
       s.queue = [];
-      cut.down = false;
+      dropBlades();
       // the kief from this game goes into your saved kief
       bank += s.kiefRun;
       saveShop();
@@ -612,7 +564,7 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
     };
 
     const burst = (x: number, y: number, n: number, colors: string[], power = 70) => {
-      if (s.parts.length > 300) return; // (keeps phones smooth)
+      if (s.parts.length > 260) return; // (keeps phones smooth)
       for (let i = 0; i < n; i++)
         s.parts.push({
           x,
@@ -621,17 +573,18 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
           vy: (Math.random() - 0.7) * power * 1.6,
           life: 0.35 + Math.random() * 0.45,
           color: colors[Math.floor(Math.random() * colors.length)],
+          size: Math.random() < 0.7 ? 2 : 1,
         });
     };
 
     // ---------- throwing things up ----------
-    const spawn = (bomb: boolean) => {
-      const x0 = 30 + Math.random() * (W - 60);
+    const spawn = (bomb: boolean, x0: number) => {
       const vy = -(150 + Math.random() * 50); // how high it goes
       const air = (-2 * vy) / GRAVITY; // seconds until it falls back down
       const vx = ((W / 2 - x0) / air) * (0.4 + Math.random() * 0.6) + (Math.random() - 0.5) * 20; // leans towards the middle
-      s.things.push({ x: x0, y: H + 14, vx, vy, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 5, item: pickItem(), bomb, done: false });
-      sfx.launch();
+      s.things.push({ x: x0, y: H + 20, vx, vy, rot: Math.random() * 6, vr: (Math.random() < 0.5 ? -1 : 1) * (1.6 + Math.random() * 3), item: pickItem(), bomb, done: false, puff: 0 });
+      if (bomb) sfx.bombUp();
+      else sfx.launch();
     };
     const waveGap = () => Math.max(WAVE_GAP_MIN, WAVE_GAP_START - s.wave * 0.05);
     const startWave = () => {
@@ -644,7 +597,10 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       for (let i = 0; i < n; i++) {
         const bomb = i > 0 && bombs < maxBombs && Math.random() < bombChance; // (the first one is never a bomb)
         if (bomb) bombs++;
-        s.queue.push({ at: clock + (together ? 0 : i * 0.22), bomb });
+        const x = 34 + Math.random() * (W - 68);
+        // (a bomb shows a red ! at the bottom first, so you see it coming)
+        s.queue.push({ at: clock + (together ? 0 : i * 0.22) + (bomb ? 0.4 : 0), bomb, x });
+        if (bomb) s.warns.push({ x, life: 0.75 });
       }
       s.waveT = waveGap();
     };
@@ -658,37 +614,49 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       const k = l2 > 0 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
       return Math.hypot(px - (ax + dx * k), py - (ay + dy * k));
     };
-    const chop = (t: Thing, ang: number) => {
+    const kiefFall = (x: number, y: number, n: number, colors: string[], spread: number) => {
+      if (s.kief.length > 420) return;
+      for (let i = 0; i < n; i++)
+        s.kief.push({
+          x: x + (Math.random() - 0.5) * spread,
+          y: y + (Math.random() - 0.5) * spread * 0.8,
+          vx: (Math.random() - 0.5) * 30,
+          vy: -10 - Math.random() * 25,
+          life: 1.4 + Math.random() * 1.4,
+          color: colors[Math.floor(Math.random() * colors.length)],
+        });
+    };
+    const chop = (t: Thing, ang: number, ax: number, ay: number) => {
       const it = ITEMS[t.item];
+      const nug = nugs[t.item];
       t.done = true;
-      // two halves fly apart, one each side of the cut
+      // two pieces, cut exactly where the blade went through, fly apart: one each side of the cut
       const nx = -Math.sin(ang);
       const ny = Math.cos(ang);
+      const off = Math.max(-it.r * 0.5, Math.min(it.r * 0.5, (ax - t.x) * nx + (ay - t.y) * ny));
       for (const side of [0, 1] as const) {
         const k = side === 0 ? -1 : 1;
         s.halves.push({
-          x: t.x + nx * k * 2,
-          y: t.y + ny * k * 2,
-          vx: t.vx * 0.6 + nx * k * 28,
-          vy: Math.min(t.vy, 0) * 0.5 + ny * k * 28 - 10,
-          rot: ang, // the cut line follows your swipe
-          vr: k * (2 + Math.random() * 2),
+          x: t.x,
+          y: t.y,
+          vx: t.vx * 0.5 + nx * k * 46 + Math.cos(ang) * 16,
+          vy: Math.min(t.vy, 0) * 0.35 + ny * k * 46 + Math.sin(ang) * 16 - 22,
+          rot: 0,
+          vr: k * (2.4 + Math.random() * 2.6),
           item: t.item,
           side,
+          pic: nug.slice(t.rot, ang, off, side),
+          ang,
+          off,
+          age: 0,
         });
       }
-      burst(t.x, t.y, 8, [it.colors.base, it.colors.light, it.colors.hair]);
-      // the kief falls out: fine dust that drifts down slowly
-      if (s.kief.length < 400)
-        for (let i = 0; i < 22; i++)
-          s.kief.push({
-            x: t.x + (Math.random() - 0.5) * 8,
-            y: t.y + (Math.random() - 0.5) * 6,
-            vx: (Math.random() - 0.5) * 30,
-            vy: -10 - Math.random() * 25,
-            life: 1.4 + Math.random() * 1.4,
-            color: it.kief[Math.floor(Math.random() * it.kief.length)],
-          });
+      s.stop = Math.max(s.stop, HIT_STOP);
+      s.slashes.push({ x: t.x + nx * off, y: t.y + ny * off, ang, len: it.r * 5.2, life: 0.2 });
+      if (s.stains.length > 7) s.stains.shift();
+      s.stains.push({ x: t.x, y: t.y, pic: splashes[t.item][Math.random() < 0.5 ? 0 : 1], life: 2.4, flip: Math.random() * 6.28 });
+      burst(t.x, t.y, 15, [it.colors.base, it.colors.light, it.colors.dark, it.inside, it.colors.hair], 85);
+      kiefFall(t.x, t.y, 22, it.kief, 8); // the kief falls out: fine dust that drifts down slowly
       s.score += it.points;
       s.kiefRun += it.points;
       if (it.points > 1) s.pops.push({ x: t.x, y: t.y - 12, text: `+${it.points}`, life: 0.8, color: it.shiny ? YELLOW : GREEN });
@@ -696,7 +664,7 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       cut.cutT = clock;
       cut.cutX = t.x;
       cut.cutY = t.y;
-      sfx.chop();
+      sfx.chop(cut.cut - 1);
       if (it.shiny) sfx.gold();
     };
     const explode = (t: Thing) => {
@@ -710,15 +678,108 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
         s.pops.push({ x: t.x, y: t.y - 12, text: "GUARDED!", life: 1, color: "#6ae0ff" });
         return;
       }
+      // everything stands still for a moment, light breaks out of the bomb... and then it blows (see step)
+      s.boom = { x: t.x, y: t.y, t: 0 };
+      s.queue = [];
+      s.warns = [];
+      dropBlades();
+      sfx.fuse();
+    };
+    const blow = () => {
+      const b = s.boom!;
+      s.boom = null;
       sfx.boom();
+      buzz("end");
       s.shake = 0.6;
       s.flash = 1;
-      burst(t.x, t.y, 40, ["#ffffff", YELLOW, "#ff7a1a", RED, INK], 120);
+      burst(b.x, b.y, 60, ["#ffffff", YELLOW, "#ff7a1a", RED, INK], 150);
       gameOver("BOOM!");
     };
+
+    // ---------- THE GIANT NUG ----------
+    const giantUp = () => {
+      s.giant = { x: W / 2, y: H + 60, rot: 0, hits: 0, t: 0, open: false, punch: 0, item: Math.random() < 0.5 ? 0 : 1, marks: [] };
+      s.nextGiant = s.wave + (zen ? 8 : GIANT_EVERY) + Math.floor(Math.random() * 4);
+      sfx.giantUp();
+    };
+    const giantHit = (x: number, y: number, ang: number) => {
+      const g = s.giant!;
+      const it = ITEMS[g.item];
+      g.hits++;
+      g.punch = 1;
+      g.marks.push({ x: (x - g.x) * 0.55, y: (y - g.y) * 0.55, ang, len: GIANT_R * (0.9 + Math.random() * 0.5), t: 0 });
+      if (g.marks.length > 16) g.marks.shift();
+      s.slashes.push({ x, y, ang, len: 74, life: 0.16 });
+      if (s.slashes.length > 10) s.slashes.shift();
+      s.stop = Math.max(s.stop, 0.022);
+      s.shake = Math.max(s.shake, 0.07);
+      burst(x, y, 6, [it.colors.base, it.colors.light, it.inside, it.colors.hair], 95);
+      kiefFall(x, y, 9, it.kief, 22);
+      sfx.giantCut(g.hits);
+      if (g.hits >= GIANT_MAX) g.t = GIANT_TIME;
+    };
+    // a finger inside the giant nug: going in = a cut, turning round = a cut, and a long way through it = another one
+    const cutGiant = (b: Blade, ax: number, ay: number, bx: number, by: number) => {
+      const g = s.giant;
+      if (!g || !g.open) return;
+      const len = Math.hypot(bx - ax, by - ay);
+      if (len < 1) return;
+      const hit = segDist(g.x, g.y, ax, ay, bx, by) < GIANT_R * 0.92;
+      if (!hit) {
+        b.was = false;
+        b.inside = 0;
+        return;
+      }
+      const dx = (bx - ax) / len;
+      const dy = (by - ay) / len;
+      b.inside += len;
+      const turned = b.inside > 9 && dx * b.dx + dy * b.dy < -0.2;
+      if ((!b.was || turned || b.inside > GIANT_R * 1.5) && clock - b.hitT > 0.055) {
+        b.was = true;
+        b.inside = 0;
+        b.dx = dx;
+        b.dy = dy;
+        b.hitT = clock;
+        giantHit(Math.max(g.x - 30, Math.min(g.x + 30, bx)), Math.max(g.y - 30, Math.min(g.y + 30, by)), Math.atan2(dy, dx));
+      }
+    };
+    const giantEnd = () => {
+      const g = s.giant!;
+      s.giant = null;
+      s.waveT = 1;
+      if (g.hits === 0) return; // (you didn't touch it: it's just gone)
+      const it = ITEMS[g.item];
+      s.score += g.hits;
+      s.kiefRun += g.hits;
+      s.shake = 0.35;
+      s.stop = 0.09;
+      sfx.giantPop();
+      buzz("soft");
+      const pic = giants[g.item];
+      // it falls apart along your last few cuts
+      for (let i = 0; i < 3; i++) {
+        const a = (g.marks[g.marks.length - 1 - i]?.ang ?? 0) + i * 1.05;
+        for (const side of [0, 1] as const) {
+          const k = side === 0 ? -1 : 1;
+          const small = nugs[g.item];
+          if (i === 0) {
+            s.halves.push({ x: g.x, y: g.y, vx: -Math.sin(a) * k * 60, vy: Math.cos(a) * k * 60 - 40, rot: 0, vr: k * 1.6, item: -1 - g.item, side, pic: pic.slice(giantRot(g), a, 0, side), ang: a, off: 0, age: 0 });
+          } else
+            s.halves.push({ x: g.x + (Math.random() - 0.5) * 40, y: g.y + (Math.random() - 0.5) * 40, vx: (Math.random() - 0.5) * 190, vy: -60 - Math.random() * 70, rot: 0, vr: k * 5, item: g.item, side, pic: small.slice(i * 2, a, 0, side), ang: a, off: 0, age: 0 });
+        }
+      }
+      burst(g.x, g.y, 70, [it.colors.base, it.colors.light, it.colors.dark, it.inside, it.colors.hair], 170);
+      kiefFall(g.x, g.y, 150, it.kief, 80);
+      for (let i = 0; i < 3; i++) s.stains.push({ x: g.x + (i - 1) * 46, y: g.y + (Math.random() - 0.5) * 40, pic: splashes[g.item][i % 2], life: 2.4, flip: i * 2 });
+      s.slashes = [];
+      s.pops.push({ x: W / 2, y: 58, text: `${g.hits} CUTS!`, life: 1.8, color: "#ffffff", size: 16 });
+      s.pops.push({ x: W / 2, y: 78, text: `+${g.hits}`, life: 1.8, color: YELLOW, size: 16 });
+    };
+    const giantRot = (g: Giant) => Math.sin(g.rot * 1.4) * 0.35;
     // the blade moved from (ax, ay) to (bx, by): anything on that line gets chopped
-    const cutBetween = (ax: number, ay: number, bx: number, by: number) => {
-      if (s.mode !== "running" || pause.on) return;
+    const cutBetween = (b: Blade, ax: number, ay: number, bx: number, by: number) => {
+      if (s.mode !== "running" || pause.on || s.boom) return;
+      cutGiant(b, ax, ay, bx, by);
       const len = Math.hypot(bx - ax, by - ay);
       if (len < 1.5) return; // (holding still doesn't cut)
       // (no sound for just moving your finger any more: only an actual cut makes a sound)
@@ -727,20 +788,20 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       for (const t of s.things) {
         if (t.done) continue;
         const r = t.bomb ? BOMB_R : ITEMS[t.item].r;
-        // (the BIG BLADE upgrade only reaches further for nugs: it must not make bombs easier to hit)
-        if (segDist(t.x, t.y, ax, ay, bx, by) > r + (t.bomb ? reach - up("reach") * 1.5 : reach)) continue;
+        // (nugs count a bit before you touch them, bombs only when you really go through them)
+        if (segDist(t.x, t.y, ax, ay, bx, by) > (t.bomb ? r - 1 : r + reach)) continue;
         if (t.bomb) {
           explode(t);
           return;
         }
-        chop(t, ang);
+        chop(t, ang, ax, ay);
       }
     };
 
     // ---------- FX speaker + slider (top left) and the pause button (top right) ----------
     const FX_SLIDER = { x: 4, top: 18, bottom: 58 };
     const PAUSE_BTN = { x: W - 88, y: 2, w: 16, h: 13 }; // (left of the lives, which can be up to 5 now)
-    let fxDrag = false;
+    let fxDrag = -1; // the finger that holds the slider (-1 = none)
     const fxHit = (x: number, y: number) => {
       if (shop.open) return null;
       if (x < 16 && y < 14) return "icon";
@@ -754,8 +815,7 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       if (s.mode !== "running") return;
       pause.on = on;
       pause.row = 0;
-      cut.down = false;
-      cut.pts = [];
+      dropBlades();
       sfx.click();
     };
 
@@ -764,7 +824,7 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       shop.open = true;
       shop.from = from;
       shop.ui.msg = "";
-      cut.down = false;
+      dropBlades();
       sfx.click();
     };
     const closeShop = () => {
@@ -816,8 +876,10 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       s.things = [];
       s.halves = [];
       s.misses = [];
-      cut.down = false;
-      cut.pts = [];
+      s.boom = null;
+      s.giant = null;
+      s.warns = [];
+      dropBlades();
       // then leave to the PSP game list, the same way VOID's pause HOME does
       // (one tiny wait, so the page is listening when the key arrives)
       window.setTimeout(() => {
@@ -852,7 +914,8 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
     };
     api.current = {
       press,
-      down: (x, y) => {
+      down: (id, x, y, first) => {
+        if (!first && (s.mode !== "running" || shop.open || pause.on)) return; // (menus listen to one finger)
         if (shop.open) {
           if (shopTap(SHOP_ROWS, shop.ui, shopHooks, x, y) === "close") closeShop();
           return;
@@ -865,7 +928,7 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
           return;
         }
         if (hit === "slider") {
-          fxDrag = true;
+          fxDrag = id;
           fxFromY(y);
           return;
         }
@@ -887,25 +950,24 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
           else press();
           return;
         }
-        cut.down = true;
-        cut.ax = x;
-        cut.ay = y;
-        cut.pts = [{ x, y, t: clock }];
+        blades.set(id, { down: true, pts: [{ x, y, t: clock }], ax: x, ay: y, inside: 0, was: false, dx: 0, dy: 0, hitT: -1 });
       },
-      move: (x, y) => {
-        if (fxDrag) {
+      move: (id, x, y) => {
+        if (fxDrag === id) {
           fxFromY(y);
           return;
         }
-        if (!cut.down) return;
+        const b = blades.get(id);
+        if (!b || !b.down) return;
         // cut from where the blade last cut to here. Tiny moves add up (a slow drag on a fast phone screen is many
         // moves of under a pixel each: one by one they were all thrown away, so a slow swipe cut nothing)
-        if (Math.hypot(x - cut.ax, y - cut.ay) >= 1.5) {
-          cutBetween(cut.ax, cut.ay, x, y);
-          cut.ax = x;
-          cut.ay = y;
+        if (Math.hypot(x - b.ax, y - b.ay) >= 1.5) {
+          cutBetween(b, b.ax, b.ay, x, y);
+          b.ax = x;
+          b.ay = y;
         }
-        cut.pts.push({ x, y, t: clock });
+        const tip = b.pts[b.pts.length - 1];
+        if (!tip || Math.hypot(x - tip.x, y - tip.y) > 0.6) b.pts.push({ x, y, t: clock });
         // the FIRE and GOLD blades throw a few sparks
         if ((blade === "fire" || blade === "gold") && Math.random() < 0.35 && s.parts.length < 300)
           s.parts.push({
@@ -917,12 +979,13 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
             color: blade === "fire" ? (Math.random() < 0.5 ? "#ffd24a" : "#ff7a1a") : Math.random() < 0.5 ? "#ffffff" : "#c8ccd8",
           });
       },
-      up: () => {
-        if (fxDrag) {
-          fxDrag = false;
+      up: (id) => {
+        if (fxDrag === id) {
+          fxDrag = -1;
           sfx.click(); // a little test sound at the new volume
         }
-        cut.down = false;
+        const b = blades.get(id);
+        if (b) b.down = false; // (its trail still fades out)
       },
     };
 
@@ -985,7 +1048,7 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
     // switching apps / tabs pauses the game
     const onHidden = () => {
       if (!document.hidden) return;
-      cut.down = false;
+      dropBlades();
       if (s.mode === "running" && !pause.on) {
         pause.on = true;
         pause.row = 0;
@@ -1005,12 +1068,40 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       ctx.fillText(str, Math.round(x), Math.round(y));
     };
     // a picture, turned around its middle
-    const drawPic = (img: HTMLCanvasElement, x: number, y: number, rot: number) => {
+    const px = (v: number) => Math.round(v * Q) / Q; // onto a real pixel
+    const drawPic = (img: HTMLCanvasElement, x: number, y: number, rot = 0, size = 1) => {
+      const w = (img.width / Q) * size;
+      const h = (img.height / Q) * size;
+      if (!rot) {
+        ctx.drawImage(img, px(x - w / 2), px(y - h / 2), w, h);
+        return;
+      }
       ctx.save();
-      ctx.translate(Math.round(x), Math.round(y));
+      ctx.translate(px(x), px(y));
       ctx.rotate(rot);
-      ctx.drawImage(img, -Math.floor(img.width / 2), -Math.floor(img.height / 2));
+      ctx.drawImage(img, -w / 2, -h / 2, w, h);
       ctx.restore();
+    };
+    // a piece of a nug, with the pale cut side opening up while it turns
+    const drawHalf = (h: Half) => {
+      ctx.save();
+      ctx.translate(px(h.x), px(h.y));
+      ctx.rotate(h.rot);
+      const w = h.pic.width / Q;
+      ctx.drawImage(h.pic, -w / 2, -w / 2, w, w);
+      ctx.restore();
+    };
+    // the bright line of a cut: a long thin shape, sharp at both ends
+    const drawSlash = (x: number, y: number, ang: number, len: number, wide: number, color: string) => {
+      const c = Math.cos(ang);
+      const n = Math.sin(ang);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x - (c * len) / 2, y - (n * len) / 2);
+      ctx.lineTo(x - n * wide, y + c * wide);
+      ctx.lineTo(x + (c * len) / 2, y + (n * len) / 2);
+      ctx.lineTo(x + n * wide, y - c * wide);
+      ctx.fill();
     };
 
     const drawThing = (t: Thing) => {
@@ -1019,29 +1110,47 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
         return;
       }
       const it = ITEMS[t.item];
-      drawPic(pics[t.item], t.x, t.y, t.rot);
+      drawPic(nugs[t.item].pic, t.x, t.y, t.rot);
       // the golden bud sparkles
       if (it.shiny && Math.floor(clock * 6 + t.x) % 3 === 0) {
         ctx.fillStyle = "#ffffff";
         const a = clock * 4 + t.x;
-        ctx.fillRect(Math.round(t.x + Math.cos(a) * 11), Math.round(t.y + Math.sin(a) * 11), 1, 1);
+        ctx.fillRect(Math.round(t.x + Math.cos(a) * 12), Math.round(t.y + Math.sin(a) * 12), 1, 1);
         ctx.fillRect(Math.round(t.x - Math.cos(a) * 9), Math.round(t.y - Math.sin(a) * 9), 1, 1);
       }
     };
 
     // the bomb, with its fuse and a spark that flickers
-    const drawBomb = (bx: number, by: number) => {
-      drawPic(bombPic, bx, by, 0);
-      const x = Math.round(bx);
-      const y = Math.round(by) - BOMB_R;
-      ctx.fillStyle = "#8a6a3a";
-      ctx.fillRect(x + 1, y - 2, 1, 2);
-      ctx.fillRect(x + 2, y - 3, 1, 1);
-      const on = Math.floor(clock * 20) % 2 === 0;
+    const drawBomb = (bx: number, by: number, size = 1, glow = true) => {
+      if (glow) {
+        // a red light around it that breathes slowly
+        ctx.globalAlpha = Math.sin(clock * 6) > 0 ? 0.9 : 0.6;
+        drawPic(bombGlow, bx, by);
+        ctx.globalAlpha = 1;
+      }
+      ctx.save();
+      ctx.translate(px(bx), px(by));
+      if (size !== 1) ctx.scale(size, size);
+      const w = bombPic.width;
+      ctx.drawImage(bombPic, -w / 2, -w / 2);
+      const y = -BOMB_R - 3;
+      ctx.fillStyle = "#8a6a3a"; // the fuse
+      ctx.fillRect(1, y - 2, 2, 2);
+      ctx.fillRect(3, y - 4, 2, 2);
+      const on = Math.floor(clock * 8) % 2 === 0; // the spark
       ctx.fillStyle = on ? "#ffffff" : YELLOW;
-      ctx.fillRect(x + 2, y - 5, 2, 2);
-      ctx.fillStyle = on ? "#ff7a1a" : "#ffffff";
-      ctx.fillRect(x + 4 - (Math.floor(clock * 30) % 3), y - 6 + (Math.floor(clock * 25) % 2), 1, 1);
+      ctx.fillRect(4, y - 7, 3, 3);
+      ctx.fillStyle = "#ff7a1a";
+      if (on) {
+        ctx.fillRect(5, y - 9, 1, 1);
+        ctx.fillRect(2, y - 6, 1, 1);
+        ctx.fillRect(8, y - 6, 1, 1);
+      } else {
+        ctx.fillRect(3, y - 8, 1, 1);
+        ctx.fillRect(7, y - 8, 1, 1);
+        ctx.fillRect(8, y - 4, 1, 1);
+      }
+      ctx.restore();
     };
 
     // a little X (lives, and where something was dropped)
@@ -1125,7 +1234,7 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       const { x: sx, top, bottom } = FX_SLIDER;
       const vol = fxOn ? fxVol : 0;
       const knobY = Math.round(bottom - vol * (bottom - top));
-      ctx.globalAlpha = fxDrag ? 1 : 0.75;
+      ctx.globalAlpha = fxDrag >= 0 ? 1 : 0.75;
       ctx.fillStyle = INK;
       ctx.fillRect(sx - 1, top - 1, 5, bottom - top + 2);
       ctx.fillStyle = "#6e6478";
@@ -1154,24 +1263,57 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
     // a blade trail in one of the BLADE styles. pts = oldest ... newest
     const drawBladeWith = (c: CanvasRenderingContext2D, style: BladeId, pts: { x: number; y: number }[]) => {
       if (pts.length < 2) return;
-      c.lineCap = "round";
-      c.lineJoin = "round";
       const n = pts.length;
       const kick = beatKick();
-      const seg = (i: number, color: string, width: number) => {
-        c.strokeStyle = color;
-        c.lineWidth = width;
+      // the blade is one smooth shape: thin at the old end, fat near your finger, and a sharp tip
+      const nx: number[] = [];
+      const ny: number[] = [];
+      for (let i = 0; i < n; i++) {
+        const a = pts[Math.max(0, i - 1)];
+        const b = pts[Math.min(n - 1, i + 1)];
+        const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+        nx.push(-(b.y - a.y) / l);
+        ny.push((b.x - a.x) / l);
+      }
+      const wide = (i: number) => {
+        const k = i / (n - 1);
+        return k < 0.82 ? Math.pow(k / 0.82, 0.8) : (1 - k) / 0.18;
+      };
+      const shape = (w: number, color: string, wob = 0) => {
+        c.fillStyle = color;
         c.beginPath();
-        c.moveTo(pts[i - 1].x, pts[i - 1].y);
-        c.lineTo(pts[i].x, pts[i].y);
-        c.stroke();
+        c.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < n; i++) {
+          const q = wide(i) * w + (wob && i < n - 1 ? Math.random() * wob : 0);
+          c.lineTo(pts[i].x + nx[i] * q, pts[i].y + ny[i] * q);
+        }
+        for (let i = n - 1; i > 0; i--) {
+          const q = wide(i) * w + (wob && i < n - 1 ? Math.random() * wob : 0);
+          c.lineTo(pts[i].x - nx[i] * q, pts[i].y - ny[i] * q);
+        }
+        c.fill();
+      };
+      // the same shape in pieces, each piece its own colour
+      const pieces = (w: number, color: (i: number) => string) => {
+        for (let i = 1; i < n; i++) {
+          const a = wide(i - 1) * w;
+          const b = wide(i) * w;
+          c.fillStyle = color(i);
+          c.beginPath();
+          c.moveTo(pts[i - 1].x + nx[i - 1] * a, pts[i - 1].y + ny[i - 1] * a);
+          c.lineTo(pts[i].x + nx[i] * b, pts[i].y + ny[i] * b);
+          c.lineTo(pts[i].x - nx[i] * b, pts[i].y - ny[i] * b);
+          c.lineTo(pts[i - 1].x - nx[i - 1] * a, pts[i - 1].y - ny[i - 1] * a);
+          c.fill();
+        }
       };
       if (style === "lightning") {
-        // a jagged zap that jumps around every frame
-        const zig = pts.map((p, i) => ({ x: p.x + (i > 0 && i < n - 1 ? (Math.random() - 0.5) * 6 : 0), y: p.y + (i > 0 && i < n - 1 ? (Math.random() - 0.5) * 6 : 0) }));
+        // a jagged zap that jumps around
+        const zig = pts.map((p, i) => ({ x: p.x + (i > 0 && i < n - 1 ? (Math.random() - 0.5) * 7 : 0), y: p.y + (i > 0 && i < n - 1 ? (Math.random() - 0.5) * 7 : 0) }));
+        shape(3.6, "rgba(80,140,255,0.35)");
+        c.lineJoin = "round";
         for (const [color, width] of [
-          ["rgba(80,140,255,0.45)", 5],
-          ["rgba(160,210,255,0.9)", 2],
+          ["rgba(120,180,255,0.9)", 2.4],
           ["#ffffff", 1],
         ] as [string, number][]) {
           c.strokeStyle = color;
@@ -1183,29 +1325,33 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
         }
         return;
       }
-      for (let i = 1; i < n; i++) {
-        const k = i / n; // 0 = oldest .. 1 = newest
-        if (style === "smoke") {
-          seg(i, `rgba(220,220,230,${0.3 * k})`, 3 + k * 8);
-          seg(i, `rgba(255,255,255,${0.45 * k})`, 1 + k * 2);
-        } else if (style === "fire") {
-          seg(i, `rgba(224,48,26,${0.6 * k})`, 2 + k * 6);
-          seg(i, `rgba(255,138,26,${0.8 * k})`, 1 + k * 4);
-          seg(i, `rgba(255,227,74,${k})`, 0.5 + k * 1.5);
-        } else if (style === "rainbow") {
-          seg(i, `hsla(${(i * 28 + clock * 240) % 360},100%,60%,${0.85 * k})`, 1 + k * 4);
-          seg(i, `rgba(255,255,255,${0.6 * k})`, 0.5 + k);
-        } else if (style === "beat") {
-          seg(i, `hsla(${(clock * 90) % 360},100%,60%,${0.6 * k})`, (1 + k * 4) * (1 + kick * 1.5));
-          seg(i, `rgba(255,255,255,${0.9 * k})`, (0.5 + k * 1.5) * (1 + kick));
-        } else if (style === "gold") {
+      if (style === "smoke") {
+        shape(6.5, "rgba(210,210,225,0.28)", 2.5);
+        shape(4, "rgba(235,235,245,0.4)", 1.5);
+        shape(1.6, "rgba(255,255,255,0.95)");
+      } else if (style === "fire") {
+        shape(5, "rgba(214,40,20,0.75)", 2.8);
+        shape(3.2, "rgba(255,138,26,0.95)", 1.2);
+        shape(1.5, "#ffe98a");
+      } else if (style === "rainbow") {
+        pieces(4.2, (i) => `hsl(${(i * 22 + clock * 240) % 360},100%,62%)`);
+        shape(1.4, "#ffffff");
+      } else if (style === "beat") {
+        const m = 1 + kick * 1.2;
+        shape(4.4 * m, `hsla(${(clock * 90) % 360},100%,60%,0.55)`);
+        shape(2.6 * m, `hsl(${(clock * 90) % 360},100%,72%)`);
+        shape(1.2 * m, "#ffffff");
+      } else if (style === "gold") {
+        shape(4, "#3c4258");
+        pieces(3, (i) => {
           const sh = 0.5 + 0.5 * Math.sin(clock * 7 - i * 0.5); // a shine running along the blade
-          seg(i, `rgba(70,78,108,${0.6 * k})`, 1 + k * 4);
-          seg(i, `rgba(${Math.round(170 + 85 * sh)},${Math.round(180 + 75 * sh)},${Math.round(210 + 45 * sh)},${0.95 * k})`, 0.5 + k * 2);
-        } else {
-          seg(i, `rgba(255,95,210,${0.5 * k})`, 1 + k * 4);
-          seg(i, `rgba(255,255,255,${0.9 * k})`, 0.5 + k * 1.5);
-        }
+          return `rgb(${Math.round(150 + 105 * sh)},${Math.round(160 + 95 * sh)},${Math.round(190 + 65 * sh)})`;
+        });
+        shape(0.8, "#ffffff");
+      } else {
+        shape(4.6, "rgba(255,60,200,0.4)");
+        shape(3, "#ff5fd2");
+        shape(1.7, "#ffffff");
       }
       if (style === "gold" && Math.random() < 0.6) {
         const p = pts[Math.floor(Math.random() * n)];
@@ -1213,7 +1359,9 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
         c.fillRect(Math.round(p.x + (Math.random() - 0.5) * 6), Math.round(p.y + (Math.random() - 0.5) * 6), 1, 1);
       }
     };
-    const drawBlade = () => drawBladeWith(ctx, blade, cut.pts);
+    const drawBlades = () => {
+      for (const b of blades.values()) drawBladeWith(ctx, blade, b.pts);
+    };
     // a looping swipe across an area (for the shop and the SHOP panel)
     const demoSwipe = (x0: number, y0: number, w: number, h: number, t: number) => {
       const ph = (t * 0.9) % 1.4;
@@ -1243,6 +1391,7 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       c.fillRect(x + 3, y, 1, 1);
       c.fillRect(x + 6, y + 1, 1, 1);
     };
+    const demoHalf = [nugs[0].slice(0, -0.3, 0, 0), nugs[0].slice(0, -0.3, 0, 1)]; // (the nug in the shop is always the same one)
     // the picture in the shop's preview box
     const drawPreview = (c: CanvasRenderingContext2D, id: string | null, b: ShopBox, t: number) => {
       const cx = b.x + b.w / 2;
@@ -1250,11 +1399,13 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       const [kind, key] = (id ?? "").split(":");
       const nugAndSwipe = (style: BladeId) => {
         const sw = demoSwipe(b.x + 6, b.y + 10, b.w - 12, b.h - 24, t);
-        if (sw.ph < 0.5) drawPic(pics[0], cx, cy, 0);
+        if (sw.ph < 0.5) drawPic(nugs[0].pic, cx, cy);
         else {
           const d = (sw.ph - 0.5) * 30;
-          drawPic(halfPics[0][0], cx - d * 0.4, cy - d * 0.5, -0.3 - d * 0.04);
-          drawPic(halfPics[0][1], cx + d * 0.4, cy + d * 0.5, -0.3 + d * 0.04);
+          for (const side of [0, 1] as const) {
+            const k = side ? 1 : -1;
+            drawHalf({ x: cx + k * d * 0.4, y: cy + k * d * 0.5, vx: 0, vy: 0, rot: k * d * 0.04, vr: 0, item: 0, side, pic: demoHalf[side], ang: -0.3, off: 0, age: d * 0.03 });
+          }
         }
         drawBladeWith(c, style, sw.pts);
       };
@@ -1278,7 +1429,7 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
           c.fillRect(Math.round(cx + Math.cos(a) * 18), Math.round(cy + 2 + Math.sin(a) * 18), 2, 2);
         }
       } else if (key === "gold") {
-        drawPic(pics[ITEMS.length - 1], cx, cy - 6, Math.sin(t * 2) * 0.3);
+        drawPic(nugs[ITEMS.length - 1].pic, cx, cy - 6, Math.sin(t * 2) * 0.3);
         if (Math.floor(t * 6) % 2 === 0) {
           c.fillStyle = "#ffffff";
           c.fillRect(Math.round(cx + Math.cos(t * 4) * 12), Math.round(cy - 6 + Math.sin(t * 4) * 12), 1, 1);
@@ -1306,18 +1457,53 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       clock += dt;
       s.t += dt;
       if (s.mode === "running") s.runT += dt;
+      const real = dt; // (dt below can be slower than real time)
+      s.stop = Math.max(0, s.stop - real);
+      for (const c of s.slashes) c.life -= real;
+      s.slashes = s.slashes.filter((c) => c.life > 0);
+      for (const c of s.stains) c.life -= real;
+      s.stains = s.stains.filter((c) => c.life > 0);
+      for (const c of s.warns) c.life -= real;
+      s.warns = s.warns.filter((c) => c.life > 0);
       if (s.mode === "running") boardRef.current?.live(s.score, s.runT); // (a SCORE ATTACK round counts your score even while you're still alive)
       if (s.shake > 0) s.shake -= dt;
       if (s.flash > 0) s.flash -= dt * 2;
 
-      if (s.mode === "running" && zen && s.runT >= ZEN_TIME) gameOver("TIME'S UP!");
+      // you cut a bomb: everything stands still while the light breaks out of it
+      if (s.boom) {
+        s.boom.t += real;
+        if (s.boom.t > 0.8) blow();
+        return;
+      }
+      // THE GIANT NUG
+      const g = s.giant;
+      if (g && s.mode === "running") {
+        g.rot += real * 1.1;
+        g.punch = Math.max(0, g.punch - real * 9);
+        for (const m of g.marks) m.t += real;
+        g.y += (72 - g.y) * Math.min(1, real * 5);
+        if (!g.open && g.y < 96) g.open = true;
+        if (g.open) g.t += real;
+        if (g.t >= GIANT_TIME) giantEnd();
+      }
+      const quick = s.stop > 0 ? real * 0.06 : real; // (pieces, dust and words never go in slow motion, or they'd hang in front of the giant)
+      if (s.giant) dt *= GIANT_SLOW;
+      if (s.stop > 0) dt *= 0.06; // the tiny freeze on a cut
+
+      if (s.mode === "running" && zen && s.runT >= ZEN_TIME) {
+        if (s.giant) giantEnd();
+        gameOver("TIME'S UP!");
+      }
       if (s.mode === "running") {
         // time for the next throw (with music on: it waits for the next beat, but never long)
         s.waveT -= dt;
-        if (s.waveT <= 0 && (!beatLive() || beatKick() > 0.85 || s.waveT < -0.5)) startWave();
+        // time for the giant nug? Then nothing new is thrown until the air is empty
+        const due = !s.giant && s.wave >= s.nextGiant && !(zen && s.runT > ZEN_TIME - 6);
+        if (due && !s.queue.length && !s.things.length) giantUp();
+        if (!due && !s.giant && s.waveT <= 0 && (!beatLive() || beatKick() > 0.85 || s.waveT < -0.5)) startWave();
         for (const q of s.queue)
           if (q.at <= clock) {
-            spawn(q.bomb);
+            spawn(q.bomb, q.x);
             q.at = -1;
           }
         s.queue = s.queue.filter((q) => q.at >= 0);
@@ -1330,7 +1516,14 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
         t.x += t.vx * dt;
         t.y += t.vy * dt;
         t.rot += t.vr * dt;
-        if (t.bomb) t.rot = 0; // (the bomb doesn't spin, so its fuse stays on top)
+        if (t.bomb) {
+          t.rot = 0; // (the bomb doesn't spin, so its fuse stays on top)
+          t.puff -= dt; // sparks and smoke from the fuse
+          if (t.puff <= 0 && s.parts.length < 260) {
+            t.puff = 0.035;
+            s.parts.push({ x: t.x + 5, y: t.y - BOMB_R - 9, vx: (Math.random() - 0.5) * 34 - t.vx * 0.2, vy: -Math.random() * 26, life: 0.25 + Math.random() * 0.4, color: ["#ffd24a", "#ff7a1a", "#ff3b5c", "#fff3b0"][Math.floor(Math.random() * 4)], size: 1 });
+          }
+        }
         const r = t.bomb ? BOMB_R : ITEMS[t.item].r;
         if (t.vy > 0 && t.y > H + r + 8) {
           t.done = true;
@@ -1349,15 +1542,16 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
       s.things = s.things.filter((t) => !t.done);
 
       for (const h of s.halves) {
-        h.vy += GRAVITY * dt;
-        h.x += h.vx * dt;
-        h.y += h.vy * dt;
-        h.rot += h.vr * dt;
+        h.vy += GRAVITY * quick;
+        h.x += h.vx * quick;
+        h.y += h.vy * quick;
+        h.rot += h.vr * quick;
+        h.age += quick;
       }
-      s.halves = s.halves.filter((h) => h.y < H + 24);
+      s.halves = s.halves.filter((h) => h.y < H + 60);
 
       // a combo ends a moment after the last cut
-      if (cut.cut > 0 && clock - cut.cutT > 0.25) {
+      if (cut.cut > 0 && clock - cut.cutT > 0.28) {
         if (cut.cut >= COMBO_MIN) {
           s.score += cut.cut;
           s.pops.push({ x: Math.max(50, Math.min(W - 50, cut.cutX)), y: Math.max(26, cut.cutY - 14), text: `COMBO x${cut.cut}! +${cut.cut}`, life: 1.3, color: YELLOW });
@@ -1365,51 +1559,129 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
         }
         cut.cut = 0;
       }
-      cut.pts = cut.pts.filter((p) => p.t > clock - (BLADE_LIFE[blade] ?? 0.12)); // the trail fades quickly
+      // the trails fade quickly
+      for (const [id, b] of blades) {
+        b.pts = b.pts.filter((p) => p.t > clock - (BLADE_LIFE[blade] ?? 0.14));
+        if (!b.down && b.pts.length < 2) blades.delete(id);
+      }
 
       for (const p of s.parts) {
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.vy += 220 * dt;
-        p.life -= dt;
+        p.x += p.vx * quick;
+        p.y += p.vy * quick;
+        p.vy += 220 * quick;
+        p.life -= quick;
       }
       s.parts = s.parts.filter((p) => p.life > 0);
       for (const k of s.kief) {
-        k.vx *= 1 - 1.5 * dt; // the dust slows down quickly and floats down
-        k.vy = Math.min(22, k.vy + 45 * dt);
-        k.x += (k.vx + Math.sin(clock * 3 + k.y) * 4) * dt;
-        k.y += k.vy * dt;
-        k.life -= dt;
+        k.vx *= 1 - 1.5 * quick; // the dust slows down quickly and floats down
+        k.vy = Math.min(22, k.vy + 45 * quick);
+        k.x += (k.vx + Math.sin(clock * 3 + k.y) * 4) * quick;
+        k.y += k.vy * quick;
+        k.life -= quick;
       }
       s.kief = s.kief.filter((k) => k.life > 0 && k.y < H + 2);
       for (const p of s.pops) {
-        p.y -= 14 * dt;
-        p.life -= dt;
+        p.y -= 14 * quick;
+        p.life -= quick;
       }
       s.pops = s.pops.filter((p) => p.life > 0);
-      for (const m of s.misses) m.life -= dt;
+      for (const m of s.misses) m.life -= quick;
       s.misses = s.misses.filter((m) => m.life > 0);
+    };
+
+    // THE GIANT NUG, with light behind it and your cuts in it
+    const drawGiant = (g: Giant) => {
+      ctx.fillStyle = "rgba(8,2,18,0.42)";
+      ctx.fillRect(-4, -4, W + 8, H + 8);
+      ctx.save();
+      ctx.translate(px(g.x), px(g.y));
+      ctx.fillStyle = "rgba(200,255,158,0.1)";
+      for (let i = 0; i < 9; i++) {
+        const a = clock * 0.35 + (i / 9) * 6.2832;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * 230, Math.sin(a) * 230);
+        ctx.lineTo(Math.cos(a + 0.3) * 230, Math.sin(a + 0.3) * 230);
+        ctx.fill();
+      }
+      ctx.restore();
+      ctx.globalAlpha = 0.35;
+      drawPic(giantGlow, g.x, g.y);
+      ctx.globalAlpha = 1;
+      const it = ITEMS[g.item];
+      const jx = g.punch * (Math.random() - 0.5) * 4;
+      const size = 1 + g.punch * 0.06;
+      drawPic(giants[g.item].pic, g.x + jx, g.y, giantRot(g), size);
+      for (const m of g.marks) {
+        const k = Math.max(0.35, 1 - m.t * 1.2);
+        drawSlash(g.x + jx + m.x, g.y + m.y, m.ang, m.len + 4, 4.2 * k, it.colors.dark);
+        drawSlash(g.x + jx + m.x, g.y + m.y, m.ang, m.len, 2.6 * k, it.inside);
+      }
+    };
+    // the bomb you cut: beams of light grow out of it
+    const drawBoom = (b: { x: number; y: number; t: number }) => {
+      const k = Math.min(1, b.t / 0.8);
+      ctx.fillStyle = `rgba(8,2,18,${0.55 * Math.min(1, k * 3)})`;
+      ctx.fillRect(-4, -4, W + 8, H + 8);
+      for (let i = 0; i < 11; i++) {
+        if (k < i * 0.06) continue;
+        const a = i * 2.39996;
+        const w = 0.05 + (k - i * 0.06) * 0.24;
+        const l = 40 + k * 380;
+        ctx.fillStyle = i % 3 ? "rgba(255,244,214,0.92)" : "rgba(255,95,130,0.9)";
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y);
+        ctx.lineTo(b.x + Math.cos(a - w) * l, b.y + Math.sin(a - w) * l);
+        ctx.lineTo(b.x + Math.cos(a + w) * l, b.y + Math.sin(a + w) * l);
+        ctx.fill();
+      }
+      drawBomb(b.x + (Math.random() - 0.5) * 3 * k, b.y + (Math.random() - 0.5) * 3 * k, 1 + k * 0.35);
     };
 
     const render = () => {
       ctx.save();
       if (s.shake > 0) ctx.translate(Math.round((Math.random() - 0.5) * 5), Math.round((Math.random() - 0.5) * 5));
       drawBack();
-      for (const h of s.halves) drawPic(halfPics[h.item][h.side], h.x, h.y, h.rot);
+      for (const c of s.stains) {
+        ctx.globalAlpha = Math.min(1, c.life / 1.6) * 0.42;
+        drawPic(c.pic, c.x, c.y, c.flip);
+      }
+      ctx.globalAlpha = 1;
+      if (s.giant) drawGiant(s.giant);
+      for (const h of s.halves) drawHalf(h);
       for (const t of s.things) if (!t.done) drawThing(t);
       for (const p of s.parts) {
         ctx.fillStyle = p.color;
-        ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2);
+        ctx.fillRect(px(p.x), px(p.y), p.size ?? 1, p.size ?? 1);
       }
       // kief: 1 pixel dust that twinkles as it falls
       for (const k of s.kief) {
         ctx.globalAlpha = Math.min(1, k.life);
         ctx.fillStyle = Math.random() < 0.08 ? "#ffffff" : k.color;
-        ctx.fillRect(Math.round(k.x), Math.round(k.y), 1, 1);
+        ctx.fillRect(px(k.x), px(k.y), 1, 1);
       }
       ctx.globalAlpha = 1;
-      drawBlade();
+      for (const c of s.slashes) {
+        const k = Math.min(1, c.life / 0.16);
+        drawSlash(c.x, c.y, c.ang, c.len * (1.25 - k * 0.25), 3.4 * k, PINK);
+        drawSlash(c.x, c.y, c.ang, c.len * (1.2 - k * 0.2), 2 * k, "#ffffff");
+      }
+      drawBlades();
+      if (s.boom) drawBoom(s.boom);
       ctx.restore();
+      // a bomb is about to come up here
+      for (const c of s.warns) {
+        ctx.globalAlpha = Math.min(1, c.life * 4);
+        const bob = Math.sin(clock * 9) * 1.5;
+        ctx.fillStyle = INK;
+        ctx.fillRect(px(c.x - 6), px(H - 22 + bob), 12, 15);
+        ctx.fillStyle = RED;
+        ctx.fillRect(px(c.x - 5), px(H - 21 + bob), 10, 13);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(px(c.x - 1), px(H - 19 + bob), 2, 6);
+        ctx.fillRect(px(c.x - 1), px(H - 12 + bob), 2, 2);
+      }
+      ctx.globalAlpha = 1;
 
       // dropped: a red X at the bottom where it fell
       for (const m of s.misses) {
@@ -1417,7 +1689,16 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
         drawX(Math.round(m.x), H - 14, RED);
       }
       ctx.globalAlpha = 1;
-      for (const p of s.pops) text(p.text, p.x, p.y, p.color);
+      for (const p of s.pops) text(p.text, p.x, p.y, p.color, p.size ?? 8);
+      if (s.giant && s.giant.open) {
+        const g = s.giant;
+        text(g.hits ? String(g.hits) : "CUT IT!", W / 2, g.hits ? 8 - g.punch * 2 : 12, g.hits ? "#ffffff" : YELLOW, g.hits ? 24 : 16);
+        const left = Math.max(0, 1 - g.t / GIANT_TIME); // the time you have left
+        ctx.fillStyle = INK;
+        ctx.fillRect(W / 2 - 51, H - 13, 102, 7);
+        ctx.fillStyle = left < 0.3 ? RED : GREEN;
+        ctx.fillRect(W / 2 - 50, H - 12, px(100 * left), 5);
+      }
 
       if (s.mode === "running") {
         text(String(s.score), 18, 4, YELLOW, 16, "left");
@@ -1429,13 +1710,13 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
           text(`${left}S`, W - 6, 4, left <= 10 && Math.floor(clock * 4) % 2 === 0 ? RED : GREEN, 16, "right");
         } else {
           for (let i = 0; i < ml; i++) drawX(W - 10 - i * 12, 9, i < ml - s.lives ? RED : "#5a4a6a");
-          if (s.guard > 0) drawBomb(W - 18 - ml * 12 - 52, 10); // the BOMB GUARD is still there
+          if (s.guard > 0) drawBomb(W - 18 - ml * 12 - 52, 11, 0.55, false); // the BOMB GUARD is still there
         }
         if (!pause.on) drawPauseBtn();
         // how to play, during the first seconds
         if (s.t < 3.5) {
           ctx.globalAlpha = Math.min(1, (3.5 - s.t) / 0.8);
-          text(touchRef.current ? "SWIPE THROUGH THE NUGS!" : "HOLD THE MOUSE + DRAG THROUGH THE NUGS!", W / 2, 48, "#ffffff");
+          text(touchRef.current ? "SWIPE! USE 2 FINGERS!" : "HOLD THE MOUSE + DRAG THROUGH THE NUGS!", W / 2, 48, "#ffffff");
           ctx.globalAlpha = 1;
         }
       }
@@ -1490,7 +1771,7 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
 
       // the bomb: a white flash
       if (s.flash > 0) {
-        ctx.fillStyle = `rgba(255,255,255,${Math.min(1, s.flash) * 0.8})`;
+        ctx.fillStyle = `rgba(255,255,255,${Math.min(1, s.flash) * 0.6})`;
         ctx.fillRect(0, 0, W, H);
       }
       // the shop covers everything (the speaker + slider are hidden then: the shop's X sits there)
@@ -1514,7 +1795,7 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
         t: clock,
         preview: (c, cx, cy) => {
           const sw = demoSwipe(cx - 22, cy - 18, 44, 36, clock);
-          drawPic(pics[0], cx, cy, 0);
+          drawPic(nugs[0].pic, cx, cy);
           drawBladeWith(c, blade, sw.pts);
         },
       });
@@ -1564,28 +1845,29 @@ export default function NinjaGame({ actionSignal, fontFamily, muted, touch = fal
     <>
       <canvas
         ref={canvasRef}
-        width={W}
-        height={H}
+        width={W * Q}
+        height={H * Q}
         onPointerDown={(e) => {
           e.stopPropagation();
           e.preventDefault();
-          if (!e.isPrimary) return; // one blade: a second finger (a resting thumb) used to draw a cut between the two fingers
-          e.currentTarget.setPointerCapture(e.pointerId);
+          // (every finger is its own blade, so two hands can cut at the same time)
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          } catch {}
           measure();
-          api.current?.down(gx(e.clientX), gy(e.clientY));
+          api.current?.down(e.pointerId, gx(e.clientX), gy(e.clientY), e.isPrimary);
         }}
         onPointerMove={(e) => {
-          if (!e.isPrimary) return;
           const list = e.nativeEvent.getCoalescedEvents?.() ?? [];
-          if (list.length > 1) for (const p of list) api.current?.move(gx(p.clientX), gy(p.clientY));
-          else api.current?.move(gx(e.clientX), gy(e.clientY));
+          if (list.length > 1) for (const p of list) api.current?.move(e.pointerId, gx(p.clientX), gy(p.clientY));
+          else api.current?.move(e.pointerId, gx(e.clientX), gy(e.clientY));
         }}
         onPointerUp={(e) => {
           e.stopPropagation();
-          if (e.isPrimary) api.current?.up();
+          api.current?.up(e.pointerId);
         }}
-        onPointerCancel={(e) => e.isPrimary && api.current?.up()}
-        onLostPointerCapture={(e) => e.isPrimary && api.current?.up()}
+        onPointerCancel={(e) => api.current?.up(e.pointerId)}
+        onLostPointerCapture={(e) => api.current?.up(e.pointerId)}
         onContextMenu={(e) => e.preventDefault()}
         style={{
           position: "absolute",

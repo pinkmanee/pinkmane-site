@@ -17,7 +17,7 @@
 // Beat the boss and you float up into the next stage: all hearts back, a better TOOL in your ring, new monsters.
 // After stage 5 it goes round again in other colours, meaner every time. It never ends.
 // ELITES (big, glowing) drop a gift: a heart, a magnet (all buds fly to you) or the bong (clears the screen).
-// THE DRAWINGS are in art.ts. The light, the glow and how fine the pixels are: game/dive/look.ts.
+// THE DRAWINGS (simple 2D pixels) are in art.ts.
 // THE BOARD: the Top 10 is how long you survived (board "high" in app/api/scores/shared.ts).
 // THE SHOP: only skins, bought with buds. No upgrades to buy, everybody starts the same.
 // HEAD TO HEAD: a room with a code, 2 to 8 players, everybody starts together, the last one alive wins (app/api/high).
@@ -25,8 +25,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ScorePanel, type ScoreApi } from "../../components/Scoreboard";
 import { buzz } from "../../../game/buzz";
-import { Finish, Watch, light } from "../../../game/dive/look";
-import { BOSS_BOX, Floor, MOB_BOX, MOB_FRAMES, PLAYER_BOX, PROPS, TILE, TOOL_BOX, WALK_FRAMES, drawBoss, drawBudPic, drawGift, drawMob, drawPlayer, drawProp, drawTool, drawUpgrade, hash2, tinted, type Pic, type Rgb } from "./art";
+import { BOSS_PICS, GIFT_PICS, KING_SQUAT, MOB_PICS, P_FRAMES, type Drawing } from "./art";
 import { FullscreenBlinkButton } from "../../components/Fullscreen";
 // the pause menu and the shop every PINKMANE game shares (RESUME / RESTART / SHOP / GAME MENU)
 import { PAUSE_ROWS, drawPauseMenu, drawPinkShop, makeShop, newShopUi, pauseKey, pauseTapRow, shopKey, shopTap, type ShopHooks, type ShopRow } from "../../components/PinkShop";
@@ -58,7 +57,7 @@ const RED = "#ff2a2a";
 const GREEN = "#7dff6a";
 const ICE = "#9fe8ff";
 const GREY = "#8a7a9a";
-let SHARP = 2; // the canvas has this many real pixels for every game pixel: 4 on a computer, 3 on a phone (a slow device steps down by itself)
+const SHARP = 2; // the canvas has this many real pixels for every game pixel, so the corner texts can be drawn smaller than the game's pixels
 let W = 320; // (wider on a sideways phone, so the game fills the whole screen: see fit())
 // normally 320 pixels wide. // the game is always 320 pixels wide. Its height follows the screen (180 on a computer, taller on a phone held upright)
 
@@ -159,6 +158,41 @@ const fmtTime = (tenths: number) => {
   return `${Math.floor(sec / 60)}:${sec % 60 < 10 ? "0" : ""}${sec % 60}.${t % 10}`;
 };
 // ---------- types ----------
+// the same floor pattern every time
+const hash = (a: number, b: number) => {
+  let h = (Math.imul(a, 374761393) + Math.imul(b, 668265263)) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+function sprite(rows: string[], pal: Record<string, string>) {
+  const cv = document.createElement("canvas");
+  cv.width = rows[0].length;
+  cv.height = rows.length;
+  const g = cv.getContext("2d")!;
+  rows.forEach((r, y) =>
+    r.split("").forEach((ch, x) => {
+      if (pal[ch]) {
+        g.fillStyle = pal[ch];
+        g.fillRect(x, y, 1, 1);
+      }
+    })
+  );
+  return cv;
+}
+function whiteCopy(src: HTMLCanvasElement) {
+  const cv = document.createElement("canvas");
+  cv.width = src.width;
+  cv.height = src.height;
+  const g = cv.getContext("2d")!;
+  g.drawImage(src, 0, 0);
+  g.globalCompositeOperation = "source-in";
+  g.fillStyle = "#fff";
+  g.fillRect(0, 0, cv.width, cv.height);
+  return cv;
+}
+
+// ---------- types ----------
+
 type Mob = { boss: number; elite: boolean; z: number; mode: number; mt: number; full: number; face: number; kind: string; x: number; y: number; hp: number; r: number; hit: number; flash: number; kx: number; ky: number; atk: number; wind: number; dx: number; dy: number; n: number; side: number; t: number };
 type Shot = { x: number; y: number; vx: number; vy: number; life: number; col: string; r: number };
 type Part = { x: number; y: number; vx: number; vy: number; life: number; col: string; size: number };
@@ -168,7 +202,6 @@ const RISE = 2; // seconds it takes to float up into the next stage
 const BOSS_DEF: MobDef = { hp: 1, sp: 20, r: 11, xp: 0, ai: "chase", col: PINK };
 type Zap = { x: number; y: number; r: number; warn: number; life: number }; // a lightning strike: a circle warns you first
 type Gift = { x: number; y: number; k: number; t: number };
-type Ghost = { x: number; y: number; face: number; roll: number; life: number }; // the trail of your hop
 type Wave = { x: number; y: number; t: number; life: number; to: number; col: string }; // a ring of light running outward
 type Dart = { x: number; y: number; vx: number; vy: number; life: number }; // a spike you shot with a hop
 // HEAD TO HEAD: the room as the server tells it (app/api/high)
@@ -313,10 +346,6 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
     if (!c) return;
     let H = 180;
     let hudK = 2; // how big the corner things are drawn: 2 = the game's own pixel size, 1 = half of that
-    const slowPhone = typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
-    SHARP = slowPhone ? 3 : 4;
-    let finish = new Finish();
-    const watch = new Watch();
     const fit = () => {
       // 320 wide always; as tall as the screen's shape (a phone held upright gets a tall playfield)
       const r = box.getBoundingClientRect();
@@ -324,14 +353,13 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       // empty strips left and right. You see a bit more of the world to the sides.
       const shape = r.width / Math.max(1, r.height);
       W = shape > 320 / 180 ? Math.min(480, Math.round((180 * shape) / 2) * 2) : 320;
-      H = Math.max(180, Math.min(720, Math.round((W * r.height) / Math.max(1, r.width))));
-      if (cv.width !== W * SHARP || cv.height !== H * SHARP) finish = new Finish();
+      H = Math.max(180, Math.min(640, Math.round((W * r.height) / Math.max(1, r.width))));
       if (cv.width !== W * SHARP) cv.width = W * SHARP;
       if (cv.height !== H * SHARP) cv.height = H * SHARP;
       c.imageSmoothingEnabled = false;
       // THE CORNERS (hearts, the joint, the clock, the map, kills, your tool): half size on a big screen so the game gets
       // the attention. On a phone they stay as they were, or they'd be too small to read.
-      hudK = r.width >= 900 ? SHARP / 2 : SHARP;
+      hudK = r.width >= 900 ? 1 : 2;
     };
     fit();
     // TURNING THE PHONE: a phone says "I turned" a moment BEFORE its screen has its new shape, so one measurement
@@ -350,35 +378,17 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
     const top0 = () => Math.floor((H - 180) / 2); // the menus are 180 tall: on a tall screen they sit in the middle
 
     // ---------- pictures ----------
-    // every drawing is made the first time it's needed and kept
-    const pics = new Map<string, Pic>();
-    const pic = (key: string, make: () => Pic) => {
-      let v = pics.get(key);
-      if (!v) pics.set(key, (v = make()));
-      return v;
+    // the drawings (art.ts), each with an all-white copy for when somebody gets hit
+    const players = SKINS.map((sk) => P_FRAMES.map((rows) => sprite(rows, sk.pal)));
+    const both = (d: Drawing) => {
+      const img = sprite(d.rows, d.pal);
+      return { img, white: whiteCopy(img) };
     };
-    const man = (skin: number, phase: number, moving: boolean, roll = false) => {
-      const f = moving ? Math.floor((((phase % 1) + 1) % 1) * WALK_FRAMES) : 0;
-      return pic(`man${skin}-${moving ? f : roll ? "roll" : "still"}`, () => drawPlayer(SKINS[skin].pal, f / WALK_FRAMES, moving, SHARP, roll));
-    };
-    const mobPic = (kind: string, boss: number, t: number) => {
-      const f = Math.floor((((t % 1) + 1) % 1) * MOB_FRAMES);
-      return boss >= 0 ? pic(`boss${boss}-${f}`, () => drawBoss(boss, f / MOB_FRAMES, SHARP)) : pic(`${kind}-${f}`, () => drawMob(kind, f / MOB_FRAMES, SHARP));
-    };
-    const whitePics = new WeakMap<Pic, Pic>();
-    const whiteOf = (p: Pic) => {
-      let v = whitePics.get(p);
-      if (!v) whitePics.set(p, (v = tinted(p, "#ffffff")));
-      return v;
-    };
-    // the floors: the one you're on, and the next one being painted while you play
-    const floors = new Map<number, Floor>();
-    const hueOf = (stage: number) => (Math.floor(stage / ZONES.length) * 100) % 360; // (the second time round: other colours)
-    const floorFor = (stage: number) => {
-      let f = floors.get(stage);
-      if (!f) floors.set(stage, (f = new Floor(stage % ZONES.length, hueOf(stage), Math.min(4, SHARP))));
-      return f;
-    };
+    const mobImg: Record<string, { img: HTMLCanvasElement; white: HTMLCanvasElement }> = {};
+    for (const k of Object.keys(MOB_PICS)) mobImg[k] = both(MOB_PICS[k]);
+    const bossImg = BOSS_PICS.map(both);
+    const kingSquat = both(KING_SQUAT);
+    const giftImg = GIFT_PICS.map(both);
 
     // ---------- the shop: buds + skins (the same PINK SHOP as the other games) ----------
     const shop = makeShop(SHOP_KEY, HIGH_SHOP_ROWS);
@@ -455,9 +465,9 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       wear: shop.wear,
       preview: (g, id, box, t) => {
         const i = Math.max(0, SKINS.findIndex((k) => `skin:${k.id}` === (id ?? shop.wearing("skin"))));
-        const img = man(i, Math.max(0, t) * 1.3, true);
-        const w = Math.min(84, Math.floor(box.w * 0.95));
-        g.drawImage(img, Math.round(box.x + box.w / 2 - w / 2), Math.round(box.y + box.h / 2 - w / 2), w, w);
+        const img = players[i][Math.floor(Math.max(0, t) * 4) % 2];
+        const w = Math.min(54, Math.floor(box.w * 0.6));
+        g.drawImage(img, Math.round(box.x + box.w / 2 - w / 2), Math.round(box.y + box.h / 2 - (w * 11) / 18), w, Math.round((w * 11) / 9));
       },
       sound: (w) => {
         if (w === "buy") {
@@ -575,12 +585,9 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       eliteT: 12,
       pull: 0, // every bud flies to you
       slow: 0,
-      camX: 0,
-      camY: 0,
       moving: false,
       zaps: [] as Zap[],
       gifts: [] as Gift[],
-      ghosts: [] as Ghost[],
       waves: [] as Wave[],
       ups: {} as Record<string, number>,
       mobs: [] as Mob[],
@@ -983,12 +990,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         pop(s.px, s.py - 36, `NEW: ${TOOLS[tool]}`, ICE);
       }
       nextSong();
-      floors.forEach((_, k) => {
-        if (k !== 0 && k < s.stage) floors.delete(k);
-      });
-      pics.forEach((_, k) => {
-        if (k.startsWith("prop") || k.startsWith("boss")) pics.delete(k);
-      });
+      s.flash = 0.8;
     };
     const zap = (x: number, y: number, warn: number, r = 13) => s.zaps.push({ x, y, r, warn, life: 0.28 });
 
@@ -1280,14 +1282,6 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       s.pops = s.pops.filter((p) => p.life > 0);
       for (const w of s.waves) w.t += dt;
       s.waves = s.waves.filter((w) => w.t < w.life);
-      for (const g of s.ghosts) g.life -= dt;
-      s.ghosts = s.ghosts.filter((g) => g.life > 0);
-      // THE CAMERA glides after you and looks a little ahead
-      {
-        const k = 1 - Math.exp(-dt * 9);
-        s.camX += (s.px + s.hx * 14 - s.camX) * k;
-        s.camY += (s.py + s.hy * 10 - s.camY) * k;
-      }
       if (s.mode !== "play") return;
       s.time += dt;
       if (s.versus) reportRef.current = { t: Math.floor(s.time * 10), dead: false, round: vsRound };
@@ -1303,13 +1297,13 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         s.px += s.ddx * DASH_SPEED * dt;
         s.py += s.ddy * DASH_SPEED * dt;
         if (Math.abs(s.ddx) > 0.1) s.face = s.ddx > 0 ? 1 : -1;
-        s.ghosts.push({ x: s.px, y: s.py - Math.sin((1 - s.dash / DASH_TIME) * Math.PI) * 9, face: s.face, roll: (1 - s.dash / DASH_TIME) * 6.283 * s.face, life: 0.22 });
+        s.parts.push({ x: s.px, y: s.py, vx: 0, vy: 0, life: 0.25, col: Math.random() < 0.5 ? PINK : "#fff", size: 2 });
         if (s.dash <= 0) s.inv = Math.max(s.inv, 0.08); // (a blink of safety when you land)
       } else if (il > 0) {
         const v = PLAYER_SPEED * (1 + up("feet") * 0.1) * Math.min(1, il) * dt;
         s.px += (ix / il) * v;
         s.py += (iy / il) * v;
-        s.walk += dt * 2.3 * (1 + up("feet") * 0.1);
+        s.walk += dt * 9;
         if (Math.abs(ix) > 0.1) s.face = ix > 0 ? 1 : -1;
       }
       s.moving = il > 0;
@@ -1658,162 +1652,150 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       c.fillStyle = col;
       c.fillText(str, Math.round(x), Math.round(y));
     };
-    const px = (v: number) => Math.round(v * SHARP) / SHARP; // to a real pixel (not a whole game pixel: that's what made it jump)
-    const rgb = (h: string): Rgb => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-    // a picture with its middle at x, y
-    const put = (im: Pic, x: number, y: number, size: number, o?: { flip?: number; kx?: number; ky?: number; rot?: number; a?: number }) => {
-      const h = (size * im.height) / im.width;
-      if (o?.a !== undefined) c.globalAlpha = o.a;
-      if (o && (o.flip === -1 || o.rot || o.kx || o.ky)) {
-        c.save();
-        c.translate(px(x), px(y));
-        if (o.rot) c.rotate(o.rot);
-        c.scale((o.flip ?? 1) * (o.kx ?? 1), o.ky ?? 1);
-        c.drawImage(im, -size / 2, -h / 2, size, h);
-        c.restore();
-      } else c.drawImage(im, px(x - size / 2), px(y - h / 2), size, h);
-      if (o?.a !== undefined) c.globalAlpha = 1;
-    };
-    const shade = (x: number, y: number, w: number, a = 0.38) => {
-      c.fillStyle = `rgba(6,2,14,${a})`;
-      c.beginPath();
-      c.ellipse(px(x), px(y), w, w * 0.36, 0, 0, 6.283);
-      c.fill();
-    };
-    const drawFloor = (stage: number, cx: number, cy: number, zoom = 1, a = 1) => {
-      const f = floorFor(stage);
-      if (!f.done) f.build(1e9);
-      const w = W / zoom, h = H / zoom, x0 = cx + W / 2 - w / 2, y0 = cy + H / 2 - h / 2;
-      c.save();
-      c.globalAlpha = a;
-      c.imageSmoothingEnabled = zoom !== 1;
-      c.scale(zoom, zoom);
-      for (let ty = Math.floor(y0 / TILE); ty * TILE < y0 + h; ty++) for (let tx = Math.floor(x0 / TILE); tx * TILE < x0 + w; tx++) c.drawImage(f.pic, px(tx * TILE - x0), px(ty * TILE - y0), TILE, TILE);
-      c.restore();
-    };
-    // what moves over the floor in every zone: rain, mist, northern lights, stars, slow pink light
-    const drawAir = (zone: number, cx: number, cy: number, clock: number, a: number) => {
-      if (zone === 0) {
-        c.strokeStyle = `rgba(170,190,255,${0.2 * a})`;
-        c.lineWidth = 0.5;
-        c.beginPath();
-        for (let i = 0; i < 46; i++) {
-          const v = 190 + hash2(i, 3) * 90, x = (((hash2(i, 1) * 700 - clock * 40 - cx) % (W + 40)) + W + 40) % (W + 40), y = (((hash2(i, 2) * 900 + clock * v - cy) % (H + 30)) + H + 30) % (H + 30);
-          c.moveTo(x, y - 14);
-          c.lineTo(x - 2.4, y - 5);
-        }
-        c.stroke();
-      } else if (zone === 1) {
-        for (let i = 0; i < 7; i++) {
-          const x = ((((hash2(i, 5) * 900 + clock * (6 + i * 2) - cx * 1.15) % (W + 200)) + W + 200) % (W + 200)) - 100, y = ((((hash2(i, 6) * 700 - cy * 1.15) % (H + 120)) + H + 120) % (H + 120)) - 60;
-          light(c, x, y, 62 + hash2(i, 7) * 40, [150, 215, 235], 0.13 * a, 0.42);
-        }
-      } else if (zone === 2) {
-        c.save();
-        c.globalCompositeOperation = "lighter";
-        for (let b = 0; b < 3; b++) {
-          const y0 = ((((b * 130 - cy * 0.5) % (H + 160)) + H + 160) % (H + 160)) - 70;
-          c.fillStyle = b === 1 ? "#8a5cff" : "#3cff9a";
-          for (let x = 0; x < W; x += 4) {
-            const u = (x + cx * 0.5) * 0.02, y = y0 + Math.sin(u + clock * 0.4 + b) * 22 + Math.sin(u * 2.3 - clock * 0.3) * 9, h = 30 + Math.sin(u * 3 + clock * 0.9 + b * 2) * 14;
-            c.globalAlpha = (0.05 + 0.045 * Math.sin(u * 5 + clock * 1.3 + b)) * a;
-            c.fillRect(x, y, 4, h);
-            c.globalAlpha *= 0.9;
-            c.fillRect(x, y + h * 0.55, 4, h * 0.45);
-          }
-        }
-        c.restore();
-      } else if (zone === 3) {
-        for (let l = 0; l < 3; l++) {
-          const k = 0.25 + l * 0.3, n = 60 - l * 14;
-          for (let i = 0; i < n; i++) {
-            const x = (((hash2(i, 11 + l) * 1000 - cx * k) % W) + W) % W, y = (((hash2(i, 21 + l) * 1000 - cy * k) % H) + H) % H, tw = 0.45 + 0.55 * Math.abs(Math.sin(clock * (0.6 + hash2(i, 31)) + i)), z = 0.4 + l * 0.35;
-            c.globalAlpha = tw * a * (0.5 + l * 0.22);
-            c.fillStyle = i % 7 === 0 ? "#ff9ae0" : i % 5 === 0 ? "#9fe8ff" : "#ffffff";
-            c.fillRect(px(x), px(y), z, z);
-            if (l === 2 && i % 6 === 0) {
-              c.fillRect(px(x - 1.3), px(y + z / 3), 3.6, z / 3);
-              c.fillRect(px(x + z / 3), px(y - 1.3), z / 3, 3.6);
+    const drawGround = (cx: number, cy: number, clock: number) => {
+      const z = ZONES[s.zone];
+      const T = 16;
+      const x0 = Math.floor(cx / T);
+      const y0 = Math.floor(cy / T);
+      for (let ty = y0; ty <= y0 + Math.ceil(H / T); ty++)
+        for (let tx = x0; tx <= x0 + Math.ceil(W / T); tx++) {
+          const h = hash(tx, ty);
+          const X = tx * T - cx;
+          const Y = ty * T - cy;
+          c.fillStyle = (tx + ty) & 1 ? z.a : z.b;
+          c.fillRect(X, Y, T, T);
+          c.fillStyle = z.deco;
+          if (s.zone === 0) {
+            // cracks + drain covers
+            if (h < 0.12) {
+              c.fillRect(X + 3, Y + 5, 6, 1);
+              c.fillRect(X + 8, Y + 6, 3, 1);
+            } else if (h > 0.95) c.fillRect(X + 6, Y + 6, 4, 4);
+          } else if (s.zone === 1) {
+            // little clouds drifting
+            if (h < 0.1) {
+              const d = Math.round(Math.sin(clock * 0.6 + h * 60) * 3);
+              c.globalAlpha = 0.35;
+              c.fillRect(X + 2 + d, Y + 6, 12, 4);
+              c.fillRect(X + 5 + d, Y + 3, 6, 3);
+              c.globalAlpha = 1;
             }
+          } else if (s.zone === 2) {
+            // THE STRATOSPHERE: northern lights wave across the floor in green and violet bands, thin streaks of wind,
+            // and now and then a pale moon (before, this zone looked like Cloud 9 in another blue)
+            const wave = Math.sin(tx * 0.35 + clock * 0.7 + Math.sin(ty * 0.22 + clock * 0.4) * 2.2);
+            if (wave > 0.55) {
+              c.globalAlpha = 0.1 + (wave - 0.55) * 0.5;
+              c.fillStyle = (ty + ((tx / 3) | 0)) % 5 < 3 ? "#5cff8a" : "#b48cff";
+              c.fillRect(X, Y, T, T);
+              c.globalAlpha = 1;
+              c.fillStyle = z.deco;
+            }
+            if (h < 0.2) {
+              const d = ((clock * 22 + h * 400) | 0) % T;
+              c.globalAlpha = 0.5;
+              c.fillRect(X + d, Y + (((h * 53) | 0) % T), 4, 1);
+              c.globalAlpha = 1;
+            }
+            if (h > 0.988) {
+              c.fillStyle = "#e8f0ff";
+              c.fillRect(X + 4, Y + 3, 8, 10);
+              c.fillRect(X + 3, Y + 5, 10, 6);
+              c.fillStyle = "#b6c4e6";
+              c.fillRect(X + 6, Y + 5, 2, 2);
+              c.fillRect(X + 9, Y + 9, 2, 2);
+            }
+          } else if (s.zone === 3) {
+            // stars that twinkle + a planet now and then
+            if (h < 0.3) {
+              c.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(clock * 2 + h * 50));
+              c.fillRect(X + (((h * 97) | 0) % T), Y + (((h * 53) | 0) % T), 1, 1);
+              c.globalAlpha = 1;
+            }
+            if (h > 0.985) {
+              c.fillStyle = "#b48cff";
+              c.fillRect(X + 4, Y + 4, 8, 8);
+              c.fillStyle = "#7a52c8";
+              c.fillRect(X + 6, Y + 8, 6, 4);
+            }
+          } else {
+            const v = Math.sin(tx * 0.7 + clock * 1.5) + Math.sin(ty * 0.8 - clock * 1.2);
+            if (v > 1.1) {
+              c.globalAlpha = 0.25;
+              c.fillRect(X, Y, T, T);
+              c.globalAlpha = 1;
+            }
+            if (h < 0.08) c.fillRect(X + 7, Y + 7, 2, 2);
           }
         }
-        c.globalAlpha = 1;
-      } else {
-        for (let i = 0; i < 6; i++) {
-          const x = ((((hash2(i, 41) * 800 + Math.sin(clock * 0.3 + i) * 40 - cx) % (W + 200)) + W + 200) % (W + 200)) - 100, y = ((((hash2(i, 42) * 700 + Math.cos(clock * 0.25 + i * 2) * 30 - cy) % (H + 200)) + H + 200) % (H + 200)) - 100;
-          light(c, x, y, 70, i % 2 ? [255, 60, 200] : [110, 60, 255], (0.14 + 0.05 * Math.sin(clock * 0.8 + i)) * a);
+    };
+    const drawOrb = (x: number, y: number, i: number, clock: number, o: Orb) => {
+      const X = Math.round(x);
+      const Y = Math.round(y);
+      const t = s.tool;
+      if (t === 0) {
+        c.fillStyle = "#111";
+        c.fillRect(X - 2, Y - 2, 5, 5);
+        c.fillStyle = "#e8e8f0";
+        c.fillRect(X - 1, Y - 2, 3, 5);
+        c.fillRect(X - 2, Y - 1, 5, 3);
+        c.fillStyle = "#8a8a96";
+        c.fillRect(X, Y, 1, 1);
+      } else if (t === 1) {
+        const f = Math.floor(clock * 20 + i) % 2;
+        c.fillStyle = "#c8ccd8";
+        c.fillRect(X - 3, Y - 2, 7, 5);
+        c.fillRect(X - 2, Y - 3, 5, 7);
+        c.fillStyle = "#fff";
+        if (f) {
+          c.fillRect(X - 4, Y, 1, 1);
+          c.fillRect(X + 4, Y, 1, 1);
+          c.fillRect(X, Y - 4, 1, 1);
+          c.fillRect(X, Y + 4, 1, 1);
+        } else {
+          c.fillRect(X - 3, Y - 3, 1, 1);
+          c.fillRect(X + 3, Y - 3, 1, 1);
+          c.fillRect(X - 3, Y + 3, 1, 1);
+          c.fillRect(X + 3, Y + 3, 1, 1);
         }
+        c.fillStyle = "#5a5a66";
+        c.fillRect(X - 1, Y - 1, 3, 3);
+      } else if (t === 2) {
+        c.fillStyle = RED;
+        c.fillRect(X - 4, Y - 3, 9, 7);
+        c.fillRect(X - 3, Y - 4, 7, 9);
+        c.fillStyle = "#ff9a1a";
+        c.fillRect(X - 3, Y - 3, 7, 7);
+        c.fillStyle = "#fff6a0";
+        c.fillRect(X - 1, Y - 1, 3, 3);
+        if (Math.random() < 0.5) s.parts.push({ x: o.x, y: o.y, vx: 0, vy: -10, life: 0.25, col: "#ff7a1a", size: 1 });
+      } else if (t === 3) {
+        c.fillStyle = ICE;
+        c.fillRect(X - 4, Y - 1, 9, 3);
+        c.fillRect(X - 1, Y - 4, 3, 9);
+        c.fillRect(X - 3, Y - 3, 7, 7);
+        c.fillStyle = "#fff";
+        c.fillRect(X - 2, Y - 2, 5, 5);
+      } else {
+        c.globalAlpha = 0.35;
+        c.fillStyle = PINK;
+        c.fillRect(X - 7, Y - 5, 15, 11);
+        c.fillRect(X - 5, Y - 7, 11, 15);
+        c.globalAlpha = 1;
+        c.fillRect(X - 5, Y - 4, 11, 9);
+        c.fillRect(X - 4, Y - 5, 9, 11);
+        c.fillStyle = "#fff";
+        c.fillRect(X - 2, Y - 2, 5, 5);
       }
     };
-    // the things lying around: always the same ones in the same spots
-    const PROP_CELL = 78;
-    const propsAt = (cx: number, cy: number) => {
-      const out: { i: number; x: number; y: number }[] = [], list = PROPS[s.zone];
-      for (let gy = Math.floor((cy - 40) / PROP_CELL); gy * PROP_CELL < cy + H + 40; gy++)
-        for (let gx = Math.floor((cx - 40) / PROP_CELL); gx * PROP_CELL < cx + W + 40; gx++) {
-          const h = hash2(gx * 3 + s.stage * 91, gy * 5 + 17);
-          if (h > 0.5) continue;
-          out.push({ i: Math.floor(h * 2 * list.length) % list.length, x: gx * PROP_CELL + 12 + hash2(gx, gy + 71) * 54, y: gy * PROP_CELL + 12 + hash2(gx + 33, gy) * 54 });
-        }
-      return out;
+    const drawBud = (X: number, Y: number) => {
+      c.fillStyle = "#1a5a1a";
+      c.fillRect(X - 2, Y - 1, 4, 3);
+      c.fillStyle = GREEN;
+      c.fillRect(X - 1, Y - 2, 2, 3);
+      c.fillRect(X - 2, Y - 1, 1, 1);
+      c.fillRect(X + 1, Y - 1, 1, 1);
     };
-    const drawProp1 = (q: { i: number; x: number; y: number }, cx: number, cy: number, clock: number, a: number) => {
-      const P = PROPS[s.zone][q.i], im = pic(`prop${s.stage}-${q.i}`, () => drawProp(P, SHARP, hueOf(s.stage)));
-      const bob = P.float ? Math.sin(clock * 1.1 + q.x) * 2.4 : 0, x = q.x - cx, y = q.y - cy;
-      if (!P.flat) shade(x, y + P.foot, P.w * 0.3, 0.3 * a);
-      put(im, x, y + bob, P.w, { a });
-      if (P.glow) light(c, x + (q.i === 0 && s.zone === 0 ? 5 : 0), y + (P.gy ?? 0) + bob, P.gr ?? 20, P.glow, (0.34 + 0.05 * Math.sin(clock * 3 + q.x)) * a);
-      if (P.glow && s.zone === 0) light(c, x + 5, y + P.foot, 30, P.glow, 0.24 * a, 0.45); // (the lamp's pool of light)
-    };
-    const TOOL_LIGHT: Rgb[] = [[190, 190, 255], [200, 220, 255], [255, 120, 30], [90, 210, 255], [255, 80, 210]];
-    const drawOrbs = (cx: number, cy: number, clock: number) => {
-      const t = s.tool, col = TOOL_LIGHT[t], n = spikes(), R = radius(), ox = s.px - cx, oy = s.py - cy, back = 0.24 + spin() * 0.035;
-      // every one drags a tail of light behind it
-      c.save();
-      c.globalCompositeOperation = "lighter";
-      c.lineCap = "round";
-      s.orbs.forEach((_, i) => {
-        const inner = i >= n, k = inner ? i - n : i, m = inner ? s.orbs.length - n : n, a = inner ? -s.ang * 1.3 + (k * 6.283) / m : s.ang + (k * 6.283) / m, r = inner ? R * 0.5 : R, dir = inner ? 1 : -1;
-        for (let q = 0; q < 5; q++) {
-          c.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},${(t < 2 ? 0.2 : 0.3) * (1 - q / 5)})`;
-          c.lineWidth = (t < 2 ? 1.6 : 2.6 + t * 0.4) * (1 - q / 6);
-          c.beginPath();
-          const a0 = a + dir * back * (q / 5), a1 = a + dir * back * ((q + 1) / 5);
-          c.arc(ox, oy, r, Math.min(a0, a1), Math.max(a0, a1));
-          c.stroke();
-        }
-      });
-      c.restore();
-      const f = Math.floor(clock * 16);
-      s.orbs.forEach((o, i) => {
-        const x = o.x - cx, y = o.y - cy;
-        if (t >= 2) light(c, x, y, 9 + t * 2.2, col, 0.5);
-        put(pic(`tool${t}-${(f + i * 3) % 8}`, () => drawTool(t, ((f + i * 3) % 8) / 8, SHARP)), x, y, TOOL_BOX);
-        if (t === 2 && Math.random() < 0.3) s.parts.push({ x: o.x, y: o.y, vx: 0, vy: -12, life: 0.35, col: Math.random() < 0.5 ? "#ff7a1a" : "#ffd050", size: 1 });
-      });
-    };
-    // a shot: a bright ball with a glow in its colour and a dark edge, so you see it on every floor
-    const shotPic = (col: string, r: number) =>
-      pic(`shot${col}${r}`, () => {
-        const cv2 = document.createElement("canvas"), n = 16 * SHARP;
-        cv2.width = cv2.height = n;
-        const g = cv2.getContext("2d")!, [R1, G1, B1] = rgb(col), gr = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
-        gr.addColorStop(0, `rgba(${R1},${G1},${B1},0.75)`);
-        gr.addColorStop(0.45, `rgba(${R1},${G1},${B1},0.28)`);
-        gr.addColorStop(1, `rgba(${R1},${G1},${B1},0)`);
-        g.fillStyle = gr;
-        g.fillRect(0, 0, n, n);
-        for (const [q, k] of [["#14061c", r + 0.9], [col, r + 0.35], ["#ffffff", r * 0.55]] as [string, number][]) {
-          g.fillStyle = q;
-          const e = k * SHARP;
-          for (let y = -Math.ceil(e); y <= e; y++) {
-            const w = Math.sqrt(Math.max(0, e * e - y * y));
-            if (w > 0.5) g.fillRect(Math.round(n / 2 - w), Math.round(n / 2 + y), Math.round(w * 2), 1);
-          }
-        }
-        return cv2;
-      });
-    const drawBud = (X: number, Y: number) => put(pic("bud", () => drawBudPic(SHARP)), X, Y, 9);
     const drawJoint = (x: number, y: number, w: number, clock: number) => {
       // the joint at the top fills up GREEN, the same green as the buds: one piece for every bud. Full = you get HIGHER
       const n = need();
@@ -1878,39 +1860,29 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       const net = netRef.current;
       const room = net.room;
       c.imageSmoothingEnabled = false;
-      const k0 = Math.min(1, s.shake * 3) * 2.6; // (a soft shake that dies away)
-      const cx = px(s.camX - W / 2 + Math.sin(clock * 61) * k0);
-      const cy = px(s.camY - H / 2 + Math.cos(clock * 53) * k0);
-      // THE FLOOR. Floating up: the old place gets smaller below you, the new one comes down around you
-      const lift = s.rise > 0 ? 1 - s.rise / RISE : 0; // 0 .. 1
-      const seen = lift === 0 ? 1 : lift < 0.5 ? Math.max(0, 1 - lift * 3.4) : Math.min(1, (lift - 0.62) * 3); // (how much of the things on the floor you see)
-      if (lift === 0) drawFloor(s.stage, cx, cy);
-      else if (lift < 0.5) {
-        const e = lift * 2;
-        c.fillStyle = "#0a0418";
-        c.fillRect(0, 0, W, H);
-        drawFloor(s.stage, cx, cy, 1 - 0.62 * e * e, 1 - e * e);
-      } else {
-        const e = 1 - (lift - 0.5) * 2;
-        c.fillStyle = "#0a0418";
-        c.fillRect(0, 0, W, H);
-        drawFloor(s.stage, cx, cy, 1 + 1.6 * e * e, 1 - e * e);
+      let sx = 0;
+      let sy = 0;
+      if (s.shake > 0) {
+        sx = Math.round((Math.random() - 0.5) * 5);
+        sy = Math.round((Math.random() - 0.5) * 5);
       }
-      drawAir(s.zone, cx, cy, clock, seen);
-      const props = propsAt(cx, cy);
-      for (const q of props) if (PROPS[s.zone][q.i].flat) drawProp1(q, cx, cy, clock, seen);
-      // light around you, so you always stand out
-      if (s.mode === "play") light(c, s.px - cx, s.py - cy, 74, [255, 190, 235], 0.15);
+      const cx = Math.round(s.px - W / 2) + sx;
+      const cy = Math.round(s.py - H / 2) + sy;
+      const lift = s.rise > 0 ? 1 - s.rise / RISE : 0; // floating up into the next stage: 0 .. 1
+      drawGround(cx, cy, clock);
+      // (the second time round the places come back in another colour)
+      if (s.stage >= ZONES.length) {
+        c.fillStyle = `hsla(${(s.stage * 67) % 360},90%,55%,0.14)`;
+        c.fillRect(0, 0, W, H);
+      }
 
       // buds. Until you've picked up your first few, they blink in a white ring and the nearest one says GRAB IT
       const teach = s.mode === "play" && s.got < 3 && s.lvl === 1;
       let near = -1;
       let nearD = 1e9;
       s.buds.forEach((b, i) => {
-        const X = b.x - cx;
-        const Y = b.y - cy + Math.sin(b.t * 5);
-        if (X < -8 || Y < -8 || X > W + 8 || Y > H + 8) return;
-        shade(X, Y + 4, 2.6, 0.3);
+        const X = Math.round(b.x - cx);
+        const Y = Math.round(b.y - cy + Math.sin(b.t * 5));
         if (teach) {
           const d = Math.hypot(b.x - s.px, b.y - s.py);
           if (d < nearD) {
@@ -1920,11 +1892,11 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
           if (Math.floor(clock * 6) % 2) {
             c.strokeStyle = "#ffffff";
             c.lineWidth = 1;
-            c.strokeRect(X - 6.5, Y - 6.5, 13, 13);
+            c.strokeRect(X - 5.5, Y - 5.5, 11, 11);
           } else {
             c.strokeStyle = GREEN;
             c.lineWidth = 1;
-            c.strokeRect(X - 5.5, Y - 5.5, 11, 11);
+            c.strokeRect(X - 4.5, Y - 4.5, 9, 9);
           }
         }
         drawBud(X, Y);
@@ -1935,73 +1907,93 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         const Y = b.y - cy;
         if (X > 8 && X < W - 8 && Y > 30 && Y < H - 14) {
           const bob = Math.round(Math.abs(Math.sin(clock * 6)) * 3);
-          text("GRAB IT!", Math.max(34, Math.min(W - 34, X)), Y - 22 - bob, Math.floor(clock * 6) % 2 ? "#ffffff" : GREEN);
+          text("GRAB IT!", Math.max(34, Math.min(W - 34, X)), Y - 20 - bob, Math.floor(clock * 6) % 2 ? "#ffffff" : GREEN);
           c.fillStyle = "#ffffff";
-          c.fillRect(Math.round(X) - 2, Math.round(Y) - 12 - bob, 5, 1);
-          c.fillRect(Math.round(X) - 1, Math.round(Y) - 11 - bob, 3, 1);
-          c.fillRect(Math.round(X), Math.round(Y) - 10 - bob, 1, 1);
+          c.fillRect(Math.round(X) - 2, Math.round(Y) - 10 - bob, 5, 1);
+          c.fillRect(Math.round(X) - 1, Math.round(Y) - 9 - bob, 3, 1);
+          c.fillRect(Math.round(X), Math.round(Y) - 8 - bob, 1, 1);
         }
       }
 
       // comets: the warning line
       for (const k of s.comets)
         if (k.warn > 0) {
-          c.strokeStyle = `rgba(255,70,40,${0.2 + 0.35 * (1 - k.warn / 0.9)})`;
-          c.lineWidth = 1 + 5 * (1 - k.warn / 0.9);
+          c.strokeStyle = `rgba(255,60,40,${0.25 + 0.4 * (Math.floor(clock * 6) % 2)})`;
+          c.lineWidth = 3;
           c.beginPath();
           c.moveTo(k.x - cx, k.y - cy);
           c.lineTo(k.x - cx + Math.cos(k.a) * 900, k.y - cy + Math.sin(k.a) * 900);
           c.stroke();
         }
-      // strikes: the circle on the floor fills up, then the lightning is there
+      // strikes: a square mark on the floor blinks and fills up, then the lightning is there
       for (const z of s.zaps) {
-        const x = z.x - cx, y = z.y - cy;
+        const x = Math.round(z.x - cx);
+        const y = Math.round(z.y - cy);
         if (z.warn > 0) {
-          const f = Math.max(0, 1 - z.warn);
-          c.fillStyle = `rgba(140,244,255,${0.12 + f * 0.2})`;
-          c.beginPath();
-          c.arc(x, y, z.r * Math.min(1, f + 0.1), 0, 6.283);
-          c.fill();
-          c.strokeStyle = "#8cf4ff";
-          c.lineWidth = 0.75;
-          c.beginPath();
-          c.arc(x, y, z.r, 0, 6.283);
-          c.stroke();
+          const f = Math.round(z.r * Math.max(0, Math.min(1, 1 - z.warn)));
+          c.fillStyle = "rgba(140,244,255,0.3)";
+          c.fillRect(x - f, y - f, f * 2, f * 2);
+          c.strokeStyle = Math.floor(clock * 6) % 2 ? "#fff" : ICE;
+          c.lineWidth = 1;
+          c.strokeRect(x - z.r + 0.5, y - z.r + 0.5, z.r * 2 - 1, z.r * 2 - 1);
+        } else {
+          let lx = x + 8;
+          for (let yy = y - 140; yy < y; yy += 7) {
+            const nx = yy + 7 >= y ? x : Math.round(x + (hash(yy, Math.floor(z.x)) - 0.5) * 18);
+            c.fillStyle = ICE;
+            c.fillRect(Math.min(lx, nx) - 1, yy, Math.abs(nx - lx) + 4, 3);
+            c.fillRect(nx - 1, yy, 4, 8);
+            c.fillStyle = "#fff";
+            c.fillRect(nx, yy + 1, 2, 7);
+            lx = nx;
+          }
+          c.fillStyle = "#fff";
+          c.fillRect(x - 5, y - 2, 11, 4);
         }
       }
       // where King Slime lands
       if (s.boss && s.boss.boss === 0 && s.boss.mode === 1) {
-        const m = s.boss, k = Math.max(0, m.mt / 0.8), x = m.x + m.dx * k - cx, y = m.y + m.dy * k - cy + 8;
-        c.fillStyle = `rgba(255,50,70,${0.15 + 0.25 * (1 - k)})`;
-        c.strokeStyle = "#ff4a6a";
-        c.lineWidth = 0.75;
-        c.beginPath();
-        c.ellipse(x, y, 15, 7, 0, 0, 6.283);
-        c.fill();
-        c.stroke();
+        const m = s.boss;
+        const k = Math.max(0, m.mt / 0.8);
+        const x = Math.round(m.x + m.dx * k - cx);
+        const y = Math.round(m.y + m.dy * k - cy) + 10;
+        c.fillStyle = Math.floor(clock * 6) % 2 ? "rgba(255,74,106,0.5)" : "rgba(255,74,106,0.25)";
+        c.fillRect(x - 14, y - 4, 28, 8);
+        c.fillRect(x - 11, y - 6, 22, 12);
       }
-      for (const w of s.waves) {
-        if (w.t < 0) continue;
-        const f = w.t / w.life;
-        c.globalAlpha = (1 - f) * 0.85;
-        c.strokeStyle = w.col;
-        c.lineWidth = 0.6 + (1 - f) * Math.min(5, w.to / 14);
+      // rings running outward
+      for (const q of s.waves) {
+        if (q.t < 0) continue;
+        c.globalAlpha = 1 - q.t / q.life;
+        c.strokeStyle = q.col;
+        c.lineWidth = 1;
         c.beginPath();
-        c.arc(w.x - cx, w.y - cy, w.to * (1 - (1 - f) * (1 - f)), 0, 6.283);
+        c.arc(Math.round(q.x - cx), Math.round(q.y - cy), Math.round((q.to * q.t) / q.life), 0, 6.283);
         c.stroke();
         c.globalAlpha = 1;
+      }
+      // gifts: a blinking square round them
+      for (const g of s.gifts) {
+        if (g.t > 12 && Math.floor(clock * 5) % 2) continue;
+        const x = Math.round(g.x - cx);
+        const y = Math.round(g.y - cy + Math.sin(g.t * 4) * 1.6);
+        c.fillStyle = "rgba(0,0,0,0.35)";
+        c.fillRect(x - 6, Math.round(g.y - cy) + 11, 12, 2);
+        c.drawImage(giftImg[g.k].img, x - 8, y - 8, 16, 16);
+        c.strokeStyle = Math.floor(clock * 4) % 2 ? "#fff" : YELLOW;
+        c.lineWidth = 1;
+        c.strokeRect(x - 10.5, y - 10.5, 20, 20);
       }
       // the ring's circle + lightning between the stars
       if (s.mode === "play") {
         c.strokeStyle = "rgba(255,95,210,0.18)";
         c.lineWidth = 1;
         c.beginPath();
-        c.arc(s.px - cx, s.py - cy, radius(), 0, 6.283);
+        c.arc(Math.round(s.px - cx), Math.round(s.py - cy), radius(), 0, 6.283);
         c.stroke();
         const n = spikes();
         if (s.tool === 3 && s.orbs.length >= n) {
-          c.strokeStyle = ICE;
-          c.lineWidth = 0.8;
+          c.strokeStyle = Math.floor(clock * 20) % 2 ? "#fff" : ICE;
           c.beginPath();
           for (let i = 0; i <= n; i++) {
             const o = s.orbs[i % n];
@@ -2012,150 +2004,109 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
           c.stroke();
         }
       }
-      // gifts
-      for (const g of s.gifts) {
-        if (g.t > 12 && Math.floor(clock * 5) % 2) continue;
-        const x = g.x - cx, y = g.y - cy + Math.sin(g.t * 4) * 1.6;
-        light(c, x, y, 20, g.k === 0 ? [255, 70, 100] : g.k === 1 ? [255, 95, 210] : [110, 255, 170], 0.55 + 0.12 * Math.sin(clock * 5));
-        shade(x, g.y - cy + 9, 4.5, 0.3);
-        put(pic(`gift${g.k}`, () => drawGift(g.k, SHARP)), x, y, 16);
-      }
-      // EVERYBODY AND EVERYTHING that stands: the lower on the screen, the closer
-      const stand: { y: number; f: () => void }[] = [];
-      for (const q of props) {
-        const P = PROPS[s.zone][q.i];
-        if (!P.flat) stand.push({ y: q.y + P.foot, f: () => drawProp1(q, cx, cy, clock, seen) });
-      }
+      // monsters
       for (const m of s.mobs) {
-        const x = m.x - cx, y = m.y - cy, big = m.boss >= 0, size = big ? BOSS_BOX : MOB_BOX * (m.elite ? 1.6 : 1);
-        if (x < -size || y < -size || x > W + size || y > H + size) continue;
-        stand.push({
-          y: m.y + (big ? 10 : m.r),
-          f: () => {
-            let im = mobPic(m.kind, m.boss, m.t * (big ? 0.9 : 1.5));
-            const winding = m.wind > 0 && Math.floor(clock * 9) % 2 === 1;
-            const flies = big ? m.boss > 0 : m.kind !== "slime" && m.kind !== "rat" && m.kind !== "alien";
-            const bob = flies ? Math.sin(m.t * 3) * 1.4 - 2 : 0;
-            shade(x, y + (big ? 15 : m.r + 2.4), (big ? 12 : m.r * 0.95) * (1 - Math.min(0.5, m.z / 80)), 0.4);
-            if (m.elite) light(c, x, y, 22, [255, 220, 90], 0.42 + 0.1 * Math.sin(clock * 6));
-            if (big) light(c, x, y - m.z, 44, rgb(BOSS_COL[m.boss]), 0.3);
-            // (King Slime gets ready to jump: he squats)
-            const squat = m.boss === 0 && m.mode === 0 ? Math.max(0, 0.35 - m.mt) * 0.9 : 0;
-            const hop = m.boss === 0 && m.z > 0 ? 0.12 : 0;
-            const hitK = m.flash > 0 ? 0.12 : 0;
-            if (winding) im = whiteOf(im);
-            put(im, x, y - m.z + bob + squat * 16, size, { flip: m.face < 0 && (m.kind === "rat" || m.kind === "alien") ? -1 : 1, kx: 1 + squat - hop + hitK, ky: 1 - squat + hop - hitK });
-            if (m.flash > 0 && !winding) put(whiteOf(im), x, y - m.z + bob + squat * 16, size, { flip: m.face < 0 && (m.kind === "rat" || m.kind === "alien") ? -1 : 1, kx: 1 + squat - hop + hitK, ky: 1 - squat + hop - hitK, a: big ? 0.45 : 0.9 });
-            // (a big one shows how much it has left)
-            if (m.elite && m.hp < m.full) {
-              c.fillStyle = "#14061c";
-              c.fillRect(px(x - 8), px(y - 14), 16, 2.5);
-              c.fillStyle = YELLOW;
-              c.fillRect(px(x - 7.5), px(y - 13.5), 15 * Math.max(0, m.hp / m.full), 1.5);
-            }
-          },
-        });
-      }
-      const skin = wornIx();
-      if (s.mode === "play") {
-        for (const g of s.ghosts) put(pic(`trail${skin}`, () => tinted(man(skin, 0, false, true), PINK)), g.x - cx, g.y - cy, PLAYER_BOX, { flip: g.face, rot: g.roll, a: g.life * 2.2 });
-        stand.push({
-          y: s.py + 6,
-          f: () => {
-            const x = s.px - cx, y = s.py - cy;
-            const hover = lift > 0 ? Math.sin(lift * Math.PI) * 16 : 0;
-            shade(x, y + 7, 5 * (1 - hover / 40), 0.42);
-            if (s.dash > 0) {
-              // the hop: up in the air and rolling once round
-              const k = 1 - s.dash / DASH_TIME;
-              put(man(skin, 0, false, true), x, y - Math.sin(k * Math.PI) * 9, PLAYER_BOX, { flip: s.face, rot: k * 6.283 * s.face });
-            } else {
-              const hurtBlink = s.inv > 0.1 && lift === 0 && s.down <= 0 && Math.floor(clock * 9) % 2;
-              const breathe = s.moving ? 0 : Math.sin(clock * 2.6) * 0.02;
-              put(man(skin, s.walk, s.moving && hover === 0), x, y - hover, PLAYER_BOX, { flip: s.face, ky: 1 + breathe, kx: 1 - breathe, a: hurtBlink ? 0.35 : 1 });
-              light(c, x + s.face * 7, y - 1 - hover, 5 + Math.sin(clock * 7) * 0.8, [255, 130, 40], 0.7);
-            }
-            // the little bar under you: when it's full you can hop again
-            if (s.dashCd > 0 && s.dash <= 0) {
-              c.fillStyle = "#14061c";
-              c.fillRect(px(x - 6), px(y + 11), 12, 2.5);
-              c.fillStyle = PINK;
-              c.fillRect(px(x - 5.5), px(y + 11.5), 11 * (1 - s.dashCd / DASH_WAIT), 1.5);
-            }
-          },
-        });
-      }
-      stand.sort((a, b) => a.y - b.y);
-      for (const q of stand) q.f();
-      if (s.mode === "play" && lift === 0) drawOrbs(cx, cy, clock);
-      // the lightning itself
-      for (const z of s.zaps)
-        if (z.warn <= 0) {
-          const x = z.x - cx, y = z.y - cy, a = Math.max(0, z.life / 0.28);
-          light(c, x, y, z.r * 2.4, [120, 220, 255], a * 0.8);
-          for (const [w, col] of [[3.4, "#5cc8ff"], [1.3, "#ffffff"]] as [number, string][]) {
-            c.strokeStyle = col;
-            c.globalAlpha = a;
-            c.lineWidth = w * a + 0.3;
-            c.beginPath();
-            c.moveTo(x + 14, y - 150);
-            for (let i = 1; i < 9; i++) c.lineTo(x + (1 - i / 9) * 14 + (hash2(i, Math.floor(z.x * 7)) - 0.5) * 18, y - 150 * (1 - i / 9));
-            c.lineTo(x, y);
-            c.stroke();
-          }
-          c.globalAlpha = 1;
+        const big = m.boss >= 0;
+        // (King Slime gets ready to jump: he squats)
+        const im = big ? (m.boss === 0 && m.mode === 0 && m.mt < 0.35 ? kingSquat : bossImg[m.boss]) : mobImg[m.kind];
+        const img = m.flash > 0 || (m.wind > 0 && Math.floor(clock * 9) % 2) ? im.white : im.img;
+        const k = big || m.elite ? 2 : 1; // big ones have pixels twice as fat
+        const w = img.width * k;
+        const h = img.height * k;
+        const X = Math.round(m.x - cx - w / 2);
+        const Y = Math.round(m.y - cy - h / 2 + (m.boss === 0 ? 0 : Math.sin(m.t * 6) * k));
+        const air = Math.round(m.z); // (how high he is in the air)
+        c.fillStyle = "rgba(0,0,0,0.35)";
+        c.fillRect(X + k + air / 5, Y + h, w - 2 * k - (air * 2) / 5, 2 * k);
+        if (m.elite) {
+          // a yellow edge: this one drops a gift
+          c.strokeStyle = Math.floor(clock * 4) % 2 ? "#fff" : YELLOW;
+          c.lineWidth = 1;
+          c.strokeRect(X - 1.5, Y - 1.5, w + 3, h + 3);
         }
+        c.drawImage(img, X, Y - air, w, h);
+        if (m.elite && m.hp < m.full) {
+          c.fillStyle = "#111";
+          c.fillRect(X, Y - 6, w, 3);
+          c.fillStyle = YELLOW;
+          c.fillRect(X + 1, Y - 5, Math.round((w - 2) * Math.max(0, m.hp / m.full)), 1);
+        }
+      }
+      // Pinkmane
+      if (s.mode === "play") {
+        const img = players[wornIx()][Math.floor(s.walk) % 2];
+        const X = Math.round(s.px - cx);
+        const hover = Math.round(Math.sin(lift * Math.PI) * 16); // (floating up)
+        const Y = Math.round(s.py - cy) - hover;
+        c.fillStyle = "rgba(0,0,0,0.4)";
+        c.fillRect(X - 4, Y + 6 + hover, 8, 2);
+        if (s.dash > 0) {
+          // the hop: up in the air and rolling once round
+          const k = 1 - s.dash / DASH_TIME;
+          c.save();
+          c.translate(X, Y - Math.round(Math.sin(k * Math.PI) * 7));
+          c.rotate(k * 6.283 * s.face);
+          c.scale(s.face, 1);
+          c.drawImage(img, -4, -5);
+          c.restore();
+        } else if (!(s.inv > 0.1 && lift === 0 && s.down <= 0 && Math.floor(clock * 14) % 2)) {
+          c.save();
+          c.translate(X, Y - 5);
+          c.scale(s.face, 1);
+          c.drawImage(img, -4, 0);
+          c.restore();
+        }
+        // the little bar under you: when it's full you can hop again
+        if (s.dashCd > 0 && s.dash <= 0) {
+          c.fillStyle = "#111";
+          c.fillRect(X - 5, Y + 9, 10, 2);
+          c.fillStyle = PINK;
+          c.fillRect(X - 5, Y + 9, Math.round(10 * (1 - s.dashCd / DASH_WAIT)), 2);
+        }
+        if (lift === 0) s.orbs.forEach((o, i) => drawOrb(o.x - cx, o.y - cy, i, clock, o));
+      }
       for (const k of s.comets)
         if (k.warn <= 0) {
-          const x = k.x - cx, y = k.y - cy;
-          light(c, x, y, 22, [255, 140, 40], 0.9);
-          c.save();
-          c.globalCompositeOperation = "lighter";
-          for (let i = 0; i < 7; i++) {
-            c.fillStyle = `rgba(255,${190 - i * 22},${70 - i * 8},${0.34 - i * 0.045})`;
-            c.beginPath();
-            c.arc(x - Math.cos(k.a) * i * 5, y - Math.sin(k.a) * i * 5, 4.6 - i * 0.5, 0, 6.283);
-            c.fill();
-          }
-          c.restore();
-          put(shotPic("#ff9a28", 4), x, y, 16);
+          c.fillStyle = "#fff6a0";
+          c.fillRect(Math.round(k.x - cx) - 3, Math.round(k.y - cy) - 3, 7, 7);
         }
-      for (const b of s.shots) put(shotPic(b.col, b.r), b.x - cx, b.y - cy, 16);
+      for (const b of s.shots) {
+        const X = Math.round(b.x - cx);
+        const Y = Math.round(b.y - cy);
+        c.fillStyle = b.col;
+        c.fillRect(X - b.r, Y - b.r + 1, b.r * 2 + 1, b.r * 2 - 1);
+        c.fillRect(X - b.r + 1, Y - b.r, b.r * 2 - 1, b.r * 2 + 1);
+        c.fillStyle = "#fff";
+        c.fillRect(X, Y, 1, 1);
+      }
       // your hop shots: a white spike with a pink tail
       for (const b of s.darts) {
-        const x = b.x - cx, y = b.y - cy, l = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / l, uy = b.vy / l;
-        light(c, x, y, 9, [255, 95, 210], 0.6);
-        for (const [k, w, col] of [[11, 1.6, "rgba(255,95,210,0.7)"], [6, 3, "#14061c"], [5, 1.8, "#ffffff"]] as [number, number, string][]) {
-          c.strokeStyle = col;
-          c.lineWidth = w;
-          c.beginPath();
-          c.moveTo(x - ux * k, y - uy * k);
-          c.lineTo(x + ux * 2, y + uy * 2);
-          c.stroke();
-        }
+        const X = Math.round(b.x - cx);
+        const Y = Math.round(b.y - cy);
+        const l = Math.hypot(b.vx, b.vy) || 1;
+        c.fillStyle = PINK;
+        c.fillRect(Math.round(X - (b.vx / l) * 4), Math.round(Y - (b.vy / l) * 4), 2, 2);
+        c.fillRect(Math.round(X - (b.vx / l) * 2), Math.round(Y - (b.vy / l) * 2), 2, 2);
+        c.fillStyle = "#111";
+        c.fillRect(X - 1, Y - 1, 4, 4);
+        c.fillStyle = "#fff";
+        c.fillRect(X, Y, 2, 2);
       }
       for (const p of s.parts) {
-        const z = Math.max(1 / SHARP, p.size * Math.min(1, p.life * 3));
         c.fillStyle = p.col;
-        c.fillRect(px(p.x - cx - z / 2), px(p.y - cy - z / 2), px(z), px(z));
+        const z = Math.max(1, Math.round(p.size));
+        c.fillRect(Math.round(p.x - cx), Math.round(p.y - cy), z, z);
       }
       // floating up: streaks of air rush down past you
       if (lift > 0) {
-        c.strokeStyle = "#ffffff";
-        c.lineWidth = 0.8;
-        c.globalAlpha = Math.sin(lift * Math.PI) * 0.5;
-        c.beginPath();
-        for (let i = 0; i < 44; i++) {
-          const x = hash2(i, 61) * W, y = ((hash2(i, 62) * 400 + clock * (420 + hash2(i, 63) * 260)) % (H + 60)) - 30;
-          c.moveTo(x, y);
-          c.lineTo(x, y - 16 - hash2(i, 64) * 18);
+        c.fillStyle = "#fff";
+        c.globalAlpha = 0.6;
+        for (let i = 0; i < 40; i++) {
+          const y = ((hash(i, 62) * 400 + clock * (420 + hash(i, 63) * 260)) % (H + 60)) - 40;
+          c.fillRect(Math.round(hash(i, 61) * W), Math.round(y), 1, 14 + Math.round(hash(i, 64) * 16));
         }
-        c.stroke();
         c.globalAlpha = 1;
       }
-      finish.draw(c, cv, W, H, 0, W, 0.8);
-      c.setTransform(SHARP, 0, 0, SHARP, 0, 0);
-      c.imageSmoothingEnabled = false;
       for (const p of s.pops) text(p.text, p.x - cx, p.y - cy, p.col);
       // the phone joystick
       if (stick.on) {
@@ -2278,8 +2229,12 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
           c.fillRect(x, y, CARD_W, CARD_H);
           c.fillStyle = on ? "#3a1a48" : "#1e0e28";
           c.fillRect(x + 1, y + 1, CARD_W - 2, CARD_H - 2);
-          if (on) light(c, x + CARD_W / 2, y + 15, 26, rgb(u.color), 0.4);
-          put(pic(`up-${u.id}`, () => drawUpgrade(u.id, u.color, SHARP)), x + CARD_W / 2, y + 14 + (on ? Math.sin(clock * 5) * 0.8 : 0), 26);
+          c.fillStyle = u.color;
+          c.fillRect(x + CARD_W / 2 - 6, y + 9, 12, 12);
+          c.fillStyle = "#1e0e28";
+          c.fillRect(x + CARD_W / 2 - 3, y + 12, 6, 6);
+          c.fillStyle = "#fff";
+          c.fillRect(x + CARD_W / 2 - 1, y + 14, 2, 2);
           text(u.name[0], x + CARD_W / 2, y + 30, "#fff");
           text(u.name[1], x + CARD_W / 2, y + 40, "#fff");
           if (u.max < 99) text(`${up(u.id) + 1} OF ${u.max}`, x + CARD_W / 2, y + 56, GREY);
@@ -2326,7 +2281,7 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         text("HOW HIGH CAN YOU GET?", W / 2, y0 + 36, YELLOW);
         // the skin picker: the skin itself, big, floating with its spikes going round (no box behind it)
         const sk = SKINS[skinSel];
-        const img = man(skinSel, clock * 1.2, true);
+        const img = players[skinSel][Math.floor(clock * 4) % 2];
         const mx = W / 2;
         const my = y0 + 70;
         const bob = Math.round(Math.sin(clock * 3) * 2);
@@ -2337,11 +2292,16 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
         const spike = (i: number, front: boolean) => {
           const a = clock * 2.4 + (i * 6.283) / 3;
           if (Math.sin(a) > 0 !== front) return;
-          put(pic(`tool0-${(Math.floor(clock * 16) + i * 3) % 8}`, () => drawTool(0, ((Math.floor(clock * 16) + i * 3) % 8) / 8, SHARP)), mx + Math.cos(a) * 27, my + 4 + Math.sin(a) * 7, 24);
+          const X = Math.round(mx + Math.cos(a) * 26);
+          const Y = Math.round(my + 2 + Math.sin(a) * 7);
+          c.fillStyle = "#111";
+          c.fillRect(X - 2, Y - 2, 5, 5);
+          c.fillStyle = "#e8e8f0";
+          c.fillRect(X - 1, Y - 2, 3, 5);
+          c.fillRect(X - 2, Y - 1, 5, 3);
         };
         for (let i = 0; i < 3; i++) spike(i, false);
-        light(c, mx, my, 48, [255, 95, 210], 0.35);
-        put(img, mx, my + 2 + bob, 46);
+        c.drawImage(img, mx - 18, my - 22 + bob, 36, 44);
         for (let i = 0; i < 3; i++) spike(i, true);
         if (!has(skinSel)) {
           // not yours yet: a little lock next to him
@@ -2405,22 +2365,6 @@ export default function PinkHigh({ pixelFont }: { pixelFont: string }) {
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
       last = now;
       step(dt);
-      // the start screen: the block slides by behind the menu
-      if (s.mode === "ready") {
-        s.camX += dt * 14;
-        s.camY += dt * 5;
-      }
-      // the next stage's floor is painted while you play, a little every picture
-      if (s.mode === "play") {
-        const f = floorFor(s.rise > 0 && !s.rose ? s.stage : s.stage + 1);
-        if (!f.done) f.build(1.5);
-        // (too slow for this device: one step less fine)
-        if (!s.pick && !s.paused && watch.tick(dt) && SHARP > 2) {
-          SHARP--;
-          pics.clear();
-          fit();
-        }
-      }
       render(now / 1000);
       // the music follows the sound button
       if (lastMute !== mutedRef.current) {

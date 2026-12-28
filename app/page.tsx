@@ -429,9 +429,9 @@ const PICKER_GAMES: { name: string; id: GameId; preview: string; blurb: string; 
   {
     name: "Weed Ninja",
     id: "ninja",
-    preview: "/previews/ninja.webp",
-    blurb: "Weed nugs fly up and you chop them in half. 3 in one swipe = combo. Don't cut the bombs!",
-    how: "drag the mouse / swipe = slice",
+    preview: "/previews/ninja-pixel.webp",
+    blurb: "Weed nugs fly up and you chop them in half. 3 in one swipe = combo. Shred the GIANT NUG while time stands still. Don't cut the bombs!",
+    how: "drag the mouse / swipe with 2 fingers = slice",
     psp: true,
   },
   {

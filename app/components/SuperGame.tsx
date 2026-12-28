@@ -1545,6 +1545,22 @@ const KEEP_IMAGES: Record<string, string> = {
 const WARLORD_ROWS = WARLORD_LOOK === "A" ? WARLORD_A : WARLORD_B; // [0] = normal, [1] = angry (eyes glow)
 const WARLORD_ROW_COLORS = WARLORD_LOOK === "A" ? WARLORD_A_COLORS : WARLORD_B_COLORS;
 
+// =====================================================================================
+// HITS YOU CAN FEEL
+// =====================================================================================
+// The game stands still for a tiny moment on every stomp and every hit (seconds, 0 = off).
+// The level clock stands still too, so nobody's best time gets slower.
+const HIT_STOP = 0.055; // a stomp on a normal enemy
+const HIT_STOP_BOSS = 0.1; // a hit on a boss
+const HIT_STOP_YOU = 0.13; // you get hit
+const SQUASH = 1; // how much PINKMANE squashes when he lands and stretches when he jumps (0 = off, 1 = normal)
+
+// TRY ANOTHER JUMP. Nothing on the site links to this, and scores made with it can't go on the Top 10:
+//   https://pinkmane.site/?jump=new   a short tap = a small jump, holding = the full jump, and a press just before you land still counts
+//   without it: the retro jump, always the same height
+const NEW_JUMP = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("jump") === "new";
+const JUMP_EARLY = 0.11; // ?jump=new: how early before landing a press still counts (seconds)
+
 // The level map: stops (one per level) joined by a winding path, like a Mario world map.
 // icon = the look of that stop. `path` = the corners walked on the way TO that stop from the one before.
 // A stop is locked until you beat the level before it. Stops without a level yet say COMING SOON.
@@ -2710,6 +2726,11 @@ export default function SuperGame({ actionSignal, spinRef, fontFamily, muted, to
     vy: 0,
     onGround: false,
     coyote: 0,
+    hitStop: 0, // the game stands still this long (HITS YOU CAN FEEL)
+    squish: 0, // above 0 = squashed flat (landing), below 0 = stretched (jumping)
+    jumpAsk: 0, // ?jump=new: you pressed jump this recently
+    jumpCut: false, // ?jump=new: this jump can still be cut short
+    impacts: [] as { x: number; y: number; life: number; big: boolean }[], // the white star where something got hit
     facing: 1,
     cam: 0,
     cols: [] as Column[],
@@ -2944,7 +2965,20 @@ export default function SuperGame({ actionSignal, spinRef, fontFamily, muted, to
     beep(988, 988, 0.05, 0.045);
     beep(1319, 1319, 0.1, 0.045, "square", 0.05);
   };
-  const playStomp = () => beep(500, 120, 0.12, 0.07, "square");
+  const playStomp = () => {
+    beep(500, 120, 0.12, 0.07, "square");
+    beep(150, 48, 0.13, 0.11, "sine"); // (the low thump under it)
+    hitFeel(HIT_STOP);
+  };
+  // the tiny freeze, and a white star where it happened
+  const hitFeel = (time: number, x?: number, y?: number, big = false) => {
+    const s = state.current;
+    if (s.mode === "running" || s.mode === "hurt") s.hitStop = Math.max(s.hitStop, time);
+    if (x !== undefined && y !== undefined) {
+      if (s.impacts.length > 5) s.impacts.shift();
+      s.impacts.push({ x, y, life: 0.16, big });
+    }
+  };
   const playHurt = () => beep(500, 70, 0.5, 0.08, "sawtooth");
   const playBump = () => beep(180, 120, 0.08, 0.07, "square");
   const playPowerAppear = () => [330, 440, 554, 659].forEach((f, i) => beep(f, f, 0.07, 0.05, "square", i * 0.05));
@@ -3204,6 +3238,7 @@ export default function SuperGame({ actionSignal, spinRef, fontFamily, muted, to
   };
 
   const qualifies = (score: number) => {
+    if (NEW_JUMP) return false; // (the try-out jump: just for feeling it)
     if (state.current.testRun) return false; // test runs (?zone=...) never go on the scoreboard
     if (boardStatusRef.current !== "ok" || score < 10) return false;
     const b = boardRef.current;
@@ -3978,6 +4013,9 @@ export default function SuperGame({ actionSignal, spinRef, fontFamily, muted, to
       s.coyote = 0;
       s.airJumped = false;
       s.freeJumped = false;
+      s.jumpAsk = 0;
+      s.jumpCut = true;
+      s.squish = -0.2 * SQUASH; // (long and thin)
       playJump();
     } else if (s.perks.airJump > 0 && !s.freeJumped) {
       // AIR JUMP (a spin prize): one free extra jump every time you're in the air.
@@ -3994,7 +4032,7 @@ export default function SuperGame({ actionSignal, spinRef, fontFamily, muted, to
       s.vy = JUMP * 0.92;
       burst(s.x + SPRITE_W / 2, s.y + SPRITE_H, 12, TURQ, 50);
       playDoubleJump();
-    }
+    } else if (NEW_JUMP) s.jumpAsk = JUMP_EARLY; // (?jump=new: remembered until you land)
   };
 
   const burst = (x: number, y: number, count: number, colors: string[], power: number) => {
@@ -4899,7 +4937,8 @@ export default function SuperGame({ actionSignal, spinRef, fontFamily, muted, to
     b.hp -= 1; // every shot that touches it counts (ammo is tight)
     b.hit = 0.35;
     burst(cx, cy, 16, sparks, 70);
-    s.shake = 0.1;
+    s.shake = 0.16;
+    hitFeel(HIT_STOP_BOSS, cx, cy, true);
     playStomp();
     if (b.hp <= 0 && b.kind === "snowman") {
       // out of hits: he's dizzy, finish him by jumping on his head
@@ -5108,7 +5147,8 @@ export default function SuperGame({ actionSignal, spinRef, fontFamily, muted, to
     b.hit = 0.5;
     b.vx = -b.facing * 60;
     burst(cx, cy, 18, sparks, 70);
-    s.shake = 0.12;
+    s.shake = 0.16;
+    hitFeel(HIT_STOP_BOSS, cx, cy, true);
     playStomp();
     if (b.hp <= 0) {
       if (isGiant) {
@@ -5482,6 +5522,7 @@ export default function SuperGame({ actionSignal, spinRef, fontFamily, muted, to
     }
     s.lives -= 1;
     s.shake = 0.3;
+    if (!pit) hitFeel(HIT_STOP_YOU, s.x + SPRITE_W / 2, s.y + SPRITE_H / 2, true);
     burst(s.x + SPRITE_W / 2, s.y + SPRITE_H / 2, 34, BOOM, 100);
     playHurt();
     if (s.lives <= 0 && s.perks.revive > 0 && !s.reviveUsed) {
@@ -6015,6 +6056,7 @@ export default function SuperGame({ actionSignal, spinRef, fontFamily, muted, to
       [880, 1175, 1568].slice(0, streak - 1).forEach((f, i) => beep(f, f, 0.08, 0.05, "square", i * 0.07));
     }
     burst(e.x + 7, e.y + 7, 12, e.kind === "flyer" ? [LIGHT_GREEN, DARK_GREEN, "#ffffff"] : ["#8a8a8a", "#ffffff", INK], 60);
+    hitFeel(HIT_STOP, e.x + 7, e.y + 7);
     playStomp();
   };
 
@@ -12245,6 +12287,12 @@ export default function SuperGame({ actionSignal, spinRef, fontFamily, muted, to
             drawPixels(ctx, JET_SMALL_FLAME, bx, by + 8, { O: "#ff7a00", Y: "#ffc800" }, 1);
           }
         }
+        if (Math.abs(s.squish) > 0.02) {
+          // squash and stretch, his feet stay where they are
+          ctx.translate(x + SPRITE_W / 2, y + SPRITE_H);
+          ctx.scale(1 + s.squish * 0.8, 1 - s.squish);
+          ctx.translate(-x - SPRITE_W / 2, -y - SPRITE_H);
+        }
         if (sprite && sprite.complete && sprite.naturalWidth > 0) {
           if (s.facing < 0) {
             ctx.translate(x + SPRITE_W, y);
@@ -12283,6 +12331,27 @@ export default function SuperGame({ actionSignal, spinRef, fontFamily, muted, to
     // SHIELD prize: the bubble around you while it can still take a hit
     if (s.shield > 0 && showYou && s.mode !== "select") drawShieldBubble(ctx, Math.round(s.x - cam), Math.round(s.y));
 
+    // the white star where something got hit
+    for (const m of s.impacts) {
+      const k = m.life / 0.16; // 1 -> 0
+      const r = (m.big ? 24 : 15) * (1.25 - k * 0.45);
+      const mx = m.x - cam;
+      for (const [color, w] of [[PINK, 4.4], ["#ffffff", 2.8]] as [string, number][]) {
+        ctx.fillStyle = color;
+        for (let i = 0; i < 4; i++) {
+          const a = i * (Math.PI / 4) + 0.3;
+          const l = i % 2 ? r * 0.6 : r;
+          const c = Math.cos(a);
+          const n = Math.sin(a);
+          ctx.beginPath();
+          ctx.moveTo(mx - c * l, m.y - n * l);
+          ctx.lineTo(mx - n * w * k, m.y + c * w * k);
+          ctx.lineTo(mx + c * l, m.y + n * l);
+          ctx.lineTo(mx + n * w * k, m.y - c * w * k);
+          ctx.fill();
+        }
+      }
+    }
     for (const p of s.particles) {
       ctx.fillStyle = p.color;
       ctx.fillRect(Math.round(p.x - cam), Math.round(p.y), 2, 2);
@@ -12686,6 +12755,40 @@ export default function SuperGame({ actionSignal, spinRef, fontFamily, muted, to
     }
   };
 
+  // One step of the game, with the tiny freeze on hits and PINKMANE squashing and stretching
+  const feelUpdate = (dt: number) => {
+    const s = state.current;
+    if (s.hitStop > 0) {
+      s.hitStop = s.mode === "running" || s.mode === "hurt" ? s.hitStop - dt : 0;
+      if (s.hitStop > 0) return; // (everything waits, the level clock too)
+    }
+    const wasOn = s.onGround;
+    const fell = s.vy;
+    const wasIn = s.mode;
+    if (NEW_JUMP) {
+      if (s.jumpAsk > 0) {
+        s.jumpAsk -= dt;
+        if (s.onGround) jump();
+      }
+      // let go early = a small jump
+      if (s.jumpCut && s.vy < -110 && !s.onGround && !heldRef.current.up && !touchUpRef.current && !s.flying) s.vy = -110;
+      if (s.vy >= -110) s.jumpCut = false;
+    }
+    update(dt);
+    for (const m of s.impacts) m.life -= dt;
+    s.impacts = s.impacts.filter((m) => m.life > 0);
+    s.squish *= Math.max(0, 1 - dt * 13);
+    if (wasIn !== "running" || s.mode !== "running") return;
+    if (!wasOn && s.onGround && fell > 130) {
+      // landed: flat for a moment, dust to both sides
+      s.squish = Math.min(0.3, 0.1 + fell / 1700) * SQUASH;
+      for (let k = 0; k < 8 && s.particles.length < 260; k++) {
+        const side = k % 2 ? 1 : -1;
+        s.particles.push({ x: s.x + SPRITE_W / 2 + side * 5, y: s.y + SPRITE_H - 2, vx: side * rand(20, 62), vy: rand(-46, -12), color: k % 3 ? "#ffffff" : "#cfc4d8", life: rand(0.14, 0.3) });
+      }
+    } else if (s.vy < -150 && fell > s.vy + 100) s.squish = -0.2 * SQUASH; // jumped, or bounced off a head: long and thin
+  };
+
   // Start the game loop once
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -13083,7 +13186,7 @@ export default function SuperGame({ actionSignal, spinRef, fontFamily, muted, to
       last = now;
       const t0 = perfOn ? performance.now() : 0;
       try {
-        update(dt);
+        feelUpdate(dt);
         draw(ctx);
         syncLevelMusic();
       } catch (err) {
